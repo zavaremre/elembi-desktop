@@ -48,6 +48,12 @@ win:
       arch: [x64]
     - target: zip
       arch: [x64]
+    # For the Microsoft Store, which signs what it receives. An .exe would have
+    # to arrive signed by a certificate bought from a CA, with the private key
+    # on a hardware token; an .msix costs nothing and the Store does the
+    # signing. The installer above stays for people who download directly.
+    - target: appx
+      arch: [x64]
   # BtbN's LGPL build, fetched by scripts/prepare-ffmpeg.mjs. Windows is the
   # platform whose viewers are least likely to have ffmpeg or a way to install
   # it, so it is the one that most needs carrying its own.
@@ -59,6 +65,19 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
+
+# The three identity values are issued by Partner Center and have to match the
+# reserved product exactly, or the Store rejects the upload. Store ID 9MZBKPZHQMSS.
+appx:
+  identityName: emrezavar.ElembiIPTV
+  publisher: CN=C998E5E3-6563-432C-AA4C-35636B4BDB95
+  publisherDisplayName: emre zavar
+  applicationId: ElembiIPTV
+  displayName: Elembi IPTV
+  backgroundColor: "#08080c"
+  languages:
+    - tr-TR
+    - en-US
 
 linux:
   target:
