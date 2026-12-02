@@ -24,15 +24,13 @@ Every build is produced by GitHub Actions on that platform's own runner; see
 [`.github/workflows/release.yml`](.github/workflows/release.yml). All releases
 are listed [here](https://github.com/zavaremre/elembi-ip-tv/releases).
 
-**The builds are not code-signed**, because signing needs an Apple Developer
-account and a Windows certificate. Your system will say so, in its own words:
+**The macOS builds are signed and notarised** by Apple, so they open on a
+double-click like any other app. Windows is not signed: a certificate there is
+a yearly expense with a hardware token attached, which this project has not
+taken on.
 
-- **macOS** refuses to open it on a double-click: "the developer cannot be
-  verified". Right-click the app, choose **Open**, then **Open** again in the
-  dialog. Once per install. If it instead says the app **is damaged**, macOS is
-  reporting a broken signature rather than a missing one — that was a packaging
-  bug fixed in 0.1.3; on an older download, clear the quarantine flag with
-  `xattr -dr com.apple.quarantine "/Applications/Elembi IPTV.app"`
+- **macOS**: nothing to do. A download from before 0.7.0 is unsigned and needs
+  a right-click → **Open** instead.
 - **Windows** shows a SmartScreen warning. **More info** → **Run anyway**.
 - **Linux**: mark the AppImage executable first — `chmod +x elembi-*.AppImage`.
 

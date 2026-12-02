@@ -50,9 +50,25 @@ jobs:
       # not, and the asar came out without an entry point.
       - run: npm run build
 
+      # Notarisation authenticates with an App Store Connect key, and the tool
+      # wants a file rather than a string. The runner's temp directory goes away
+      # with the runner, so the key never outlives the job.
+      - name: Stage the notarisation key
+        if: runner.os == 'macOS'
+        run: printf '%s' "${{ secrets.APPLE_API_KEY_P8 }}" > "$RUNNER_TEMP/apple-api-key.p8"
+
       # --publish always creates or updates the release for this tag and
       # attaches the artifacts. GITHUB_TOKEN is issued to every run, so no
-      # secret has to be configured for this to work.
+      # secret has to be configured for that part.
+      #
+      # The signing variables are read on macOS only: CSC_LINK is the Developer
+      # ID certificate as base64 and the three APPLE_* ones authenticate the
+      # notarisation request. Windows and Linux see them empty and sign nothing.
       - run: npx electron-builder --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}

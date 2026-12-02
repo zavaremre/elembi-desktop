@@ -26,13 +26,15 @@ mac:
     - target: zip
       arch: [arm64, x64]
   category: public.app-category.entertainment
-  # Ad-hoc signed, not unsigned. There is no Developer ID certificate, but
-  # skipping signing altogether leaves Electron's own linker signature on a
-  # bundle whose Info.plist and resources have since been replaced — macOS
-  # reads that as tampering and refuses with "is damaged", which no amount of
-  # right-click-Open gets past. "-" is codesign's ad-hoc identity: the bundle
-  # verifies, and the user meets the ordinary unidentified-developer prompt.
-  identity: "-"
+  # Signed with the team's Developer ID certificate and notarised by Apple, so
+  # the app opens without the unidentified-developer prompt the ad-hoc signature
+  # used to earn. The identity is discovered in the keychain rather than named
+  # here, which keeps the team id out of the repository; CSC_NAME picks one when
+  # a machine holds several. Notarisation reads APPLE_API_KEY, APPLE_API_KEY_ID
+  # and APPLE_API_ISSUER from the environment, and a build that has no
+  # certificate skips both steps with CSC_IDENTITY_AUTO_DISCOVERY=false.
+  hardenedRuntime: true
+  notarize: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   # Built per architecture by scripts/prepare-ffmpeg.mjs before packaging.
