@@ -8,7 +8,30 @@ on:
   workflow_dispatch:
 
 jobs:
+  # All three runners used to reach the publish step at roughly the same time,
+  # each finding no release for the tag and each calling POST /releases. One
+  # won and the others were handed "already_exists", which electron-builder
+  # reports as a failed build rather than the collision it is. Making it once,
+  # here, means the release is already there by the time any runner looks.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release unless it is already there
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --generate-notes
+
   build:
+    needs: release
+    # A manual run carries no tag, so the job above is skipped; `needs` on its
+    # own would skip this one along with it.
+    if: always() && needs.release.result != 'failure'
     # Each platform is packaged on its own runner. Cross-building from one
     # machine needs wine for Windows and Docker for Linux; building natively
     # needs neither, and the result is the one the platform actually produces.
