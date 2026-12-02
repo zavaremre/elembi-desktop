@@ -68,6 +68,16 @@ function Value({ children, tone }: { children: React.ReactNode; tone?: 'ok' }): 
   return <span className={`mono shrink-0 text-right text-[13px] ${tone === 'ok' ? 'text-score' : 'text-tx2'}`}>{children}</span>
 }
 
+/** A Value that goes somewhere. Same type and alignment, so a column of rows
+    stays a column whether or not a particular value happens to be a link. */
+function ValueLink({ href, children }: { href: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="mono shrink-0 text-right text-[13px] text-tx2 hover:text-acc">
+      {children}
+    </a>
+  )
+}
+
 function Group({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <div className="mono mt-7 border-t border-line pt-[18px] text-[9.5px] tracking-[0.16em] text-tx3">{children}</div>
@@ -385,6 +395,14 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
         <Row label={t('set.version')}><Value>{config?.version ?? '—'}</Value></Row>
         <Row label={t('info.about.runtime')}><Value>Electron 35 · React 19</Value></Row>
         <Row label={t('info.about.current')}><Value>{config?.platform ?? '—'}</Value></Row>
+      </div>
+
+      <div className="mt-[18px]">
+        <Row label={t('set.about.website')}><ValueLink href="https://elembi.com/">elembi.com</ValueLink></Row>
+        <Row label={t('set.about.maker')}><ValueLink href="https://zavaremre.com/">Emre Zavar</ValueLink></Row>
+        <Row label="GitHub"><ValueLink href="https://github.com/zavaremre/">@zavaremre</ValueLink></Row>
+        <Row label="LinkedIn"><ValueLink href="https://www.linkedin.com/in/zavaremre/">@zavaremre</ValueLink></Row>
+        <Row label="Instagram"><ValueLink href="https://instagram.com/zavaremre">@zavaremre</ValueLink></Row>
       </div>
 
       <p className="mt-[22px] max-w-[64ch] border-t border-white/5 pt-4 text-[12px] leading-relaxed text-tx3">

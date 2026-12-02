@@ -596,6 +596,8 @@ export const tr = {
   'search.byKeyword': 'Konu olarak ara',
   'search.byPerson': 'Oyuncu olarak ara',
   'set.missing': 'eksik',
+  'set.about.website': 'Web sitesi',
+  'set.about.maker': 'Yapımcı',
   'set.version': 'Sürüm',
   'update.current': 'Şu anki sürüm {version}',
   'badge.live': 'CANLI',

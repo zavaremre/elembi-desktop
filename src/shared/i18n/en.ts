@@ -594,6 +594,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'search.byKeyword': 'Search by topic',
   'search.byPerson': 'Search by actor',
   'set.missing': 'missing',
+  'set.about.website': 'Website',
+  'set.about.maker': 'Maker',
   'set.version': 'Version',
   'update.current': 'You are on {version}',
   'badge.live': 'LIVE',
