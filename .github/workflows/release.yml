@@ -97,3 +97,35 @@ jobs:
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+
+      # electron-builder refuses to upload into a release that was published
+      # more than two hours earlier. That is exactly the situation when a failed
+      # job is re-run later in the day: it builds, signs and notarises
+      # everything, writes "skipped publishing" against every file, and still
+      # exits successfully, so the run goes green with nothing attached. The
+      # files are on disk either way, and whatever the publisher left out is
+      # attached here.
+      - name: Attach whatever the publisher skipped
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eo pipefail
+          attached=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name')
+          # The artifact name is ascii and carries no spaces, so an unquoted
+          # list is safe and keeps this readable under bash 3.2 on the mac
+          # runner, where an empty array cannot be expanded.
+          missing=
+          shopt -s nullglob
+          for file in dist/elembi-* dist/latest*.yml; do
+            [ -f "$file" ] || continue
+            printf '%s\n' "$attached" | grep -qxF "${file##*/}" || missing="$missing $file"
+          done
+          if [ -z "$missing" ]; then
+            echo "the publisher attached everything; nothing to do"
+            exit 0
+          fi
+          gh release upload "$GITHUB_REF_NAME" $missing \
+            --repo "$GITHUB_REPOSITORY" --clobber
