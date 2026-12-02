@@ -1,7 +1,7 @@
 {
   "name": "elembi",
   "productName": "Elembi IPTV",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Elembi IPTV — Electron IPTV istemcisi (TMDB + Xtream)",
   "author": {
     "name": "Emre Zavar",
