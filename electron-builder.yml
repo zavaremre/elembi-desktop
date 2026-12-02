@@ -74,7 +74,9 @@ appx:
   publisherDisplayName: emre zavar
   applicationId: ElembiIPTV
   displayName: Elembi IPTV
-  backgroundColor: "#08080c"
+  # The tiles are transparent, so this is the colour behind the logo; it is
+  # the kit's Gece Siyahi, not the window background, which is a different black.
+  backgroundColor: "#14161B"
   languages:
     - tr-TR
     - en-US
