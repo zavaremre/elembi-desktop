@@ -8,7 +8,6 @@ interface SettingsPanelProps {
   onRefresh: () => void
   /** Opens the setup screen again, for a changed or second provider. */
   onEditProvider: () => void
-  onOpenInfo: (tab: 'about' | 'help' | 'privacy' | 'terms') => void
   onLanguage: (lang: Lang) => void
   /** Switches the daily release check, and with it the only call to GitHub. */
   onUpdateCheck: (on: boolean) => void
@@ -22,6 +21,23 @@ const NAV: { id: Pane; label: Key; icon: string; group: Key }[] = [
   { id: 'updates', label: 'set.nav.updates', icon: '↻', group: 'set.group.app' },
   { id: 'advanced', label: 'set.nav.advanced', icon: '⚙', group: 'set.group.other' },
   { id: 'about', label: 'set.nav.about', icon: '?', group: 'set.group.other' }
+]
+
+/*
+ * These live on the site, which is their only copy; the app would otherwise
+ * carry a second one that drifts the first time either is edited. They sit in
+ * the rail rather than inside a pane because that is where someone looks for
+ * them, and every one of them leaves the app -- hence the one shared arrow.
+ */
+const LINKS: { href: string; label: Key }[] = [
+  { href: 'https://elembi.com/', label: 'info.site' },
+  { href: 'https://elembi.com/support/', label: 'info.help' },
+  { href: 'https://elembi.com/privacy/', label: 'info.privacy' },
+  { href: 'https://elembi.com/terms/', label: 'info.terms' },
+  { href: 'https://elembi.com/kvkk/', label: 'info.kvkk' },
+  { href: 'https://elembi.com/delete-data/', label: 'info.deleteData' },
+  { href: 'https://elembi.com/copyright/', label: 'info.copyright' },
+  { href: 'https://elembi.com/legal/', label: 'info.legal' }
 ]
 
 const MASK = '••••••••••'
@@ -359,22 +375,7 @@ function AdvancedPane({
   )
 }
 
-function AboutPane({
-  t,
-  config,
-  onOpenInfo
-}: {
-  t: Translate
-  config: AppConfig | null
-  onOpenInfo: (tab: 'about' | 'help' | 'privacy' | 'terms') => void
-}): React.JSX.Element {
-  const links: { id: 'about' | 'help' | 'privacy' | 'terms'; label: Key }[] = [
-    { id: 'about', label: 'info.about' },
-    { id: 'help', label: 'info.help' },
-    { id: 'privacy', label: 'info.privacy' },
-    { id: 'terms', label: 'info.terms' }
-  ]
-
+function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): React.JSX.Element {
   return (
     <>
       <h3 className="text-[21px] font-extrabold">{t('set.nav.about')}</h3>
@@ -384,19 +385,6 @@ function AboutPane({
         <Row label={t('set.version')}><Value>{config?.version ?? '—'}</Value></Row>
         <Row label={t('info.about.runtime')}><Value>Electron 35 · React 19</Value></Row>
         <Row label={t('info.about.current')}><Value>{config?.platform ?? '—'}</Value></Row>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2.5">
-        {links.map((link) => (
-          <button
-            key={link.id}
-            type="button"
-            onClick={() => onOpenInfo(link.id)}
-            className="rounded-[9px] border border-line px-3.5 py-2 text-[13px] font-semibold text-tx2 hover:border-acc/40 hover:text-tx"
-          >
-            {t(link.label)}
-          </button>
-        ))}
       </div>
 
       <p className="mt-[22px] max-w-[64ch] border-t border-white/5 pt-4 text-[12px] leading-relaxed text-tx3">
@@ -415,7 +403,6 @@ function AboutPane({
 export function SettingsPanel({
   onRefresh,
   onEditProvider,
-  onOpenInfo,
   onLanguage,
   onUpdateCheck
 }: SettingsPanelProps): React.JSX.Element {
@@ -468,6 +455,22 @@ export function SettingsPanel({
                   </button>
                 </div>
               ))}
+
+              <div className="mono hidden px-2.5 pt-3 pb-[7px] text-[9.5px] tracking-[0.16em] text-tx3 md:block">
+                {t('set.group.site')}
+              </div>
+              {LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex w-auto items-center gap-2.5 rounded-[9px] px-2.5 py-[9px] text-[13.5px] font-semibold text-tx2 hover:bg-white/5 hover:text-tx md:w-full"
+                >
+                  <span className="w-[17px] shrink-0 text-center text-[13px] opacity-85" aria-hidden="true">↗</span>
+                  {t(link.label)}
+                </a>
+              ))}
             </div>
           </nav>
 
@@ -489,7 +492,7 @@ export function SettingsPanel({
                 onEditProvider={onEditProvider}
               />
             ) : (
-              <AboutPane t={t} config={config.data} onOpenInfo={onOpenInfo} />
+              <AboutPane t={t} config={config.data} />
             )}
           </div>
         </div>

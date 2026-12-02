@@ -71,10 +71,15 @@ export const tr = {
   'set.connecting': 'bağlanıyor…',
   'set.editProvider': 'Bağlantı adresini değiştir',
   'set.refreshList': 'Listeyi yenile',
-  'info.about': 'Hakkında',
-  'info.help': 'Yardım',
-  'info.privacy': 'Gizlilik politikası',
-  'info.terms': 'Şartlar ve koşullar',
+  /* Site neye diyorsa o: iki yerde iki ad aynı sayfayı iki şey gibi gösterir. */
+  'info.site': 'elembi.com',
+  'info.help': 'Destek',
+  'info.privacy': 'Gizlilik Politikası',
+  'info.terms': 'Kullanım Koşulları',
+  'info.kvkk': 'KVKK Aydınlatma Metni',
+  'info.deleteData': 'Verilerini Silme',
+  'info.copyright': 'Telif Hakkı',
+  'info.legal': 'Yasal Uyarı',
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'row.popularMovies': 'Popüler Filmler',
@@ -480,6 +485,7 @@ export const tr = {
   'set.group.connection': 'BAĞLANTI',
   'set.group.app': 'UYGULAMA',
   'set.group.other': 'DİĞER',
+  'set.group.site': 'SİTE',
   'set.catalogFoot': 'KATALOG',
   'set.open': 'Aç',
   'set.daysLeft': '{n} gün',
@@ -547,119 +553,15 @@ export const tr = {
     'Elembi, kendi IPTV bağlantını masaüstünde izlemek için yazılmış bir oynatıcıdır. İçinde hiçbir yayın barındırmaz ve hiçbir şey satmaz.',
 
   /* ── info pages ─────────────────────────────────────────────────── */
-  'info.tab.about': 'Hakkında',
-  'info.tab.help': 'Yardım',
-  'info.tab.privacy': 'Gizlilik',
-  'info.tab.terms': 'Koşullar',
-  'info.back': 'Ayarlara dön',
-  'info.nav': 'Bilgi sayfaları',
 
-  'info.about.whatH': 'Elembi nedir',
-  'info.about.whatP':
-    'Elembi, kendi IPTV bağlantınızı masaüstünde izlemek için yazılmış bir oynatıcıdır. Sağlayıcınızın kanal, film ve dizi listesini alır, üzerine TMDB’den afiş, özet, oyuncu ve anahtar kelime bilgisi ekler. Kendi içinde hiçbir yayın veya içerik barındırmaz ve hiçbir şey satmaz; ne izleyeceğinizi tamamen girdiğiniz bağlantı adresi belirler.',
-  'info.about.howH': 'Nasıl çalışır',
-  'info.about.howP1':
-    'Tüm ağ istekleri uygulamanın ana sürecinden çıkar, arayüz doğrudan internete bağlanmaz. Oynatma için dosyalar yerel bir ',
-  'info.about.howP2':
-    ' oturumundan geçirilir — Chromium MKV dosyalarında konumlu ileri sarma yapamadığı ve AC-3 sesi çözemediği için. Bu dönüşümün çıktısı yalnızca ',
-  'info.about.howP3': ' üzerinde dinleyen bir yerel sunucuyla oynatıcıya verilir, dışarıya açılmaz.',
-  'info.about.techH': 'Teknik',
-  'info.about.version': 'Sürüm',
   'info.about.runtime': 'Çalışma ortamı',
-  'info.about.needs': 'Gereken araç',
-  'info.about.needsValue': 'ffmpeg 8.1 (macOS ve Windows’ta uygulamayla gelir, Linux’ta sistemden)',
-  'info.about.platforms': 'Platformlar',
-  'info.about.platformsValue': 'macOS, Windows ve Linux — şu ana kadar yalnızca macOS üzerinde denendi',
   'info.about.current': 'Şu anki platform',
   'info.about.dataDir': 'Veri klasörü',
   'info.about.credit':
     'Bu ürün TMDB API’sini kullanır, ancak TMDB tarafından onaylanmış veya sertifikalanmış değildir. Takım armaları TheSportsDB’den gelir.',
 
-  'info.help.setupH': 'Kurulum',
-  'info.help.setupP1':
-    'Sağlayıcınızın verdiği bağlantı adresini yapıştırmanız yeterli — M3U, Xtream API ya da EPG adresi, hangisi elinizdeyse olur. Kullanıcı adı ve şifre bu adresin içinde olduğu için ayrıca girmeniz gerekmez. Adres bunları içermiyorsa uygulama listeyi açıp içinden okur.',
-  'info.help.setupP2':
-    'Afişlerin, özetlerin ve platform logolarının gelmesi için bir TMDB okuma anahtarı gerekir; ücretsizdir. Anahtar olmadan katalog çalışır ama görseller boş kalır.',
-  'info.help.ffmpegH': 'ffmpeg neden gerekli',
-  'info.help.ffmpegP1':
-    'Sağlayıcıların çoğu filmleri MKV olarak verir. Chromium bu dosyalarda konumlu ileri sarma yapamaz, yaygın olan AC-3 / E-AC-3 sesi hiç çözemez ve dosyadaki ses parçalarını listeleyemez. İleri sarma, bu seslerin duyulması, dosya içindeki altyazılar ve ses parçası seçimi ffmpeg ile gelir. ',
-  'info.help.ffmpegBundled':
-    'Uygulamayla birlikte geliyor, ayrıca kurman gereken bir şey yok.',
-  'info.help.ffmpegLinux': 'Linux’ta dağıtımın kendi sürümü kullanılır; ',
-  'info.help.ffmpegP2': ' ile kurulur.',
-  'info.help.commonH': 'Sık karşılaşılanlar',
-  'info.help.q1': 'Sağlayıcıya bağlanılamıyor',
-  'info.help.a1':
-    'Önce adresi ve hattın süresini kontrol edin. Panel, kısa sürede çok fazla istek gelirse adresinizi geçici olarak kilitleyebilir; bu durumda bir süre bekleyip tekrar denemek gerekir.',
-  'info.help.q2': 'Katalog görünüyor ama oynatmıyor',
-  'info.help.a2':
-    'Sağlayıcıya ulaşılamadığında uygulama diskteki son kataloğu gösterir. Liste dolu görünür, oynatma çalışmaz; bağlantı dönünce kendiliğinden düzelir.',
-  'info.help.q3': 'Başka cihazda açıkken oynatmıyor',
-  'info.help.a3':
-    'Sağlayıcıların çoğu aynı anda tek bağlantıya izin verir. Diğer cihazdaki oynatıcıyı kapatın.',
-  'info.help.q4': 'Altyazı gelmiyor',
-  'info.help.a4':
-    'Altyazılar dosyanın içinden okunur ve arayüz dilinde bir altyazı varsa kendiliğinden açılır. Dosyada gömülü altyazı yoksa, oynatıcıdaki “Dosyadan yükle” ile elinizdeki bir .srt dosyasını açabilirsiniz.',
-  'info.help.q5': 'Afişler eksik',
-  'info.help.a5':
-    'TMDB anahtarı tanımlı değil ya da başlık TMDB’de tam adıyla bulunamıyor. İkinci durumda sayfa açılır, yalnızca görsel ve özet gelmez.',
-  'info.help.keysH': 'Oynatıcı kısayolları',
-  'info.help.key.space': 'Boşluk / K',
-  'info.help.key.spaceWhat': 'Oynat ve duraklat',
-  'info.help.key.seek5': '5 saniye geri ve ileri',
-  'info.help.key.seek10': '10 saniye geri ve ileri',
-  'info.help.key.vol': 'Sesi azalt ve artır',
-  'info.help.key.mute': 'Sesi kapat',
-  'info.help.key.fullscreen': 'Tam ekran',
-  'info.help.key.mini': 'Küçük pencere',
-  'info.help.key.esc': 'Tam ekrandan veya oynatıcıdan çık',
 
-  'info.privacy.summaryH': 'Özet',
-  'info.privacy.summaryP':
-    'Elembi’nin arkasında bir sunucu yok. Hesap açmanız istenmez, kullanım verisi toplanmaz, uygulamada hiçbir analitik veya izleme kodu bulunmaz. Verdiğiniz bilgiler yalnızca bilgisayarınızda durur ve yalnızca sizin seçtiğiniz servislere gider.',
-  'info.privacy.storedH': 'Bilgisayarınızda ne saklanıyor',
-  'info.privacy.storedP1': 'Hepsi ',
-  'info.privacy.storedP2': ' klasöründedir. Klasörü silmek uygulamanın bildiği her şeyi siler.',
-  'info.privacy.file.config': 'Bağlantı adresiniz, kullanıcı adınız, şifreniz ve TMDB anahtarınız',
-  'info.privacy.file.state': 'Kaldığınız yerler, favorileriniz ve başlık başına altyazı gecikmesi',
-  'info.privacy.file.catalog': 'Sağlayıcınızın kanal, film ve dizi listesi',
-  'info.privacy.file.artwork': 'Bulunan afiş adresleri ve logolardan okunan renkler',
-  'info.privacy.file.audio': 'Başlıkların dublaj mı altyazı mı olduğu',
-  'info.privacy.file.badges': 'Takım armalarının adresleri',
-  'info.privacy.file.epg': 'Sağlayıcınızın yayın akışı (EPG) verisi',
-  'info.privacy.plainP':
-    'Şifreniz bu dosyada düz metin olarak tutulur; işletim sisteminin anahtar zinciri kullanılmaz. Dosya yalnızca sizin kullanıcı hesabınızın erişebildiği bir yerdedir, ama bilgisayarınıza erişen biri okuyabilir.',
-  'info.privacy.leavesH': 'Cihazdan ne çıkıyor',
-  'info.privacy.providerKey': 'Sağlayıcınız',
-  'info.privacy.providerValue':
-    'Katalog, yayın akışı ve izlediğiniz her şey oradan gelir. Xtream protokolü gereği kullanıcı adınız ve şifreniz her istekte adresin içinde gönderilir, ayrıca hangi içeriği açtığınızı sağlayıcınız görür.',
-  'info.privacy.tmdbValue':
-    'Açtığınız başlıkların adları afiş ve özet bulmak için sorgulanır. Yani TMDB neye baktığınızı görür. Bağlantı bilgileriniz gönderilmez.',
-  'info.privacy.imagesValue': 'Afiş, arka plan ve platform logosu görselleri buradan indirilir.',
-  'info.privacy.sportsValue': 'Maç kartlarındaki armalar için yalnızca takım adları sorgulanır.',
-  'info.privacy.githubValue':
-    'Yeni bir sürüm olup olmadığı günde bir kez sorulur. Yalnızca sorulur: kimlik bilginiz, ne izlediğiniz ya da başka hiçbir şey gönderilmez. Ayarlardan kapatıldığında istek hiç yapılmaz.',
-  'info.privacy.localP1': 'Bunların dışında hiçbir adrese bağlanılmaz. Oynatma için kurulan yerel sunucu yalnızca ',
-  'info.privacy.localP2': ' üzerinde dinler, ağınızdaki diğer cihazlara açık değildir.',
-  'info.privacy.thirdH': 'Üçüncü taraflar',
-  'info.privacy.thirdP':
-    'TMDB ve TheSportsDB’ye giden istekler o servislerin kendi gizlilik koşullarına tabidir. Sağlayıcınızın verilerinizi nasıl işlediği de onunla aranızdaki ilişkiye bağlıdır; Elembi bu konuda aracı değildir.',
 
-  'info.terms.scopeH': 'Ne sunuyor, ne sunmuyor',
-  'info.terms.scopeP':
-    'Elembi bir oynatıcıdır. İçinde hiçbir yayın, film veya dizi barındırmaz; herhangi bir abonelik satmaz veya sağlamaz. Yalnızca sizin girdiğiniz bağlantı adresine bağlanır ve sağlayıcınızın verdiğini gösterir.',
-  'info.terms.liabilityH': 'Sorumluluk',
-  'info.terms.liabilityP':
-    'Kullandığınız bağlantının ve eriştiğiniz içeriğin bulunduğunuz yerdeki mevzuata uygun olması sizin sorumluluğunuzdadır. Uygulamayı kullanarak gösterdiğiniz içeriğin kaynağından Elembi sorumlu değildir ve bu konuda hiçbir denetim yapmaz.',
-  'info.terms.warrantyH': 'Garanti verilmez',
-  'info.terms.warrantyP':
-    'Uygulama olduğu gibi sunulur. Kesintisiz veya hatasız çalışacağına, her sağlayıcıyla uyumlu olacağına dair bir söz verilmez. Kullanımından doğabilecek veri kaybı veya başka zararlar için sorumluluk kabul edilmez.',
-  'info.terms.thirdH': 'Üçüncü taraf servisler',
-  'info.terms.thirdP':
-    'Afiş ve bilgi verisi TMDB’den, takım armaları TheSportsDB’den gelir. Bu servislerin kendi kullanım koşulları geçerlidir. Bu ürün TMDB API’sini kullanır, ancak TMDB tarafından onaylanmış veya sertifikalanmış değildir.',
-  'info.terms.sourceH': 'Kaynak kod',
-  'info.terms.sourceP':
-    'Elembi açık kaynaktır. Kodu inceleyebilir, değiştirebilir ve kendiniz derleyebilirsiniz. Dağıtım koşulları depodaki lisans dosyasında belirtilir.',
 
   /* ── leftovers ──────────────────────────────────────────────────── */
   'season.countSeasons': '{n} SEZON',

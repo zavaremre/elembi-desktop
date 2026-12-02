@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import lockup from '@/assets/brand/elembi-lockup.svg'
 import { useT, type Key } from '@/i18n'
 
-export type Section = 'home' | 'search' | 'movies' | 'series' | 'live' | 'sports' | 'favorites' | 'settings' | 'info'
+export type Section = 'home' | 'search' | 'movies' | 'series' | 'live' | 'sports' | 'favorites' | 'settings'
 
 interface AppHeaderProps {
   section: Section

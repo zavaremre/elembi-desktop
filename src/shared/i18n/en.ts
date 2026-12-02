@@ -69,10 +69,15 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.connecting': 'connecting…',
   'set.editProvider': 'Change the link',
   'set.refreshList': 'Refresh the list',
-  'info.about': 'About',
-  'info.help': 'Help',
-  'info.privacy': 'Privacy policy',
-  'info.terms': 'Terms and conditions',
+  /* The site's own wording, so one page does not go by two names. */
+  'info.site': 'elembi.com',
+  'info.help': 'Support',
+  'info.privacy': 'Privacy Policy',
+  'info.terms': 'Terms of Use',
+  'info.kvkk': 'KVKK Notice',
+  'info.deleteData': 'Deleting Your Data',
+  'info.copyright': 'Copyright',
+  'info.legal': 'Legal Notice',
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'row.popularMovies': 'Popular Films',
@@ -478,6 +483,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.group.connection': 'CONNECTION',
   'set.group.app': 'APP',
   'set.group.other': 'OTHER',
+  'set.group.site': 'SITE',
   'set.catalogFoot': 'CATALOGUE',
   'set.open': 'Open',
   'set.daysLeft': '{n} days',
@@ -545,117 +551,15 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
     'Elembi is a player written to watch your own IPTV link on the desktop. It hosts no streams and sells nothing.',
 
   /* ── info pages ─────────────────────────────────────────────────── */
-  'info.tab.about': 'About',
-  'info.tab.help': 'Help',
-  'info.tab.privacy': 'Privacy',
-  'info.tab.terms': 'Terms',
-  'info.back': 'Back to settings',
-  'info.nav': 'Information pages',
 
-  'info.about.whatH': 'What Elembi is',
-  'info.about.whatP':
-    'Elembi is a player written to watch your own IPTV link on the desktop. It reads the channel, film and series lists your provider offers and adds posters, overviews, cast and keywords from TMDB on top. It hosts no streams or content of its own and sells nothing; what there is to watch is decided entirely by the link you enter.',
-  'info.about.howH': 'How it works',
-  'info.about.howP1':
-    'Every network request leaves from the app’s main process; the interface never talks to the internet directly. For playback, files are passed through a local ',
-  'info.about.howP2':
-    ' session — because Chromium cannot seek by position inside MKV files and cannot decode AC-3 audio at all. The output of that conversion reaches the player over a local server listening on ',
-  'info.about.howP3': ' only, and is never exposed outside the machine.',
-  'info.about.techH': 'Technical',
-  'info.about.version': 'Version',
   'info.about.runtime': 'Runtime',
-  'info.about.needs': 'Required tool',
-  'info.about.needsValue': 'ffmpeg 8.1 (bundled on macOS and Windows, from the system on Linux)',
-  'info.about.platforms': 'Platforms',
-  'info.about.platformsValue': 'macOS, Windows and Linux — so far only tested on macOS',
   'info.about.current': 'Current platform',
   'info.about.dataDir': 'Data folder',
   'info.about.credit':
     'This product uses the TMDB API but is not endorsed or certified by TMDB. Team badges come from TheSportsDB.',
 
-  'info.help.setupH': 'Setup',
-  'info.help.setupP1':
-    'Pasting the link your provider gave you is enough — an M3U, Xtream API or EPG address, whichever you have. The username and password live inside that address, so there is nothing else to type. If the address does not carry them, the app opens the playlist and reads them out of it.',
-  'info.help.setupP2':
-    'Posters, overviews and platform logos need a TMDB read key, which is free. The catalogue works without one, but the artwork stays empty.',
-  'info.help.ffmpegH': 'Why ffmpeg is needed',
-  'info.help.ffmpegP1':
-    'Most providers deliver films as MKV. Chromium cannot seek by position in those files, cannot decode the common AC-3 / E-AC-3 audio at all, and cannot list the audio tracks a file carries. Seeking, that audio, the subtitles inside the file and the choice of audio track all come from ffmpeg. ',
-  'info.help.ffmpegBundled': 'It ships with the app; there is nothing to install.',
-  'info.help.ffmpegLinux': 'On Linux the distribution’s own build is used; it installs with ',
-  'info.help.ffmpegP2': '.',
-  'info.help.commonH': 'Common questions',
-  'info.help.q1': 'Cannot connect to the provider',
-  'info.help.a1':
-    'Check the address and whether the line is still valid. The panel may lock your address temporarily if too many requests arrive in a short time; then it takes waiting a while and trying again.',
-  'info.help.q2': 'The catalogue shows but nothing plays',
-  'info.help.a2':
-    'When the provider cannot be reached, the app shows the last catalogue from disk. The list looks full but playback will not work; it fixes itself once the connection is back.',
-  'info.help.q3': 'Nothing plays while another device is watching',
-  'info.help.a3': 'Most providers allow only one connection at a time. Close the player on the other device.',
-  'info.help.q4': 'No subtitles',
-  'info.help.a4':
-    'Subtitles are read from inside the file and turn on by themselves when one is in the interface language. If the file carries no embedded subtitles, “Load from file” in the player opens an .srt you have on disk.',
-  'info.help.q5': 'Posters are missing',
-  'info.help.a5':
-    'Either no TMDB key is set, or the title cannot be found on TMDB under exactly that name. In the second case the page still opens; only the artwork and overview are missing.',
-  'info.help.keysH': 'Player shortcuts',
-  'info.help.key.space': 'Space / K',
-  'info.help.key.spaceWhat': 'Play and pause',
-  'info.help.key.seek5': 'Back and forward 5 seconds',
-  'info.help.key.seek10': 'Back and forward 10 seconds',
-  'info.help.key.vol': 'Volume down and up',
-  'info.help.key.mute': 'Mute',
-  'info.help.key.fullscreen': 'Fullscreen',
-  'info.help.key.mini': 'Mini window',
-  'info.help.key.esc': 'Leave fullscreen or the player',
 
-  'info.privacy.summaryH': 'In short',
-  'info.privacy.summaryP':
-    'There is no server behind Elembi. You are never asked to create an account, no usage data is collected, and the app carries no analytics or tracking code at all. What you enter stays on your computer and goes only to the services you chose.',
-  'info.privacy.storedH': 'What is kept on your computer',
-  'info.privacy.storedP1': 'All of it lives in ',
-  'info.privacy.storedP2': '. Deleting that folder deletes everything the app knows.',
-  'info.privacy.file.config': 'Your IPTV link, username, password and TMDB key',
-  'info.privacy.file.state': 'Where you left off, your favourites and the subtitle delay per title',
-  'info.privacy.file.catalog': 'Your provider’s channel, film and series lists',
-  'info.privacy.file.artwork': 'The poster addresses found and the colours read from logos',
-  'info.privacy.file.audio': 'Whether a title is dubbed or subtitled',
-  'info.privacy.file.badges': 'Addresses of the team badges',
-  'info.privacy.file.epg': 'Your provider’s programme guide (EPG) data',
-  'info.privacy.plainP':
-    'Your password is kept in that file as plain text; the operating system’s keychain is not used. The file sits somewhere only your own user account can reach, but anyone with access to your computer can read it.',
-  'info.privacy.leavesH': 'What leaves the device',
-  'info.privacy.providerKey': 'Your provider',
-  'info.privacy.providerValue':
-    'The catalogue, the programme guide and everything you watch come from there. The Xtream protocol puts your username and password inside the address on every request, and your provider also sees which title you opened.',
-  'info.privacy.tmdbValue':
-    'The names of the titles you open are queried to find posters and overviews. So TMDB sees what you are looking at. None of your connection details are sent.',
-  'info.privacy.imagesValue': 'Posters, backdrops and platform logos are downloaded from here.',
-  'info.privacy.sportsValue': 'Only team names are queried, for the badges on match cards.',
-  'info.privacy.githubValue':
-    'Asked once a day whether a newer version exists. Only asked: no credentials, nothing about what you watch, nothing else is sent. Switched off in Settings, the request is never made.',
-  'info.privacy.localP1': 'Nothing else is contacted. The local server set up for playback listens on ',
-  'info.privacy.localP2': ' only and is not open to other devices on your network.',
-  'info.privacy.thirdH': 'Third parties',
-  'info.privacy.thirdP':
-    'Requests going to TMDB and TheSportsDB are subject to those services’ own privacy terms. How your provider handles your data is likewise between you and them; Elembi is not an intermediary there.',
 
-  'info.terms.scopeH': 'What it offers, and what it does not',
-  'info.terms.scopeP':
-    'Elembi is a player. It hosts no streams, films or series; it neither sells nor supplies any subscription. It connects only to the link you enter and shows what your provider gives it.',
-  'info.terms.liabilityH': 'Responsibility',
-  'info.terms.liabilityP':
-    'Making sure the link you use and the content you reach comply with the law where you are is your responsibility. Elembi is not responsible for the source of the content you display through it and performs no checks on it.',
-  'info.terms.warrantyH': 'No warranty',
-  'info.terms.warrantyP':
-    'The app is provided as is. No promise is made that it will run without interruption or error, or that it will work with every provider. No liability is accepted for data loss or other damage arising from its use.',
-  'info.terms.thirdH': 'Third-party services',
-  'info.terms.thirdP':
-    'Artwork and metadata come from TMDB, team badges from TheSportsDB. Those services’ own terms of use apply. This product uses the TMDB API but is not endorsed or certified by TMDB.',
-  'info.terms.sourceH': 'Source code',
-  'info.terms.sourceP':
-    'Elembi is open source. You can read the code, change it and build it yourself. The distribution terms are stated in the licence file in the repository.',
 
   /* ── leftovers ──────────────────────────────────────────────────── */
   'season.countSeasons': '{n} SEASONS',

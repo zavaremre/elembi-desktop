@@ -24,7 +24,6 @@ import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
 import { ProviderBrowser } from './pages/ProviderBrowser'
 import { ProviderMoviePage } from './pages/ProviderMoviePage'
-import { InfoPage, type InfoTab } from './pages/InfoPage'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { SetupPage } from './pages/SetupPage'
 import { ProviderSeriesPage } from './pages/ProviderSeriesPage'
@@ -78,7 +77,6 @@ export function App(): React.JSX.Element {
   const [setupOpen, setSetupOpen] = useState(false)
   /* Bumped after saving, so the config is re-read rather than trusted. */
   const [setupNonce, setSetupNonce] = useState(0)
-  const [infoTab, setInfoTab] = useState<InfoTab>('about')
 
   const appConfig = useAsync(() => window.elembi.app.config(), [setupNonce])
   /* The main process resolves this against the system when nothing is stored. */
@@ -363,15 +361,6 @@ export function App(): React.JSX.Element {
           /* Opening a provider favourite fills providerMovie but leaves the
              section alone, and this branch used to swallow it. */
           <FavoritesPage favorites={favorites} onOpen={openFavorite} />
-        ) : section === 'info' ? (
-          <InfoPage
-            tab={infoTab}
-            onTab={setInfoTab}
-            onBack={() => goSection('settings')}
-            version={appConfig.data?.version ?? ''}
-            dataDir={appConfig.data?.dataDir ?? ''}
-            platform={appConfig.data?.platform ?? ''}
-          />
         ) : section === 'settings' ? (
           <SettingsPanel
             onLanguage={(next) => {
@@ -403,10 +392,6 @@ export function App(): React.JSX.Element {
             }}
             onRefresh={refresh}
             onEditProvider={() => setSetupOpen(true)}
-            onOpenInfo={(next) => {
-              setInfoTab(next)
-              goSection('info')
-            }}
           />
         ) : providerSeries ? (
           <ProviderSeriesPage

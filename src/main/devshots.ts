@@ -140,9 +140,9 @@ const STEPS: Step[] = [
   { name: '10-detail-cast', path: [['common.openDetail']], scroll: 1100, settle: 7000 },
   { name: '11-favorites', path: [['nav.favorites']], settle: 2600 },
   { name: '12-settings', path: [['shell.settings']], settle: 1800, mask: true },
-  { name: '13-about', path: [['shell.settings'], ['info.tab.about']], settle: 1600, mask: true },
-  { name: '14-help', path: [['shell.settings'], ['info.tab.help']], settle: 1600 },
-  { name: '15-privacy', path: [['shell.settings'], ['info.tab.privacy']], settle: 1600 },
+  /* The help, privacy and terms pages live on the site now; what is left in
+     the app is the About pane that links to them. */
+  { name: '13-about', path: [['shell.settings'], ['set.nav.about']], settle: 1600, mask: true },
   { name: '16-setup', path: [['shell.settings'], ['set.editProvider']], settle: 1800 }
 ]
 

@@ -204,9 +204,9 @@ There is no server behind this and no analytics of any kind. Everything lives in
 your own user-data directory, and the app talks only to your provider, TMDB and
 TheSportsDB. Two things are worth saying plainly: the Xtream protocol sends your
 username and password in the address of every request, and TMDB learns which
-titles you open. The full text is in the app under **Settings → Privacy**.
-
-![Privacy](docs/screenshots/15-privacy.jpg)
+titles you open. The full text is at
+[elembi.com/privacy](https://elembi.com/privacy/), which the app links to under
+**Settings → About** along with the terms, the KVKK notice and the rest.
 
 ## Development
 
