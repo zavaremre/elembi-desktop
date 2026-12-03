@@ -22,6 +22,7 @@ import { isReleased, type ProviderMatchState } from './lib/match'
 import { sportChannels } from './lib/channels'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
+import { LiveTvPage } from './pages/LiveTvPage'
 import { ProviderBrowser } from './pages/ProviderBrowser'
 import { ProviderMoviePage } from './pages/ProviderMoviePage'
 import { FavoritesPage } from './pages/FavoritesPage'
@@ -300,12 +301,10 @@ export function App(): React.JSX.Element {
     : data.channels.loading
 
   const browser =
-    !collection && !providerSeries && !providerMovie && (section === 'live' || section === 'movies' || section === 'series')
-      ? section === 'live'
-        ? { title: t('row.liveTv'), dataset: { kind: 'channels' as const, items: data.channels.data ?? [] }, state: data.channels }
-        : section === 'movies'
-          ? { title: t('page.movies'), dataset: { kind: 'vod' as const, items: data.vod.data ?? [] }, state: data.vod }
-          : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.providerSeries.data ?? [] }, state: data.providerSeries }
+    !collection && !providerSeries && !providerMovie && (section === 'movies' || section === 'series')
+      ? section === 'movies'
+        ? { title: t('page.movies'), dataset: { kind: 'vod' as const, items: data.vod.data ?? [] }, state: data.vod }
+        : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.providerSeries.data ?? [] }, state: data.providerSeries }
       : null
 
   return (
@@ -410,6 +409,13 @@ export function App(): React.JSX.Element {
             onPlay={() => void playback.playVod(providerMovie)}
             onResolved={handoverToTmdb}
             onBack={back}
+          />
+        ) : section === 'live' && !collection ? (
+          <LiveTvPage
+            channels={data.channels.data ?? []}
+            loading={data.channels.loading}
+            error={data.channels.error}
+            onPlay={playback.playChannel}
           />
         ) : browser ? (
           <ProviderBrowser
