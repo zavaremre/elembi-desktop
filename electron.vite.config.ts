@@ -4,7 +4,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  main: { plugins: [externalizeDepsPlugin()] },
+  main: {
+    plugins: [externalizeDepsPlugin()],
+    /* The TMDB token the release builds ship with, from a CI secret (see
+       src/main/config.ts). Empty in a local build without the variable. */
+    define: { __ELEMBI_TMDB_TOKEN__: JSON.stringify(process.env.ELEMBI_TMDB_TOKEN ?? '') }
+  },
   preload: { plugins: [externalizeDepsPlugin()] },
   renderer: {
     root: 'src/renderer',

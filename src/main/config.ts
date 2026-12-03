@@ -20,12 +20,24 @@ export interface Config {
   UPDATE_CHECK: string
 }
 
+/*
+ * The TMDB read token the store builds ship with, put in by the build from a
+ * CI secret and never written in the repository. A store reviewer, and every
+ * viewer after them, would otherwise meet an app whose artwork, rows and
+ * detail pages are empty until they sign up for a developer account. The
+ * token is read-only and reaches only public film data; it is still in the
+ * package for anyone who looks, which is the trade accepted for this. A token
+ * the viewer enters takes precedence over it.
+ */
+declare const __ELEMBI_TMDB_TOKEN__: string | undefined
+const BUILT_IN_TMDB_TOKEN = typeof __ELEMBI_TMDB_TOKEN__ === 'string' ? __ELEMBI_TMDB_TOKEN__ : ''
+
 /** Written to disk only through the system's keychain (see seal). */
 const SECRET_KEYS = ['XTREAM_PASS', 'TMDB_TOKEN', 'TMDB_KEY'] as const
 const SEALED = 'enc:v1:'
 
 const DEFAULTS: Config = {
-  TMDB_TOKEN: '',
+  TMDB_TOKEN: BUILT_IN_TMDB_TOKEN,
   TMDB_KEY: '',
   TMDB_LANG: 'tr-TR',
   TMDB_REGION: 'TR',
@@ -93,6 +105,9 @@ function unseal(value: string): string {
 
 function writeUserFile(values: Partial<Config>): void {
   const out: Record<string, string> = { ...values }
+  /* The built-in token belongs to the build, not the viewer: written out, a
+     later build with a new token would go on reading the old one. */
+  if (out.TMDB_TOKEN === BUILT_IN_TMDB_TOKEN) delete out.TMDB_TOKEN
   for (const key of SECRET_KEYS) if (out[key]) out[key] = seal(out[key])
   writeFileSync(userFile(), JSON.stringify(out, null, 2))
 }

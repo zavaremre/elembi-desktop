@@ -71,7 +71,13 @@ jobs:
       # electron-builder packages out/, which only exists after this runs. A
       # local build had it lying around from development; a clean checkout does
       # not, and the asar came out without an entry point.
+      #
+      # The TMDB read token goes into the main bundle here (src/main/config.ts),
+      # so a store reviewer and every viewer after them see artwork and rows
+      # without signing up for a developer account of their own.
       - run: npm run build
+        env:
+          ELEMBI_TMDB_TOKEN: ${{ secrets.ELEMBI_TMDB_TOKEN }}
 
       # Notarisation authenticates with an App Store Connect key, and the tool
       # wants a file rather than a string. The runner's temp directory goes away
