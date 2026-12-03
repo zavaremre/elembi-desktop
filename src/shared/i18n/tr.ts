@@ -577,6 +577,7 @@ export const tr = {
   'search.byPerson': 'Oyuncu olarak ara',
   'set.missing': 'eksik',
   'set.about.website': 'Web sitesi',
+  'set.about.licenses': 'Açık kaynak lisansları',
   'set.about.maker': 'Yapımcı',
   'set.version': 'Sürüm',
   'update.current': 'Şu anki sürüm {version}',

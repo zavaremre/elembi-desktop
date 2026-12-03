@@ -405,6 +405,14 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
         <Row label="Instagram"><ValueLink href="https://instagram.com/zavaremre">@zavaremre</ValueLink></Row>
       </div>
 
+      {/* FFmpeg ships under the LGPL, which asks that the app say so and say
+          where its source is; the page carries both, and the other licences. */}
+      <div className="mt-[18px]">
+        <Row label={t('set.about.licenses')}>
+          <ValueLink href="https://github.com/zavaremre/elembi-ip-tv/blob/main/THIRD_PARTY_NOTICES.md">FFmpeg · Electron · Chromium</ValueLink>
+        </Row>
+      </div>
+
       <p className="mt-[22px] max-w-[64ch] border-t border-white/5 pt-4 text-[12px] leading-relaxed text-tx3">
         {t('info.about.credit')}
       </p>
