@@ -63,7 +63,9 @@ export function AppHeader({
   const place = (id: Section | null): void => {
     const nav = navRef.current
     const target = nav?.querySelector<HTMLButtonElement>(`[data-nav="${id ?? section}"]`)
-    if (target) setPill({ left: target.offsetLeft, width: target.offsetWidth })
+    /* Settings has no tab; without one the lens goes, rather than staying on
+       the last tab and saying that page is open. */
+    setPill(target ? { left: target.offsetLeft, width: target.offsetWidth } : { left: 0, width: 0 })
   }
 
   const reach = (id: Section): void => {
