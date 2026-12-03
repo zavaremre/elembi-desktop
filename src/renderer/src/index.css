@@ -16,6 +16,15 @@
   --color-gold: #ffc43d;
   --color-rec: #ff6b2c;
   --color-line: rgba(255, 255, 255, 0.09);
+  /* From the TV app, which these pages now follow: a light plate behind channel
+     logos, which are drawn for a white page as often as a dark one; the frosted
+     capsule the header's tabs sit in; and the lens marking the open tab, brighter
+     on the one under the pointer. */
+  --color-plate: #eceef2;
+  --color-glass: rgba(8, 8, 12, 0.6);
+  --color-glass-line: rgba(255, 255, 255, 0.16);
+  --color-tab-open: rgba(255, 255, 255, 0.14);
+  --color-tab-focus: rgba(255, 255, 255, 0.34);
 
   --font-disp: 'Archivo', system-ui, sans-serif;
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;

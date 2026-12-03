@@ -11,6 +11,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'nav.sports': 'Sport',
   'nav.favorites': 'Favourites',
   'shell.search': 'Search or ask',
+  'shell.nav': 'Sections',
   'shell.back': 'Back',
   'shell.refresh': 'Refresh the lists',
   'shell.settings': 'Settings and provider status',

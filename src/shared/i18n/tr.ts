@@ -13,6 +13,7 @@ export const tr = {
   'nav.sports': 'Spor',
   'nav.favorites': 'Favorilerim',
   'shell.search': 'Ara veya sor',
+  'shell.nav': 'Bölümler',
   'shell.back': 'Geri',
   'shell.refresh': 'Listeleri yenile',
   'shell.settings': 'Ayarlar ve sağlayıcı durumu',
