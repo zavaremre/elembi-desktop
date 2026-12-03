@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -19,6 +19,10 @@ export interface Config {
   /** '0' switches off the release check, and with it the only call to GitHub. */
   UPDATE_CHECK: string
 }
+
+/** Written to disk only through the system's keychain (see seal). */
+const SECRET_KEYS = ['XTREAM_PASS', 'TMDB_TOKEN', 'TMDB_KEY'] as const
+const SEALED = 'enc:v1:'
 
 const DEFAULTS: Config = {
   TMDB_TOKEN: '',
@@ -59,6 +63,55 @@ function parseEnv(text: string): Partial<Config> {
   return out as Partial<Config>
 }
 
+const userFile = (): string => join(app.getPath('userData'), 'config.json')
+
+/**
+ * Encrypts a secret with the system's keychain — Keychain on macOS, DPAPI on
+ * Windows, the Secret Service on Linux — so config.json no longer holds the
+ * panel password in the clear. Where there is no keychain to ask (a Linux
+ * session without one), the value is kept as it was rather than lost.
+ */
+function seal(value: string): string {
+  if (!value || !safeStorage.isEncryptionAvailable()) return value
+  return SEALED + safeStorage.encryptString(value).toString('base64')
+}
+
+/**
+ * The reverse of seal. A value written before sealing existed passes through
+ * and is sealed on the next write. One that no longer decrypts — the keychain
+ * entry was removed — reads as empty, which sends the viewer back to setup
+ * rather than sending garbage to the panel as a password.
+ */
+function unseal(value: string): string {
+  if (!value.startsWith(SEALED)) return value
+  try {
+    return safeStorage.decryptString(Buffer.from(value.slice(SEALED.length), 'base64'))
+  } catch {
+    return ''
+  }
+}
+
+function writeUserFile(values: Partial<Config>): void {
+  const out: Record<string, string> = { ...values }
+  for (const key of SECRET_KEYS) if (out[key]) out[key] = seal(out[key])
+  writeFileSync(userFile(), JSON.stringify(out, null, 2))
+}
+
+function readUserFile(): Partial<Config> {
+  if (!existsSync(userFile())) return {}
+  const raw = JSON.parse(readFileSync(userFile(), 'utf8')) as Partial<Config>
+  const values: Partial<Config> = { ...raw }
+  for (const key of SECRET_KEYS) {
+    const stored = raw[key]
+    if (stored) values[key] = unseal(stored)
+  }
+  /* A file from before sealing is rewritten once, so the password stops
+     sitting on disk in the clear from this launch on. */
+  const plain = SECRET_KEYS.some((key) => raw[key] && !raw[key]?.startsWith(SEALED))
+  if (plain && safeStorage.isEncryptionAvailable()) writeUserFile(values)
+  return values
+}
+
 /** Precedence: userData/config.json > project .env > process.env > defaults. */
 function load(): Config {
   const fromEnvFile = (() => {
@@ -68,10 +121,7 @@ function load(): Config {
     return {}
   })()
 
-  const userFile = join(app.getPath('userData'), 'config.json')
-  const fromUser = existsSync(userFile)
-    ? (JSON.parse(readFileSync(userFile, 'utf8')) as Partial<Config>)
-    : {}
+  const fromUser = readUserFile()
 
   const fromProcess: Partial<Config> = {}
   for (const k of Object.keys(DEFAULTS) as (keyof Config)[]) {
@@ -92,8 +142,6 @@ export function config(): Config {
 export function patchConfig(patch: Partial<Config>): Config {
   const next = { ...config(), ...patch }
   cache = next
-  const userFile = join(app.getPath('userData'), 'config.json')
-  const { TMDB_TOKEN: _t, TMDB_KEY: _k, ...persist } = next
-  writeFileSync(userFile, JSON.stringify({ ...persist, TMDB_TOKEN: _t, TMDB_KEY: _k }, null, 2))
+  writeUserFile(next)
   return next
 }
