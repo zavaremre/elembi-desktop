@@ -442,11 +442,11 @@ export function SettingsPanel({
             </div>
 
             <div className="flex flex-wrap gap-1 md:block">
-              {NAV.map((item, i) => (
+              {NAV.filter((item) => item.id !== 'updates' || !config.data?.store).map((item, i, shown) => (
                 <div key={item.id} className="contents md:block">
                   {/* The group heading only when it changes, and only once the
                       rail is vertical; wrapped it would break the row. */}
-                  {NAV[i - 1]?.group !== item.group ? (
+                  {shown[i - 1]?.group !== item.group ? (
                     <div className="mono hidden px-2.5 pt-3 pb-[7px] text-[9.5px] tracking-[0.16em] text-tx3 md:block">
                       {t(item.group)}
                     </div>

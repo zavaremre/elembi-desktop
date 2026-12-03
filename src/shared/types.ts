@@ -125,6 +125,11 @@ export interface AppConfig {
   /** Where settings and caches live; differs on every platform. */
   dataDir: string
   platform: string
+  /**
+   * The store this copy came from, or null for a download from the site. A
+   * store copy is updated by its store and runs under its rules.
+   */
+  store: 'mas' | 'msstore' | null
 }
 
 /** A release newer than the running build. Nothing is downloaded for it. */

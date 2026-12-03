@@ -11,7 +11,7 @@ interface PlayerAudioMenuProps {
   audioDelay: AudioDelay
   subtitleStyle: SubtitleStyleState
   onExternal: () => void
-  externalPlayer: string
+  externalPlayer: string | null
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
@@ -79,7 +79,9 @@ export function PlayerAudioMenu({
         ) : (
           <>
             <div className="px-3 py-1.5 text-[11.5px] leading-snug text-tx3">{t('audio.single')}</div>
-            <Option label={t('player.openExternal', { player: externalPlayer })} active={false} onClick={onExternal} />
+            {externalPlayer ? (
+              <Option label={t('player.openExternal', { player: externalPlayer })} active={false} onClick={onExternal} />
+            ) : null}
           </>
         )}
         {!audioDelay.available ? (

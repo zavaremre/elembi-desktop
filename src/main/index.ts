@@ -281,7 +281,8 @@ function registerIpc(): void {
       favorites: store.favorites(),
       version: app.getVersion(),
       dataDir: app.getPath('userData'),
-      platform: process.platform
+      platform: process.platform,
+      store: process.mas ? 'mas' : process.windowsStore ? 'msstore' : null
     }
   })
   on('app:setConfig', (patch: Record<string, string>) => {
@@ -296,6 +297,9 @@ function registerIpc(): void {
    * several dubs can only be switched in a native player.
    */
   on('app:openInPlayer', (url: string) => {
+    /* The sandbox does not let the Mac App Store build start another app
+       with a URL; the player hides the control there, and this refuses it. */
+    if (process.mas) return false
     const player = config().EXTERNAL_PLAYER
     if (process.platform === 'darwin' && player) {
       /* argv form, never a shell string, so the URL cannot be interpreted */

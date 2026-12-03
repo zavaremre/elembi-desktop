@@ -40,6 +40,12 @@ export function isNewer(candidate: string, current: string): boolean {
 }
 
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  /*
+   * A store copy is updated by its store. Pointing it at a download here would
+   * install a second, unmanaged copy beside it, and the Mac App Store refuses
+   * apps that update themselves outside it (guideline 2.4.5).
+   */
+  if (process.mas || process.windowsStore) return null
   /* Off means off: no request is made, so nothing reaches GitHub. */
   if (config().UPDATE_CHECK === '0') return null
   if (cached && Date.now() - cached.at < RECHECK_MS) return cached.info

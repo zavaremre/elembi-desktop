@@ -47,7 +47,8 @@ interface PlayerProps {
     loading: boolean
   } | null
   progress: Progress[]
-  externalPlayer: string
+  /** null where no external player can be started. */
+  externalPlayer: string | null
   onSeason: (season: number) => void
   onPickEpisode: (index: number) => void
   onMode: (mode: 'full' | 'mini') => void
@@ -501,7 +502,7 @@ export function Player({
                 </IconButton>
               ) : null}
 
-              {engine.mode === 'native' ? (
+              {engine.mode === 'native' && externalPlayer ? (
                 <IconButton label={t('player.openExternal', { player: externalPlayer })} onClick={() => void window.elembi.app.openInPlayer(target.url)}>
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                     <path d="M15 3h6v6M21 3l-9 9" />
