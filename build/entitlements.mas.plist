@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- The Mac App Store admits sandboxed apps only. -->
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <!--
+    Electron's processes talk to each other over Mach ports, and inside the
+    sandbox those have to be named under an application group of the team's.
+  -->
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>98S5S5XK97.com.zavaremre.elembi</string>
+  </array>
+  <!-- The panel, TMDB, the guide and the streams themselves. -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <!--
+    The player feeds the video element from a server of its own on 127.0.0.1,
+    which ffmpeg writes the repackaged stream into (src/main/transcode.ts).
+  -->
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <!-- A subtitle file the viewer picks in the open dialog, and nothing else. -->
+  <key>com.apple.security.files.user-selected.read-only</key>
+  <true/>
+</dict>
+</plist>

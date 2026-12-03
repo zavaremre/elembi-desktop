@@ -42,6 +42,26 @@ mac:
     - from: resources/ffmpeg/darwin-${arch}
       to: ffmpeg
 
+# The Mac App Store build, made on request (electron-builder --mac mas) and
+# never by the release workflow. It takes everything under mac: above and
+# changes what the store asks for: one universal package rather than one per
+# architecture, the sandbox in place of the hardened runtime, and the store's
+# provisioning profile, which is downloaded from the developer account and
+# kept out of the repository like the certificates.
+mas:
+  target:
+    - target: mas
+      arch: universal
+  hardenedRuntime: false
+  entitlements: build/entitlements.mas.plist
+  entitlementsInherit: build/entitlements.mas.inherit.plist
+  provisioningProfile: build/embedded.provisionprofile
+  extendInfo:
+    # Electron finds its application group under this team.
+    ElectronTeamID: 98S5S5XK97
+    # Only HTTPS, which is exempt; without this every upload asks.
+    ITSAppUsesNonExemptEncryption: false
+
 win:
   target:
     - target: nsis

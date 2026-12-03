@@ -2,7 +2,7 @@
   "name": "elembi",
   "productName": "Elembi IPTV",
   "version": "0.8.0",
-  "description": "Elembi IPTV — Electron IPTV istemcisi (TMDB + Xtream)",
+  "description": "Watch films, series and live TV from your own IPTV subscription",
   "author": {
     "name": "Emre Zavar",
     "email": "zavaremre@gmail.com"

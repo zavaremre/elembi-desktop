@@ -10,3 +10,6 @@ resources/ffmpeg
 *.tsbuildinfo
 .vite
 .readme-preview.html
+
+# Downloaded from the developer account, like the certificates.
+*.provisionprofile
