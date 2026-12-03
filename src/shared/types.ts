@@ -369,3 +369,10 @@ export interface ArtworkRequest {
   kind: 'vod' | 'series'
   year?: number | null
 }
+
+/** What TMDB says about a provider entry it matched with confidence. */
+export interface TitleFacts {
+  poster: string | null
+  /** TMDB movie genre ids; a series' TV genres are mapped onto them. */
+  genres: number[]
+}

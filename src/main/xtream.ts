@@ -233,8 +233,13 @@ export const xtream = {
     return catalog('channels', 6 * 3600_000, async () => fillCountries(await loadChannels()))
   },
 
-  /** XMLTV first; the panel's own short EPG is only a fallback. */
-  async epg(streamId: number, limit = 8): Promise<EpgEntry[]> {
+  /**
+   * XMLTV first; the panel's own short EPG is only a fallback, and one a
+   * caller can refuse. The Live TV page reads the guide as the pointer moves
+   * down the list, and a panel request per channel passed is the rate that
+   * gets an address banned.
+   */
+  async epg(streamId: number, limit = 8, panelFallback = true): Promise<EpgEntry[]> {
     const channels = await this.channels()
     const channel = channels.find((c) => c.id === streamId)
 
@@ -246,6 +251,7 @@ export const xtream = {
         return (upcoming.length ? upcoming : programmes).slice(0, limit)
       }
     }
+    if (!panelFallback) return []
 
     const res = await getJson<{ epg_listings?: RawShortEpg[] }>(
       api('get_short_epg', { stream_id: streamId, limit }),

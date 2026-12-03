@@ -8,7 +8,7 @@ import { tmdb } from './tmdb'
 import { openLocalSubtitle } from './subtitles'
 import { teamBadges } from './teams'
 import { available as ffmpegAvailable, probe, startHls, stopHls } from './transcode'
-import { posters } from './artwork'
+import { posters, titleFacts } from './artwork'
 import { captureShots } from './devshots'
 import { migrateUserData } from './migrate'
 import { resolveProviderLink } from './resolve'
@@ -224,6 +224,7 @@ function registerIpc(): void {
   on('iptv:channels', () => xtream.channels())
   on('iptv:nowNext', (id: number) => xtream.nowNext(id))
   on('iptv:epg', (id: number, limit?: number) => xtream.epg(id, limit))
+  on('iptv:guide', (id: number, limit?: number) => xtream.epg(id, limit, false))
   on('iptv:matches', () => xtream.matches())
   on('iptv:vod', () => xtream.vod())
   on('iptv:series', () => xtream.series())
@@ -246,6 +247,7 @@ function registerIpc(): void {
 
   /* artwork */
   on('art:posters', (requests: ArtworkRequest[]) => posters(requests))
+  on('art:facts', (requests: ArtworkRequest[]) => titleFacts(requests))
 
   /* team badges */
   on('teams:badges', (names: string[]) => teamBadges(names))

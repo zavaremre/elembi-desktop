@@ -21,6 +21,7 @@ import type {
   SubtitleFile,
   SubtitleSync,
   SubtitleTrackInfo,
+  TitleFacts,
   TmdbDetail,
   TmdbItem,
   TrendingPerson,
@@ -63,6 +64,8 @@ const api = {
     channels: () => call<Channel[]>('iptv:channels'),
     nowNext: (id: number) => call<NowNext>('iptv:nowNext', id),
     epg: (id: number, limit?: number) => call<EpgEntry[]>('iptv:epg', id, limit),
+    /** The XMLTV guide only: never a request to the panel, so it can follow the pointer. */
+    guide: (id: number, limit?: number) => call<EpgEntry[]>('iptv:guide', id, limit),
     matches: () => call<Match[]>('iptv:matches'),
     vod: () => call<VodItem[]>('iptv:vod'),
     series: () => call<VodItem[]>('iptv:series'),
@@ -80,7 +83,8 @@ const api = {
     stop: () => call<boolean>('media:stop')
   },
   art: {
-    posters: (requests: ArtworkRequest[]) => call<Record<string, string | null>>('art:posters', requests)
+    posters: (requests: ArtworkRequest[]) => call<Record<string, string | null>>('art:posters', requests),
+    facts: (requests: ArtworkRequest[]) => call<Record<string, TitleFacts>>('art:facts', requests)
   },
   teams: {
     badges: (names: string[]) => call<Record<string, string | null>>('teams:badges', names)
