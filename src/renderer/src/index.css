@@ -401,20 +401,6 @@
   .spot:hover::after {
     opacity: 1;
   }
-  /* GlareHover */
-  .glare::before {
-    content: '';
-    position: absolute;
-    inset: -45%;
-    z-index: 4;
-    pointer-events: none;
-    background: linear-gradient(104deg, transparent 42%, rgb(255 255 255 / 0.3) 50%, transparent 58%);
-    transform: translateX(-78%);
-    transition: transform 0.78s var(--ease-spring);
-  }
-  .glare:hover::before {
-    transform: translateX(78%);
-  }
   /* SpecularButton */
   .spec {
     position: relative;
@@ -454,18 +440,6 @@
     transform: translateY(9px);
     animation: aliIn 0.5s var(--ease-out2) forwards;
   }
-  /* LogoLoop */
-  .loop {
-    position: relative;
-    overflow: hidden;
-    -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-    mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  }
-  .lptrack {
-    display: flex;
-    gap: 12px;
-    width: max-content;
-  }
 
   @media (prefers-reduced-motion: no-preference) {
     .shiny::after {
@@ -482,12 +456,6 @@
     }
     .spec::before {
       animation: angspin 3.8s linear infinite;
-    }
-    .lptrack {
-      animation: loopx 46s linear infinite;
-    }
-    .loop:hover .lptrack {
-      animation-play-state: paused;
     }
     .split .ch {
       opacity: 0;
@@ -551,7 +519,6 @@
 @keyframes sb1 { to { transform: translateX(-300%); } }
 @keyframes sb2 { to { transform: translateX(300%); } }
 @keyframes angspin { to { --ang: 360deg; } }
-@keyframes loopx { to { transform: translateX(-50%); } }
 @keyframes chIn { to { opacity: 1; transform: none; filter: blur(0); } }
 @keyframes aliIn { to { opacity: 1; transform: none; } }
 @keyframes upIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

@@ -86,19 +86,10 @@ export const tr = {
   'row.popularMovies': 'Popüler Filmler',
   'row.popularSeries': 'Popüler Diziler',
   'row.people': 'Haftanın Oyuncuları',
-  'row.matches': 'Bugünkü Maçlar',
-  'row.liveNow': 'Şimdi Canlı',
   'row.continue': 'İzlemeye Devam Et',
-  'row.collections': 'Koleksiyonlar',
-  'row.providerMovies': 'Sağlayıcı Filmleri',
-  'row.providerSeries': 'Sağlayıcı Dizileri',
-  'row.genres': 'Türlere Göre',
   'row.tagline.popular': 'TMDB popülerlik sırasına göre',
   'row.tagline.week': 'Bu hafta öne çıkan yapımlardan',
-  'row.tagline.collections': 'Gerçek TMDB listelerinden derlendi',
   'row.tagline.continue': 'Kaldığın yerden',
-  'row.meta.tmdb': 'TMDB',
-  'row.meta.epg': 'SAĞLAYICI EPG',
 
   /* ── hero ──────────────────────────────────────────────────────── */
   'hero.badge': 'Elembi Özel',
@@ -174,7 +165,6 @@ export const tr = {
   'card.platform': '{name}, {count} içerik',
   'card.personWorks': '{name} yapımları',
   'card.noGuide': 'Yayın akışı bilinmiyor',
-  'card.guide': 'Kılavuz',
   'match.live': 'CANLI',
   'match.replay': 'BANT',
   'match.starting': 'BAŞLIYOR',
@@ -360,27 +350,16 @@ export const tr = {
   'setup.pastePlaceholder': 'Bağlantı adresi yapıştır',
 
   /* ── home extras ───────────────────────────────────────────────── */
-  'row.tonightGuide': 'Bu Akşam Kılavuzda',
-  'row.channelStrip': 'Kanal Şeridi',
-  'row.liveTv': 'Canlı TV',
   'row.sportChannels': 'Spor Kanalları',
   'row.todayOnAir': 'Bugün Yayında',
   'row.nowPlaying': 'Vizyonda Olanlar',
   'row.topRated': 'En Çok Oylananlar',
   'row.providerArchive': 'Sağlayıcı Arşivi',
   'row.meta.todayTomorrow': 'BUGÜN VE YARIN',
-  'row.meta.hoverStops': 'ÜZERİNE GELİNCE DURUR',
-  'row.meta.series': '{n} DİZİ',
   'row.meta.titles': '{n} BAŞLIK',
   'row.empty.movies': 'Bu haftanın popüler filmlerinden sağlayıcı listende olan yok.',
   'row.empty.series': 'Popüler dizilerden sağlayıcı listende olan yok.',
-  'row.empty.matches': 'Bugün için spor kanallarının yayın akışında karşılaşma bulunamadı',
   'row.badge.series': 'DİZİ',
-  'home.tagline.cinema': 'Bu dönem sinemalarda',
-  'home.tagline.airing': 'Bugün yeni bölümü olan diziler',
-  'home.tagline.top': 'TMDB puanına göre zirve',
-  'home.tagline.archive': 'Listende oynatılabilir her şey',
-  'home.archiveCount': 'Arşiv · {n} başlık',
 
   /* ── misc ──────────────────────────────────────────────────────── */
   'trailer.close': 'Fragmanı kapat',
@@ -414,12 +393,6 @@ export const tr = {
   'setup.required': '· gerekli',
   'setup.tmdbKey': 'TMDB okuma anahtarı',
 
-  'coll.kicker.film': 'Koleksiyon · {n} film',
-  'coll.kicker.series': 'Koleksiyon · {n} dizi',
-  'coll.topRated': 'En Çok\nOylananlar',
-  'coll.nowPlaying': 'Vizyonda\nOlanlar',
-  'coll.airing': 'Bugün\nYayında',
-  'coll.archive': 'Sağlayıcı\nArşivi',
 
   /* ── main process ───────────────────────────────────────────────── */
   /* Composed where the request fails and shown in the interface, so these

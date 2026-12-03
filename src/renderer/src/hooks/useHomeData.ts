@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useT } from '@/i18n'
 import { useAsync, type AsyncState } from './useAsync'
+import { useGenreRails, type GenreRails } from './useGenreRails'
 import { useTeamBadges } from './useTeamBadges'
-import type { GuideRow } from '@/components/MiniEpg'
-import type { Collection } from '@/components/ShowcaseCard'
 import { pickFeatured } from '@/lib/channels'
 import { buildProviderIndex, type ProviderIndex } from '@/lib/providerIndex'
-import { backdrop } from '@/lib/img'
 import type {
   Channel,
   Genre,
@@ -24,7 +21,6 @@ const HERO_COUNT = 10
 const POPULAR_PAGES = 5
 const RAIL_LIMIT = 40
 const LIVE_RAIL_COUNT = 10
-const GUIDE_ROWS = 4
 
 export interface HomeData {
   hero: AsyncState<TmdbItem[]>
@@ -41,8 +37,8 @@ export interface HomeData {
   genres: AsyncState<Genre[]>
   featured: Channel[]
   guide: Map<number, NowNext>
-  guideRows: GuideRow[]
-  collections: Collection[]
+  /** Home's rows of the provider's titles by TMDB genre. */
+  genreRails: GenreRails
   status: AsyncState<ProviderStatus>
   teamBadges: Map<string, string>
   providerIndex: ProviderIndex
@@ -63,7 +59,6 @@ function dedupe(items: TmdbItem[]): TmdbItem[] {
 
 /** Loads every rail on the home screen; each request fails on its own without blanking the page. */
 export function useHomeData(): HomeData {
-  const t = useT()
   const [nonce, setNonce] = useState(0)
 
   const trending = useAsync(() => window.elembi.tmdb.trending(), [nonce])
@@ -81,8 +76,6 @@ export function useHomeData(): HomeData {
   }, [nonce])
   const genres = useAsync(() => window.elembi.tmdb.genres(), [nonce])
   const topRated = useAsync(() => window.elembi.tmdb.topRated('movie'), [nonce])
-  const nowPlaying = useAsync(() => window.elembi.tmdb.nowPlaying(), [nonce])
-  const airing = useAsync(() => window.elembi.tmdb.airingToday(), [nonce])
 
   const channels = useAsync(() => window.elembi.iptv.channels(), [nonce])
   const matches = useAsync(() => window.elembi.iptv.matches(), [nonce])
@@ -92,6 +85,7 @@ export function useHomeData(): HomeData {
   const people = useAsync(() => window.elembi.tmdb.trendingPeople(), [nonce])
   const status = useAsync(() => window.elembi.iptv.status(), [nonce])
   const teamBadges = useTeamBadges(matches.data ?? [])
+  const genreRails = useGenreRails(genres.data, vod.data, providerSeries.data)
 
   /* Indexed once per refresh: a per-title scan of ~11k entries would stall rendering. */
   const providerIndex = useMemo(
@@ -153,7 +147,6 @@ export function useHomeData(): HomeData {
   const featured = channels.data ? pickFeatured(channels.data, LIVE_RAIL_COUNT) : []
 
   const [guide, setGuide] = useState<Map<number, NowNext>>(new Map())
-  const [guideRows, setGuideRows] = useState<GuideRow[]>([])
 
   useEffect(() => {
     if (featured.length === 0) return
@@ -171,59 +164,11 @@ export function useHomeData(): HomeData {
       setGuide(next)
     })
 
-    Promise.all(
-      featured.slice(0, GUIDE_ROWS).map(async (channel) => ({
-        channel,
-        entries: await window.elembi.iptv.epg(channel.id, 8).catch(() => [])
-      }))
-    ).then((rows) => {
-      if (alive) setGuideRows(rows.filter((row) => row.entries.length > 0))
-    })
-
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [featured.map((c) => c.id).join(','), nonce])
-
-  const collections: Collection[] = [
-    topRated.data?.length
-      ? {
-          id: 'top-rated',
-          kicker: t('coll.kicker.film', { n: topRated.data.length }),
-          title: t('coll.topRated'),
-          subtitle: t('home.tagline.top'),
-          image: backdrop(topRated.data[0].backdrop, 'w780')
-        }
-      : null,
-    nowPlaying.data?.length
-      ? {
-          id: 'now-playing',
-          kicker: t('coll.kicker.film', { n: nowPlaying.data.length }),
-          title: t('coll.nowPlaying'),
-          subtitle: t('home.tagline.cinema'),
-          image: backdrop(nowPlaying.data[0].backdrop, 'w780')
-        }
-      : null,
-    airing.data?.length
-      ? {
-          id: 'airing-today',
-          kicker: t('coll.kicker.series', { n: airing.data.length }),
-          title: t('coll.airing'),
-          subtitle: t('home.tagline.airing'),
-          image: backdrop(airing.data[0].backdrop, 'w780')
-        }
-      : null,
-    vod.data?.length
-      ? {
-          id: 'provider-vod',
-          kicker: t('home.archiveCount', { n: vod.data.length }),
-          title: t('coll.archive'),
-          subtitle: t('home.tagline.archive'),
-          image: vod.data[0]?.cover ?? null
-        }
-      : null
-  ].filter(Boolean) as Collection[]
 
   const reload = useCallback(() => {
     window.elembi.app
@@ -245,8 +190,7 @@ export function useHomeData(): HomeData {
     genres,
     featured,
     guide,
-    guideRows,
-    collections,
+    genreRails,
     status,
     teamBadges,
     providerIndex,

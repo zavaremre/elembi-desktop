@@ -1,72 +1,55 @@
 import { useMemo } from 'react'
 import { useT } from '@/i18n'
-import { ChannelCard } from '@/components/ChannelCard'
-import { ChannelLogoLoop } from '@/components/ChannelLogoLoop'
 import { ContinueCard } from '@/components/ContinueCard'
-import { GenreTile } from '@/components/GenreTile'
 import { Hero } from '@/components/Hero'
-import { MatchCard } from '@/components/MatchCard'
-import { MiniEpg } from '@/components/MiniEpg'
 import { PersonCard } from '@/components/PersonCard'
 import { PlatformCard } from '@/components/PlatformCard'
 import { PosterCard } from '@/components/PosterCard'
 import { Row } from '@/components/Row'
-import { ShowcaseCard } from '@/components/ShowcaseCard'
-import { useAudioVariants } from '@/hooks/useAudioVariants'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
+import { titleKey } from '@/lib/genreRails'
 import { buildPlatforms } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import type { HomeData } from '@/hooks/useHomeData'
-import type { Reminders } from '@/hooks/useReminders'
-import type { Channel, Favorite, Genre, Match, Progress, TmdbItem, VodItem } from '@shared/types'
+import type { Favorite, Genre, Progress, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
-export type SeeAllTarget =
-  | 'popular-movies'
-  | 'popular-series'
-  | 'sports'
-  | 'live'
-  | 'provider-movies'
-  | 'provider-series'
-  | 'genres'
-  | 'favorites'
+export type SeeAllTarget = 'popular-movies' | 'popular-series' | 'favorites'
 
 interface HomeProps {
   data: HomeData
-  reminders: Reminders
   favorites: Favorites
   progress: Progress[]
   onOpenTmdb: (item: TmdbItem) => void
-  onPlayChannel: (channel: Channel) => void
   onPlayVod: (item: VodItem) => void
   onPlayProgress: (item: Progress) => void
-  onPlayMatch: (match: Match) => void
   onOpenGenre: (genre: Genre) => void
-  onOpenCollection: (id: string) => void
   onOpenPlatform: (name: string, categories: string[]) => void
   onOpenPerson: (person: { id: number; name: string }) => void
   onOpenFavorite: (row: Favorite) => void
   onSeeAll: (target: SeeAllTarget) => void
 }
 
-const PROVIDER_RAIL_COUNT = 18
+/** Skeleton rows held for the genres while TMDB's first answers are on their way. */
+const GENRE_PLACEHOLDERS = 3
 
-/** The home screen: one hero plus the rails, in the order the design calls for. */
+/**
+ * The home screen, as on the TV: the hero, then platforms, continue watching,
+ * favourites, what was added lately, TMDB's popular films and series the
+ * provider carries and the people of the week, then a row per genre. Live
+ * channels, fixtures and the guide have their own tabs and are not repeated here.
+ */
 export function Home({
   data,
-  reminders,
   favorites,
   progress,
   onOpenTmdb,
-  onPlayChannel,
   onPlayVod,
   onPlayProgress,
-  onPlayMatch,
   onOpenGenre,
-  onOpenCollection,
   onOpenPlatform,
   onOpenPerson,
   onOpenFavorite,
@@ -84,15 +67,13 @@ export function Home({
     [data.providerSeries.data, data.watchProviders.data, data.channels.data, t]
   )
 
-  const railVod = (data.vod.data ?? []).slice(0, PROVIDER_RAIL_COUNT)
-  const railSeries = (data.providerSeries.data ?? []).slice(0, PROVIDER_RAIL_COUNT)
   /* What the subscription gained lately, films and series in one row. */
   const fresh = useMemo(
     () => recentlyAdded(data.vod.data ?? [], data.providerSeries.data ?? []),
     [data.vod.data, data.providerSeries.data]
   )
-  const audioVariants = useAudioVariants(railVod)
-  const tmdbPosters = useProviderPosters([...fresh, ...railVod, ...railSeries])
+  const { rails: genreRails, loading: genresLoading, facts } = data.genreRails
+  const tmdbPosters = useProviderPosters(fresh)
   /* Nothing until the lookup answers: showing the provider cover first and
      swapping to the TMDB poster afterwards reads as a glitch. */
   /* One place to turn either kind of item into the heart's two props. */
@@ -121,6 +102,14 @@ export function Home({
                 categories={entry.categories}
                 onClick={() => onOpenPlatform(entry.name, entry.categories)}
               />
+            ))}
+          </Row>
+        ) : null}
+
+        {progress.length > 0 ? (
+          <Row title={t('row.continue')} tagline={t('row.tagline.continue')} skeleton="still">
+            {progress.map((item) => (
+              <ContinueCard key={item.key} item={item} onPlay={() => onPlayProgress(item)} />
             ))}
           </Row>
         ) : null}
@@ -235,158 +224,43 @@ export function Home({
           </Row>
         ) : null}
 
-        <Row
-          title={t('row.matches')}
-          meta={t('row.meta.epg')}
-          loading={data.matches.loading}
-          error={data.matches.error}
-          empty={data.matches.data?.length === 0 ? t('row.empty.matches') : undefined}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('sports')}
-        >
-          {(data.matches.data ?? []).map((match) => (
-            <MatchCard
-              key={`${match.channelId}-${match.start}`}
-              match={match}
-              reminded={reminders.has(match)}
-              badges={data.teamBadges}
-              onPlay={() => onPlayMatch(match)}
-              onRemind={() => reminders.toggle(match)}
-            />
-          ))}
-        </Row>
-
-        <Row
-          title={t('row.liveNow')}
-          meta={data.channels.data ? `${data.channels.data.length} KANAL` : undefined}
-          loading={data.channels.loading}
-          error={data.channels.error}
-          skeleton="still"
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('live')}
-        >
-          {data.featured.map((channel) => (
-            <ChannelCard
-              key={channel.id}
-              channel={channel}
-              guide={data.guide.get(channel.id) ?? null}
-              onPlay={() => onPlayChannel(channel)}
-            />
-          ))}
-        </Row>
-
-        {data.channels.data && data.channels.data.length > 0 ? (
-          <section className="mb-7 lg:mb-10">
-            <div className="flex items-center gap-3 px-[var(--pad)] pb-3.5">
-              <h2 className="text-[19px] font-extrabold lg:text-[25px]">{t('row.channelStrip')}</h2>
-              <span className="mono pt-1 text-[11px] tracking-[0.08em] text-tx3">{t('row.meta.hoverStops')}</span>
-              <button
-                type="button"
-                onClick={() => onSeeAll('live')}
-                className="ml-auto flex items-center gap-1.5 text-[13px] font-bold text-tx3 hover:text-acc"
+        {genresLoading
+          ? (data.genres.data ?? [])
+              .filter((genre) => genre.kind === 'movie')
+              .slice(0, GENRE_PLACEHOLDERS)
+              .map((genre) => (
+                <Row key={`genre-${genre.id}`} title={genre.name} loading>
+                  {null}
+                </Row>
+              ))
+          : genreRails.map(({ genre, items }) => (
+              <Row
+                key={`genre-${genre.id}`}
+                title={genre.name}
+                action={t('common.seeAll')}
+                onAction={() => onOpenGenre(genre)}
               >
-                {t('common.seeAll')}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </button>
-            </div>
-            <ChannelLogoLoop channels={data.featured} onPlay={onPlayChannel} />
-          </section>
-        ) : null}
-
-        {progress.length > 0 ? (
-          <Row title={t('row.continue')} tagline={t('row.tagline.continue')} skeleton="still">
-            {progress.map((item) => (
-              <ContinueCard key={item.key} item={item} onPlay={() => onPlayProgress(item)} />
+                {items.map((item) => {
+                  const image = poster(facts.get(titleKey(item))?.poster) ?? item.cover
+                  return (
+                    <PosterCard
+                      key={titleKey(item)}
+                      title={item.name}
+                      image={image}
+                      rating={item.rating}
+                      meta={item.group}
+                      /* What the catalogue already says, and no more: the
+                         dub-or-subtitle lookup is one panel request per film,
+                         and the genre rows hold a few hundred of them. */
+                      audio={item.audio}
+                      flag={item.kind === 'series' ? { text: t('row.badge.series'), tone: 'new' } : undefined}
+                      {...favOf(item.kind, item.id, item.name, image)}
+                      onOpen={() => onPlayVod(item)}
+                    />
+                  )
+                })}
+              </Row>
             ))}
-          </Row>
-        ) : null}
-
-        {data.guideRows.length > 0 ? (
-          <section className="mb-7 lg:mb-10">
-            <div className="flex items-center gap-3 px-[var(--pad)] pb-3.5">
-              <h2 className="text-[19px] font-extrabold lg:text-[25px]">{t('row.tonightGuide')}</h2>
-              <span className="mono pt-1 text-[11px] tracking-[0.08em] text-tx3">EPG</span>
-              <button
-                type="button"
-                onClick={() => onSeeAll('live')}
-                className="ml-auto flex items-center gap-1.5 text-[13px] font-bold text-tx3 hover:text-acc"
-              >
-                {t('common.seeAll')}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </button>
-            </div>
-            <MiniEpg rows={data.guideRows} onPlay={onPlayChannel} />
-          </section>
-        ) : null}
-
-        {data.collections.length > 0 ? (
-          <Row title={t('row.collections')} tagline={t('row.tagline.collections')}>
-            {data.collections.map((collection) => (
-              <ShowcaseCard key={collection.id} collection={collection} onOpen={() => onOpenCollection(collection.id)} />
-            ))}
-          </Row>
-        ) : null}
-
-        <Row
-          title={t('row.providerMovies')}
-          meta={data.vod.data ? t('row.meta.titles', { n: data.vod.data.length }) : undefined}
-          loading={data.vod.loading}
-          error={data.vod.error}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('provider-movies')}
-        >
-          {railVod.map((item) => (
-            <PosterCard
-              key={item.id}
-              title={item.name}
-              image={artworkFor(`vod-${item.id}`, item.cover)}
-              rating={item.rating}
-              meta={item.group}
-              audio={item.audio ?? audioVariants.get(item.id) ?? null}
-              {...favOf('vod', item.id, item.name, artworkFor(`vod-${item.id}`, item.cover))}
-              onOpen={() => onPlayVod(item)}
-            />
-          ))}
-        </Row>
-
-        <Row
-          title={t('row.providerSeries')}
-          meta={data.providerSeries.data ? t('row.meta.series', { n: data.providerSeries.data.length }) : undefined}
-          loading={data.providerSeries.loading}
-          error={data.providerSeries.error}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('provider-series')}
-        >
-          {railSeries.map((item) => (
-            <PosterCard
-              key={item.id}
-              title={item.name}
-              image={artworkFor(`series-${item.id}`, item.cover)}
-              rating={item.rating}
-              meta={item.group}
-              audio={item.audio}
-              {...favOf('series', item.id, item.name, artworkFor(`series-${item.id}`, item.cover))}
-              onOpen={() => onPlayVod(item)}
-            />
-          ))}
-        </Row>
-
-        <Row
-          title={t('row.genres')}
-          meta={t('row.meta.tmdb')}
-          loading={data.genres.loading}
-          error={data.genres.error}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('genres')}
-        >
-          {(data.genres.data ?? []).filter((genre) => genre.kind === 'movie').slice(0, 12).map((genre) => (
-            <GenreTile key={`${genre.kind}-${genre.id}`} genre={genre} onOpen={() => onOpenGenre(genre)} />
-          ))}
-        </Row>
       </main>
     </>
   )

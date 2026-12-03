@@ -84,19 +84,10 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'row.popularMovies': 'Popular Films',
   'row.popularSeries': 'Popular Series',
   'row.people': 'People of the Week',
-  'row.matches': "Today's Fixtures",
-  'row.liveNow': 'On Now',
   'row.continue': 'Continue Watching',
-  'row.collections': 'Collections',
-  'row.providerMovies': 'Provider Films',
-  'row.providerSeries': 'Provider Series',
-  'row.genres': 'By Genre',
   'row.tagline.popular': 'In TMDB popularity order',
   'row.tagline.week': "From this week's standouts",
-  'row.tagline.collections': 'Built from real TMDB lists',
   'row.tagline.continue': 'Where you left off',
-  'row.meta.tmdb': 'TMDB',
-  'row.meta.epg': 'PROVIDER EPG',
 
   /* ── hero ──────────────────────────────────────────────────────── */
   'hero.badge': 'Elembi Pick',
@@ -172,7 +163,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'card.platform': '{name}, {count} titles',
   'card.personWorks': '{name} filmography',
   'card.noGuide': 'No guide for this channel',
-  'card.guide': 'Guide',
   'match.live': 'LIVE',
   'match.replay': 'REPLAY',
   'match.starting': 'STARTING',
@@ -358,27 +348,16 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'setup.pastePlaceholder': 'Paste the link',
 
   /* ── home extras ───────────────────────────────────────────────── */
-  'row.tonightGuide': 'Tonight on the Guide',
-  'row.channelStrip': 'Channel Strip',
-  'row.liveTv': 'Live TV',
   'row.sportChannels': 'Sport Channels',
   'row.todayOnAir': 'On Air Today',
   'row.nowPlaying': 'In Cinemas',
   'row.topRated': 'Highest Rated',
   'row.providerArchive': 'Provider Archive',
   'row.meta.todayTomorrow': 'TODAY AND TOMORROW',
-  'row.meta.hoverStops': 'HOVER TO PAUSE',
-  'row.meta.series': '{n} SERIES',
   'row.meta.titles': '{n} TITLES',
   'row.empty.movies': "None of this week's popular films are in your provider list.",
   'row.empty.series': 'None of the popular series are in your provider list.',
-  'row.empty.matches': 'No fixture found in the sport channels’ guide for today',
   'row.badge.series': 'SERIES',
-  'home.tagline.cinema': 'In cinemas this season',
-  'home.tagline.airing': 'Series with a new episode today',
-  'home.tagline.top': 'The top by TMDB score',
-  'home.tagline.archive': 'Everything playable in your list',
-  'home.archiveCount': 'Archive · {n} titles',
 
   /* ── misc ──────────────────────────────────────────────────────── */
   'trailer.close': 'Close the trailer',
@@ -412,12 +391,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'setup.required': '· required',
   'setup.tmdbKey': 'TMDB read token',
 
-  'coll.kicker.film': 'Collection · {n} films',
-  'coll.kicker.series': 'Collection · {n} series',
-  'coll.topRated': 'Highest\nRated',
-  'coll.nowPlaying': 'In\nCinemas',
-  'coll.airing': 'On Air\nToday',
-  'coll.archive': 'Provider\nArchive',
 
   /* ── main process ───────────────────────────────────────────────── */
   /* Composed where the request fails and shown in the interface, so these

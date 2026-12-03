@@ -177,9 +177,6 @@ export function App(): React.JSX.Element {
     go({ section: next, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
   }
 
-  const openCollection = (id: string): void =>
-    go({ collection: id as CollectionId, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
-
   /** A cast member's own credits, on the same page keywords and genres land on. */
   const openPerson = (person: { id: number; name: string }, kind: MediaKind): void =>
     go({
@@ -213,27 +210,17 @@ export function App(): React.JSX.Element {
 
   /** Row headings route to the page that holds the full list. */
   const seeAll = (target: SeeAllTarget): void => {
-    if (target === 'popular-movies' || target === 'popular-series' || target === 'genres') {
-      go({
-        section: 'search',
-        collection: null,
-        detailRef: null,
-        providerSeries: null, providerMovie: null, providerScope: null,
-        filters: { ...DEFAULT_FILTERS, kind: target === 'popular-series' ? 'tv' : 'movie' }
-      })
+    if (target === 'favorites') {
+      go({ section: 'favorites', collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
       return
     }
-    const section: Section =
-      target === 'favorites'
-        ? 'favorites'
-        : target === 'sports'
-          ? 'sports'
-          : target === 'live'
-            ? 'live'
-            : target === 'provider-series'
-              ? 'series'
-              : 'movies'
-    go({ section, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
+    go({
+      section: 'search',
+      collection: null,
+      detailRef: null,
+      providerSeries: null, providerMovie: null, providerScope: null,
+      filters: { ...DEFAULT_FILTERS, kind: target === 'popular-series' ? 'tv' : 'movie' }
+    })
   }
 
   const playMatch = (match: Match): void => {
@@ -457,15 +444,11 @@ export function App(): React.JSX.Element {
             onOpenFavorite={openFavorite}
             favorites={favorites}
             data={data}
-            reminders={reminders}
             progress={playback.progress}
             onOpenTmdb={openDetail}
-            onPlayChannel={playback.playChannel}
             onPlayVod={openVod}
             onPlayProgress={playback.playProgress}
-            onPlayMatch={playMatch}
             onOpenGenre={openGenre}
-            onOpenCollection={openCollection}
             onSeeAll={seeAll}
             onOpenPerson={(person) => openPerson(person, 'movie')}
             onOpenPlatform={(name, categories) =>
