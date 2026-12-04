@@ -13,6 +13,7 @@ import type {
   MediaKind,
   MediaProbe,
   NowNext,
+  PersonDetail,
   PersonHit,
   Progress,
   ProviderStatus,
@@ -56,6 +57,7 @@ const api = {
     detail: (kind: MediaKind, id: number) => call<TmdbItem>('tmdb:detail', kind, id),
     full: (kind: MediaKind, id: number) => call<TmdbDetail>('tmdb:full', kind, id),
     searchRich: (q: string) => call<SearchResult>('tmdb:searchRich', q),
+    person: (id: number) => call<PersonDetail>('tmdb:person', id),
     discover: (filters: DiscoverFilters) => call<DiscoverResult>('tmdb:discover', filters),
     season: (tvId: number, seasonNumber: number) => call<SeasonDetail>('tmdb:season', tvId, seasonNumber)
   },

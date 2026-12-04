@@ -224,6 +224,7 @@ function registerIpc(): void {
   on('tmdb:detail', (kind: MediaKind, id: number) => tmdb.detail(kind, id))
   on('tmdb:full', (kind: MediaKind, id: number) => tmdb.full(kind, id))
   on('tmdb:searchRich', (q: string) => tmdb.searchRich(q))
+  on('tmdb:person', (id: number) => tmdb.person(id))
   on('tmdb:discover', (filters: DiscoverFilters) => tmdb.discover(filters))
   on('tmdb:season', (tvId: number, seasonNumber: number) => tmdb.season(tvId, seasonNumber))
 

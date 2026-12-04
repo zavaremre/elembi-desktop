@@ -28,8 +28,9 @@ import { ProviderMoviePage } from './pages/ProviderMoviePage'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { SetupPage } from './pages/SetupPage'
 import { ProviderSeriesPage } from './pages/ProviderSeriesPage'
+import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
-import type { DiscoverFilters, Favorite, Genre, Keyword, Match, MediaKind, TmdbItem, VodItem } from '@shared/types'
+import type { DiscoverFilters, Favorite, Genre, Keyword, Match, TmdbItem, VodItem } from '@shared/types'
 
 /* Keys, not text: this table is built once, outside any language. */
 const COLLECTION_TITLES: Record<CollectionId, Key> = {
@@ -66,9 +67,10 @@ export function App(): React.JSX.Element {
     collection: null,
     detailRef: null,
     providerSeries: null, providerMovie: null, providerScope: null,
-    filters: DEFAULT_FILTERS
+    filters: DEFAULT_FILTERS,
+    person: null
   })
-  const { section, collection, detailRef, providerSeries, providerMovie, providerScope, filters } = stack.view
+  const { section, collection, detailRef, providerSeries, providerMovie, providerScope, filters, person } = stack.view
   const { replace: stackReplace } = stack
   /* Titles the provider does not carry are hidden by default. */
   const [providerOnly, setProviderOnly] = useState(true)
@@ -174,25 +176,18 @@ export function App(): React.JSX.Element {
       back()
       return
     }
-    go({ section: next, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
+    go({ section: next, person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
   }
 
-  /** A cast member's own credits, on the same page keywords and genres land on. */
-  const openPerson = (person: { id: number; name: string }, kind: MediaKind): void =>
-    go({
-      section: 'search',
-      collection: null,
-      detailRef: null,
-      providerSeries: null,
-      providerMovie: null,
-      providerScope: null,
-      filters: { ...DEFAULT_FILTERS, kind, person }
-    })
+  /** Someone's own page: portraits, biography and what they played in. */
+  const openPerson = (next: { id: number; name: string }): void =>
+    go({ person: next, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
 
   /** Genre tiles and keyword chips both land on the search page with filters applied. */
   const openGenre = (genre: Genre): void =>
     go({
       section: 'search',
+      person: null,
       collection: null,
       detailRef: null,
       providerSeries: null, providerMovie: null, providerScope: null,
@@ -202,6 +197,7 @@ export function App(): React.JSX.Element {
   const openKeyword = (keyword: Keyword): void =>
     go({
       section: 'search',
+      person: null,
       collection: null,
       detailRef: null,
       providerSeries: null, providerMovie: null, providerScope: null,
@@ -211,11 +207,12 @@ export function App(): React.JSX.Element {
   /** Row headings route to the page that holds the full list. */
   const seeAll = (target: SeeAllTarget): void => {
     if (target === 'favorites') {
-      go({ section: 'favorites', collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
+      go({ section: 'favorites', person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
       return
     }
     go({
       section: 'search',
+      person: null,
       collection: null,
       detailRef: null,
       providerSeries: null, providerMovie: null, providerScope: null,
@@ -334,7 +331,7 @@ export function App(): React.JSX.Element {
             onBack={back}
             onOpenItem={openDetail}
             onKeyword={openKeyword}
-            onPerson={(person) => openPerson(person, detail.data?.kind ?? 'movie')}
+            onPerson={openPerson}
             onPlayEpisodes={playback.playEpisodeList}
             progress={playback.progress}
             isPlayable={data.isPlayable}
@@ -343,7 +340,7 @@ export function App(): React.JSX.Element {
               setPaletteOpen(true)
             }}
           />
-        ) : section === 'favorites' && !providerSeries && !providerMovie ? (
+        ) : section === 'favorites' && !providerSeries && !providerMovie && !person ? (
           /* Opening a provider favourite fills providerMovie but leaves the
              section alone, and this branch used to swallow it. */
           <FavoritesPage favorites={favorites} onOpen={openFavorite} />
@@ -397,6 +394,8 @@ export function App(): React.JSX.Element {
             onResolved={handoverToTmdb}
             onBack={back}
           />
+        ) : person ? (
+          <PersonPage key={person.id} person={person} isPlayable={data.isPlayable} onOpenTmdb={openDetail} />
         ) : section === 'live' && !collection ? (
           <LiveTvPage
             channels={data.channels.data ?? []}
@@ -425,6 +424,7 @@ export function App(): React.JSX.Element {
             onProviderOnly={setProviderOnly}
             onReset={() => stack.replace({ filters: { ...DEFAULT_FILTERS, kind: filters.kind } })}
             onOpenItem={openDetail}
+            onOpenPerson={openPerson}
           />
         ) : listView ? (
           <ListPage
@@ -450,10 +450,11 @@ export function App(): React.JSX.Element {
             onPlayProgress={playback.playProgress}
             onOpenGenre={openGenre}
             onSeeAll={seeAll}
-            onOpenPerson={(person) => openPerson(person, 'movie')}
+            onOpenPerson={openPerson}
             onOpenPlatform={(name, categories) =>
               go({
                 section: 'series',
+                person: null,
                 collection: null,
                 detailRef: null,
                 providerSeries: null, providerMovie: null,
@@ -522,9 +523,9 @@ export function App(): React.JSX.Element {
         onPlayChannel={playback.playChannel}
         onPlayVod={openVod}
         onOpenTmdb={openDetail}
-        onOpenPerson={(person) => openPerson(person, 'movie')}
+        onOpenPerson={openPerson}
         onSeeAll={(query) =>
-          go({ section: 'search', collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, filters: { ...DEFAULT_FILTERS, query } })
+          go({ section: 'search', person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, filters: { ...DEFAULT_FILTERS, query } })
         }
       />
 

@@ -5,6 +5,7 @@ import type {
   DiscoverResult,
   Genre,
   Keyword,
+  PersonDetail,
   PersonHit,
   MediaKind,
   SearchResult,
@@ -59,6 +60,20 @@ async function genres(): Promise<{ map: Map<string, string>; list: Genre[] }> {
 }
 
 /* ── mapping ──────────────────────────────────── */
+/** Two rows of thumbnails under the portrait; more would push the credits off the first screen. */
+const PERSON_PHOTOS = 10
+
+interface RawPersonDetail {
+  id: number
+  name?: string
+  biography?: string
+  birthday?: string | null
+  deathday?: string | null
+  place_of_birth?: string | null
+  profile_path?: string | null
+  combined_credits?: { cast?: (RawItem & { popularity?: number })[] }
+  images?: { profiles?: { file_path: string }[] }
+}
 interface RawPerson {
   id: number
   media_type?: string
@@ -521,6 +536,48 @@ export const tmdb = {
   },
 
   /** Titles, matching keywords and people, so a search can pivot to a topic or a name. */
+  /**
+   * One request for someone's page: particulars, credits and portraits. Where
+   * TMDB has no biography in the interface language the English one fills the
+   * gap, since a missing biography is the common case for anyone not famous in
+   * Turkey; when that cannot be read either, the page goes without.
+   */
+  async person(id: number): Promise<PersonDetail> {
+    const ttl = 6 * 3600_000
+    const [{ map }, body] = await Promise.all([
+      genres(),
+      call<RawPersonDetail>(`/person/${id}`, { append_to_response: 'combined_credits,images' }, ttl)
+    ])
+    let biography = body.biography?.trim() || null
+    if (!biography && !config().TMDB_LANG.startsWith('en')) {
+      const english = await call<RawPersonDetail>(`/person/${id}`, { language: 'en-US' }, ttl).catch(() => null)
+      biography = english?.biography?.trim() || null
+    }
+    const cast = body.combined_credits?.cast ?? []
+    /* Once each, most popular first: someone playing two roles in one title is listed twice. */
+    const creditsOf = (kind: MediaKind): TmdbItem[] => {
+      const seen = new Set<number>()
+      return cast
+        .filter((row) => row.media_type === kind && row.poster_path && !seen.has(row.id) && seen.add(row.id))
+        .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+        .map((row) => toItem(row, kind, map))
+    }
+    const photos = [body.profile_path, ...(body.images?.profiles ?? []).map((image) => image.file_path)].filter(
+      (path): path is string => Boolean(path)
+    )
+    return {
+      id: body.id,
+      name: body.name ?? '',
+      photos: [...new Set(photos)].slice(0, PERSON_PHOTOS),
+      biography,
+      birthday: body.birthday || null,
+      deathday: body.deathday || null,
+      placeOfBirth: body.place_of_birth?.trim() || null,
+      films: creditsOf('movie'),
+      series: creditsOf('tv')
+    }
+  },
+
   async searchRich(q: string): Promise<SearchResult> {
     if (!q.trim()) return { titles: [], keywords: [], people: [] }
     const [titles, keywords, people] = await Promise.all([

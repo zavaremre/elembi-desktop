@@ -163,6 +163,14 @@ export const tr = {
 
   /* ── cards ─────────────────────────────────────────────────────── */
   'card.platform': '{name}, {count} içerik',
+  'person.born': 'Doğum',
+  'person.died': 'Ölüm',
+  'person.age': '{n} yaşında',
+  'person.photo': '{n}. fotoğraf',
+  'person.more': 'Devamını oku',
+  'person.less': 'Daha az göster',
+  'person.none': 'Sağlayıcında bu kişinin oynadığı bir yapım yok.',
+  'person.error': 'Kişi bilgileri yüklenemedi. Bağlantını kontrol edip tekrar dene.',
   'card.personWorks': '{name} yapımları',
   'card.noGuide': 'Yayın akışı bilinmiyor',
   'match.live': 'CANLI',

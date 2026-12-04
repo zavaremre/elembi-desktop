@@ -15,6 +15,8 @@ export interface View {
   /** Set when a page was opened for a platform: its categories and its name. */
   providerScope: { name: string; categories: string[] } | null
   filters: DiscoverFilters
+  /** Someone's own page, opened from a cast list or a search. */
+  person: { id: number; name: string } | null
 }
 
 export interface ViewStack {

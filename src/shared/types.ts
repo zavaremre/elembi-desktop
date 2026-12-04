@@ -180,6 +180,25 @@ export interface TrendingPerson {
   titles: TmdbItem[]
 }
 
+/**
+ * Someone's own page: their portraits, particulars and biography, and every
+ * film and series they played in, most popular first. The page keeps the ones
+ * the provider carries.
+ */
+export interface PersonDetail {
+  id: number
+  name: string
+  /** TMDB image paths, the main portrait first. */
+  photos: string[]
+  biography: string | null
+  /** As TMDB writes them, "1959-06-05"; null when unknown. */
+  birthday: string | null
+  deathday: string | null
+  placeOfBirth: string | null
+  films: TmdbItem[]
+  series: TmdbItem[]
+}
+
 export interface CrewMember {
   id: number
   name: string

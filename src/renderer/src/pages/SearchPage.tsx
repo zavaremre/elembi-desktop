@@ -17,6 +17,8 @@ interface SearchPageProps {
   onProviderOnly: (value: boolean) => void
   onReset: () => void
   onOpenItem: (item: TmdbItem) => void
+  /** A name typed here opens that person's own page. */
+  onOpenPerson: (person: { id: number; name: string }) => void
 }
 
 const QUERY_DEBOUNCE_MS = 320
@@ -30,7 +32,8 @@ export function SearchPage({
   onChange,
   onProviderOnly,
   onReset,
-  onOpenItem
+  onOpenItem,
+  onOpenPerson
 }: SearchPageProps): React.JSX.Element {
   const t = useT()
   const [text, setText] = useState(filters.query)
@@ -49,12 +52,6 @@ export function SearchPage({
   }, [text])
 
   const visible = providerOnly ? discover.items.filter(isPlayable) : discover.items
-
-  /* The name rides along in the filter so the chip can say who, not an id. */
-  const filterByPerson = (person: { id: number; name: string }): void => {
-    onChange({ person: { id: person.id, name: person.name }, query: '', page: 1 })
-    setText('')
-  }
 
   const addKeyword = (keyword: Keyword): void => {
     if (filters.keywordIds.includes(keyword.id)) return
@@ -112,7 +109,7 @@ export function SearchPage({
             <button
               key={person.id}
               type="button"
-              onClick={() => filterByPerson(person)}
+              onClick={() => onOpenPerson({ id: person.id, name: person.name })}
               title={person.known || undefined}
               className="flex items-center gap-2 rounded-full border border-line bg-white/6 py-1 pr-3 pl-1 text-[12.5px] hover:border-acc/45"
             >

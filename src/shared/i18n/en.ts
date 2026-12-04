@@ -161,6 +161,14 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── cards ─────────────────────────────────────────────────────── */
   'card.platform': '{name}, {count} titles',
+  'person.born': 'Born',
+  'person.died': 'Died',
+  'person.age': 'aged {n}',
+  'person.photo': 'Photo {n}',
+  'person.more': 'Read more',
+  'person.less': 'Show less',
+  'person.none': 'Your provider carries nothing this person played in.',
+  'person.error': "Couldn't load this person's details. Check your connection and try again.",
   'card.personWorks': '{name} filmography',
   'card.noGuide': 'No guide for this channel',
   'match.live': 'LIVE',
