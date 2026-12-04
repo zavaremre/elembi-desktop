@@ -58,7 +58,10 @@ function createWindow(): BrowserWindow {
          last frame it drew — which made every screenshot identical. */
       backgroundThrottling: process.env.ELEMBI_SHOTS !== '1',
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      /* Closed in a packaged build, so the default menu's shortcut cannot open
+         them either. */
+      devTools: isDev
     }
   })
 
@@ -67,12 +70,17 @@ function createWindow(): BrowserWindow {
     const template: Electron.MenuItemConstructorOptions[] = []
     if (params.selectionText) template.push({ label: t('menu.copy'), role: 'copy' })
     if (params.isEditable) template.push({ label: t('menu.paste'), role: 'paste' })
-    if (template.length > 0) template.push({ type: 'separator' })
-    template.push(
-      { label: t('menu.reload'), click: () => win.webContents.reload() },
-      { label: t('menu.inspect'), click: () => win.webContents.inspectElement(params.x, params.y) },
-      { label: t('menu.devtools'), click: () => win.webContents.toggleDevTools() }
-    )
+    /* The developer entries are for development only; a viewer has no use for
+       them, and a store reviewer reads them as an unfinished app. */
+    if (isDev) {
+      if (template.length > 0) template.push({ type: 'separator' })
+      template.push(
+        { label: t('menu.reload'), click: () => win.webContents.reload() },
+        { label: t('menu.inspect'), click: () => win.webContents.inspectElement(params.x, params.y) },
+        { label: t('menu.devtools'), click: () => win.webContents.toggleDevTools() }
+      )
+    }
+    if (template.length === 0) return
     Menu.buildFromTemplate(template).popup({ window: win })
   })
 
