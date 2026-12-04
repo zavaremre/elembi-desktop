@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import wordmark from '@/assets/brand/elembi-wordmark.svg'
 import { useAsync } from '@/hooks/useAsync'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
@@ -247,6 +247,12 @@ function UpdatesPane({
     found: null
   })
 
+  /* Progress arrives from the main process while a download runs. */
+  useEffect(
+    () => window.elembi.app.onUpdate((found) => setProbe({ state: 'done', found })),
+    []
+  )
+
   const check = (): void => {
     setProbe({ state: 'busy', found: null })
     window.elembi.app
@@ -255,11 +261,16 @@ function UpdatesPane({
       .catch(() => setProbe({ state: 'done', found: null }))
   }
 
+  const found = probe.found
   const line = !on
     ? t('set.upd.off')
-    : probe.found
-      ? t('set.upd.found', { version: probe.found.version })
-      : t('set.upd.latest')
+    : !found
+      ? t('set.upd.latest')
+      : found.state === 'downloading'
+        ? t('set.upd.downloading', { version: found.version, percent: found.percent })
+        : found.state === 'ready'
+          ? t('set.upd.ready', { version: found.version })
+          : t('set.upd.found', { version: found.version })
 
   return (
     <>
@@ -273,17 +284,19 @@ function UpdatesPane({
           <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{line}</div>
         </div>
         <span className="ml-auto">
-          {probe.found ? (
+          {found?.state === 'ready' ? (
+            <Button onClick={() => void window.elembi.app.installUpdate().catch(() => undefined)}>{t('update.restart')}</Button>
+          ) : found?.state === 'notify' ? (
             /* An anchor, not a button: the main process already sends outbound
                navigation to the system browser, so no new channel is needed. */
             <a
-              href={probe.found.url}
+              href={found.url}
               className="shrink-0 rounded-[9px] bg-acc px-3.5 py-[7px] text-[12.5px] font-bold text-ink"
             >
               {t('set.upd.download')}
             </a>
           ) : (
-            <Button onClick={check} disabled={!on || probe.state === 'busy'}>
+            <Button onClick={check} disabled={!on || probe.state === 'busy' || found?.state === 'downloading'}>
               {probe.state === 'busy' ? t('set.upd.checking') : t('set.upd.checkNow')}
             </Button>
           )}

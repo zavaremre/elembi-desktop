@@ -459,9 +459,14 @@ export const tr = {
   'update.title': 'Yeni sürüm: {version}',
   'update.note': 'indirip kurmanız gerekiyor',
   'update.download': 'İndir',
+  'update.ready': 'Güncelleme hazır: {version}',
+  'update.readyNote': 'yeniden başlatınca kurulur',
+  'update.restart': 'Yeniden başlat',
+  'set.upd.downloading': '{version} indiriliyor… %{percent}',
+  'set.upd.ready': '{version} indi, yeniden başlatınca kurulur.',
   'update.later': 'Şimdi değil',
   'update.label': 'Güncelleme',
-  'update.check': 'Yeni sürüm çıktığında haber ver',
+  'update.check': 'Yeni sürümleri denetle ve indir',
   'update.note2':
     'Günde bir kez GitHub’a sorulur, başka hiçbir şey gönderilmez. Kapatıldığında istek hiç yapılmaz. Kurulum kendiliğinden olmaz — indirme sayfası tarayıcıda açılır.',
   /* ── settings: two panes ────────────────────────────────────────── */
@@ -502,8 +507,7 @@ export const tr = {
   'set.lang.tmdbNote': 'Uygulama diliyle birlikte değişir',
   'set.lang.regionNote': 'Hangi platformlarda olduğunu belirler',
 
-  'set.upd.lead':
-    'Elembi kendini güncellemez. Yeni sürüm çıktığında sana söyler ve indirme sayfasını tarayıcında açar; kurulumu sen yaparsın.',
+  'set.upd.lead': 'Elembi kendini güncel tutar: yeni sürüm arka planda iner, yeniden başlattığında ya da uygulamayı kapattığında kurulur. .deb paketi ve taşınabilir zip kendini güncelleyemez; onlarda indirme sayfası açılır.',
   'set.upd.current': '{version} kullanıyorsun',
   'set.upd.latest': 'Bu en son sürüm.',
   'set.upd.found': '{version} çıkmış — indirme sayfasını açabilirsin.',
@@ -512,8 +516,7 @@ export const tr = {
   'set.upd.checking': 'Bakılıyor…',
   'set.upd.download': 'İndirme sayfası',
   'set.upd.toggleNote': 'Günde bir kez kontrol edilir',
-  'set.upd.privacy':
-    'Açıkken günde bir kez {host} adresine yalnızca “yeni sürüm var mı” diye sorulur — kimlik bilgin, ne izlediğin ya da başka hiçbir şey gönderilmez. Kapattığında istek hiç yapılmaz.',
+  'set.upd.privacy': 'Açıkken günde bir kez {host} adresine yalnızca “yeni sürüm var mı” diye sorulur, varsa oradan indirilir. Kimlik bilgin, ne izlediğin ya da başka hiçbir şey gönderilmez. Kapattığında istek hiç yapılmaz.',
 
   'set.adv.lead': 'Normalde buraya bakman gerekmez. Bir şey çalışmadığında neyin nerede olduğunu gösterir.',
   'set.adv.playback': 'OYNATMA',

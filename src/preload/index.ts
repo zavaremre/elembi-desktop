@@ -114,6 +114,15 @@ const api = {
     openInPlayer: (url: string) => call<boolean>('app:openInPlayer', url),
     /** null when there is nothing newer, or the check is off, or it failed. */
     update: () => call<UpdateInfo | null>('app:update'),
+    installUpdate: () => call<boolean>('app:installUpdate'),
+    /** Download progress and readiness as they change; returns the unsubscribe. */
+    onUpdate: (listener: (info: UpdateInfo | null) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, info: UpdateInfo | null): void => listener(info)
+      ipcRenderer.on('update:status', handler)
+      return () => {
+        ipcRenderer.removeListener('update:status', handler)
+      }
+    },
     platform: process.platform
   },
   /* Minimise, maximise and close belong to the system frame; only the player's

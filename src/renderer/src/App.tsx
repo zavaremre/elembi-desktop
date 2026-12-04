@@ -87,7 +87,7 @@ export function App(): React.JSX.Element {
   /* makeT, not useT: this component renders the provider, so it is outside it. */
   const t = makeT(lang)
   /* Waits for the config, so a check is never made while it is switched off. */
-  const { update, dismiss: dismissUpdate } = useUpdate(appConfig.data?.updateCheck ?? false)
+  const { update, dismiss: dismissUpdate, install: installUpdate } = useUpdate(appConfig.data?.updateCheck ?? false)
   const collectionList = useCollectionList(collection)
   const detail = useTmdbDetail(detailRef)
   /* Derived during render: no effect needed to keep the match in sync. */
@@ -482,7 +482,7 @@ export function App(): React.JSX.Element {
 
       {/* Hidden while something is playing: a release is never urgent enough
           to sit over a video. */}
-      {update && !playback.target ? <UpdateToast update={update} onDismiss={dismissUpdate} /> : null}
+      {update && !playback.target ? <UpdateToast update={update} onDismiss={dismissUpdate} onInstall={installUpdate} /> : null}
 
       {playback.target ? (
         <Player

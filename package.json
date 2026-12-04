@@ -20,6 +20,7 @@
     "ffmpeg": "node scripts/prepare-ffmpeg.mjs"
   },
   "dependencies": {
+    "electron-updater": "^6.8.12",
     "hls.js": "^1.6.2"
   },
   "devDependencies": {

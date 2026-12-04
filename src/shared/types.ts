@@ -132,9 +132,17 @@ export interface AppConfig {
   store: 'mas' | 'msstore' | null
 }
 
-/** A release newer than the running build. Nothing is downloaded for it. */
+/** A release newer than the running build, and how far this copy is with it. */
 export interface UpdateInfo {
   version: string
+  /**
+   * notify: this copy cannot install it (a .deb, the portable zip), so the
+   * viewer is pointed at the release page. downloading and ready: it is being
+   * fetched in the background, then waits for a restart.
+   */
+  state: 'notify' | 'downloading' | 'ready'
+  /** 0–100 while downloading. */
+  percent: number
   /** The release page, for the browser. */
   url: string
 }

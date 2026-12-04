@@ -24,7 +24,7 @@ import type {
   SubtitleTrackInfo
 } from '../shared/types'
 import { t, uiLang } from './i18n'
-import { checkForUpdate } from './update'
+import { checkForUpdate, installUpdate } from './update'
 
 const isDev = !app.isPackaged
 
@@ -301,6 +301,7 @@ function registerIpc(): void {
     return true
   })
   on('app:update', () => checkForUpdate())
+  on('app:installUpdate', () => installUpdate())
   /**
    * Chromium exposes no audio-track API for progressive files, so a stream with
    * several dubs can only be switched in a native player.

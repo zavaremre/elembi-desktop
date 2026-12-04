@@ -457,9 +457,14 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'update.title': 'New version: {version}',
   'update.note': 'you install it yourself',
   'update.download': 'Download',
+  'update.ready': 'Update ready: {version}',
+  'update.readyNote': 'installs when you restart',
+  'update.restart': 'Restart',
+  'set.upd.downloading': 'Downloading {version}… {percent}%',
+  'set.upd.ready': '{version} is downloaded and installs when you restart.',
   'update.later': 'Not now',
   'update.label': 'Updates',
-  'update.check': 'Tell me when a new version is out',
+  'update.check': 'Check for and download new versions',
   'update.note2':
     'GitHub is asked once a day and nothing else is sent. Switched off, the request is never made. Nothing installs itself — the download page opens in your browser.',
   /* ── settings: two panes ────────────────────────────────────────── */
@@ -500,8 +505,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.lang.tmdbNote': 'Changes together with the app language',
   'set.lang.regionNote': 'Decides which platforms a title is listed on',
 
-  'set.upd.lead':
-    'Elembi does not update itself. When a new version is out it tells you and opens the download page in your browser; you install it.',
+  'set.upd.lead': 'Elembi keeps itself up to date: a new version downloads in the background and installs when you restart or quit the app. The .deb package and the portable zip cannot update themselves; for those the download page opens.',
   'set.upd.current': 'You are on {version}',
   'set.upd.latest': 'This is the newest version.',
   'set.upd.found': '{version} is out — you can open the download page.',
@@ -510,8 +514,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.upd.checking': 'Checking…',
   'set.upd.download': 'Download page',
   'set.upd.toggleNote': 'Checked once a day',
-  'set.upd.privacy':
-    'While on, {host} is asked once a day whether a newer version exists — nothing else. No credentials, nothing about what you watch. Switched off, the request is never made.',
+  'set.upd.privacy': 'While on, {host} is asked once a day only whether a new version exists, and it is downloaded from there if so. Your login, what you watch and nothing else is sent. Turned off, no request is made at all.',
 
   'set.adv.lead': 'You should not normally need this. It shows what is where when something is not working.',
   'set.adv.playback': 'PLAYBACK',
