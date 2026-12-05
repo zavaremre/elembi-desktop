@@ -56,11 +56,11 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
 
   return (
     <main className="relative pb-24">
-      {/* The portrait's colours behind the top of the page, fading into it. */}
+      {/* The portrait's colours behind the top of the page, under the header too, fading into it. */}
       {data?.photos[0] ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[520px] overflow-hidden opacity-35 [mask-image:linear-gradient(to_bottom,black,transparent)]"
+          className="pointer-events-none absolute inset-x-0 -top-[66px] h-[586px] overflow-hidden opacity-35 [mask-image:linear-gradient(to_bottom,black,transparent)]"
         >
           <img src={poster(data.photos[0], 'w185') ?? undefined} alt="" className="h-full w-full scale-110 object-cover blur-[60px]" />
         </div>
