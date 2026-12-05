@@ -346,6 +346,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   /* ── setup ─────────────────────────────────────────────────────── */
   'setup.title': 'Set up your IPTV link',
   'setup.lead': 'Paste the address your provider gave you and it works out the rest. M3U, Xtream API or EPG — whichever you have.',
+  'setup.playerOnly': 'Elembi is a player: it contains no channels, films or series and sells no subscriptions.',
   'setup.linkLabel': 'IPTV link',
   'setup.linkHint': 'Paste the address your provider gave you.',
   'setup.manual': 'Enter the server and account by hand',

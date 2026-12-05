@@ -107,6 +107,7 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
         <p className="mt-2.5 text-[14px] leading-[1.6] text-tx2">
           {t('setup.lead')}
         </p>
+        <p className="mt-2 text-[12.5px] leading-[1.55] text-tx3">{t('setup.playerOnly')}</p>
 
         {manual ? (
           <div className="mt-7 grid gap-4 rounded-[14px] border border-line bg-surf/50 p-4">

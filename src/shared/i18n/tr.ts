@@ -348,6 +348,7 @@ export const tr = {
   /* ── setup ─────────────────────────────────────────────────────── */
   'setup.title': 'IPTV bağlantını kur',
   'setup.lead': 'Sağlayıcının verdiği bağlantı adresini yapıştır, gerisini kendisi bulur. M3U, Xtream API ya da EPG adresi — hangisi elindeyse olur.',
+  'setup.playerOnly': 'Elembi bir oynatıcıdır: içinde hiçbir kanal, film ya da dizi yoktur ve abonelik satmaz.',
   'setup.linkLabel': 'IPTV bağlantı adresi',
   'setup.linkHint': 'Sağlayıcının verdiği bağlantı adresini yapıştır.',
   'setup.manual': 'Sunucu ve kullanıcı bilgilerini elle gir',
