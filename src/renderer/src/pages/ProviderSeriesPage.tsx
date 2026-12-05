@@ -19,7 +19,6 @@ interface ProviderSeriesPageProps {
   onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
   favorites: Favorites
   onOpenTmdb: (item: TmdbItem) => void
-  onBack: () => void
 }
 
 function Skeleton({ className = '' }: { className?: string }): React.JSX.Element {
@@ -27,7 +26,7 @@ function Skeleton({ className = '' }: { className?: string }): React.JSX.Element
 }
 
 /** Season and episode list for a series in the provider catalogue. */
-export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, onOpenTmdb, onBack }: ProviderSeriesPageProps): React.JSX.Element {
+export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, onOpenTmdb }: ProviderSeriesPageProps): React.JSX.Element {
   const t = useT()
   const view = useProviderSeries(item)
   const [activeSeason, setActiveSeason] = useState<number | null>(null)
@@ -78,16 +77,6 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
         <Art src={backdrop(tmdb?.backdrop, 'original')} alt={item.name} shape="fill" anchor="top" flat />
         <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-ink)_2%,rgba(8,8,12,.5)_48%,rgba(8,8,12,.78)_100%)]" />
         <NoiseOverlay />
-        <button
-          type="button"
-          onClick={onBack}
-          className="absolute top-[82px] left-[var(--pad)] z-5 flex items-center gap-2 rounded-[10px] border border-line bg-ink/60 px-3 py-2 text-[13px] font-bold backdrop-blur-sm hover:border-acc/40"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-            <path d="m15 6-6 6 6 6" />
-          </svg>
-          {t('shell.back')}
-        </button>
       </section>
 
       <div className="shell relative z-5 -mt-[110px] flex gap-6 px-[var(--pad)]">

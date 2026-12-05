@@ -332,7 +332,6 @@ export function App(): React.JSX.Element {
               }
               void playback.playVod(match)
             }}
-            onBack={back}
             onOpenItem={openDetail}
             onKeyword={openKeyword}
             onPerson={openPerson}
@@ -387,7 +386,6 @@ export function App(): React.JSX.Element {
             onPlayEpisodes={playback.playEpisodeList}
             progress={playback.progress}
             onOpenTmdb={openDetail}
-            onBack={back}
           />
         ) : providerMovie ? (
           <ProviderMoviePage
@@ -396,7 +394,6 @@ export function App(): React.JSX.Element {
             progress={playback.progress}
             onPlay={() => void playback.playVod(providerMovie)}
             onResolved={handoverToTmdb}
-            onBack={back}
           />
         ) : person ? (
           <PersonPage key={person.id} person={person} isPlayable={data.isPlayable} onOpenTmdb={openDetail} />

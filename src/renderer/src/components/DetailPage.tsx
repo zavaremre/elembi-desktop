@@ -26,7 +26,6 @@ interface DetailPageProps {
   match: ProviderMatchState
   favorites: Favorites
   onPlay: (match: VodItem) => void
-  onBack: () => void
   onOpenItem: (item: TmdbItem) => void
   onKeyword: (keyword: Keyword) => void
   onPerson: (person: { id: number; name: string }) => void
@@ -55,7 +54,6 @@ export function DetailPage({
   match,
   favorites,
   onPlay,
-  onBack,
   onOpenItem,
   onKeyword,
   onPerson,
@@ -106,16 +104,6 @@ export function DetailPage({
         <Art src={backdrop(detail.backdrop, 'original')} alt={detail.title} shape="fill" anchor="top" flat />
         <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-ink)_2%,rgba(8,8,12,.5)_46%,rgba(8,8,12,.75)_100%)]" />
         <NoiseOverlay />
-        <button
-          type="button"
-          onClick={onBack}
-          className="absolute top-[82px] left-[var(--pad)] z-5 flex items-center gap-2 rounded-[10px] border border-line bg-ink/60 px-3 py-2 text-[13px] font-bold backdrop-blur-sm hover:border-acc/40"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-            <path d="m15 6-6 6 6 6" />
-          </svg>
-          {t('shell.back')}
-        </button>
       </section>
 
       <div className="shell relative z-5 -mt-[150px] flex flex-col gap-7 px-[var(--pad)] lg:flex-row">
