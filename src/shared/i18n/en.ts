@@ -151,9 +151,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'palette.placeholder': 'Start typing: a channel, a film or a series',
   'palette.none': 'Nothing found — searched the provider and TMDB',
   'palette.open': '↵ open',
-  'palette.hint1': 'a two-hour film for tonight',
-  'palette.hint2': 'which channel has the derby',
-  'palette.hint3': 'carry on where I left off',
   'palette.live': 'live · {group}',
 
   /* ── rails ─────────────────────────────────────────────────────── */

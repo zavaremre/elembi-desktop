@@ -153,9 +153,6 @@ export const tr = {
   'palette.placeholder': 'Yazmaya başla: kanal adı, film adı ya da dizi adı',
   'palette.none': 'Sonuç yok — sağlayıcıda ve TMDB’de arandı',
   'palette.open': '↵ aç',
-  'palette.hint1': 'bu akşam 2 saatlik bir film',
-  'palette.hint2': 'derbi hangi kanalda',
-  'palette.hint3': 'kaldığım yerden devam',
   'palette.live': 'canlı · {group}',
 
   /* ── rails ─────────────────────────────────────────────────────── */

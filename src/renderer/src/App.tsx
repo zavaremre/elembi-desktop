@@ -41,6 +41,10 @@ const COLLECTION_TITLES: Record<CollectionId, Key> = {
   'provider-vod': 'row.providerArchive'
 }
 
+/** How many example titles the search field types out: films, then series. */
+const PALETTE_HINT_MOVIES = 4
+const PALETTE_HINT_SERIES = 2
+
 const DEFAULT_FILTERS: DiscoverFilters = {
   kind: 'all',
   query: '',
@@ -263,6 +267,14 @@ export function App(): React.JSX.Element {
     data.reload()
     window.setTimeout(() => setRefreshing(false), 1200)
   }
+
+  /* Two films for every series, the popular ones the provider carries. */
+  const playableMovies = (data.movies.data ?? []).filter(data.isPlayable)
+  const playableSeries = (data.series.data ?? []).filter(data.isPlayable)
+  const paletteHints = [
+    ...playableMovies.slice(0, PALETTE_HINT_MOVIES),
+    ...playableSeries.slice(0, PALETTE_HINT_SERIES)
+  ].map((item) => item.title)
 
   const listView = ((): ListView | null => {
     if (collection) {
@@ -507,6 +519,7 @@ export function App(): React.JSX.Element {
       <SearchPalette
         open={paletteOpen}
         initialQuery={paletteQuery}
+        hints={paletteHints}
         onClose={() => setPaletteOpen(false)}
         channels={data.channels.data ?? []}
         vod={data.vod.data ?? []}

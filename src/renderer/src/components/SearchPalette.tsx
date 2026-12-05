@@ -28,9 +28,13 @@ interface SearchPaletteProps {
   onSeeAll: (query: string) => void
   /** Prefilled when the palette is opened from a detail page. */
   initialQuery?: string
+  /**
+   * Titles typed out as examples while the field is empty. They are ones the
+   * provider carries, so typing one in always finds something.
+   */
+  hints: string[]
 }
 
-const PLACEHOLDER_KEYS = ['palette.hint1', 'palette.hint2', 'palette.hint3'] as const
 const LIMIT_PER_GROUP = 4
 
 /** ⌘K palette: provider channels and VOD are matched locally, TMDB is queried for discovery. */
@@ -45,7 +49,8 @@ export function SearchPalette({
   onOpenTmdb,
   onOpenPerson,
   onSeeAll,
-  initialQuery = ''
+  initialQuery = '',
+  hints
 }: SearchPaletteProps): React.JSX.Element | null {
   const t = useT()
   const [query, setQuery] = useState('')
@@ -67,15 +72,23 @@ export function SearchPalette({
     }
   }, [open, initialQuery])
 
+  /* Joined into one value so the effect restarts when the titles change, not
+     whenever the parent hands over a new array holding the same ones. */
+  const hintList = hints.join('\n')
+
   /* TextType hint while the field is empty. */
   useEffect(() => {
-    if (!open || query) return
+    const phrases = hintList ? hintList.split('\n') : []
+    if (!open || query || phrases.length === 0) {
+      setTyped('')
+      return
+    }
     let phrase = 0
     let char = 0
     let deleting = false
     let timer = 0
     const tick = (): void => {
-      const word = t(PLACEHOLDER_KEYS[phrase])
+      const word = phrases[phrase]
       setTyped(word.slice(0, char))
       if (!deleting) {
         char += 1
@@ -88,14 +101,14 @@ export function SearchPalette({
         char -= 1
         if (char === 0) {
           deleting = false
-          phrase = (phrase + 1) % PLACEHOLDER_KEYS.length
+          phrase = (phrase + 1) % phrases.length
         }
       }
       timer = window.setTimeout(tick, deleting ? 26 : 62)
     }
     tick()
     return () => window.clearTimeout(timer)
-  }, [open, query])
+  }, [open, query, hintList])
 
   useEffect(() => {
     if (!query.trim()) {
