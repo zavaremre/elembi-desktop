@@ -476,8 +476,6 @@ export const tr = {
   'update.later': 'Şimdi değil',
   'update.label': 'Güncelleme',
   'update.check': 'Yeni sürümleri denetle ve indir',
-  'update.note2':
-    'Günde bir kez GitHub’a sorulur, başka hiçbir şey gönderilmez. Kapatıldığında istek hiç yapılmaz. Kurulum kendiliğinden olmaz — indirme sayfası tarayıcıda açılır.',
   /* ── settings: two panes ────────────────────────────────────────── */
   'set.nav.provider': 'Sağlayıcı',
   'set.nav.language': 'Dil',

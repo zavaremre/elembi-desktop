@@ -474,8 +474,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'update.later': 'Not now',
   'update.label': 'Updates',
   'update.check': 'Check for and download new versions',
-  'update.note2':
-    'GitHub is asked once a day and nothing else is sent. Switched off, the request is never made. Nothing installs itself — the download page opens in your browser.',
   /* ── settings: two panes ────────────────────────────────────────── */
   'set.nav.provider': 'Provider',
   'set.nav.language': 'Language',
