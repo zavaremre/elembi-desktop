@@ -185,14 +185,17 @@ export function AppHeader({
           ))}
         </nav>
 
-        <div className="nodrag flex items-center justify-end gap-2.5">
+        {/* The column fills the space right of the tabs, so only the buttons
+            are taken out of the drag band; marking the whole column left the
+            empty stretch before them dead to a drag. */}
+        <div className="drag flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onSearch}
             aria-label={t('shell.search')}
             aria-keyshortcuts="Meta+K Control+K"
             title={t('shell.search')}
-            className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7 text-tx2 hover:text-tx"
+            className="nodrag grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7 text-tx2 hover:text-tx"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -205,7 +208,7 @@ export function AppHeader({
             onClick={onRefresh}
             aria-label={t('shell.refresh')}
             title={t('shell.refresh')}
-            className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7"
+            className="nodrag grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7"
           >
             <svg
               width="17"
@@ -227,7 +230,7 @@ export function AppHeader({
             onClick={() => onSection('settings')}
             aria-label={t('shell.settings')}
             title={t('shell.settings')}
-            className="relative grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7"
+            className="nodrag relative grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-tx2" aria-hidden="true">
               <circle cx="12" cy="12" r="3.2" />
