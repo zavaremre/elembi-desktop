@@ -49,6 +49,11 @@ mac:
 # provisioning profile, which is downloaded from the developer account and
 # kept out of the repository like the certificates.
 mas:
+  # The iOS app's identifier, so the store sells one Elembi on iPhone and Mac
+  # (Universal Purchase). The direct download keeps com.zavaremre.elembi:
+  # Squirrel checks the bundle id before installing an update, and changing it
+  # would strand every installed copy on its current version.
+  appId: com.emrezavar.elembi
   target:
     - target: mas
       arch: universal

@@ -6,12 +6,20 @@
   <key>com.apple.security.app-sandbox</key>
   <true/>
   <!--
+    The store's provisioning profile grants these; without them in the
+    signature, App Store Connect turns the build away from TestFlight.
+  -->
+  <key>com.apple.application-identifier</key>
+  <string>98S5S5XK97.com.emrezavar.elembi</string>
+  <key>com.apple.developer.team-identifier</key>
+  <string>98S5S5XK97</string>
+  <!--
     Electron's processes talk to each other over Mach ports, and inside the
     sandbox those have to be named under an application group of the team's.
   -->
   <key>com.apple.security.application-groups</key>
   <array>
-    <string>98S5S5XK97.com.zavaremre.elembi</string>
+    <string>98S5S5XK97.com.emrezavar.elembi</string>
   </array>
   <!-- The panel, TMDB, the guide and the streams themselves. -->
   <key>com.apple.security.network.client</key>
