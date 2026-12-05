@@ -109,6 +109,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'lang.ko': 'Korean',
   'lang.ja': 'Japanese',
   'lang.de': 'German',
+  'filter.kind.all': 'All',
   'filter.kind.movie': 'Films',
   'filter.kind.tv': 'Series',
   'filter.score': 'Score',

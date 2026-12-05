@@ -42,7 +42,7 @@ const COLLECTION_TITLES: Record<CollectionId, Key> = {
 }
 
 const DEFAULT_FILTERS: DiscoverFilters = {
-  kind: 'movie',
+  kind: 'all',
   query: '',
   genreIds: [],
   keywordIds: [],

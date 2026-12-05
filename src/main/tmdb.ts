@@ -262,6 +262,41 @@ function imageLanguages(): string {
 }
 
 /* ── public API ───────────────────────────────── */
+/** A page of one kind's results, for the discover page's films-and-series view. */
+type DiscoverOne = (f: DiscoverFilters & { kind: MediaKind }) => Promise<DiscoverResult>
+
+/**
+ * Films and series together: the same page of each, taken in turn so neither
+ * buries the other. Genres shared by both kinds share an id on TMDB, so a
+ * chosen genre goes to whichever side has it, and a side that has none of the
+ * chosen genres sits the page out rather than ignoring the filter.
+ */
+async function discoverBoth(f: DiscoverFilters, one: DiscoverOne): Promise<DiscoverResult> {
+  const { list } = await genres()
+  const kinds: MediaKind[] = ['movie', 'tv']
+  const sides = await Promise.all(
+    kinds.map((kind) => {
+      const own = new Set(list.filter((genre) => genre.kind === kind).map((genre) => genre.id))
+      const genreIds = f.genreIds.filter((id) => own.has(id))
+      if (f.genreIds.length > 0 && genreIds.length === 0) return null
+      return one({ ...f, kind, genreIds })
+    })
+  )
+  const results = sides.filter((side): side is DiscoverResult => side !== null)
+  const longest = Math.max(0, ...results.map((side) => side.items.length))
+  const items: TmdbItem[] = []
+  for (let i = 0; i < longest; i++) {
+    for (const side of results) if (side.items[i]) items.push(side.items[i])
+  }
+  return {
+    items: f.sort === 'title.asc' ? items.sort((a, b) => a.title.localeCompare(b.title, 'tr')) : items,
+    page: f.page,
+    totalPages: Math.max(1, ...results.map((side) => side.totalPages)),
+    totalResults: results.reduce((sum, side) => sum + side.totalResults, 0),
+    filteredLocally: results.some((side) => side.filteredLocally)
+  }
+}
+
 export const tmdb = {
   async trending(): Promise<TmdbItem[]> {
     return list('/trending/all/week', 'movie')
@@ -632,12 +667,14 @@ export const tmdb = {
    * so the result is filtered and sorted here and the UI says so.
    */
   async discover(f: DiscoverFilters): Promise<DiscoverResult> {
+    if (f.kind === 'all') return discoverBoth(f, (side) => tmdb.discover(side))
     /*
      * A person's work comes from their own credits rather than /discover.
      * Measured: /discover/movie?with_cast= filters correctly, but the tv
      * endpoint ignores it and returns the whole catalogue — 20001 results for
      * any id. combined_credits is exact for both and costs one request.
      */
+    const kind = f.kind
     if (f.person) {
       const { map } = await genres()
       const res = await call<{ cast?: (RawItem & { media_type?: string })[] }>(
@@ -646,8 +683,8 @@ export const tmdb = {
         6 * 3600_000
       )
       const wanted = (res.cast ?? [])
-        .filter((row) => row.media_type === f.kind && row.poster_path)
-        .map((row) => toItem(row, f.kind, map))
+        .filter((row) => row.media_type === kind && row.poster_path)
+        .map((row) => toItem(row, kind, map))
       /* The same title can appear twice when someone plays two roles in it. */
       const unique = wanted.filter((item, i, all) => all.findIndex((x) => x.id === item.id) === i)
       const ordered = applyLocalFilters(unique, f)

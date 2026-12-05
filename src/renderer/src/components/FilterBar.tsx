@@ -1,4 +1,4 @@
-import type { DiscoverFilters, Genre, MediaKind, SortOption } from '@shared/types'
+import type { DiscoverFilters, DiscoverKind, Genre, SortOption } from '@shared/types'
 import { useT, type Key } from '@/i18n'
 
 interface FilterBarProps {
@@ -11,6 +11,12 @@ interface FilterBarProps {
   onProviderOnly: (value: boolean) => void
   onReset: () => void
 }
+
+const KINDS: { kind: DiscoverKind; key: Key }[] = [
+  { kind: 'all', key: 'filter.kind.all' },
+  { kind: 'movie', key: 'filter.kind.movie' },
+  { kind: 'tv', key: 'filter.kind.tv' }
+]
 
 const SORTS: { value: SortOption; key: Key }[] = [
   { value: 'popularity.desc', key: 'filter.sort.popularity' },
@@ -52,7 +58,12 @@ export function FilterBar({
   onReset
 }: FilterBarProps): React.JSX.Element {
   const t = useT()
-  const kindGenres = genres.filter((g) => g.kind === filters.kind)
+  /* Shared genres carry one id for both kinds, so the combined list is the two
+     lists with those counted once. */
+  const kindGenres =
+    filters.kind === 'all'
+      ? genres.filter((g, i) => genres.findIndex((other) => other.id === g.id) === i)
+      : genres.filter((g) => g.kind === filters.kind)
   const toggleGenre = (id: number): void =>
     onChange({ genreIds: filters.genreIds.includes(id) ? filters.genreIds.filter((g) => g !== id) : [...filters.genreIds, id] })
 
@@ -60,14 +71,14 @@ export function FilterBar({
     <section className="rounded-[18px] border border-line bg-surf/55 p-4 backdrop-blur-[18px]">
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex overflow-hidden rounded-[9px] border border-line">
-          {(['movie', 'tv'] as MediaKind[]).map((kind) => (
+          {KINDS.map(({ kind, key }) => (
             <button
               key={kind}
               type="button"
               onClick={() => onChange({ kind, genreIds: [] })}
               className={`h-9 px-4 text-[12.5px] font-bold ${filters.kind === kind ? 'bg-acc text-ink' : 'bg-transparent text-tx2 hover:text-tx'}`}
             >
-              {kind === 'movie' ? t('filter.kind.movie') : t('filter.kind.tv')}
+              {t(key)}
             </button>
           ))}
         </div>

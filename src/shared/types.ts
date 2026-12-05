@@ -299,8 +299,11 @@ export type SortOption =
   | 'revenue.desc'
   | 'title.asc'
 
+/** The discover page's switch: one kind, or films and series together. */
+export type DiscoverKind = MediaKind | 'all'
+
 export interface DiscoverFilters {
-  kind: MediaKind
+  kind: DiscoverKind
   /** Free text. TMDB search ignores filters, so those are applied locally. */
   query: string
   genreIds: number[]

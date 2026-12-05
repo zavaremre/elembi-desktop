@@ -111,6 +111,7 @@ export const tr = {
   'lang.ko': 'Korece',
   'lang.ja': 'Japonca',
   'lang.de': 'Almanca',
+  'filter.kind.all': 'Tümü',
   'filter.kind.movie': 'Film',
   'filter.kind.tv': 'Dizi',
   'filter.score': 'Puan',
