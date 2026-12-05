@@ -20,7 +20,7 @@ interface ProviderFilterBarProps {
 }
 
 const selectClass =
-  'h-9 max-w-[220px] rounded-[9px] border border-line bg-surf px-2.5 text-[12.5px] font-semibold text-tx2 outline-none hover:border-acc/40 focus-visible:border-acc'
+  'h-9 max-w-[220px] rounded-[9px] border border-line bg-surf pr-9 pl-3 text-[12.5px] font-semibold text-tx2 outline-none hover:border-acc/40 focus-visible:border-acc'
 
 /** Country, category, text and sort controls over the provider catalogue. */
 export function ProviderFilterBar({

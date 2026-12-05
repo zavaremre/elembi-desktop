@@ -44,7 +44,7 @@ const CURRENT_YEAR = new Date().getFullYear()
 const YEARS = Array.from({ length: CURRENT_YEAR - 1949 }, (_, i) => CURRENT_YEAR - i)
 
 const selectClass =
-  'h-9 rounded-[9px] border border-line bg-surf px-2.5 text-[12.5px] font-semibold text-tx2 outline-none hover:border-acc/40 focus-visible:border-acc'
+  'h-9 rounded-[9px] border border-line bg-surf pr-9 pl-3 text-[12.5px] font-semibold text-tx2 outline-none hover:border-acc/40 focus-visible:border-acc'
 
 /** Advanced filters for the search page; every control maps to a TMDB discover parameter. */
 export function FilterBar({
