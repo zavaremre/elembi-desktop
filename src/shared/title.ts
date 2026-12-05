@@ -41,6 +41,9 @@ function fold(value: string): string {
     .replace(/[ìíîï]/g, 'i')
     .replace(/[òóôõ]/g, 'o')
     .replace(/[ùúû]/g, 'u')
+    /* Any accent the table above does not name (ñ, å, ā and the like) goes the same way. */
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
 }
 
 /** Normalises a name while keeping the year, which is what separates remakes. */
@@ -53,7 +56,12 @@ export function parseTitle(raw: string): ParsedTitle {
   const title = fold(raw.replace(CATALOGUE_PREFIX, ''))
     .replace(YEAR_RE, ' ')
     .replace(TAGS, ' ')
-    .replace(/[^a-z0-9 ]+/g, ' ')
+    /*
+     * Letters of every script are kept, not only a-z. Stripping the rest made
+     * TMDB's "லத்தி Charge" read as plain "charge", so Blender's Charge took
+     * the Tamil film's poster in English.
+     */
+    .replace(/[^\p{L}\p{N} ]+/gu, ' ')
       .replace(SEQUEL_WORD, ' $2 ')
     .replace(/\s+/g, ' ')
     .trim()
