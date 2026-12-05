@@ -115,6 +115,8 @@ const api = {
     /** null when there is nothing newer, or the check is off, or it failed. */
     update: () => call<UpdateInfo | null>('app:update'),
     installUpdate: () => call<boolean>('app:installUpdate'),
+    /** Shows the settings and cache folder in the system's file manager. */
+    openDataDir: () => call<string>('app:openDataDir'),
     /** Download progress and readiness as they change; returns the unsubscribe. */
     onUpdate: (listener: (info: UpdateInfo | null) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, info: UpdateInfo | null): void => listener(info)

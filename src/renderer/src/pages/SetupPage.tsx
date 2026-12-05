@@ -6,7 +6,8 @@ import type { ProviderStatus } from '@shared/types'
 
 interface SetupPageProps {
   /** Filled in when the panel is being changed rather than entered first time. */
-  initial: { host: string; user: string; output: string; hasToken: boolean }
+  /** builtInToken: the build has its own TMDB key, so the field is left out. */
+  initial: { host: string; user: string; output: string; hasToken: boolean; builtInToken: boolean }
   onSaved: () => void
   onCancel?: () => void
 }
@@ -158,28 +159,30 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
           {manual ? t('setup.pastePlaceholder') : t('setup.manual')}
         </button>
 
-        <div className="mt-5">
-          <Label>{t('setup.tmdbKey')} {initial.hasToken ? t('setup.defined') : t('setup.required')}</Label>
-          <input
-            className={INPUT}
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder={initial.hasToken ? t('setup.newKey') : 'eyJhbGciOiJIUzI1NiJ9…'}
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <p className="mt-1.5 text-[12px] leading-snug text-tx3">
-            {t('setup.tmdbNote')}{' '}
-            {/* An anchor, not a button: the main process already sends outbound
-                navigation to the system browser, so no new channel is needed. */}
-            <a
-              href="https://www.themoviedb.org/settings/api"
-              className="text-acc underline-offset-2 hover:underline"
-            >
-              {t('setup.freeKey')}
-            </a>
-          </p>
-        </div>
+        {initial.builtInToken ? null : (
+          <div className="mt-5">
+            <Label>{t('setup.tmdbKey')} {initial.hasToken ? t('setup.defined') : t('setup.required')}</Label>
+            <input
+              className={INPUT}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder={initial.hasToken ? t('setup.newKey') : 'eyJhbGciOiJIUzI1NiJ9…'}
+              spellCheck={false}
+              autoComplete="off"
+            />
+            <p className="mt-1.5 text-[12px] leading-snug text-tx3">
+              {t('setup.tmdbNote')}{' '}
+              {/* An anchor, not a button: the main process already sends outbound
+                  navigation to the system browser, so no new channel is needed. */}
+              <a
+                href="https://www.themoviedb.org/settings/api"
+                className="text-acc underline-offset-2 hover:underline"
+              >
+                {t('setup.freeKey')}
+              </a>
+            </p>
+          </div>
+        )}
 
         {probe.state === 'done' ? (
           <div

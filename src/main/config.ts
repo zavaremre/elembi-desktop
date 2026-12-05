@@ -32,6 +32,9 @@ export interface Config {
 declare const __ELEMBI_TMDB_TOKEN__: string | undefined
 const BUILT_IN_TMDB_TOKEN = typeof __ELEMBI_TMDB_TOKEN__ === 'string' ? __ELEMBI_TMDB_TOKEN__ : ''
 
+/** True in a release build, whose viewers never need a key of their own. */
+export const HAS_BUILT_IN_TMDB_TOKEN = BUILT_IN_TMDB_TOKEN !== ''
+
 /** Written to disk only through the system's keychain (see seal). */
 const SECRET_KEYS = ['XTREAM_PASS', 'TMDB_TOKEN', 'TMDB_KEY'] as const
 const SEALED = 'enc:v1:'

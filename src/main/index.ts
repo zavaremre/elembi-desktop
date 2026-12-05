@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, screen, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
-import { config, patchConfig } from './config'
+import { config, HAS_BUILT_IN_TMDB_TOKEN, patchConfig } from './config'
 import { clearCache } from './http'
 import { store } from './store'
 import { tmdb } from './tmdb'
@@ -282,7 +282,7 @@ function registerIpc(): void {
     const c = config()
     return {
       xtream: { host: c.XTREAM_HOST, user: c.XTREAM_USER, pass: c.XTREAM_PASS ? '•'.repeat(8) : '', output: c.XTREAM_OUTPUT },
-      tmdb: { lang: c.TMDB_LANG, region: c.TMDB_REGION, hasToken: Boolean(c.TMDB_TOKEN || c.TMDB_KEY) },
+      tmdb: { lang: c.TMDB_LANG, region: c.TMDB_REGION, hasToken: Boolean(c.TMDB_TOKEN || c.TMDB_KEY), builtIn: HAS_BUILT_IN_TMDB_TOKEN },
       externalPlayer: c.EXTERNAL_PLAYER,
       /* Resolved here so the renderer never has to know what the system said. */
       language: uiLang(),
@@ -302,6 +302,8 @@ function registerIpc(): void {
   })
   on('app:update', () => checkForUpdate())
   on('app:installUpdate', () => installUpdate())
+  /* Resolves to an error message, empty on success, as shell.openPath does. */
+  on('app:openDataDir', () => shell.openPath(app.getPath('userData')))
   /**
    * Chromium exposes no audio-track API for progressive files, so a stream with
    * several dubs can only be switched in a native player.

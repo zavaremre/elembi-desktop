@@ -117,7 +117,8 @@ export interface Progress {
 
 export interface AppConfig {
   xtream: { host: string; user: string; pass: string; output: string }
-  tmdb: { lang: string; region: string; hasToken: boolean }
+  /** builtIn: the build carries its own key, so the viewer is never asked for one. */
+  tmdb: { lang: string; region: string; hasToken: boolean; builtIn: boolean }
   externalPlayer: string
   /** 'tr' | 'en', already resolved against the system when unset. */
   language: string

@@ -335,63 +335,88 @@ function AdvancedPane({
   onEditProvider: () => void
 }): React.JSX.Element {
   const ffmpeg = useAsync<boolean>(() => window.elembi.media.available(), [])
+  const [folderError, setFolderError] = useState(false)
   const nf = new Intl.NumberFormat(t('locale'))
   const titles = (status?.counts?.vod ?? 0) + (status?.counts?.series ?? 0) + (status?.counts?.live ?? 0)
   const hasKey = Boolean(config?.tmdb.hasToken)
+  /* The macOS and Windows packages carry ffmpeg, so this only ever shows on a
+     Linux machine without it, which is the one case with something to do. */
+  const ffmpegMissing = !ffmpeg.loading && ffmpeg.data === false
+
+  const openFolder = (): void => {
+    setFolderError(false)
+    window.elembi.app
+      .openDataDir()
+      .then((error) => setFolderError(error !== ''))
+      .catch((error: unknown) => {
+        console.warn('[settings] could not open the data folder:', error)
+        setFolderError(true)
+      })
+  }
 
   return (
     <>
       <h3 className="text-[21px] font-extrabold">{t('set.nav.advanced')}</h3>
       <p className="mt-[7px] max-w-[62ch] text-[13px] leading-relaxed text-tx3">{t('set.adv.lead')}</p>
 
-      <Group>{t('set.adv.playback')}</Group>
+      <Group>{t('set.adv.catalogGroup')}</Group>
       <div>
-        <Row label="ffmpeg" note={t('set.adv.ffmpegNote')}>
-          <Value tone={ffmpeg.data ? 'ok' : undefined}>
-            {ffmpeg.loading ? '…' : ffmpeg.data ? t('set.adv.installed') : t('set.adv.notInstalled')}
-          </Value>
+        <Row label={t('set.refreshList')} note={t('set.adv.catalogNote', { n: nf.format(titles) })}>
+          <Button onClick={onRefresh}>{t('set.adv.refresh')}</Button>
         </Row>
-        <Row label={t('set.output')} note={t('set.adv.outputNote')}><Value>{config?.xtream.output ?? '—'}</Value></Row>
       </div>
 
-      <Group>{t('set.adv.artwork')}</Group>
-      <p className="mt-3 max-w-[62ch] text-[12.5px] leading-relaxed text-tx3">{t('set.adv.artLead')}</p>
-
-      {hasKey ? null : (
-        <div className="mt-3.5 flex items-center gap-3.5 rounded-[12px] border border-gold/35 bg-gold/7 p-4">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/16 text-[14px] text-gold" aria-hidden="true">!</span>
-          <div className="min-w-0">
-            <div className="text-[14px] font-bold">{t('set.adv.noKeyTitle')}</div>
-            <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.noKeyNote')}</div>
+      {ffmpegMissing ? (
+        <>
+          <Group>{t('set.adv.playback')}</Group>
+          <div className="mt-3.5 flex items-center gap-3.5 rounded-[12px] border border-gold/35 bg-gold/7 p-4">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/16 text-[14px] text-gold" aria-hidden="true">!</span>
+            <div className="min-w-0">
+              <div className="text-[14px] font-bold">{t('set.adv.ffmpegTitle')}</div>
+              <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.ffmpegNote')}</div>
+            </div>
           </div>
-        </div>
+        </>
+      ) : null}
+
+      {/* A release build carries its own key; only a build made without one
+          needs the viewer to bring theirs. */}
+      {config?.tmdb.builtIn ? null : (
+        <>
+          <Group>{t('set.adv.artwork')}</Group>
+          <p className="mt-3 max-w-[62ch] text-[12.5px] leading-relaxed text-tx3">{t('set.adv.artLead')}</p>
+
+          {hasKey ? null : (
+            <div className="mt-3.5 flex items-center gap-3.5 rounded-[12px] border border-gold/35 bg-gold/7 p-4">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/16 text-[14px] text-gold" aria-hidden="true">!</span>
+              <div className="min-w-0">
+                <div className="text-[14px] font-bold">{t('set.adv.noKeyTitle')}</div>
+                <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.noKeyNote')}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-1">
+            <Row label={t('set.adv.changeKey')} note={t('set.adv.changeKeyNote')}>
+              <Button onClick={onEditProvider}>{t('set.open')}</Button>
+            </Row>
+          </div>
+
+          <p className="mt-3.5 max-w-[62ch] text-[12.5px] leading-relaxed text-tx3">
+            {t('set.adv.keyHow')}{' '}
+            {/* An anchor, not a button: the main process already sends outbound
+                navigation to the system browser, so no new channel is needed. */}
+            <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-acc underline-offset-2 hover:underline">
+              {t('set.adv.getKey')}
+            </a>
+          </p>
+        </>
       )}
-
-      <div className="mt-1">
-        <Row label={t('set.key')} note={t('set.adv.keyNote')}>
-          <Value tone={hasKey ? 'ok' : undefined}>{hasKey ? t('set.defined') : t('set.missing')}</Value>
-        </Row>
-        <Row label={t('set.adv.changeKey')} note={t('set.adv.changeKeyNote')}>
-          <Button onClick={onEditProvider}>{t('set.open')}</Button>
-        </Row>
-      </div>
-
-      <p className="mt-3.5 max-w-[62ch] text-[12.5px] leading-relaxed text-tx3">
-        {t('set.adv.keyHow')}{' '}
-        {/* An anchor, not a button: the main process already sends outbound
-            navigation to the system browser, so no new channel is needed. */}
-        <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-acc underline-offset-2 hover:underline">
-          {t('set.adv.getKey')}
-        </a>
-      </p>
 
       <Group>{t('set.adv.data')}</Group>
       <div>
-        <Row label={t('set.adv.catalog')} note={t('set.adv.catalogNote', { n: nf.format(titles) })}>
-          <Button onClick={onRefresh}>{t('set.refreshList')}</Button>
-        </Row>
-        <Row label={t('info.about.dataDir')} note={t('set.adv.dataDirNote')}>
-          <Value>{config?.dataDir ?? '—'}</Value>
+        <Row label={t('info.about.dataDir')} note={folderError ? t('set.adv.folderError') : t('set.adv.dataDirNote')}>
+          <Button onClick={openFolder}>{t('set.adv.showFolder')}</Button>
         </Row>
       </div>
     </>
