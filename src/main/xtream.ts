@@ -7,12 +7,14 @@ import {
   countryFromGroup,
   countryFromName,
   fillCountries,
-  parseFixture
+  marksLive,
+  parseFixture,
+  sportOf
 } from './fixtures'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog } from './catalog'
 import { getJson } from './http'
 import { guide, resetGuide } from './xmltv'
-import type { Channel, EpgEntry, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
+import type { Channel, EpgEntry, FixtureTag, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
 
 /* ── helpers ──────────────────────────────────── */
@@ -106,7 +108,9 @@ export function seriesUrl(episodeId: number, ext = 'mp4'): string {
 const SPORT_RE = /spor|sport|bein|futbol|match/i
 const MATCH_WINDOW_BACK_MS = 4 * 3600_000
 const MATCH_WINDOW_AHEAD_MS = 30 * 3600_000
-const TAG_ORDER = { live: 0, scheduled: 1, replay: 2, highlights: 3 } as const
+/* Enough for every sport's tab to fill a screen on a busy weekend; a day and a
+   half of a full sports bouquet came to about a hundred and twenty. */
+const MATCH_LIMIT = 160
 
 /* ── public API ───────────────────────────────── */
 /* ── catalogue loaders ─────────────────────────── */
@@ -281,7 +285,7 @@ export const xtream = {
   },
 
   /** Reads the whole XMLTV guide once and extracts fixtures from sport channels. */
-  async matches(max = 16): Promise<Match[]> {
+  async matches(max = MATCH_LIMIT): Promise<Match[]> {
     const [channels, programmes] = await Promise.all([this.channels(), guide()])
     const now = Date.now()
     const from = now - MATCH_WINDOW_BACK_MS
@@ -295,15 +299,30 @@ export const xtream = {
       const list = programmes.get(channel.epgId)
       if (!list) continue
 
+      const channelMarksLive = list.some((entry) => marksLive(entry.title))
+
       for (const entry of list) {
         if (entry.start < from || entry.start > to) continue
+        /* Over: the channel has moved on, so there is nothing left to watch. */
+        if (entry.stop <= now) continue
         const fixture = parseFixture(entry.title)
         if (!fixture) continue
         const key = `${fixture.home}|${fixture.away}|${Math.round(entry.start / 60_000)}`
         if (seen.has(key)) continue
         seen.add(key)
 
-        const onAir = entry.start <= now && entry.stop > now
+        const onAir = entry.start <= now
+        /*
+         * The guide writes "CANLI" on a live broadcast's slot hours before it
+         * starts, so the word says how it will be shown, not that it is on.
+         * Live is when the slot is on air and is not a tape or a summary;
+         * before that a live slot is only scheduled. On a channel that marks
+         * its live slots, an unmarked one is a rerun.
+         */
+        const isRecorded =
+          fixture.tag === 'replay' || fixture.tag === 'highlights' || (channelMarksLive && fixture.tag === 'scheduled')
+        const isLive = onAir && !isRecorded
+        const tag: FixtureTag = isRecorded ? (fixture.tag === 'scheduled' ? 'replay' : fixture.tag) : isLive ? 'live' : 'scheduled'
         found.push({
           channelId: channel.id,
           channelName: channel.name,
@@ -313,16 +332,17 @@ export const xtream = {
           away: fixture.away,
           start: entry.start,
           stop: entry.stop,
-          live: onAir && fixture.tag !== 'replay' && fixture.tag !== 'highlights',
-          minute: onAir && fixture.tag === 'live' ? Math.floor((now - entry.start) / 60_000) : null,
-          tag: onAir && fixture.tag === 'scheduled' ? 'live' : fixture.tag
+          live: isLive,
+          minute: isLive ? Math.floor((now - entry.start) / 60_000) : null,
+          tag,
+          sport: sportOf(fixture.league ?? '', entry.title, entry.description, channel.name)
         })
       }
     }
 
-    return found
-      .sort((a, b) => TAG_ORDER[a.tag] - TAG_ORDER[b.tag] || a.start - b.start)
-      .slice(0, max)
+    /* By kick-off: what is on now started earliest, so it leads without a
+       sort by tag, which used to put tomorrow's fixtures above a tape on now. */
+    return found.sort((a, b) => a.start - b.start).slice(0, max)
   },
 
   async vod(): Promise<VodItem[]> {

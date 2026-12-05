@@ -30,6 +30,7 @@ import { SetupPage } from './pages/SetupPage'
 import { ProviderSeriesPage } from './pages/ProviderSeriesPage'
 import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
+import { SportsPage } from './pages/SportsPage'
 import type { DiscoverFilters, Favorite, Genre, Keyword, Match, TmdbItem, VodItem } from '@shared/types'
 
 /* Keys, not text: this table is built once, outside any language. */
@@ -270,19 +271,10 @@ export function App(): React.JSX.Element {
       }
       return { kind: 'tmdb', title: t(COLLECTION_TITLES[collection]), meta: 'TMDB', items: collectionList.data ?? [] }
     }
-    if (section === 'sports') {
-      const matches = data.matches.data ?? []
-      if (matches.length > 0) return { kind: 'matches', title: t('nav.sports'), meta: t('row.meta.todayTomorrow'), items: matches }
-      return { kind: 'channels', title: t('row.sportChannels'), items: sportChannels(data.channels.data ?? []) }
-    }
     return null
   })()
 
-  const listLoading = collection
-    ? collection === 'provider-vod'
-      ? data.vod.loading
-      : collectionList.loading
-    : data.channels.loading
+  const listLoading = collection === 'provider-vod' ? data.vod.loading : collectionList.loading
 
   const browser =
     !collection && !providerSeries && !providerMovie && (section === 'movies' || section === 'series')
@@ -427,17 +419,16 @@ export function App(): React.JSX.Element {
             onOpenPerson={openPerson}
           />
         ) : listView ? (
-          <ListPage
-            view={listView}
-            loading={listLoading}
-            guide={data.guide}
+          <ListPage view={listView} loading={listLoading} isPlayable={data.isPlayable} onOpenTmdb={openDetail} onPlayVod={openVod} />
+        ) : section === 'sports' && !collection ? (
+          <SportsPage
+            matches={data.matches.data ?? []}
+            channels={sportChannels(data.channels.data ?? [])}
+            loading={data.matches.loading || data.channels.loading}
             reminders={reminders}
-            isPlayable={data.isPlayable}
             teamBadges={data.teamBadges}
-            onOpenTmdb={openDetail}
-            onPlayVod={openVod}
-            onPlayChannel={playback.playChannel}
             onPlayMatch={playMatch}
+            onPlayChannel={playback.playChannel}
           />
         ) : (
           <Home

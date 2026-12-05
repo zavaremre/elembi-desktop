@@ -54,6 +54,9 @@ export interface NowNext {
 /** Sport channels mark tape-delayed and highlight programmes; a fixture carries that state. */
 export type FixtureTag = 'live' | 'scheduled' | 'replay' | 'highlights'
 
+/** What a fixture is played at, read from its guide entry; the sports page is tabbed by it. */
+export type Sport = 'football' | 'basketball' | 'volleyball' | 'tennis' | 'handball' | 'motorsport' | 'combat' | 'other'
+
 /** Fixture parsed out of an EPG programme title. */
 export interface Match {
   channelId: number
@@ -67,6 +70,7 @@ export interface Match {
   live: boolean
   minute: number | null
   tag: FixtureTag
+  sport: Sport
 }
 
 /** Xtream VOD movie or series entry. */

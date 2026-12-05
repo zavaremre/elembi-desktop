@@ -1,4 +1,4 @@
-import type { AudioVariant, FixtureTag } from '../shared/types'
+import type { AudioVariant, FixtureTag, Sport } from '../shared/types'
 
 const ENTITIES: Record<string, string> = {
   '&amp;': '&',
@@ -23,17 +23,27 @@ export function decodeXmlText(value: string): string {
  * The boundaries are letter-class lookarounds, not \b: Turkish "Canlı" ends in
  * a dotless i, which ASCII word boundaries and case folding both get wrong.
  */
+const LIVE_MARKER = /(?<!\p{L})(CANL[Iı]|LIVE)(?!\p{L})/iu
 const MARKERS: { re: RegExp; tag: FixtureTag }[] = [
-  { re: /(?<!\p{L})(CANL[Iı]|LIVE)(?!\p{L})/iu, tag: 'live' },
-  { re: /(?<!\p{L})(BANT|TEKRA?R)(?!\p{L})/iu, tag: 'replay' },
+  { re: LIVE_MARKER, tag: 'live' },
+  { re: /(?<!\p{L})(BANT|TEKRA?R|TKR)(?!\p{L})/iu, tag: 'replay' },
   { re: /(?<!\p{L})(GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS)(?!\p{L})/iu, tag: 'highlights' }
 ]
+
+/**
+ * Whether a guide entry says it is live. A channel whose guide says so of some
+ * entries is one that marks its live broadcasts, so on it an unmarked fixture
+ * is a rerun; a channel that never says so is taken at its word.
+ */
+export function marksLive(rawTitle: string): boolean {
+  return LIVE_MARKER.test(decodeXmlText(rawTitle))
+}
 
 /** "SUPER LIG (26-27) 3. HAFTA" style prefixes carry the competition name. */
 const LEAGUE_PREFIX = /^(.{3,44}?)\s*\((?:\d{2}-\d{2}|\d{4})\)\s*(?:\d+\s*\.?\s*(?:HAFTA|TUR|HFT|HAFTASI)\s*)?/iu
 const SEPARATOR = /\s+(?:-|–|—|vs\.?)\s+/i
 const NOISE =
-  /(?<!\p{L})(BANT|TEKRA?R|CANL[Iı]|LIVE|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
+  /(?<!\p{L})(BANT|TEKRA?R|TKR|CANL[Iı]|LIVE|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
 /** Sides that name a session rather than a competitor. */
 const NOT_A_TEAM =
   /^(yarış|race|tur|seans|antrenman|sıralama|qualifying|free practice|fp\d|heat|etap|stage|und |campeonato|clausura|apertura|serie [a-d]|bundesliga|premier|gulf cup|eredivisie)/iu
@@ -97,6 +107,35 @@ export function parseFixture(rawTitle: string): ParsedFixture | null {
   if (NOT_A_TEAM.test(home) || NOT_A_TEAM.test(away)) return null
 
   return { league: league && league.length <= 44 ? league : null, home, away, tag }
+}
+
+/*
+ * Checked in order against the league, title and description, since a guide
+ * entry seldom names its sport: "BSL (26-27) 10.Hafta Tofaş - Galatasaray" is
+ * basketball only because of the league. The word "lig" is in basketball and
+ * volleyball leagues too, so football is the last of the named sports.
+ */
+const SPORT_WORDS: { sport: Sport; re: RegExp }[] = [
+  { sport: 'basketball', re: /basket|(?<!\p{L})(BSL|NBA|ACB|euroleague|eurocup|TBL)(?!\p{L})/iu },
+  { sport: 'volleyball', re: /voleybol|volley|sultanlar ligi|efeler ligi|(?<!\p{L})CEV(?!\p{L})/iu },
+  { sport: 'handball', re: /hentbol|handball|starligue/iu },
+  { sport: 'tennis', re: /tenis|tennis|(?<!\p{L})(WTA|ATP)(?!\p{L})|wimbledon|roland garros|davis cup|billie jean king/iu },
+  {
+    sport: 'motorsport',
+    re: /formula ?(1|2|3|e)|(?<!\p{L})F[123](?!\p{L})|moto ?gp|moto ?[23](?!\p{L})|superbike|nascar|indycar|(?<!\p{L})(WRC|DTM|WEC)(?!\p{L})|rall[iy]|grand prix/iu
+  },
+  { sport: 'combat', re: /(?<!\p{L})(UFC|MMA|boks|boxing|boxen|kickboks|güreş|wrestling|WWE)(?!\p{L})/iu },
+  { sport: 'other', re: /darts|snooker|golf|bilardo|billiard|tuning|(?<!\p{L})PS(?!\p{L})/iu },
+  {
+    sport: 'football',
+    re: /futbol|football|fu(ss|ß)ball|soccer|lig|liga|league|kupa|cup|copa|coppa|pokal|serie a|bundesliga|eredivisie|primeira|clausura|clasura|uefa|fifa|spieltag|(?<!\p{L})(BL|FC|SK|SC|AFC)(?!\p{L})/iu
+  }
+]
+
+/** The sport a fixture is played at; "other" when nothing in its entry says. */
+export function sportOf(...texts: string[]): Sport {
+  const text = texts.join(' ')
+  return SPORT_WORDS.find((entry) => entry.re.test(text))?.sport ?? 'other'
 }
 
 /** XMLTV stamps look like "20261004210000 +0300". */

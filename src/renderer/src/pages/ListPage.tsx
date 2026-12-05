@@ -1,43 +1,28 @@
-import { ChannelCard } from '@/components/ChannelCard'
 import { useT } from '@/i18n'
-import { MatchCard } from '@/components/MatchCard'
 import { PosterCard } from '@/components/PosterCard'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { poster } from '@/lib/img'
-import type { Reminders } from '@/hooks/useReminders'
-import type { Channel, Match, NowNext, TmdbItem, VodItem } from '@shared/types'
+import type { TmdbItem, VodItem } from '@shared/types'
 
 export type ListView =
   | { kind: 'tmdb'; title: string; meta?: string; items: TmdbItem[] }
   | { kind: 'provider'; title: string; meta?: string; items: VodItem[] }
-  | { kind: 'channels'; title: string; meta?: string; items: Channel[] }
-  | { kind: 'matches'; title: string; meta?: string; items: Match[] }
 
 interface ListPageProps {
   view: ListView
   loading?: boolean
-  guide: Map<number, NowNext>
-  reminders: Reminders
   isPlayable: (item: TmdbItem) => boolean
-  teamBadges: Map<string, string>
   onOpenTmdb: (item: TmdbItem) => void
   onPlayVod: (item: VodItem) => void
-  onPlayChannel: (channel: Channel) => void
-  onPlayMatch: (match: Match) => void
 }
 
-/** One grid page shared by the nav sections and the showcase collections. */
+/** One grid page shared by the showcase collections. */
 export function ListPage({
   view,
   loading,
-  guide,
-  reminders,
   isPlayable,
-  teamBadges,
   onOpenTmdb,
-  onPlayVod,
-  onPlayChannel,
-  onPlayMatch
+  onPlayVod
 }: ListPageProps): React.JSX.Element {
   const t = useT()
   /* Kept inside the branch so the discriminated union stays narrowed below. */
@@ -47,10 +32,7 @@ export function ListPage({
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
   const tmdbItems = view.kind === 'tmdb' ? view.items.filter(isPlayable) : []
   const count = view.kind === 'tmdb' ? tmdbItems.length : view.items.length
-  const gridClass =
-    view.kind === 'channels' || view.kind === 'matches'
-      ? 'grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4'
-      : 'grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5'
+  const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5'
 
   return (
     <main className="shell px-[var(--pad)] pt-6 pb-24">
@@ -94,32 +76,6 @@ export function ListPage({
                   audio={item.audio}
                   layout="grid"
                   onOpen={() => onPlayVod(item)}
-                />
-              ))
-            : null}
-
-          {view.kind === 'channels'
-            ? view.items.map((channel) => (
-                <ChannelCard
-                  key={channel.id}
-                  channel={channel}
-                  guide={guide.get(channel.id) ?? null}
-                  layout="grid"
-                  onPlay={() => onPlayChannel(channel)}
-                />
-              ))
-            : null}
-
-          {view.kind === 'matches'
-            ? view.items.map((match) => (
-                <MatchCard
-                  key={`${match.channelId}-${match.start}`}
-                  match={match}
-                  reminded={reminders.has(match)}
-                  badges={teamBadges}
-                  layout="grid"
-                  onPlay={() => onPlayMatch(match)}
-                  onRemind={() => reminders.toggle(match)}
                 />
               ))
             : null}
