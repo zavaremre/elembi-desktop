@@ -92,13 +92,13 @@ nsis:
   perMachine: false
 
 # The three identity values are issued by Partner Center and have to match the
-# reserved product exactly, or the Store rejects the upload. Store ID 9MZBKPZHQMSS.
+# reserved product exactly, or the Store rejects the upload. Store ID 9PNP7WLC74WX.
 appx:
-  identityName: emrezavar.ElembiIPTV
+  identityName: emrezavar.elembi
   publisher: CN=C998E5E3-6563-432C-AA4C-35636B4BDB95
   publisherDisplayName: emre zavar
   applicationId: ElembiIPTV
-  displayName: Elembi IPTV
+  displayName: elembi
   # The tiles are transparent, so this is the colour behind the logo; it is
   # the kit's Gece Siyahi, not the window background, which is a different black.
   backgroundColor: "#14161B"
