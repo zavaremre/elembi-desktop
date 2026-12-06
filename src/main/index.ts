@@ -344,6 +344,10 @@ if (!app.requestSingleInstanceLock()) {
     /* Before anything reads config: the folder may have just been renamed. */
     migrateUserData()
     registerIpc()
+    /* Windows and Linux would otherwise put Electron's stock File/Edit/View
+       bar, developer tools included, on top of the window. macOS keeps its
+       menu: that is where Quit, Hide and the edit shortcuts live there. */
+    if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
     createWindow()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
