@@ -447,7 +447,7 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
           where its source is; the page carries both, and the other licences. */}
       <div className="mt-[18px]">
         <Row label={t('set.about.licenses')}>
-          <ValueLink href="https://github.com/zavaremre/elembi-ip-tv/blob/main/THIRD_PARTY_NOTICES.md">FFmpeg · Electron · Chromium</ValueLink>
+          <ValueLink href="https://github.com/zavaremre/elembi-desktop/blob/main/THIRD_PARTY_NOTICES.md">FFmpeg · Electron · Chromium</ValueLink>
         </Row>
       </div>
 

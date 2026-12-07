@@ -21,8 +21,8 @@ const { autoUpdater } = electronUpdater
  * viewer is told and the release page opens in the browser, as before.
  */
 
-const RELEASES = 'https://api.github.com/repos/zavaremre/elembi-ip-tv/releases/latest'
-const PAGE = 'https://github.com/zavaremre/elembi-ip-tv/releases/latest'
+const RELEASES = 'https://api.github.com/repos/zavaremre/elembi-desktop/releases/latest'
+const PAGE = 'https://github.com/zavaremre/elembi-desktop/releases/latest'
 const TIMEOUT_MS = 8_000
 /* Once a day is plenty for a release cadence measured in weeks. */
 const RECHECK_MS = 24 * 3600_000
