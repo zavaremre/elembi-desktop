@@ -1,4 +1,6 @@
 import { config } from './config'
+import { heldBackError, mayAskSavedPanel, noteAnswer, noteFailure } from './line'
+import { ProviderError } from './lineHealth'
 
 /**
  * One gate in front of every request to the provider's panel.
@@ -96,19 +98,45 @@ function acquire(background: boolean): Promise<void> {
   })
 }
 
+export interface ProviderCall {
+  /** Work nobody is waiting on, which yields to anything the viewer triggered. */
+  background?: boolean
+  /**
+   * A subscription being checked before it is saved. The saved line's state
+   * neither holds it nor learns from it: re-entering a refused password is
+   * how a viewer gets out of that state.
+   */
+  checking?: boolean
+}
+
+function release(): void {
+  busy = false
+  if (queue.length > 0 && pump === null) pump = setTimeout(drain, waitForToken())
+}
+
 /**
  * Runs one request to the panel once it may be asked again, and holds the
- * panel until the answer has been read, so requests never overlap.
- * `background` marks work nobody is waiting on, so it yields to anything the
- * viewer triggered. Every panel call goes through here (see CLAUDE.md).
+ * panel until the answer has been read, so requests never overlap. Nothing
+ * leaves while the line is held (a refused password, a block): retrying is
+ * what turns one refusal into a locked address. Every panel call goes through
+ * here (see CLAUDE.md).
  */
-export async function withProvider<T>(work: () => Promise<T>, background = false): Promise<T> {
+export async function withProvider<T>(work: () => Promise<T>, { background = false, checking = false }: ProviderCall = {}): Promise<T> {
+  if (!checking && !mayAskSavedPanel()) throw heldBackError()
   await acquire(background)
   try {
-    return await work()
+    /* Asked again after the wait: the request ahead of this one may just have been refused. */
+    if (!checking && !mayAskSavedPanel()) throw heldBackError()
+    try {
+      const result = await work()
+      if (!checking) noteAnswer()
+      return result
+    } catch (error) {
+      if (!checking && error instanceof ProviderError) noteFailure(error.kind)
+      throw error
+    }
   } finally {
-    busy = false
-    if (queue.length > 0 && pump === null) pump = setTimeout(drain, waitForToken())
+    release()
   }
 }
 

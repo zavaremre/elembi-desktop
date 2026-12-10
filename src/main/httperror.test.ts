@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { where?: string }) => (vars?.where ? `${key}@${vars.where}` : key) }))
 vi.mock('./ratelimit', () => ({ isProviderUrl: (url: string) => url.startsWith('http://saved-panel') }))
 
-const { describeFailure, describeStatus } = await import('./httperror')
+const { describeFailure, describeStatus, networkKind, statusKind } = await import('./httperror')
 
 /* What Node's fetch throws: "fetch failed", with the system's reason on the cause. */
 const fetchFailed = (code: string): Error => {
@@ -34,6 +34,27 @@ describe('describeFailure', () => {
 
 describe('describeStatus', () => {
   it('reads a refusal from a panel being checked as the panel’s', () => {
-    expect(describeStatus('http://new-panel/player_api.php', 403, true)).toBe('err.http.auth (HTTP 403)')
+    expect(describeStatus('http://new-panel/player_api.php', 401, true)).toBe('err.http.auth (HTTP 401)')
+  })
+
+  it('names a 403 as the firewall’s block, not a wrong password', () => {
+    expect(describeStatus('http://saved-panel/player_api.php', 403)).toBe('err.http.blocked (HTTP 403)')
+  })
+})
+
+describe('failure kinds', () => {
+  it('takes a 404 for a gone line only from the account check', () => {
+    expect(statusKind(404, true)).toBe('unknownLine')
+    expect(statusKind(404, false)).toBe('other')
+    expect(statusKind(401, false)).toBe('auth')
+    expect(statusKind(403, false)).toBe('blocked')
+    expect(statusKind(500, true)).toBe('other')
+  })
+
+  it('tells a dropped connection from one that never came up', () => {
+    expect(networkKind(fetchFailed('ECONNRESET'))).toBe('connectionReset')
+    expect(networkKind(fetchFailed('ECONNREFUSED'))).toBe('connectionRefused')
+    expect(networkKind(fetchFailed('ENOTFOUND'))).toBe('dns')
+    expect(networkKind(fetchFailed('UND_ERR_CONNECT_TIMEOUT'))).toBe('unreachable')
   })
 })

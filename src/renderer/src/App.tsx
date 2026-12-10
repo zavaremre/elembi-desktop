@@ -5,6 +5,8 @@ import { AppHeader, type Section } from './components/AppHeader'
 import { DetailPage } from './components/DetailPage'
 import { Player } from './components/Player'
 import { ProviderToast } from './components/ProviderToast'
+import { LineNotice } from './components/LineNotice'
+import { useLineHealth } from './hooks/useLineHealth'
 import { UpdateToast } from './components/UpdateToast'
 import { useUpdate } from './hooks/useUpdate'
 import { ReminderToast } from './components/ReminderToast'
@@ -83,6 +85,9 @@ export function App(): React.JSX.Element {
   const [paletteQuery, setPaletteQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [setupOpen, setSetupOpen] = useState(false)
+  /* Opened from the refused-password notice: the password alone, nothing else re-entered. */
+  const [passwordOnly, setPasswordOnly] = useState(false)
+  const line = useLineHealth()
   /* Bumped after saving, so the config is re-read rather than trusted. */
   const [setupNonce, setSetupNonce] = useState(0)
 
@@ -258,16 +263,32 @@ export function App(): React.JSX.Element {
             hasToken: appConfig.data?.tmdb.hasToken ?? false,
             builtInToken: appConfig.data?.tmdb.builtIn ?? false
           }}
+          passwordOnly={passwordOnly}
           onSaved={() => {
             setSetupOpen(false)
+            setPasswordOnly(false)
             setSetupNonce((n) => n + 1)
             /* The check that enabled Start has just fetched the new panel's catalogue; asking again is a second burst. */
             data.reload(false)
           }}
-          onCancel={configured ? () => setSetupOpen(false) : undefined}
+          onCancel={
+            configured
+              ? () => {
+                  setSetupOpen(false)
+                  setPasswordOnly(false)
+                }
+              : undefined
+          }
         />
       </LanguageProvider>
     )
+  }
+
+  /* The refused-password way back in: the password alone, from the notice or the player. */
+  const updateDetails = (): void => {
+    playback.close()
+    setPasswordOnly(true)
+    setSetupOpen(true)
   }
 
   const refresh = (): void => {
@@ -477,7 +498,15 @@ export function App(): React.JSX.Element {
         )}
       </div>
 
-      {section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
+      {/* Wherever the viewer is: until it is dealt with, nothing reaches the panel. */}
+      {line.state !== 'ok' && !playback.target ? (
+        <LineNotice
+          health={line}
+          onUpdateDetails={updateDetails}
+        />
+      ) : null}
+
+      {line.state === 'ok' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
         <ProviderToast
           status={data.status.data}
           loading={data.channels.loading || data.vod.loading || data.providerSeries.loading}
@@ -499,6 +528,8 @@ export function App(): React.JSX.Element {
       {playback.target ? (
         <Player
           target={playback.target}
+          line={line}
+          onUpdateDetails={updateDetails}
           mode={playback.mode}
           next={playback.next ? { title: playback.next.title, sub: playback.next.sub, image: playback.next.image } : null}
           browser={playback.browser}

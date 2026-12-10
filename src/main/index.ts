@@ -14,6 +14,7 @@ import { migrateUserData } from './migrate'
 import { resolveProviderLink } from './resolve'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { audioInfo } from './vodinfo'
+import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
 import { liveUrl, seriesUrl, vodUrl, xtream } from './xtream'
 import type {
   AppConfig,
@@ -232,6 +233,9 @@ function registerIpc(): void {
 
   /* provider */
   on('iptv:status', () => xtream.status())
+  on('iptv:health', () => lineHealth())
+  /* A stream that would not open: one account check tells a refused password and a block from a bad stream. */
+  on('iptv:checkLine', () => xtream.checkLine(true))
   on('iptv:connect', (account: XtreamCredentials) => xtream.connect(account))
   on('iptv:channels', () => xtream.channels())
   on('iptv:nowNext', (id: number) => xtream.nowNext(id))
@@ -242,9 +246,14 @@ function registerIpc(): void {
   on('iptv:series', () => xtream.series())
   on('iptv:seriesInfo', (id: number) => xtream.seriesInfo(id))
   on('iptv:audioInfo', (ids: number[]) => audioInfo(ids))
-  on('iptv:liveUrl', (id: number) => liveUrl(id))
-  on('iptv:vodUrl', (id: number, ext?: string) => vodUrl(id, ext))
-  on('iptv:seriesUrl', (id: number, ext?: string) => seriesUrl(id, ext))
+  /* A stream carries the same password: while the line is held, it is not handed out to be refused again. */
+  const streamUrl = (url: () => string): string => {
+    if (!mayAskSavedPanel()) throw heldBackError()
+    return url()
+  }
+  on('iptv:liveUrl', (id: number) => streamUrl(() => liveUrl(id)))
+  on('iptv:vodUrl', (id: number, ext?: string) => streamUrl(() => vodUrl(id, ext)))
+  on('iptv:seriesUrl', (id: number, ext?: string) => streamUrl(() => seriesUrl(id, ext)))
 
   /* local remux: audio tracks and unsupported codecs */
   on('media:available', () => ffmpegAvailable())
@@ -365,6 +374,11 @@ if (!app.requestSingleInstanceLock()) {
     migrateUserData()
     registerIpc()
     nameEmbeddingPage()
+    onLineHealth((health) => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('line:health', health)
+    })
+    /* Coming back to the app is when a changed password or a lapsed block matters; at most every ten minutes. */
+    app.on('browser-window-focus', () => void xtream.checkLine())
     /* Windows and Linux would otherwise put Electron's stock File/Edit/View
        bar, developer tools included, on top of the window. macOS keeps its
        menu: that is where Quit, Hide and the edit shortcuts live there. */

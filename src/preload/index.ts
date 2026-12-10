@@ -9,6 +9,7 @@ import type {
   EpgEntry,
   Favorite,
   Genre,
+  LineHealth,
   Match,
   MediaKind,
   MediaProbe,
@@ -66,6 +67,17 @@ const api = {
   },
   iptv: {
     status: () => call<ProviderStatus>('iptv:status'),
+    health: () => call<LineHealth>('iptv:health'),
+    /** One account check after a stream failed to open; held lines and recent checks answer without asking. */
+    checkLine: () => call<LineHealth>('iptv:checkLine'),
+    /** The line's state as it changes; returns the unsubscribe. */
+    onHealth: (listener: (health: LineHealth) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, health: LineHealth): void => listener(health)
+      ipcRenderer.on('line:health', handler)
+      return () => {
+        ipcRenderer.removeListener('line:health', handler)
+      }
+    },
     connect: (account: XtreamCredentials) => call<ProviderStatus>('iptv:connect', account),
     channels: () => call<Channel[]>('iptv:channels'),
     nowNext: (id: number) => call<NowNext>('iptv:nowNext', id),

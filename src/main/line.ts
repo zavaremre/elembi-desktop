@@ -1,0 +1,98 @@
+import { app } from 'electron'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { config } from './config'
+import { t } from './i18n'
+import { current, healthAfter, LINE_OK, mayAskPanel, minutesLeft, type FailureKind } from './lineHealth'
+import type { LineHealth } from '../shared/types'
+
+/*
+ * The line's state for the saved subscription, kept on disk: a restart must not
+ * send a refused password again, nor knock on an address the panel is holding.
+ * Tied to the host and user it was learnt for, so a new subscription starts clean.
+ */
+interface Saved {
+  account: string
+  health: LineHealth
+}
+
+const file = (): string => join(app.getPath('userData'), 'line-health.json')
+
+const accountKey = (host: string, user: string): string => `${host}|${user}`
+const savedAccount = (): string => accountKey(config().XTREAM_HOST, config().XTREAM_USER)
+
+let health: LineHealth | null = null
+/* The account `health` was learnt for; a subscription saved any other way starts from its own record. */
+let healthAccount = ''
+const listeners = new Set<(health: LineHealth) => void>()
+
+function load(): LineHealth {
+  try {
+    if (!existsSync(file())) return LINE_OK
+    const saved = JSON.parse(readFileSync(file(), 'utf8')) as Partial<Saved>
+    if (saved.account !== savedAccount() || !saved.health || typeof saved.health.state !== 'string') return LINE_OK
+    return saved.health
+  } catch {
+    /* An unreadable record is no record: the next request finds out afresh. */
+    return LINE_OK
+  }
+}
+
+function save(next: LineHealth): void {
+  try {
+    writeFileSync(file(), JSON.stringify({ account: savedAccount(), health: next } satisfies Saved))
+  } catch {
+    /* Kept in memory for this run; only a restart forgets it. */
+  }
+}
+
+/** The line as it stands now; a pause that has run out reads as ok. */
+export function lineHealth(): LineHealth {
+  if (health === null || healthAccount !== savedAccount()) {
+    health = load()
+    healthAccount = savedAccount()
+  }
+  return current(health, Date.now())
+}
+
+export function setLineHealth(next: LineHealth): void {
+  const before = lineHealth()
+  health = next
+  healthAccount = savedAccount()
+  if (JSON.stringify(before) === JSON.stringify(next)) return
+  save(next)
+  for (const listener of listeners) listener(next)
+}
+
+/** Records how a request to the saved panel failed; failures that say nothing about the line change nothing. */
+export function noteFailure(kind: FailureKind): void {
+  const next = healthAfter(kind, Date.now())
+  if (next) setLineHealth(next)
+}
+
+export function noteAnswer(): void {
+  if (lineHealth().state !== 'ok') setLineHealth(LINE_OK)
+}
+
+export function onLineHealth(listener: (health: LineHealth) => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export function mayAskSavedPanel(): boolean {
+  return mayAskPanel(lineHealth(), Date.now())
+}
+
+/** True for the subscription already saved, so a password re-entry keeps its catalogue and record. */
+export function isSavedAccount(host: string, user: string): boolean {
+  return accountKey(host, user) === savedAccount()
+}
+
+/** The error a held-back request fails with, naming why nothing was sent. */
+export function heldBackError(): Error {
+  const now = Date.now()
+  const state = lineHealth()
+  if (state.state === 'badCredentials') return new Error(t('line.badCredentials'))
+  if (state.state === 'blocked') return new Error(t('line.blocked', { n: minutesLeft(state, now) }))
+  return new Error(t('line.unreachable', { n: minutesLeft(state, now) }))
+}

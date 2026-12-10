@@ -16,8 +16,10 @@ import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
-import type { Channel, EpgEntry, FixtureTag, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
+import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
+import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
+import { LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 
 /* ── helpers ──────────────────────────────────── */
@@ -289,6 +291,16 @@ function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>
 
 /* ── api ──────────────────────────────────────── */
 
+/** When the account was last asked, launch and window focus included. */
+let lastLineCheck = 0
+/** A stream that fails asks about the account at most this often. */
+const STREAM_CHECK_MIN_MS = 60_000
+
+/* What the panel says about an address, whoever's password was tried with it. */
+const ADDRESS_KINDS = new Set(['blocked', 'rateLimited', 'connectionReset', 'connectionRefused', 'timeout', 'dns', 'unreachable'])
+
+type AccountAnswer = { user_info?: { status: string; exp_date: string | null; max_connections: string; active_cons: string; auth: number } }
+
 export const xtream = {
   configured(): boolean {
     const c = config()
@@ -302,6 +314,12 @@ export const xtream = {
    * was left with neither the old subscription nor the new one.
    */
   async connect(account: XtreamCredentials): Promise<ProviderStatus> {
+    /* A password re-entered for the saved subscription keeps its catalogue and guide. */
+    const sameAccount = isSavedAccount(account.host, account.user)
+    /* A block holds the address, whichever password is tried; a login now would only extend it. */
+    const held = lineHealth().state
+    if (sameAccount && (held === 'blocked' || held === 'unreachable')) return { ok: false, message: heldBackError().message }
+
     let accepted: boolean
     /* Whatever was cached belongs to the subscription being replaced. Cleared
        before the check rather than after, so status() below finds this answer
@@ -315,23 +333,55 @@ export const xtream = {
       })
       accepted = Boolean(info.user_info && info.user_info.auth !== 0)
     } catch (e) {
+      if (sameAccount && e instanceof ProviderError && ADDRESS_KINDS.has(e.kind)) noteFailure(e.kind)
       return { ok: false, message: e instanceof Error ? e.message : t('status.unreachable') }
     }
     if (!accepted) return { ok: false, message: t('status.authFailed') }
 
     patchConfig({ XTREAM_HOST: account.host, XTREAM_USER: account.user, XTREAM_PASS: account.pass })
-    this.resetGuideCache()
+    setLineHealth(LINE_OK)
+    lastLineCheck = Date.now()
+    if (sameAccount) {
+      /* Only what the refused password left behind: the guide's failure and the matches built without it. */
+      resetGuide()
+      matchMemo = null
+    } else {
+      this.resetGuideCache()
+    }
     return this.status()
+  },
+
+  /**
+   * Asks the panel whether the saved account is still accepted, at launch's
+   * pace: once every ten minutes at most, and never while the line is held.
+   * `streamFailed` is a stream that would not open, which asks sooner, so the
+   * viewer learns whether the password, a block or the stream itself is at fault.
+   */
+  async checkLine(streamFailed = false): Promise<LineHealth> {
+    const since = Date.now() - lastLineCheck
+    if (!this.configured() || !mayAskSavedPanel()) return lineHealth()
+    if (since < (streamFailed ? STREAM_CHECK_MIN_MS : LINE_CHECK_EVERY_MS)) return lineHealth()
+    lastLineCheck = Date.now()
+    try {
+      const info = await getJson<AccountAnswer>(api(), { ttl: 60_000, timeout: 12_000 })
+      if (!info.user_info || info.user_info.auth === 0) setLineHealth({ state: 'badCredentials' })
+    } catch {
+      /* The gate has already recorded what the failure means for the line. */
+    }
+    return lineHealth()
   },
 
   async status(): Promise<ProviderStatus> {
     if (!this.configured()) return { ok: false, message: t('status.noCredentials') }
     try {
-      const info = await getJson<{
-        user_info?: { status: string; exp_date: string | null; max_connections: string; active_cons: string; auth: number }
-      }>(api(), { ttl: 60_000, timeout: 12_000 })
+      lastLineCheck = Date.now()
+      const info = await getJson<AccountAnswer>(api(), { ttl: 60_000, timeout: 12_000 })
       const user = info.user_info
-      if (!user || user.auth === 0) return { ok: false, message: t('status.authFailed') }
+      /* The panel answered but refused: nothing more is asked until the viewer re-enters the password. */
+      if (!user || user.auth === 0) {
+        setLineHealth({ state: 'badCredentials' })
+        return { ok: false, message: t('status.authFailed') }
+      }
 
       const [live, vod, series] = await Promise.all([
         this.channels().catch(() => []),

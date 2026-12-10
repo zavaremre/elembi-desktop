@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from './config'
 import { withProvider } from './ratelimit'
+import { describeStatus, ProviderError, statusKind } from './httperror'
 import type { AudioVariant } from '../shared/types'
 
 /*
@@ -82,6 +83,9 @@ async function lookup(id: number): Promise<AudioInfo> {
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
       try {
         const res = await fetch(url, { signal: controller.signal })
+        /* A refused password or a block holds the whole line, so the gate must hear of it; a missing title does not. */
+        const kind = res.ok ? 'other' : statusKind(res.status, false)
+        if (kind !== 'other') throw new ProviderError(describeStatus(url.toString(), res.status, true), kind)
         if (!res.ok) return { language: null, variant: null }
         const body = (await res.json()) as { info?: { audio?: { tags?: { language?: string } } } }
         const language = body.info?.audio?.tags?.language ?? null
@@ -89,7 +93,7 @@ async function lookup(id: number): Promise<AudioInfo> {
       } finally {
         clearTimeout(timer)
       }
-    }, true)
+    }, { background: true })
   } catch {
     /* No badge is better than a guessed one; the next pass asks again. */
     return { language: null, variant: null }

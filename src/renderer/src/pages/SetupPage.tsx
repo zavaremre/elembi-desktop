@@ -8,6 +8,12 @@ interface SetupPageProps {
   /** Filled in when the panel is being changed rather than entered first time. */
   /** builtInToken: the build has its own TMDB key, so the field is left out. */
   initial: { host: string; user: string; output: string; hasToken: boolean; builtInToken: boolean }
+  /**
+   * The panel refused the saved password: the server and username stay as
+   * they are and only the password is asked for, so a changed password is a
+   * single field rather than the whole subscription again.
+   */
+  passwordOnly?: boolean
   onSaved: () => void
   onCancel?: () => void
 }
@@ -30,10 +36,10 @@ const INPUT =
  * has actually answered — a subscription that cannot connect is not worth
  * keeping, and the reason is more useful here than on an empty home screen.
  */
-export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React.JSX.Element {
+export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: SetupPageProps): React.JSX.Element {
   const t = useT()
   const [link, setLink] = useState('')
-  const [manual, setManual] = useState(false)
+  const [manual, setManual] = useState(passwordOnly)
   const [host, setHost] = useState(initial.host)
   const [user, setUser] = useState(initial.user)
   const [pass, setPass] = useState('')
@@ -128,27 +134,49 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
         }}
       >
         <h1 className="text-[clamp(26px,3.6vw,38px)] leading-[1.05] font-black tracking-[-0.03em]">
-          {t('setup.title')}
+          {passwordOnly ? t('line.updateTitle') : t('setup.title')}
         </h1>
         <p className="mt-2.5 text-[14px] leading-[1.6] text-tx2">
-          {t('setup.lead')}
+          {passwordOnly ? t('line.updateLead') : t('setup.lead')}
         </p>
-        <p className="mt-2 text-[12.5px] leading-[1.55] text-tx3">{t('setup.playerOnly')}</p>
+        {passwordOnly ? null : <p className="mt-2 text-[12.5px] leading-[1.55] text-tx3">{t('setup.playerOnly')}</p>}
 
         {manual ? (
           <div className="mt-7 grid gap-4 rounded-[14px] border border-line bg-surf/50 p-4">
             <div>
               <Label>{t('setup.host')}</Label>
-              <input className={INPUT} value={host} onChange={editField(setHost)} placeholder={t('setup.hostPlaceholder')} spellCheck={false} />
+              <input
+                className={`${INPUT} read-only:text-tx3`}
+                value={host}
+                onChange={editField(setHost)}
+                readOnly={passwordOnly}
+                placeholder={t('setup.hostPlaceholder')}
+                spellCheck={false}
+              />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>{t('setup.user')}</Label>
-                <input className={INPUT} value={user} onChange={editField(setUser)} spellCheck={false} autoComplete="off" />
+                <input
+                  className={`${INPUT} read-only:text-tx3`}
+                  value={user}
+                  onChange={editField(setUser)}
+                  readOnly={passwordOnly}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
               </div>
               <div>
                 <Label>{t('setup.pass')}</Label>
-                <input className={INPUT} type="password" value={pass} onChange={editField(setPass)} spellCheck={false} autoComplete="off" />
+                <input
+                  className={INPUT}
+                  type="password"
+                  value={pass}
+                  onChange={editField(setPass)}
+                  autoFocus={passwordOnly}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
               </div>
             </div>
           </div>
@@ -174,19 +202,21 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            setManual(!manual)
-            setLinkError(null)
-            setProbe({ state: 'idle' })
-          }}
-          className="mt-3 self-start text-[12.5px] font-semibold text-tx3 hover:text-tx"
-        >
-          {manual ? t('setup.pastePlaceholder') : t('setup.manual')}
-        </button>
+        {passwordOnly ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              setManual(!manual)
+              setLinkError(null)
+              setProbe({ state: 'idle' })
+            }}
+            className="mt-3 self-start text-[12.5px] font-semibold text-tx3 hover:text-tx"
+          >
+            {manual ? t('setup.pastePlaceholder') : t('setup.manual')}
+          </button>
+        )}
 
-        {initial.builtInToken ? null : (
+        {initial.builtInToken || passwordOnly ? null : (
           <div className="mt-5">
             <Label>{t('setup.tmdbKey')} {initial.hasToken ? t('setup.defined') : t('setup.required')}</Label>
             <input
@@ -263,7 +293,7 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
           ) : null}
         </div>
 
-        {!ready ? (
+        {!ready && !passwordOnly ? (
           <p className="mt-3 text-[12px] text-tx3">
             {manual ? t('setup.needFields') : t('setup.linkHint')}
           </p>

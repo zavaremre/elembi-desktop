@@ -1,4 +1,4 @@
-import { describeFailure, describeStatus } from './httperror'
+import { describeFailure, describeStatus, networkKind, ProviderError, statusKind } from './httperror'
 import { isProviderUrl, withProvider } from './ratelimit'
 
 /** JSON fetcher with an in-memory TTL cache that also de-duplicates concurrent requests. */
@@ -13,6 +13,16 @@ export function clearCache(prefix?: string): void {
   for (const k of cache.keys()) if (k.startsWith(prefix)) cache.delete(k)
 }
 
+/** The bare login call, the only answer that speaks for the whole line rather than one title. */
+function isAccountCheck(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.pathname.endsWith('/player_api.php') && !parsed.searchParams.has('action')
+  } catch {
+    return false
+  }
+}
+
 export async function getJson<T>(
   url: string,
   opts: {
@@ -21,7 +31,10 @@ export async function getJson<T>(
     timeout?: number
     /** Work nobody is waiting on; yields to anything the viewer triggered. */
     background?: boolean
-    /** Gate it as the panel even before its host is saved, as when a new subscription is checked. */
+    /**
+     * A subscription being checked before it is saved: gated as the panel even
+     * before its host is saved, and kept apart from the saved line's state.
+     */
     provider?: boolean
   } = {}
 ): Promise<T> {
@@ -49,16 +62,22 @@ export async function getJson<T>(
           res = await fetch(url, { headers: opts.headers, signal: ctrl.signal })
         } catch (error) {
           /* Nothing came back at all, which reads differently from a refusal. */
-          throw new Error(describeFailure(url, error, provider))
+          const message = describeFailure(url, error, provider)
+          throw provider ? new ProviderError(message, networkKind(error)) : new Error(message)
         }
-        if (!res.ok) throw new Error(describeStatus(url, res.status, provider))
+        if (!res.ok) {
+          const message = describeStatus(url, res.status, provider)
+          throw provider ? new ProviderError(message, statusKind(res.status, isAccountCheck(url))) : new Error(message)
+        }
         return (await res.json()) as T
       } finally {
         clearTimeout(t)
       }
     }
     try {
-      const data = provider ? await withProvider(request, opts.background) : await request()
+      const data = provider
+        ? await withProvider(request, { background: opts.background, checking: Boolean(opts.provider) })
+        : await request()
       cache.set(url, { at: Date.now(), ttl, data })
       return data
     } finally {

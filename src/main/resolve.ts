@@ -42,8 +42,9 @@ export async function resolveProviderLink(link: string): Promise<ResolveResult> 
   if (isComplete(direct)) return { credentials: direct, error: null }
   if (!direct) return { credentials: null, error: t('resolve.notALink') }
 
-  /* The link is the panel's own (get.php, a short link to it): one request through the same gate as the rest. */
-  return withProvider(() => readLink(link))
+  /* The link is the panel's own (get.php, a short link to it): one request through the same gate as the rest.
+     A subscription being entered, so the saved line's state does not hold it. */
+  return withProvider(() => readLink(link), { checking: true })
 }
 
 /** Fetches the opening of the playlist behind a link and reads the subscription out of it. */

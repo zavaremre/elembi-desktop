@@ -3,7 +3,15 @@ import { useLang, useT, type Translate } from '@/i18n'
 import { languageKey } from '@shared/i18n/languages'
 import Hls from 'hls.js'
 import { LOCAL_TRACK_ID } from './useSubtitles'
-import type { AudioTrackInfo, SubtitleTrackInfo } from '@shared/types'
+import { lineFailure } from '@/lib/lineFailure'
+import type { AudioTrackInfo, LineHealth, SubtitleTrackInfo } from '@shared/types'
+
+/**
+ * Network failures a live stream is retried through before giving up. A
+ * refusal (4xx) is never retried: the same request is refused again, and each
+ * one counts against the line at the panel.
+ */
+const MAX_STREAM_RETRIES = 2
 
 export interface QualityLevel {
   index: number
@@ -85,8 +93,13 @@ export function usePlayerEngine(
   /** Set once Web Audio has tapped the element; a direct URL would then be silent. */
   forceRemux = false,
   /** Where a remuxed file starts; native and HLS sources are resumed by the controls instead. */
-  resumeAt?: number
+  resumeAt?: number,
+  /** The subscription line; a held one (refused password, block) starts nothing. */
+  line: LineHealth = { state: 'ok' }
 ): PlayerEngine {
+  /* Read when a title starts: a line that changes mid-title does not restart it. */
+  const lineRef = useRef(line)
+  lineRef.current = line
   const hlsRef = useRef<Hls | null>(null)
   const sourceRef = useRef(url)
   /*
@@ -218,7 +231,11 @@ export function usePlayerEngine(
 
       } catch (e) {
         /* A session replaced by a newer seek or title is cancelled on purpose, not a failure to show. */
-        if (!superseded()) setError(e instanceof Error ? e.message : t('err.localStart'))
+        if (!superseded()) {
+          const fallback = e instanceof Error ? e.message : t('err.localStart')
+          const health = await window.elembi.iptv.checkLine().catch(() => null)
+          if (!superseded()) setError(lineFailure(health, t, fallback))
+        }
       } finally {
         if (!superseded()) setPreparing(false)
       }
@@ -249,6 +266,13 @@ export function usePlayerEngine(
     setCurrentLevel(-1)
     setStats({ level: t('quality.auto'), bitrate: 0, dropped: 0, buffer: 0 })
     openCall.current++
+
+    /* The stream carries the refused password too: nothing is requested until the viewer deals with the line. */
+    const held = lineFailure(lineRef.current, t, '')
+    if (held) {
+      setError(held)
+      return
+    }
 
     let cancelled = false
     const isHls = /\.m3u8(\?|$)/i.test(url)
@@ -286,11 +310,30 @@ export function usePlayerEngine(
         const level = hls.levels[data.level]
         setStats((prev) => ({ ...prev, level: level?.height ? `${level.height}p` : t('quality.auto'), bitrate: level?.bitrate ?? 0 }))
       })
+      /* One account check, not more stream requests, tells a refused password or a block from a bad stream. */
+      const explainFailure = (): void => {
+        hls.stopLoad()
+        void window.elembi.iptv
+          .checkLine()
+          .catch(() => null)
+          .then((health) => {
+            if (!cancelled) setError(lineFailure(health, t, t('err.streamFailed')))
+          })
+      }
+      let networkRetries = 0
+      hls.on(Hls.Events.FRAG_LOADED, () => {
+        networkRetries = 0
+      })
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad()
-        else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
-        else setError(t('err.streamFailed'))
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          const refused = (data.response?.code ?? 0) >= 400
+          if (!refused && networkRetries < MAX_STREAM_RETRIES) {
+            networkRetries++
+            hls.startLoad()
+          } else explainFailure()
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
+        else explainFailure()
       })
 
       return () => {

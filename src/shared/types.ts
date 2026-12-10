@@ -2,6 +2,16 @@
 
 export type MediaKind = 'movie' | 'tv'
 
+/**
+ * Whether the panel may be asked anything. A refused password holds until the
+ * viewer enters a new one; a block or an outage holds until `until`.
+ */
+export type LineHealth =
+  | { state: 'ok' }
+  | { state: 'badCredentials' }
+  | { state: 'blocked'; until: number }
+  | { state: 'unreachable'; until: number }
+
 /** A film or series TMDB found for a search, with every name it gave it, for finding it in the catalogue. */
 export interface TitleHit {
   id: number

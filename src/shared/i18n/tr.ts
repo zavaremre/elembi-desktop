@@ -421,6 +421,15 @@ export const tr = {
   /* Composed where the request fails and shown in the interface, so these
      belong in the same table as everything else. */
   'err.http.auth': 'Sağlayıcı kimlik bilgilerini kabul etmedi. Kullanıcı adı veya şifre değişmiş olabilir',
+  'err.http.blocked': 'Sağlayıcı bu adresi geçici olarak engelledi. Bir süre sonra kendiliğinden açılır',
+  'line.badCredentials': 'Şifren kabul edilmedi',
+  'line.badCredentialsBody': 'Sağlayıcı kullanıcı adını ya da şifreyi reddetti. Bilgilerini güncelleyene kadar sağlayıcıya istek gönderilmiyor.',
+  'line.update': 'Bilgileri güncelle',
+  'line.blocked': 'Sağlayıcı geçici olarak engelledi, ~{n} dk',
+  'line.blockedBody': 'Bu sürede sağlayıcıya istek gönderilmiyor. Engel kendiliğinden kalkar.',
+  'line.unreachable': 'Sağlayıcıya ulaşılamıyor, {n} dk sonra yeniden denenecek',
+  'line.updateTitle': 'Şifreni güncelle',
+  'line.updateLead': 'Sunucu ve kullanıcı adı aynı kalıyor. Sağlayıcının verdiği şifreyi yaz.',
   'err.http.unknownLine': 'Sağlayıcı bu hattı tanımıyor. Hat kapatılmış veya adres değişmiş olabilir',
   'err.http.rateLimited': 'Sağlayıcı çok fazla istek geldiği için erişimi geçici olarak kıstı. Bir süre sonra kendiliğinden açılır',
   'err.http.unpaid': 'Hattın ödemesi görünmüyor',

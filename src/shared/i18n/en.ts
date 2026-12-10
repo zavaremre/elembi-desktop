@@ -419,6 +419,15 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   /* Composed where the request fails and shown in the interface, so these
      belong in the same table as everything else. */
   'err.http.auth': 'The provider rejected your credentials. The username or password may have changed',
+  'err.http.blocked': 'The provider is blocking this address for now. It clears by itself after a while',
+  'line.badCredentials': 'Your password was not accepted',
+  'line.badCredentialsBody': 'The provider rejected the username or password. Nothing is sent to it until you update your details.',
+  'line.update': 'Update details',
+  'line.blocked': 'The provider is blocking us for now, ~{n} min',
+  'line.blockedBody': 'Nothing is sent to the provider meanwhile. The block lifts by itself.',
+  'line.unreachable': 'The provider cannot be reached, trying again in {n} min',
+  'line.updateTitle': 'Update your password',
+  'line.updateLead': 'The server and username stay the same. Type the password your provider gave you.',
   'err.http.unknownLine': 'The provider does not recognise this line. It may be closed, or the address may have changed',
   'err.http.rateLimited': 'The provider throttled access because too many requests arrived. It clears by itself after a while',
   'err.http.unpaid': 'The line does not look paid up',

@@ -17,7 +17,7 @@ import { syncKeyFor } from '@/lib/subtitleTiming'
 import { tc } from '@/lib/fmt'
 import type { EpisodeTarget } from '@/lib/episodes'
 import type { SeasonOption } from '@/hooks/usePlayback'
-import type { Progress } from '@shared/types'
+import type { LineHealth, Progress } from '@shared/types'
 
 export interface PlaybackTarget {
   key: string
@@ -36,6 +36,10 @@ export interface PlaybackTarget {
 
 interface PlayerProps {
   target: PlaybackTarget
+  /** The subscription line; while it is held the player explains why instead of asking the panel. */
+  line: LineHealth
+  /** Opens the password-only setup, offered in place of a retry the panel would refuse. */
+  onUpdateDetails: () => void
   mode: 'full' | 'mini'
   /** Set when a season list is queued behind the current episode. */
   next: { title: string; sub?: string; image?: string | null } | null
@@ -94,6 +98,8 @@ function IconButton({
  */
 export function Player({
   target,
+  line,
+  onUpdateDetails,
   mode,
   next,
   browser,
@@ -135,7 +141,7 @@ export function Player({
     return () => window.removeEventListener('keydown', onKey)
   }, [menu])
 
-  const engine = usePlayerEngine(videoRef, target.url, tapped, target.resumeAt)
+  const engine = usePlayerEngine(videoRef, target.url, tapped, target.resumeAt, line)
   /* A tapped element stays tapped, so later titles must keep using the pipe. */
   const audioDelay = useAudioDelay(videoRef, engine.mode === 'remux' || engine.mode === 'hls', () => setTapped(true))
   const syncKey = syncKeyFor(target.kind, target.id, target.title)
@@ -281,9 +287,15 @@ export function Player({
             <p className="font-disp text-[17px] font-extrabold">{t('player.failed')}</p>
             <p className="mt-2 max-w-[46ch] text-[13px] text-tx2">{engine.error}</p>
             <div className="mt-4 flex justify-center gap-2">
-              <button type="button" onClick={engine.retry} className="rounded-[10px] bg-tx px-4 py-2 text-[13px] font-bold text-ink">
-                {t('player.retry')}
-              </button>
+              {line.state === 'badCredentials' ? (
+                <button type="button" onClick={onUpdateDetails} className="rounded-[10px] bg-tx px-4 py-2 text-[13px] font-bold text-ink">
+                  {t('line.update')}
+                </button>
+              ) : (
+                <button type="button" onClick={engine.retry} className="rounded-[10px] bg-tx px-4 py-2 text-[13px] font-bold text-ink">
+                  {t('player.retry')}
+                </button>
+              )}
               <button type="button" onClick={onClose} className="rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold">
                 {t('win.close')}
               </button>
