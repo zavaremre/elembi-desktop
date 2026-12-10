@@ -5,24 +5,26 @@ interface LiveChannelRowProps {
   channel: Channel
   /** The channel the third column is showing. */
   active: boolean
-  /** The pointer or the keyboard reached it: the guide column follows. */
+  /** A click or the keyboard chose it: the guide column follows. */
   onPreview: () => void
   onPlay: () => void
 }
 
 /**
  * A channel in the Live TV page's middle column: its logo small on a light
- * plate, its name and number. Reaching it shows its guide beside the list;
- * pressing it plays, as on the TV, where moving the remote does the one and
- * the select button the other.
+ * plate, its name and number. A click chooses it and shows its guide beside
+ * the list; a double click or the guide's Play button plays it. Following the
+ * pointer instead swapped the guide under the viewer as the mouse crossed the
+ * list on its way to it.
  */
 export function LiveChannelRow({ channel, active, onPreview, onPlay }: LiveChannelRowProps): React.JSX.Element {
   return (
     <button
       type="button"
       data-channel={channel.id}
-      onClick={onPlay}
-      onMouseEnter={onPreview}
+      aria-current={active ? 'true' : undefined}
+      onClick={onPreview}
+      onDoubleClick={onPlay}
       onFocus={onPreview}
       className={`flex h-[66px] w-full flex-none items-center gap-3.5 rounded-[12px] px-3 text-left transition-colors ${
         active ? 'bg-white/8' : 'hover:bg-white/6'
