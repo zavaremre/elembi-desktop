@@ -435,7 +435,8 @@ export function App(): React.JSX.Element {
           <SportsPage
             matches={data.matches.data ?? []}
             channels={sportChannels(data.channels.data ?? [])}
-            loading={data.matches.loading || data.channels.loading}
+            /* Only the first load shows the placeholder; the five-minute refresh updates the rows in place. */
+            loading={(data.matches.loading && !data.matches.data) || data.channels.loading}
             reminders={reminders}
             teamBadges={data.teamBadges}
             onPlayMatch={playMatch}

@@ -213,6 +213,80 @@ async function feedFixtures(): Promise<FeedFixture[]> {
   return [...fixtures.values()]
 }
 
+/** How long worked-out matches serve every caller while nothing they come from has changed. */
+const MATCH_RECOMPUTE_MS = 5 * 60_000
+let matchMemo: { at: number; guide: unknown; feed: string; matches: Match[] } | null = null
+
+/** The day's matches out of the guide and the fixture feed; see xtream.matches. */
+function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>, fixtures: FeedFixture[]): Match[] {
+  const now = Date.now()
+  const from = now - MATCH_WINDOW_BACK_MS
+  const to = now + MATCH_WINDOW_AHEAD_MS
+  const found: { match: Match; known: boolean }[] = []
+  const seen = new Set<string>()
+
+  for (const channel of channels) {
+    if (!channel.epgId) continue
+    if (!SPORT_RE.test(channel.group) && !SPORT_RE.test(channel.name)) continue
+    const list = programmes.get(channel.epgId)
+    if (!list) continue
+
+    const channelMarksLive = list.some((entry) => marksLive(entry.title))
+
+    for (const entry of list) {
+      if (entry.start < from || entry.start > to) continue
+      /* Over: the channel has moved on, so there is nothing left to watch. */
+      if (entry.stop <= now) continue
+      const fixture = parseFixture(entry.title)
+      if (!fixture) continue
+      const key = `${fixture.home}|${fixture.away}|${Math.round(entry.start / 60_000)}`
+      if (seen.has(key)) continue
+      seen.add(key)
+
+      const onAir = entry.start <= now
+      /*
+       * The guide writes "CANLI" on a live broadcast's slot hours before it
+       * starts, so the word says how it will be shown, not that it is on.
+       * Live is when the slot is on air and is not a tape or a summary;
+       * before that a live slot is only scheduled. On a channel that marks
+       * its live slots, an unmarked one is a rerun.
+       */
+      const isRecorded =
+        fixture.tag === 'replay' || fixture.tag === 'highlights' || (channelMarksLive && fixture.tag === 'scheduled')
+      const isLive = onAir && !isRecorded
+      const tag: FixtureTag = isRecorded ? (fixture.tag === 'scheduled' ? 'replay' : fixture.tag) : isLive ? 'live' : 'scheduled'
+      const sport = detectSport(fixture.league ?? '', entry.title, entry.description, channel.name)
+      found.push({
+        known: sport !== null,
+        match: {
+          channelId: channel.id,
+          channelName: channel.name,
+          channelLogo: channel.logo,
+          league: fixture.league ?? channel.group,
+          home: fixture.home,
+          away: fixture.away,
+          start: entry.start,
+          stop: entry.stop,
+          live: isLive,
+          minute: isLive ? Math.floor((now - entry.start) / 60_000) : null,
+          tag,
+          sport: sport ?? 'other'
+        }
+      })
+    }
+  }
+
+  /* By kick-off: what is on now started earliest, so it leads without a
+     sort by tag, which used to put tomorrow's fixtures above a tape on now. */
+  const guideMatches = found.map((entry) => entry.match)
+  if (!fixtures.length) return guideMatches.sort((a, b) => a.start - b.start)
+
+  const placed = matchFixtures(fixtures, channels, (epgId) => programmes.get(epgId) ?? []).filter(
+    (match) => match.stop > now && match.start >= from && match.start <= to
+  )
+  return [...placed, ...checkGuideMatches(found, fixtures, placed)].sort((a, b) => a.start - b.start)
+}
+
 /* ── api ──────────────────────────────────────── */
 
 export const xtream = {
@@ -350,74 +424,15 @@ export const xtream = {
    */
   async matches(max = MATCH_LIMIT): Promise<Match[]> {
     const [channels, programmes, fixtures] = await Promise.all([this.channels(), guide(), feedFixtures()])
-    const now = Date.now()
-    const from = now - MATCH_WINDOW_BACK_MS
-    const to = now + MATCH_WINDOW_AHEAD_MS
-    const found: { match: Match; known: boolean }[] = []
-    const seen = new Set<string>()
-
-    for (const channel of channels) {
-      if (!channel.epgId) continue
-      if (!SPORT_RE.test(channel.group) && !SPORT_RE.test(channel.name)) continue
-      const list = programmes.get(channel.epgId)
-      if (!list) continue
-
-      const channelMarksLive = list.some((entry) => marksLive(entry.title))
-
-      for (const entry of list) {
-        if (entry.start < from || entry.start > to) continue
-        /* Over: the channel has moved on, so there is nothing left to watch. */
-        if (entry.stop <= now) continue
-        const fixture = parseFixture(entry.title)
-        if (!fixture) continue
-        const key = `${fixture.home}|${fixture.away}|${Math.round(entry.start / 60_000)}`
-        if (seen.has(key)) continue
-        seen.add(key)
-
-        const onAir = entry.start <= now
-        /*
-         * The guide writes "CANLI" on a live broadcast's slot hours before it
-         * starts, so the word says how it will be shown, not that it is on.
-         * Live is when the slot is on air and is not a tape or a summary;
-         * before that a live slot is only scheduled. On a channel that marks
-         * its live slots, an unmarked one is a rerun.
-         */
-        const isRecorded =
-          fixture.tag === 'replay' || fixture.tag === 'highlights' || (channelMarksLive && fixture.tag === 'scheduled')
-        const isLive = onAir && !isRecorded
-        const tag: FixtureTag = isRecorded ? (fixture.tag === 'scheduled' ? 'replay' : fixture.tag) : isLive ? 'live' : 'scheduled'
-        const sport = detectSport(fixture.league ?? '', entry.title, entry.description, channel.name)
-        found.push({
-          known: sport !== null,
-          match: {
-            channelId: channel.id,
-            channelName: channel.name,
-            channelLogo: channel.logo,
-            league: fixture.league ?? channel.group,
-            home: fixture.home,
-            away: fixture.away,
-            start: entry.start,
-            stop: entry.stop,
-            live: isLive,
-            minute: isLive ? Math.floor((now - entry.start) / 60_000) : null,
-            tag,
-            sport: sport ?? 'other'
-          }
-        })
-      }
+    /* Worked out once and shared by every caller until the guide or the feed's
+       scores and states change, or five minutes pass for what is on now. */
+    const feedKey = fixtures.map((f) => `${f.id}:${f.state}:${f.score?.home ?? ''}-${f.score?.away ?? ''}`).join('|')
+    if (matchMemo && matchMemo.guide === programmes && matchMemo.feed === feedKey && Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS) {
+      return matchMemo.matches.slice(0, max)
     }
-
-    /* By kick-off: what is on now started earliest, so it leads without a
-       sort by tag, which used to put tomorrow's fixtures above a tape on now. */
-    const guideMatches = found.map((entry) => entry.match)
-    if (!fixtures.length) return guideMatches.sort((a, b) => a.start - b.start).slice(0, max)
-
-    const placed = matchFixtures(fixtures, channels, (epgId) => programmes.get(epgId) ?? []).filter(
-      (match) => match.stop > now && match.start >= from && match.start <= to
-    )
-    return [...placed, ...checkGuideMatches(found, fixtures, placed)]
-      .sort((a, b) => a.start - b.start)
-      .slice(0, max)
+    const matches = workOutMatches(channels, programmes, fixtures)
+    matchMemo = { at: Date.now(), guide: programmes, feed: feedKey, matches }
+    return matches.slice(0, max)
   },
 
   async vod(): Promise<VodItem[]> {
@@ -457,5 +472,6 @@ export const xtream = {
        leave the viewer with the catalogue they had. */
     expireCatalog()
     resetGuide()
+    matchMemo = null
   }
 }

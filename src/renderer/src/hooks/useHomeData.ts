@@ -17,6 +17,8 @@ import type {
 } from '@shared/types'
 
 const HERO_COUNT = 10
+/** How often the matches are asked for again, for scores and what is live. */
+const MATCH_REFRESH_MS = 5 * 60_000
 /** The provider filter removes most of a single page, so several are fetched. */
 const POPULAR_PAGES = 5
 const RAIL_LIMIT = 40
@@ -79,7 +81,14 @@ export function useHomeData(): HomeData {
   const topRated = useAsync(() => window.elembi.tmdb.topRated('movie'), [nonce])
 
   const channels = useAsync(() => window.elembi.iptv.channels(), [nonce])
-  const matches = useAsync(() => window.elembi.iptv.matches(), [nonce])
+  /* Scores and what is live move on while the app stays open; the main process
+     works them out at most every five minutes, so asking as often costs nothing. */
+  const [matchTick, setMatchTick] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setMatchTick((n) => n + 1), MATCH_REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+  const matches = useAsync(() => window.elembi.iptv.matches(), [nonce, matchTick])
   const vod = useAsync(() => window.elembi.iptv.vod(), [nonce])
   const providerSeries = useAsync(() => window.elembi.iptv.series(), [nonce])
   const watchProviders = useAsync(() => window.elembi.tmdb.watchProviders(), [nonce])
