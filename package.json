@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "pack": "npm run ffmpeg && npm run build && electron-builder --dir",
     "dist": "npm run ffmpeg && npm run build && electron-builder",
-    "ffmpeg": "node scripts/prepare-ffmpeg.mjs"
+    "ffmpeg": "node scripts/prepare-ffmpeg.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "electron-updater": "^6.8.12",
@@ -36,6 +37,7 @@
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.11",
     "typescript": "^5.8.3",
-    "vite": "^6.3.2"
+    "vite": "^6.3.2",
+    "vitest": "^5.1.2"
   }
 }
