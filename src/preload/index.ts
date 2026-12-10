@@ -30,6 +30,7 @@ import type {
   VodItem,
   WatchProvider
 } from '../shared/types'
+import type { XtreamCredentials } from '../shared/xtreamUrl'
 
 type Res<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -63,6 +64,7 @@ const api = {
   },
   iptv: {
     status: () => call<ProviderStatus>('iptv:status'),
+    connect: (account: XtreamCredentials) => call<ProviderStatus>('iptv:connect', account),
     channels: () => call<Channel[]>('iptv:channels'),
     nowNext: (id: number) => call<NowNext>('iptv:nowNext', id),
     epg: (id: number, limit?: number) => call<EpgEntry[]>('iptv:epg', id, limit),

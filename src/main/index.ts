@@ -12,6 +12,7 @@ import { posters, titleFacts } from './artwork'
 import { captureShots } from './devshots'
 import { migrateUserData } from './migrate'
 import { resolveProviderLink } from './resolve'
+import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { audioInfo } from './vodinfo'
 import { liveUrl, seriesUrl, vodUrl, xtream } from './xtream'
 import type {
@@ -230,6 +231,7 @@ function registerIpc(): void {
 
   /* provider */
   on('iptv:status', () => xtream.status())
+  on('iptv:connect', (account: XtreamCredentials) => xtream.connect(account))
   on('iptv:channels', () => xtream.channels())
   on('iptv:nowNext', (id: number) => xtream.nowNext(id))
   on('iptv:epg', (id: number, limit?: number) => xtream.epg(id, limit))

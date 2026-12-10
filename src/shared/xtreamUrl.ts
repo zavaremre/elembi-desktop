@@ -60,6 +60,19 @@ export function parseXtreamUrl(input: string): XtreamCredentials | null {
 }
 
 /**
+ * A subscription entered as three fields, read the way a pasted link is. The
+ * server field is taken through the same parser, so "host:8080" gains its
+ * scheme and a pasted address loses its path, instead of going to the panel as
+ * typed and failing as unreachable. Null while a field is missing or the server
+ * is not an address.
+ */
+export function manualCredentials(server: string, user: string, pass: string): XtreamCredentials | null {
+  const parsed = parseXtreamUrl(server)
+  if (!parsed || !user.trim() || !pass) return null
+  return { host: parsed.host, user: user.trim(), pass }
+}
+
+/**
  * True when the three facts needed to talk to a panel are present. The output
  * format is not among them: ffmpeg takes whatever the provider sends.
  */

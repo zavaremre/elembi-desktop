@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { NoiseOverlay } from '@/components/fx/NoiseOverlay'
-import { isComplete, parseXtreamUrl } from '@shared/xtreamUrl'
+import { manualCredentials, parseXtreamUrl } from '@shared/xtreamUrl'
 import type { ProviderStatus } from '@shared/types'
 
 interface SetupPageProps {
@@ -41,17 +41,36 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
   const [probe, setProbe] = useState<Probe>({ state: 'idle' })
   const [linkError, setLinkError] = useState<string | null>(null)
 
+  /* Panels lock an address out after repeated logins, so a check never runs twice at once. */
+  const checking = useRef(false)
+
   /* Either the link alone or the three fields, never both as a requirement. */
-  const ready = manual ? isComplete({ host, user, pass }) : link.trim().length > 0
+  const ready = manual ? manualCredentials(host, user, pass) !== null : link.trim().length > 0
+
+  /* A changed field invalidates the last check: Start would otherwise carry on with what was tested before. */
+  const editField = (set: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    set(event.target.value)
+    setProbe({ state: 'idle' })
+  }
 
   /* Shown next to the link so a mistyped address is obvious before connecting. */
   const peek = manual ? null : parseXtreamUrl(link)
 
   const test = async (): Promise<void> => {
+    if (checking.current || !ready) return
+    checking.current = true
+    try {
+      await check()
+    } finally {
+      checking.current = false
+    }
+  }
+
+  const check = async (): Promise<void> => {
     setProbe({ state: 'testing' })
     setLinkError(null)
 
-    let found = { host, user, pass }
+    let found = manualCredentials(host, user, pass)
     if (!manual) {
       /*
        * Resolved in the main process: a link may carry nothing itself and have
@@ -71,16 +90,16 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
       setPass(found.pass)
     }
 
-    const patch: Record<string, string> = {
-      XTREAM_HOST: found.host,
-      XTREAM_USER: found.user,
-      XTREAM_PASS: found.pass
+    if (!found) {
+      setProbe({ state: 'idle' })
+      return
     }
-    if (token.trim()) patch.TMDB_TOKEN = token.trim()
-    await window.elembi.app.setConfig(patch).catch(() => false)
+
+    /* Saved by the main process only once the panel accepts it; a failed check leaves the old one in place. */
     const status = await window.elembi.iptv
-      .status()
+      .connect({ host: found.host, user: found.user, pass: found.pass })
       .catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : t('setup.unreachable') }))
+    if (status.ok && token.trim()) await window.elembi.app.setConfig({ TMDB_TOKEN: token.trim() }).catch(() => false)
     setProbe({ state: 'done', status })
   }
 
@@ -100,7 +119,14 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
         <NoiseOverlay />
       </div>
 
-      <div className="relative mx-auto flex max-w-[560px] flex-col px-[var(--pad)] pt-[88px] pb-20">
+      {/* A form so Enter checks the connection; test() ignores it while a check is running. */}
+      <form
+        className="relative mx-auto flex max-w-[560px] flex-col px-[var(--pad)] pt-[88px] pb-20"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void test()
+        }}
+      >
         <h1 className="text-[clamp(26px,3.6vw,38px)] leading-[1.05] font-black tracking-[-0.03em]">
           {t('setup.title')}
         </h1>
@@ -113,16 +139,16 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
           <div className="mt-7 grid gap-4 rounded-[14px] border border-line bg-surf/50 p-4">
             <div>
               <Label>{t('setup.host')}</Label>
-              <input className={INPUT} value={host} onChange={(e) => setHost(e.target.value)} placeholder={t('setup.hostPlaceholder')} spellCheck={false} />
+              <input className={INPUT} value={host} onChange={editField(setHost)} placeholder={t('setup.hostPlaceholder')} spellCheck={false} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>{t('setup.user')}</Label>
-                <input className={INPUT} value={user} onChange={(e) => setUser(e.target.value)} spellCheck={false} autoComplete="off" />
+                <input className={INPUT} value={user} onChange={editField(setUser)} spellCheck={false} autoComplete="off" />
               </div>
               <div>
                 <Label>{t('setup.pass')}</Label>
-                <input className={INPUT} value={pass} onChange={(e) => setPass(e.target.value)} spellCheck={false} autoComplete="off" />
+                <input className={INPUT} type="password" value={pass} onChange={editField(setPass)} spellCheck={false} autoComplete="off" />
               </div>
             </div>
           </div>
@@ -216,8 +242,7 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
 
         <div className="mt-7 flex items-center gap-3">
           <button
-            type="button"
-            onClick={() => void test()}
+            type="submit"
             disabled={!ready || probe.state === 'testing'}
             className="flex h-11 items-center rounded-[12px] border border-line bg-white/10 px-5 text-[13.5px] font-bold disabled:opacity-40"
           >
@@ -243,7 +268,7 @@ export function SetupPage({ initial, onSaved, onCancel }: SetupPageProps): React
             {manual ? t('setup.needFields') : t('setup.linkHint')}
           </p>
         ) : null}
-      </div>
+      </form>
     </main>
   )
 }

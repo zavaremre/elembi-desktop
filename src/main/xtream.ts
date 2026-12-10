@@ -1,4 +1,4 @@
-import { config } from './config'
+import { config, patchConfig } from './config'
 import {
   audioVariant,
   cleanChannelName,
@@ -12,18 +12,20 @@ import {
   sportOf
 } from './fixtures'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog } from './catalog'
-import { getJson } from './http'
+import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
 import type { Channel, EpgEntry, FixtureTag, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
+import type { XtreamCredentials } from '../shared/xtreamUrl'
 
 /* ── helpers ──────────────────────────────────── */
 
-function api(action?: string, params: Record<string, string | number> = {}): string {
+/** The panel's API address; for the saved subscription unless one being checked is given. */
+function api(action?: string, params: Record<string, string | number> = {}, account?: XtreamCredentials): string {
   const { XTREAM_HOST, XTREAM_USER, XTREAM_PASS } = config()
-  const u = new URL('/player_api.php', XTREAM_HOST)
-  u.searchParams.set('username', XTREAM_USER)
-  u.searchParams.set('password', XTREAM_PASS)
+  const u = new URL('/player_api.php', account?.host ?? XTREAM_HOST)
+  u.searchParams.set('username', account?.user ?? XTREAM_USER)
+  u.searchParams.set('password', account?.pass ?? XTREAM_PASS)
   if (action) u.searchParams.set('action', action)
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v))
   return u.toString()
@@ -189,6 +191,31 @@ export const xtream = {
   configured(): boolean {
     const c = config()
     return Boolean(c.XTREAM_HOST && c.XTREAM_USER && c.XTREAM_PASS)
+  },
+
+  /**
+   * Checks a subscription before it replaces the saved one. Only a panel that
+   * accepts the credentials gets them written: a mistyped password used to be
+   * saved on a failed check, and a viewer changing panels who then cancelled
+   * was left with neither the old subscription nor the new one.
+   */
+  async connect(account: XtreamCredentials): Promise<ProviderStatus> {
+    let accepted: boolean
+    try {
+      const info = await getJson<{ user_info?: { auth: number } }>(api(undefined, {}, account), {
+        ttl: 0,
+        timeout: 12_000
+      })
+      accepted = Boolean(info.user_info && info.user_info.auth !== 0)
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : t('status.unreachable') }
+    }
+    if (!accepted) return { ok: false, message: t('status.authFailed') }
+
+    patchConfig({ XTREAM_HOST: account.host, XTREAM_USER: account.user, XTREAM_PASS: account.pass })
+    clearCache()
+    this.resetGuideCache()
+    return this.status()
   },
 
   async status(): Promise<ProviderStatus> {
