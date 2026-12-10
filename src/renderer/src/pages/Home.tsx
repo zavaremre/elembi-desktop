@@ -35,6 +35,8 @@ interface HomeProps {
 
 /** Skeleton rows held for the genres while TMDB's first answers are on their way. */
 const GENRE_PLACEHOLDERS = 3
+/* The shelf shows the latest; the full list stays with playback so older titles still resume. */
+const CONTINUE_LIMIT = 20
 
 /**
  * The home screen, as on the TV: the hero, then platforms, continue watching,
@@ -108,7 +110,7 @@ export function Home({
 
         {progress.length > 0 ? (
           <Row title={t('row.continue')} tagline={t('row.tagline.continue')} skeleton="still">
-            {progress.map((item) => (
+            {progress.slice(0, CONTINUE_LIMIT).map((item) => (
               <ContinueCard key={item.key} item={item} onPlay={() => onPlayProgress(item)} />
             ))}
           </Row>

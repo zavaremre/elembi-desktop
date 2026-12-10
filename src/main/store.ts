@@ -45,7 +45,6 @@ export const store = {
     return read()
       .progress.filter((p) => p.duration > 0 && p.position / p.duration < 0.96)
       .sort((a, b) => b.updated - a.updated)
-      .slice(0, 20)
   },
   saveProgress(p: Omit<Progress, 'updated'>): Progress[] {
     const s = read()

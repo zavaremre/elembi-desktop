@@ -69,6 +69,8 @@ export interface PlayerEngine {
 }
 
 const STATS_INTERVAL_MS = 1000
+/** Past this share of the running time a title counts as watched, as in the main process's progress list. */
+const FINISHED_RATIO = 0.96
 function labelFor(track: AudioTrackInfo, index: number, t: Translate): string {
   const key = languageKey(track.language)
   const language = key ? t(key) : track.language
@@ -81,10 +83,24 @@ export function usePlayerEngine(
   videoRef: React.RefObject<HTMLVideoElement | null>,
   url: string,
   /** Set once Web Audio has tapped the element; a direct URL would then be silent. */
-  forceRemux = false
+  forceRemux = false,
+  /** Where a remuxed file starts; native and HLS sources are resumed by the controls instead. */
+  resumeAt?: number
 ): PlayerEngine {
   const hlsRef = useRef<Hls | null>(null)
   const sourceRef = useRef(url)
+  /*
+   * Read when a title starts rather than as effect dependencies: a tap by the
+   * audio delay flips forceRemux mid-title, and as a dependency it restarted
+   * the film from zero with the first audio track. It only has to hold for the
+   * next title. resumeAt is the same: it belongs to the title being opened.
+   */
+  const forceRemuxRef = useRef(forceRemux)
+  forceRemuxRef.current = forceRemux
+  const resumeRef = useRef(resumeAt)
+  resumeRef.current = resumeAt
+  /* Each openLocal call takes a number; an older call that fails after a newer one started says nothing. */
+  const openCall = useRef(0)
   const [mode, setMode] = useState<PlaybackMode>('native')
   const [levels, setLevels] = useState<QualityLevel[]>([])
   const [currentLevel, setCurrentLevel] = useState(-1)
@@ -168,10 +184,11 @@ export function usePlayerEngine(
       const video = videoRef.current
       if (!video) return
       setPreparing(true)
-      /* Guards the poll below: a later title must not adopt this session's list. */
-      const startedFrom = sourceRef.current
+      const call = ++openCall.current
+      const superseded = (): boolean => call !== openCall.current
       try {
         const playlist = await window.elembi.media.startHls(sourceRef.current, audioOrder, start, chosenSub.current)
+        if (superseded()) return
         hlsRef.current?.destroy()
         video.pause()
         video.removeAttribute('src')
@@ -200,9 +217,10 @@ export function usePlayerEngine(
         void video.play().catch(() => undefined)
 
       } catch (e) {
-        setError(e instanceof Error ? e.message : t('err.localStart'))
+        /* A session replaced by a newer seek or title is cancelled on purpose, not a failure to show. */
+        if (!superseded()) setError(e instanceof Error ? e.message : t('err.localStart'))
       } finally {
-        setPreparing(false)
+        if (!superseded()) setPreparing(false)
       }
     },
     [videoRef, t]
@@ -228,6 +246,9 @@ export function usePlayerEngine(
     setOffset(0)
     setDuration(0)
     setAudioTrackState(0)
+    setCurrentLevel(-1)
+    setStats({ level: t('quality.auto'), bitrate: 0, dropped: 0, buffer: 0 })
+    openCall.current++
 
     let cancelled = false
     const isHls = /\.m3u8(\?|$)/i.test(url)
@@ -315,7 +336,7 @@ export function usePlayerEngine(
       chosenSub.current = preferred
       setEmbeddedTrackState(preferred?.order ?? null)
 
-      if (!info || (!info.needsRemux && !forceRemux)) {
+      if (!info || (!info.needsRemux && !forceRemuxRef.current)) {
         setMode('native')
         /* The provider sends no CORS headers, so the element must stay untapped. */
         video.removeAttribute('crossorigin')
@@ -331,7 +352,9 @@ export function usePlayerEngine(
       if (unplayable.length > 0) {
         setNotice(t('err.transcoding', { codec: unplayable[0].codec.toUpperCase() }))
       }
-      await openLocal(0, 0)
+      /* Same bounds as the controls use for native files: past ten seconds, short of the end. */
+      const resume = resumeRef.current ?? 0
+      await openLocal(0, resume > 10 && resume < info.duration * FINISHED_RATIO ? resume : 0)
     }
 
     void start()
@@ -341,7 +364,7 @@ export function usePlayerEngine(
       video.removeAttribute('src')
       video.load()
     }
-  }, [url, attempt, videoRef, openLocal, forceRemux, lang, t])
+  }, [url, attempt, videoRef, openLocal, lang, t])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -354,7 +377,15 @@ export function usePlayerEngine(
           buffer = video.buffered.end(i) - video.currentTime
         }
       }
-      setStats((prev) => ({ ...prev, dropped: quality?.droppedVideoFrames ?? 0, buffer }))
+      /* The decoded picture, so remuxed and native files show a real resolution
+         instead of "auto"; HLS keeps the level it switched to, with its bitrate. */
+      const decoded = video.videoHeight ? `${video.videoHeight}p` : null
+      setStats((prev) => ({
+        ...prev,
+        level: hlsRef.current && hlsRef.current.currentLevel >= 0 ? prev.level : (decoded ?? prev.level),
+        dropped: quality?.droppedVideoFrames ?? 0,
+        buffer
+      }))
     }, STATS_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [videoRef])

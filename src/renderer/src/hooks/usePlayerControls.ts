@@ -128,6 +128,8 @@ export function usePlayerControls(
     (value: number): void => {
       const video = videoRef.current
       if (!video) return
+      /* The default too: a remux restart calls load(), which puts playbackRate back to it. */
+      video.defaultPlaybackRate = value
       video.playbackRate = value
       setSpeed(value)
       wake()

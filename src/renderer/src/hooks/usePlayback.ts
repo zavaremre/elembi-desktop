@@ -42,7 +42,7 @@ export interface Playback {
   browseSeason: (season: number) => void
   playFromBrowser: (index: number) => void
   playProgress: (item: Progress) => void
-  saveProgress: (seconds: number, duration: number) => void
+  saveProgress: (target: PlaybackTarget, seconds: number, duration: number) => void
   clearError: () => void
 }
 
@@ -194,6 +194,8 @@ export function usePlayback(): Playback {
   }, [queue, queueIndex, toTarget])
 
   const playProgress = useCallback((item: Progress): void => {
+    /* A film from the shelf must not inherit a series queue still behind the mini player. */
+    resetQueue()
     setTarget({
       key: item.key,
       kind: item.kind,
@@ -205,11 +207,11 @@ export function usePlayback(): Playback {
       resumeAt: item.position
     })
     setMode('full')
-  }, [])
+  }, [resetQueue])
 
   const saveProgress = useCallback(
-    (seconds: number, duration: number): void => {
-      if (!target || target.kind === 'live') return
+    (target: PlaybackTarget, seconds: number, duration: number): void => {
+      if (target.kind === 'live') return
       window.elembi.store
         .saveProgress({
           key: target.key,
@@ -225,7 +227,7 @@ export function usePlayback(): Playback {
         .then(setProgress)
         .catch(() => undefined)
     },
-    [target]
+    []
   )
 
   const next = queueIndex >= 0 && queueIndex + 1 < queue.length ? queue[queueIndex + 1] : null

@@ -54,7 +54,8 @@ interface PlayerProps {
   onMode: (mode: 'full' | 'mini') => void
   onClose: () => void
   onNext: () => void
-  onProgress: (seconds: number, duration: number) => void
+  /** Saved under the title it belongs to, which by the time a closing save runs may no longer be the current one. */
+  onProgress: (target: PlaybackTarget, seconds: number, duration: number) => void
 }
 
 const SAVE_EVERY_MS = 10_000
@@ -134,7 +135,7 @@ export function Player({
     return () => window.removeEventListener('keydown', onKey)
   }, [menu])
 
-  const engine = usePlayerEngine(videoRef, target.url, tapped)
+  const engine = usePlayerEngine(videoRef, target.url, tapped, target.resumeAt)
   /* A tapped element stays tapped, so later titles must keep using the pipe. */
   const audioDelay = useAudioDelay(videoRef, engine.mode === 'remux' || engine.mode === 'hls', () => setTapped(true))
   const syncKey = syncKeyFor(target.kind, target.id, target.title)
@@ -154,13 +155,50 @@ export function Player({
     onExit: () => onMode('mini')
   })
 
-  const persist = (): void => {
-    if (isLive || !controls.duration) return
-    const now = Date.now()
-    if (now - saveTimer.current < SAVE_EVERY_MS) return
-    saveTimer.current = now
-    onProgress(controls.time, controls.duration)
+  /*
+   * Where the title is, read off the element rather than from the controls'
+   * state, which lags one event behind: the first timeupdate of a new title
+   * still carried the last one's time and saved it under the new key. Null
+   * until this title's metadata has arrived.
+   */
+  const loadedKey = useRef<string | null>(null)
+  /* The last place read, for the save on unmount: React has let go of the video ref by then. */
+  const lastPlace = useRef<{ key: string; seconds: number; duration: number } | null>(null)
+  const place = (): { seconds: number; duration: number } | null => {
+    const video = videoRef.current
+    if (!video) return lastPlace.current?.key === target.key ? lastPlace.current : null
+    if (loadedKey.current !== target.key) return null
+    const duration = engine.timeline ? engine.timeline.duration : video.duration
+    if (!Number.isFinite(duration) || duration <= 0) return null
+    lastPlace.current = { key: target.key, seconds: (engine.timeline?.offset ?? 0) + video.currentTime, duration }
+    return lastPlace.current
   }
+
+  const persist = (force = false): void => {
+    if (isLive) return
+    const now = Date.now()
+    if (!force && now - saveTimer.current < SAVE_EVERY_MS) return
+    const at = place()
+    if (!at) return
+    saveTimer.current = now
+    onProgress(target, at.seconds, at.duration)
+  }
+
+  /* Saved on the way out too, so a jump made in the last ten seconds before a
+     close or a switch of title is kept, under the closing title's own key. */
+  const saveRef = useRef(onProgress)
+  saveRef.current = onProgress
+  useEffect(() => {
+    const closing = target
+    saveTimer.current = Date.now()
+    /* A subtitle file loaded for the last title would otherwise play over this one. */
+    subs.clear()
+    return () => {
+      const at = lastPlace.current
+      if (closing.kind !== 'live' && at?.key === closing.key) saveRef.current(closing, at.seconds, at.duration)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target.key])
 
   const chrome = full
     ? 'win-clip fixed inset-0 z-80 bg-black'
@@ -193,15 +231,18 @@ export function Player({
         onSeeked={() => setWaiting(false)}
         onCanPlay={() => setWaiting(false)}
         onLoadedMetadata={() => {
+          loadedKey.current = target.key
           setNextPrompt(false)
           setWaiting(false)
           controls.bind.onLoadedMetadata()
         }}
         onEnded={() => {
+          persist(true)
           if (next) setNextPrompt(true)
         }}
         onTimeUpdate={() => {
           controls.bind.onTimeUpdate()
+          place()
           persist()
         }}
       />
@@ -267,9 +308,10 @@ export function Player({
 
       {full && showStats ? (
         <div className="mono absolute top-14 left-3 z-10 rounded-[10px] border border-line bg-ink/75 px-3 py-2 text-[11px] text-tx2 backdrop-blur-sm">
-          <div>kalite {engine.stats.level}</div>
-          <div>{t('player.bitrate', { n: Math.round(engine.stats.bitrate / 1000) })}</div>
-          <div>tampon {engine.stats.buffer.toFixed(1)} sn</div>
+          <div>{t('player.statsQuality', { level: engine.stats.level })}</div>
+          {/* Only HLS declares one; a remuxed or direct file has no bitrate to show, rather than "0 kbps". */}
+          {engine.stats.bitrate > 0 ? <div>{t('player.bitrate', { n: Math.round(engine.stats.bitrate / 1000) })}</div> : null}
+          <div>{t('player.buffer', { n: engine.stats.buffer.toFixed(1) })}</div>
           <div>{t('player.dropped', { n: engine.stats.dropped })}</div>
         </div>
       ) : null}

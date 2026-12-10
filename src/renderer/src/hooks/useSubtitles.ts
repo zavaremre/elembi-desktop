@@ -60,6 +60,7 @@ export function useSubtitles(
   /** Timing saved for this title, read once per key and used when one is picked. */
   const stored = useRef<SubtitleSync>({ delay: 0 })
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingSave = useRef<(() => void) | null>(null)
 
   /* Read the remembered timing up front so picking a subtitle can apply it. */
   useEffect(() => {
@@ -81,16 +82,22 @@ export function useSubtitles(
       stored.current = next
       if (saveTimer.current) clearTimeout(saveTimer.current)
       /* Held keys fire this repeatedly, so the write waits for the last one. */
-      saveTimer.current = setTimeout(() => {
+      const save = (): void => {
+        saveTimer.current = null
+        pendingSave.current = null
         window.elembi.subs.saveSync(context.syncKey, next).catch(() => undefined)
-      }, SAVE_DEBOUNCE_MS)
+      }
+      pendingSave.current = save
+      saveTimer.current = setTimeout(save, SAVE_DEBOUNCE_MS)
     },
     [context.syncKey]
   )
 
+  /* A nudge made just before the player closes is written then, not dropped with the timer. */
   useEffect(
     () => () => {
       if (saveTimer.current) clearTimeout(saveTimer.current)
+      pendingSave.current?.()
     },
     []
   )
