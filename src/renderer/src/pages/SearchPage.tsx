@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { FilterBar } from '@/components/FilterBar'
 import { PosterCard } from '@/components/PosterCard'
@@ -6,12 +6,25 @@ import { useDiscover } from '@/hooks/useDiscover'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useSearchSuggestions } from '@/hooks/useSearchSuggestions'
 import { poster } from '@/lib/img'
-import type { DiscoverFilters, Genre, Keyword, TmdbItem } from '@shared/types'
+import type { DiscoverFilters, Genre, Keyword, TmdbItem, VodItem } from '@shared/types'
+import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
+import { entryKey, hitKey } from '@/lib/tmdbAtProvider'
+import { searchCatalogue, searchableNames } from '@/lib/catalogueSearch'
+import { useProviderPosters } from '@/hooks/useProviderPosters'
+import type { ProviderIndex } from '@/lib/providerIndex'
+
+/* The Discover grid has no local name matches of its own to keep apart. */
+const NOTHING_LISTED: ReadonlySet<string> = new Set()
 
 interface SearchPageProps {
   filters: DiscoverFilters
   genres: Genre[]
   isPlayable: (item: TmdbItem) => boolean
+  /** The catalogue's title index, so a typed search also knows titles the panel names in Turkish. */
+  providerIndex: ProviderIndex | null
+  /** The panel's films and series: a typed search lists only these, as anything else cannot be played. */
+  catalogue: VodItem[]
+  onOpenVod: (item: VodItem) => void
   providerOnly: boolean
   onChange: (patch: Partial<DiscoverFilters>) => void
   onProviderOnly: (value: boolean) => void
@@ -22,12 +35,19 @@ interface SearchPageProps {
 }
 
 const QUERY_DEBOUNCE_MS = 320
+/** Pages in a row that may add nothing to the grid before loading waits for a click. */
+const MAX_IDLE_LOADS = 2
+/** Results of a typed search shown at a time. */
+const FOUND_PAGE = 60
 
 /** Search and browse page: free text plus the full TMDB discover filter set. */
 export function SearchPage({
   filters,
   genres,
   isPlayable,
+  providerIndex,
+  catalogue,
+  onOpenVod,
   providerOnly,
   onChange,
   onProviderOnly,
@@ -39,9 +59,23 @@ export function SearchPage({
   const [text, setText] = useState(filters.query)
   const suggestions = useSearchSuggestions(text)
   const discover = useDiscover(filters)
+  /*
+   * Pages fetched in a row that added nothing to the grid. With "provider only"
+   * a page of TMDB results can hold nothing the panel carries, so the grid stays
+   * short, the sentinel stays in view, and it fetched page after page while the
+   * grid jumped with each one. After a few such pages it waits for a click.
+   */
+  const [idleLoads, setIdleLoads] = useState(0)
+  const countAtLoad = useRef(0)
+  const stalled = idleLoads >= MAX_IDLE_LOADS
+  const loadMore = (): void => {
+    setIdleLoads((idle) => (visibleCount.current === countAtLoad.current ? idle + 1 : 0))
+    countAtLoad.current = visibleCount.current
+    discover.loadMore()
+  }
   const sentinelRef = useInfiniteScroll({
-    onMore: discover.loadMore,
-    enabled: discover.canLoadMore && !discover.loadingMore && !discover.loading
+    onMore: loadMore,
+    enabled: discover.canLoadMore && !discover.loadingMore && !discover.loading && !stalled
   })
 
   useEffect(() => {
@@ -51,7 +85,41 @@ export function SearchPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
 
-  const visible = providerOnly ? discover.items.filter(isPlayable) : discover.items
+  /*
+   * A result's title is in the interface language, and the panel's is usually
+   * Turkish: in English, "Room" was never found as the panel's "Oda". For a
+   * typed search, TMDB's other names for the same results are matched too.
+   */
+  const searching = filters.query.trim().length > 0
+  /*
+   * A typed search lists only what the panel carries: a title found but not
+   * playable is no use. The panel's own names come first, then what TMDB knows
+   * by other names, the order the mobile app uses.
+   */
+  const names = useMemo(() => searchableNames(catalogue), [catalogue])
+  const ownMatches = useMemo(() => {
+    const kind = filters.kind === 'movie' ? 'vod' : filters.kind === 'tv' ? 'series' : null
+    const found = searchCatalogue(names, filters.query)
+    return kind ? found.filter((item) => item.kind === kind) : found
+  }, [names, filters.query, filters.kind])
+  const listed = useMemo(() => new Set(ownMatches.map(entryKey)), [ownMatches])
+  const viaTmdb = useTmdbAtProvider(filters.query, providerIndex, searching ? listed : NOTHING_LISTED)
+  const kindOk = (item: VodItem): boolean =>
+    filters.kind === 'all' || (filters.kind === 'movie' ? item.kind === 'vod' : item.kind === 'series')
+  const found = [...ownMatches, ...viaTmdb.items.filter(kindOk)]
+  const [shownFound, setShownFound] = useState(FOUND_PAGE)
+  useEffect(() => setShownFound(FOUND_PAGE), [filters.query, filters.kind])
+  const foundPosters = useProviderPosters(found.slice(0, shownFound))
+  const playable = (item: TmdbItem): boolean => isPlayable(item) || viaTmdb.byHit.has(hitKey(item.kind, item.id))
+  const visible = providerOnly ? discover.items.filter(playable) : discover.items
+  const visibleCount = useRef(visible.length)
+  visibleCount.current = visible.length
+  /* A new search or filter starts counting again. */
+  const filterKey = JSON.stringify(filters)
+  useEffect(() => {
+    setIdleLoads(0)
+    countAtLoad.current = 0
+  }, [filterKey, providerOnly])
 
   const addKeyword = (keyword: Keyword): void => {
     if (filters.keywordIds.includes(keyword.id)) return
@@ -177,49 +245,101 @@ export function SearchPage({
         </div>
       ) : null}
 
-      <div className="mt-5">
-        <FilterBar
-          filters={filters}
-          genres={genres}
-          resultCount={visible.length}
-          filteredLocally={discover.filteredLocally}
-          providerOnly={providerOnly}
-          onChange={onChange}
-          onProviderOnly={onProviderOnly}
-          onReset={onReset}
-        />
-      </div>
-
-      {discover.error ? (
-        <p className="mt-6 text-[13px] text-live">{discover.error}</p>
-      ) : discover.loading ? (
-        <p className="mono mt-6 text-[12px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
-      ) : visible.length === 0 ? (
-        <p className="mt-6 text-[14px] text-tx3">
-          {providerOnly ? t('search.noneProvider') : t('search.none')}
-        </p>
+      {searching ? (
+        <>
+          <p className="mono mt-6 text-[11px] tracking-[0.1em] text-tx3 uppercase">{t('search.atProvider', { n: found.length })}</p>
+          {found.length === 0 ? (
+            <p className="mt-4 text-[14px] text-tx3">{t('search.noneProvider')}</p>
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5">
+                {found.slice(0, shownFound).map((item) => (
+                  <PosterCard
+                    key={entryKey(item)}
+                    title={item.name}
+                    image={poster(foundPosters.paths.get(entryKey(item))) ?? (foundPosters.resolved.has(entryKey(item)) ? item.cover : null)}
+                    rating={item.rating}
+                    meta={item.group}
+                    layout="grid"
+                    onOpen={() => onOpenVod(item)}
+                  />
+                ))}
+              </div>
+              {found.length > shownFound ? (
+                <div className="mt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setShownFound((n) => n + FOUND_PAGE)}
+                    className="rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold hover:bg-white/14"
+                  >
+                    {t('search.more')}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5">
-            {visible.map((item) => (
-              <PosterCard
-                key={`${item.kind}-${item.id}`}
-                title={item.title}
-                image={poster(item.poster)}
-                rating={item.rating}
-                meta={item.year}
-                layout="grid"
-                onOpen={() => onOpenItem(item)}
-              />
-            ))}
-          </div>
+        <div className="mt-5">
+          <FilterBar
+            filters={filters}
+            genres={genres}
+            resultCount={visible.length}
+            filteredLocally={discover.filteredLocally}
+            providerOnly={providerOnly}
+            onChange={onChange}
+            onProviderOnly={onProviderOnly}
+            onReset={onReset}
+          />
+        </div>
 
-          <div ref={sentinelRef} className="h-px" aria-hidden="true" />
-          {discover.loadingMore ? (
-            <p className="mono mt-6 text-center text-[11.5px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
-          ) : !discover.canLoadMore ? (
-            <p className="mono mt-6 text-center text-[11px] text-tx3">listenin sonu</p>
-          ) : null}
+        {discover.error ? (
+          <p className="mt-6 text-[13px] text-live">{discover.error}</p>
+        ) : discover.loading ? (
+          <p className="mono mt-6 text-[12px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
+        ) : visible.length === 0 ? (
+          <p className="mt-6 text-[14px] text-tx3">
+            {providerOnly ? t('search.noneProvider') : t('search.none')}
+          </p>
+        ) : (
+          <>
+            <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5">
+              {visible.map((item) => (
+                <PosterCard
+                  key={`${item.kind}-${item.id}`}
+                  title={item.title}
+                  image={poster(item.poster)}
+                  rating={item.rating}
+                  meta={item.year}
+                  layout="grid"
+                  onOpen={() => onOpenItem(item)}
+                />
+              ))}
+            </div>
+
+            <div ref={sentinelRef} className="h-px" aria-hidden="true" />
+            {discover.loadingMore ? (
+              <p className="mono mt-6 text-center text-[11.5px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
+            ) : stalled && discover.canLoadMore ? (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdleLoads(0)
+                    countAtLoad.current = visible.length
+                    discover.loadMore()
+                  }}
+                  className="rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold hover:bg-white/14"
+                >
+                  {t('search.more')}
+                </button>
+              </div>
+            ) : !discover.canLoadMore ? (
+              <p className="mono mt-6 text-center text-[11px] text-tx3">listenin sonu</p>
+            ) : null}
+          </>
+        )}
         </>
       )}
     </main>

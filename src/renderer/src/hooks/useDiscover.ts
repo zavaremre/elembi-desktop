@@ -39,7 +39,8 @@ export function useDiscover(filters: DiscoverFilters): DiscoverState {
         setPage(result.page)
         setTotalPages(result.totalPages)
         setTotalResults(result.totalResults)
-        setFilteredLocally(result.filteredLocally)
+        /* Kept once any page said so: flipping with each page showed and hid the note, and the bar's height with it. */
+        setFilteredLocally((prev) => (replace ? result.filteredLocally : prev || result.filteredLocally))
       } catch (e) {
         if (activeSignature.current === sig) setError(e instanceof Error ? e.message : String(e))
       } finally {

@@ -5,12 +5,18 @@ import { Art } from './Art'
 import { norm } from '@/lib/match'
 import { poster } from '@/lib/img'
 import type { Channel, PersonHit, TmdbItem, VodItem } from '@shared/types'
+import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
+import { entryKey, hitKey } from '@/lib/tmdbAtProvider'
+import type { ProviderIndex } from '@/lib/providerIndex'
+import { ChannelLogo } from './ChannelLogo'
 
 export interface PaletteHit {
   id: string
   label: string
   kindLabel: string
   image: string | null
+  /** Titles and people show a poster to tell them apart by; a channel shows its logo on a plate. */
+  art: 'poster' | 'logo'
   run: () => void
 }
 
@@ -26,6 +32,8 @@ interface SearchPaletteProps {
   /** Opens a person's own work, for when the text was a name. */
   onOpenPerson: (person: { id: number; name: string }) => void
   onSeeAll: (query: string) => void
+  /** The catalogue's title index, so a search finds titles by the names TMDB knows them by too. */
+  providerIndex: ProviderIndex | null
   /** Prefilled when the palette is opened from a detail page. */
   initialQuery?: string
   /**
@@ -49,6 +57,7 @@ export function SearchPalette({
   onOpenTmdb,
   onOpenPerson,
   onSeeAll,
+  providerIndex,
   initialQuery = '',
   hints
 }: SearchPaletteProps): React.JSX.Element | null {
@@ -130,6 +139,15 @@ export function SearchPalette({
     return () => window.clearTimeout(timer)
   }, [query])
 
+  /* The panel's own names first: they show at once, before TMDB answers. */
+  const localTitles = useMemo(() => {
+    const q = norm(query)
+    return q ? [...vod, ...series].filter((v) => norm(v.name).includes(q)).slice(0, LIMIT_PER_GROUP) : []
+  }, [query, vod, series])
+  const listed = useMemo(() => new Set(localTitles.map(entryKey)), [localTitles])
+  /* Then what TMDB knows by another name: "room" finds the panel's "Oda". */
+  const viaTmdb = useTmdbAtProvider(query, providerIndex, listed)
+
   const hits = useMemo<PaletteHit[]>(() => {
     const q = norm(query)
     if (!q) return []
@@ -141,35 +159,39 @@ export function SearchPalette({
         label: c.name,
         kindLabel: t('palette.live', { group: c.group }),
         image: c.logo,
+        art: 'logo',
         run: () => onPlayChannel(c)
       }))
-    const providerHits = [...vod, ...series]
-      .filter((v) => norm(v.name).includes(q))
-      .slice(0, LIMIT_PER_GROUP)
-      .map<PaletteHit>((v) => ({
-        id: `${v.kind}-${v.id}`,
-        label: v.name,
-        kindLabel: v.kind === 'vod' ? t('fav.kind.vod') : t('fav.kind.series'),
-        image: v.cover,
-        run: () => onPlayVod(v)
-      }))
-    const discoveryHits = tmdbHits.map<PaletteHit>((item) => ({
-      id: `tmdb-${item.kind}-${item.id}`,
-      label: item.title,
-      kindLabel: `${t(item.kind === 'tv' ? 'fav.kind.tv' : 'fav.kind.movie')} · TMDB${item.year ? ` ${item.year}` : ''}`,
-      image: poster(item.poster, 'w185'),
-      run: () => onOpenTmdb(item)
+    const providerHits = [...localTitles, ...viaTmdb.items.slice(0, LIMIT_PER_GROUP)].map<PaletteHit>((v) => ({
+      id: `${v.kind}-${v.id}`,
+      label: v.name,
+      kindLabel: v.kind === 'vod' ? t('fav.kind.vod') : t('fav.kind.series'),
+      image: v.cover,
+      art: 'poster',
+      run: () => onPlayVod(v)
     }))
+    /* A TMDB hit the panel carries is listed above as something to play, not again as a TMDB page. */
+    const discoveryHits = tmdbHits
+      .filter((item) => !viaTmdb.byHit.has(hitKey(item.kind, item.id)))
+      .map<PaletteHit>((item) => ({
+        id: `tmdb-${item.kind}-${item.id}`,
+        label: item.title,
+        kindLabel: `${t(item.kind === 'tv' ? 'fav.kind.tv' : 'fav.kind.movie')} · TMDB${item.year ? ` ${item.year}` : ''}`,
+        image: poster(item.poster, 'w185'),
+        art: 'poster',
+        run: () => onOpenTmdb(item)
+      }))
     /* People first: typing a name means the name, not a film with it in the title. */
     const personHits = peopleHits.map<PaletteHit>((p) => ({
       id: `person-${p.id}`,
       label: p.name,
       kindLabel: p.known ? `oyuncu · ${p.known}` : 'oyuncu · TMDB',
       image: p.profile,
+      art: 'poster',
       run: () => onOpenPerson({ id: p.id, name: p.name })
     }))
     return [...personHits, ...channelHits, ...providerHits, ...discoveryHits]
-  }, [query, channels, vod, series, tmdbHits, peopleHits, onPlayChannel, onPlayVod, onOpenTmdb, onOpenPerson])
+  }, [query, channels, localTitles, viaTmdb, tmdbHits, peopleHits, onPlayChannel, onPlayVod, onOpenTmdb, onOpenPerson])
 
   useEffect(() => setCursor(0), [query])
 
@@ -203,7 +225,7 @@ export function SearchPalette({
           </label>
         </div>
 
-        <div className="max-h-[52vh] overflow-y-auto p-2">
+        <div className="max-h-[62vh] overflow-y-auto p-2">
           {hits.length === 0 ? (
             <p className="px-2 py-6 text-center text-[13px] text-tx3">
               {query ? t('palette.none') : t('palette.placeholder')}
@@ -216,13 +238,23 @@ export function SearchPalette({
                   type="button"
                   onMouseEnter={() => setCursor(i)}
                   onClick={() => { hit.run(); onClose() }}
-                  className={`flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-left text-[13px] ${
+                  className={`flex w-full items-center gap-3.5 rounded-[11px] px-2.5 py-2 text-left ${
                     i === cursor ? 'bg-acc/12 shadow-[inset_2px_0_0_var(--color-acc)]' : ''
                   }`}
                 >
-                  <Art src={hit.image} alt="" shape="box" flat contain className="h-[26px] w-[40px] shrink-0 rounded-[5px]" />
-                  <span className="min-w-0 flex-1 truncate font-semibold">{hit.label}</span>
-                  <span className="mono shrink-0 text-[9.5px] tracking-[0.08em] text-tx3 uppercase">{hit.kindLabel}</span>
+                  {/* Big enough to know a film by its poster, which is how people tell same-named titles apart. */}
+                  {hit.art === 'poster' ? (
+                    <Art src={hit.image} alt="" shape="box" flat className="h-[72px] w-[48px] shrink-0 rounded-[7px]" />
+                  ) : (
+                    /* The plate channels have everywhere else, with the name's initials when the panel sends no logo. */
+                    <span className="flex h-[44px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-plate px-2 py-1.5">
+                      <ChannelLogo name={hit.label} logo={hit.image} size={15} />
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="truncate text-[14.5px] font-semibold">{hit.label}</span>
+                    <span className="mono truncate text-[10px] tracking-[0.08em] text-tx3 uppercase">{hit.kindLabel}</span>
+                  </span>
                 </button>
               ))}
             </AnimatedList>

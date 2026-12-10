@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useFavorites } from './hooks/useFavorites'
 import { LanguageProvider, makeT, type Key, type Lang } from './i18n'
 import { AppHeader, type Section } from './components/AppHeader'
@@ -164,6 +164,12 @@ export function App(): React.JSX.Element {
     /* stack itself is a fresh object every render, so depending on it would make
        this callback change every render and re-fire the handover effect. */
     [stackReplace]
+  )
+
+  /* One array for the Discover search, rebuilt only when the panel's lists change. */
+  const catalogue = useMemo(
+    () => [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])],
+    [data.vod.data, data.providerSeries.data]
   )
 
   /**
@@ -422,6 +428,9 @@ export function App(): React.JSX.Element {
             filters={filters}
             genres={data.genres.data ?? []}
             isPlayable={data.isPlayable}
+            providerIndex={data.providerIndex}
+            catalogue={catalogue}
+            onOpenVod={openVod}
             providerOnly={providerOnly}
             onChange={(patch) => stack.replace({ filters: { ...filters, ...patch } })}
             onProviderOnly={setProviderOnly}
@@ -523,6 +532,7 @@ export function App(): React.JSX.Element {
         onClose={() => setPaletteOpen(false)}
         channels={data.channels.data ?? []}
         vod={data.vod.data ?? []}
+        providerIndex={data.providerIndex}
         series={data.providerSeries.data ?? []}
         onPlayChannel={playback.playChannel}
         onPlayVod={openVod}

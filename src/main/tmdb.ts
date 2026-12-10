@@ -4,6 +4,7 @@ import type {
   DiscoverFilters,
   DiscoverResult,
   Genre,
+  TitleHit,
   Keyword,
   PersonDetail,
   PersonHit,
@@ -19,6 +20,8 @@ import type {
 import { t } from './i18n'
 
 const BASE = 'https://api.themoviedb.org/3'
+/** The language panels name their titles in, whatever the interface speaks. */
+const CATALOGUE_LANG = 'tr-TR'
 export const IMG = 'https://image.tmdb.org/t/p'
 
 function headers(): Record<string, string> {
@@ -423,6 +426,37 @@ export const tmdb = {
     return (res.results ?? [])
       .filter((r) => (r.media_type === 'movie' || r.media_type === 'tv') && (r.poster_path || r.backdrop_path))
       .map((r) => toItem(r, 'movie', map))
+  },
+  /**
+   * Every name TMDB knows a searched title by, to find it in the provider's
+   * catalogue. Panels name titles in Turkish whatever the interface language,
+   * so the search runs in the interface language (the same request as search()
+   * above, answered from its cache) and in Turkish, and the two are joined by id:
+   * "room" then reaches the panel's "Oda".
+   */
+  async searchTitles(q: string): Promise<TitleHit[]> {
+    if (!q.trim()) return []
+    const languages = [...new Set([config().TMDB_LANG, CATALOGUE_LANG])]
+    const answers = await Promise.all(
+      languages.map((language) =>
+        call<{ results: RawItem[] }>('/search/multi', { query: q, include_adult: 'false', language }, 5 * 60_000)
+          .then((res) => res.results ?? [])
+          /* One language failing still leaves the other's names. */
+          .catch(() => [] as RawItem[])
+      )
+    )
+    const byId = new Map<string, TitleHit>()
+    for (const raw of answers.flat()) {
+      if (raw.media_type !== 'movie' && raw.media_type !== 'tv') continue
+      const key = `${raw.media_type}:${raw.id}`
+      const date = raw.release_date || raw.first_air_date || ''
+      const hit = byId.get(key) ?? { id: raw.id, kind: raw.media_type, year: date ? Number(date.slice(0, 4)) : null, titles: [] }
+      for (const title of [raw.title, raw.name, raw.original_title, raw.original_name]) {
+        if (title && !hit.titles.includes(title)) hit.titles.push(title)
+      }
+      byId.set(key, hit)
+    }
+    return [...byId.values()]
   },
   /**
    * People matching the same text. /search/multi already carries them and the

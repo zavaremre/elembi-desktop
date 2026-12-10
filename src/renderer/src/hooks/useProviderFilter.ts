@@ -27,6 +27,10 @@ export interface ProviderFilter<T> {
   visible: T[]
   total: number
   limit: number
+  /** Everything the page scope, country and category allow, before the typed search narrows it. */
+  pool: T[]
+  /** Every entry the typed search matched by name, beyond the page shown. */
+  matched: T[]
   setCountry: (value: string) => void
   setCategory: (value: string) => void
   setQuery: (value: string) => void
@@ -83,13 +87,11 @@ export function useProviderFilter<T extends ProviderEntry>(
 
   const categories = useMemo(() => countFacets(inCountry.map((i) => i.group)), [inCountry])
 
+  const pool = useMemo(() => (category ? inCountry.filter((item) => item.group === category) : inCountry), [inCountry, category])
+
   const filtered = useMemo(() => {
     const needle = norm(query)
-    const rows = inCountry.filter((item) => {
-      if (category && item.group !== category) return false
-      if (needle && !norm(item.name).includes(needle)) return false
-      return true
-    })
+    const rows = needle ? pool.filter((item) => norm(item.name).includes(needle)) : pool
 
     const sorted = [...rows]
     if (sort === 'number') sorted.sort((a, b) => (a.num ?? 0) - (b.num ?? 0))
@@ -97,7 +99,7 @@ export function useProviderFilter<T extends ProviderEntry>(
     else if (sort === 'newest') sorted.sort((a, b) => (b.added ?? 0) - (a.added ?? 0))
     else sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
     return sorted
-  }, [inCountry, category, query, sort])
+  }, [pool, query, sort])
 
   return {
     countries,
@@ -109,6 +111,8 @@ export function useProviderFilter<T extends ProviderEntry>(
     visible: filtered.slice(0, limit),
     total: filtered.length,
     limit,
+    pool,
+    matched: filtered,
     setCountry: (value) => {
       setCountryState(value)
       setCategoryState('')

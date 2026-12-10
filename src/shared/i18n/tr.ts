@@ -146,6 +146,8 @@ export const tr = {
   'search.topics': 'Seçili konular',
   'search.noneProvider': 'Bu filtrelerle sağlayıcıda eşleşen bir başlık yok.',
   'search.none': 'Bu filtrelerle sonuç bulunamadı.',
+  'search.atProvider': '{n} sonuç sağlayıcında',
+  'search.more': 'Daha fazla göster',
   'search.loading': 'yükleniyor…',
   'palette.placeholder': 'Yazmaya başla: kanal adı, film adı ya da dizi adı',
   'palette.none': 'Sonuç yok — sağlayıcıda ve TMDB’de arandı',

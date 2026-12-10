@@ -221,6 +221,7 @@ function registerIpc(): void {
   on('tmdb:trendingPeople', () => tmdb.trendingPeople())
   on('tmdb:watchProviders', () => tmdb.watchProviders())
   on('tmdb:search', (q: string) => tmdb.search(q))
+  on('tmdb:searchTitles', (q: string) => tmdb.searchTitles(q))
   on('tmdb:searchPeople', (q: string) => tmdb.searchPeople(q))
   on('tmdb:detail', (kind: MediaKind, id: number) => tmdb.detail(kind, id))
   on('tmdb:full', (kind: MediaKind, id: number) => tmdb.full(kind, id))

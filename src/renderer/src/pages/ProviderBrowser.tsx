@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { ChannelCard } from '@/components/ChannelCard'
 import { useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
@@ -6,6 +7,9 @@ import { useAudioVariants } from '@/hooks/useAudioVariants'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderFilter, type ProviderSort } from '@/hooks/useProviderFilter'
+import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
+import { buildProviderIndex } from '@/lib/providerIndex'
+import { entryKey } from '@/lib/tmdbAtProvider'
 import { poster } from '@/lib/img'
 import type { Channel, NowNext, VodItem } from '@shared/types'
 
@@ -62,13 +66,23 @@ export function ProviderBrowser({
     isChannels ? 'number' : 'newest',
     categories ?? EMPTY_SCOPE
   )
-  const visibleVod = filter.visible.filter(isVod)
+  /*
+   * A typed title is also looked up on TMDB, by every name it knows the title
+   * by, within what the page and its filters allow: "room" finds the panel's
+   * "Oda". Indexed only while searching, as the pool runs to thousands.
+   */
+  const searching = !isChannels && filter.query.trim().length > 0
+  const titleIndex = useMemo(() => (searching ? buildProviderIndex(filter.pool.filter(isVod)) : null), [searching, filter.pool])
+  const listed = useMemo(() => new Set(filter.matched.filter(isVod).map(entryKey)), [filter.matched])
+  const viaTmdb = useTmdbAtProvider(searching ? filter.query : '', titleIndex, listed)
+  const hasMore = filter.visible.length < filter.total
+  /* After every name match, so what the panel itself calls the title still comes first. */
+  const visibleVod = [...filter.visible.filter(isVod), ...(hasMore ? [] : viaTmdb.items)]
   const audioVariants = useAudioVariants(visibleVod)
   const tmdbPosters = useProviderPosters(visibleVod)
   /* Nothing until the lookup answers, so the card never swaps artwork. */
   const artworkFor = (key: string, cover: string | null): string | null =>
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
-  const hasMore = filter.visible.length < filter.total
   const sentinelRef = useInfiniteScroll({ onMore: filter.showMore, enabled: hasMore && !loading })
 
   return (
@@ -100,7 +114,7 @@ export function ProviderBrowser({
         <p className="mt-6 text-[13px] text-live">{error}</p>
       ) : loading ? (
         <p className="mono mt-6 text-[12px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
-      ) : filter.total === 0 ? (
+      ) : filter.total === 0 && viaTmdb.items.length === 0 ? (
         <p className="mt-6 text-[14px] text-tx3">{t('browse.none')}</p>
       ) : (
         <>

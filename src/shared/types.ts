@@ -2,6 +2,15 @@
 
 export type MediaKind = 'movie' | 'tv'
 
+/** A film or series TMDB found for a search, with every name it gave it, for finding it in the catalogue. */
+export interface TitleHit {
+  id: number
+  kind: MediaKind
+  year: number | null
+  /** The interface language's title, the Turkish one and the original, without repeats. */
+  titles: string[]
+}
+
 export interface TmdbItem {
   id: number
   kind: MediaKind

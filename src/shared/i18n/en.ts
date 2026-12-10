@@ -144,6 +144,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'search.topics': 'Chosen topics',
   'search.noneProvider': 'Nothing the provider carries matches these filters.',
   'search.none': 'No results for these filters.',
+  'search.atProvider': '{n} results at your provider',
+  'search.more': 'Show more',
   'search.loading': 'loading…',
   'palette.placeholder': 'Start typing: a channel, a film or a series',
   'palette.none': 'Nothing found — searched the provider and TMDB',
