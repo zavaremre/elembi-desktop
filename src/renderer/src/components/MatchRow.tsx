@@ -61,7 +61,14 @@ export function MatchRow({ match, badges, now, reminded, onPlay, onRemind }: Mat
   return (
     <article className="flex min-h-[78px] flex-none items-center gap-4 rounded-[14px] px-3.5 py-3 transition-colors hover:bg-white/5">
       <div className="flex w-[58px] flex-none flex-col items-center gap-1">
-        <span className="mono text-[17px] leading-none text-tx">{clock(match.start)}</span>
+        {/* Once the feed has a score it says more than the kick-off time, which the day line below still dates. */}
+        {match.score ? (
+          <span className="mono text-[17px] leading-none font-semibold text-tx tabular-nums" aria-label={t('match.score', { home: match.score.home, away: match.score.away })}>
+            {match.score.home}–{match.score.away}
+          </span>
+        ) : (
+          <span className="mono text-[17px] leading-none text-tx">{clock(match.start)}</span>
+        )}
         <span className="mono text-[10px] leading-none tracking-[0.07em] text-tx3 uppercase">{matchDay(match.start, t)}</span>
       </div>
 
@@ -70,11 +77,11 @@ export function MatchRow({ match, badges, now, reminded, onPlay, onRemind }: Mat
           {match.league} · {match.channelName}
         </div>
         <div className="mt-1.5 flex min-w-0 items-center gap-2.5 text-[15.5px] font-bold">
-          <Badge name={match.home} badge={badges.get(match.home)} />
+          <Badge name={match.home} badge={match.homeLogo ?? badges.get(match.home)} />
           <span className="truncate">{match.home}</span>
           <span className="flex-none text-tx3">–</span>
           <span className="truncate">{match.away}</span>
-          <Badge name={match.away} badge={badges.get(match.away)} />
+          <Badge name={match.away} badge={match.awayLogo ?? badges.get(match.away)} />
         </div>
       </div>
 

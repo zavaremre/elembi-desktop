@@ -55,7 +55,18 @@ export interface NowNext {
 export type FixtureTag = 'live' | 'scheduled' | 'replay' | 'highlights'
 
 /** What a fixture is played at, read from its guide entry; the sports page is tabbed by it. */
-export type Sport = 'football' | 'basketball' | 'volleyball' | 'tennis' | 'handball' | 'motorsport' | 'combat' | 'other'
+export type Sport =
+  | 'football'
+  | 'basketball'
+  | 'volleyball'
+  | 'tennis'
+  | 'handball'
+  | 'motorsport'
+  | 'americanFootball'
+  | 'hockey'
+  | 'baseball'
+  | 'combat'
+  | 'other'
 
 /** Fixture parsed out of an EPG programme title. */
 export interface Match {
@@ -71,6 +82,13 @@ export interface Match {
   minute: number | null
   tag: FixtureTag
   sport: Sport
+  /** From the fixture feed while the game is on or over; the guide alone has none. */
+  score?: { home: string; away: string } | null
+  /** The feed's team logos, used ahead of the TheSportsDB badges. */
+  homeLogo?: string | null
+  awayLogo?: string | null
+  /** Confirmed by the fixture feed: the game exists, and live means live. */
+  verified?: boolean
 }
 
 /** Xtream VOD movie or series entry. */

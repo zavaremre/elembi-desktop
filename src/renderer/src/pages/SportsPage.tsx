@@ -12,7 +12,19 @@ import type { Channel, Match, Sport } from '@shared/types'
 const CLOCK_MS = 30_000
 
 /* The order of the column; a sport with nothing on today is left out of it. */
-const SPORTS: Sport[] = ['football', 'basketball', 'volleyball', 'tennis', 'handball', 'motorsport', 'combat', 'other']
+const SPORTS: Sport[] = [
+  'football',
+  'basketball',
+  'volleyball',
+  'tennis',
+  'handball',
+  'motorsport',
+  'americanFootball',
+  'hockey',
+  'baseball',
+  'combat',
+  'other'
+]
 
 const LABEL: Record<SportCategory, Key> = {
   all: 'sport.all',
@@ -22,6 +34,9 @@ const LABEL: Record<SportCategory, Key> = {
   tennis: 'sport.tennis',
   handball: 'sport.handball',
   motorsport: 'sport.motorsport',
+  americanFootball: 'sport.americanFootball',
+  hockey: 'sport.hockey',
+  baseball: 'sport.baseball',
   combat: 'sport.combat',
   other: 'sport.other',
   channels: 'row.sportChannels'

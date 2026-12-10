@@ -124,6 +124,10 @@ const SPORT_WORDS: { sport: Sport; re: RegExp }[] = [
     sport: 'motorsport',
     re: /formula ?(1|2|3|e)|(?<!\p{L})F[123](?!\p{L})|moto ?gp|moto ?[23](?!\p{L})|superbike|nascar|indycar|(?<!\p{L})(WRC|DTM|WEC)(?!\p{L})|rall[iy]|grand prix/iu
   },
+  /* Before football, whose pattern would take "American football" and "NFL"'s league. */
+  { sport: 'americanFootball', re: /amerikan futbol|american football|(?<!\p{L})(NFL|NCAAF)(?!\p{L})|super bowl/iu },
+  { sport: 'hockey', re: /hokey|hockey|(?<!\p{L})(NHL|KHL|IIHF)(?!\p{L})|stanley cup/iu },
+  { sport: 'baseball', re: /beyzbol|baseball|(?<!\p{L})MLB(?!\p{L})|world series/iu },
   { sport: 'combat', re: /(?<!\p{L})(UFC|MMA|boks|boxing|boxen|kickboks|güreş|wrestling|WWE)(?!\p{L})/iu },
   { sport: 'other', re: /darts|snooker|golf|bilardo|billiard|tuning|(?<!\p{L})PS(?!\p{L})/iu },
   {
@@ -132,10 +136,20 @@ const SPORT_WORDS: { sport: Sport; re: RegExp }[] = [
   }
 ]
 
+/**
+ * The sport an entry names, or null when nothing in it does. Kept apart from
+ * "other", which is a sport named (darts, snooker): the fixture feed's check
+ * drops a guide match of unknown sport it does not know, and must not take a
+ * darts final with it.
+ */
+export function detectSport(...texts: string[]): Sport | null {
+  const text = texts.join(' ')
+  return SPORT_WORDS.find((entry) => entry.re.test(text))?.sport ?? null
+}
+
 /** The sport a fixture is played at; "other" when nothing in its entry says. */
 export function sportOf(...texts: string[]): Sport {
-  const text = texts.join(' ')
-  return SPORT_WORDS.find((entry) => entry.re.test(text))?.sport ?? 'other'
+  return detectSport(...texts) ?? 'other'
 }
 
 /** XMLTV stamps look like "20261004210000 +0300". */

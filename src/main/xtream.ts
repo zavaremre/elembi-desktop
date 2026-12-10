@@ -5,12 +5,14 @@ import {
   cleanGroupName,
   cleanTitle,
   countryFromGroup,
+  detectSport,
   countryFromName,
   fillCountries,
   marksLive,
-  parseFixture,
-  sportOf
+  parseFixture
 } from './fixtures'
+import { parseFeedFixtures, sportsFeedUrl, type FeedFixture } from './fixtureFeed'
+import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
@@ -185,6 +187,32 @@ async function loadSeries(): Promise<VodItem[]> {
   }))
 }
 
+/** The Worker refreshes its lists every few minutes, so reading it more often gains nothing. */
+const FEED_TTL_MS = 3 * 60_000
+const FEED_TIMEOUT_MS = 8_000
+
+/**
+ * Today's and tomorrow's fixtures by Turkish day. A day that cannot be read
+ * counts as empty, and both failing leaves the guide's reading alone.
+ */
+async function feedFixtures(): Promise<FeedFixture[]> {
+  const now = Date.now()
+  const days = await Promise.allSettled(
+    [now, now + 24 * 3600_000].map((at) =>
+      getJson<unknown>(sportsFeedUrl(at), { ttl: FEED_TTL_MS, timeout: FEED_TIMEOUT_MS })
+    )
+  )
+  const fixtures = new Map<string, FeedFixture>()
+  for (const day of days) {
+    if (day.status === 'rejected') {
+      console.warn('[sports] fixture feed unavailable:', day.reason instanceof Error ? day.reason.message : day.reason)
+      continue
+    }
+    for (const fixture of parseFeedFixtures(day.value)) fixtures.set(fixture.id, fixture)
+  }
+  return [...fixtures.values()]
+}
+
 /* ── api ──────────────────────────────────────── */
 
 export const xtream = {
@@ -311,13 +339,17 @@ export const xtream = {
     return { now: current, next, progress }
   },
 
-  /** Reads the whole XMLTV guide once and extracts fixtures from sport channels. */
+  /**
+   * Today's and tomorrow's fixtures: the sport channels' guide read as before,
+   * then checked against the fixture feed, whose matches are also placed on any
+   * channel whose guide shows them. Without the feed the guide's reading stands.
+   */
   async matches(max = MATCH_LIMIT): Promise<Match[]> {
-    const [channels, programmes] = await Promise.all([this.channels(), guide()])
+    const [channels, programmes, fixtures] = await Promise.all([this.channels(), guide(), feedFixtures()])
     const now = Date.now()
     const from = now - MATCH_WINDOW_BACK_MS
     const to = now + MATCH_WINDOW_AHEAD_MS
-    const found: Match[] = []
+    const found: { match: Match; known: boolean }[] = []
     const seen = new Set<string>()
 
     for (const channel of channels) {
@@ -350,26 +382,38 @@ export const xtream = {
           fixture.tag === 'replay' || fixture.tag === 'highlights' || (channelMarksLive && fixture.tag === 'scheduled')
         const isLive = onAir && !isRecorded
         const tag: FixtureTag = isRecorded ? (fixture.tag === 'scheduled' ? 'replay' : fixture.tag) : isLive ? 'live' : 'scheduled'
+        const sport = detectSport(fixture.league ?? '', entry.title, entry.description, channel.name)
         found.push({
-          channelId: channel.id,
-          channelName: channel.name,
-          channelLogo: channel.logo,
-          league: fixture.league ?? channel.group,
-          home: fixture.home,
-          away: fixture.away,
-          start: entry.start,
-          stop: entry.stop,
-          live: isLive,
-          minute: isLive ? Math.floor((now - entry.start) / 60_000) : null,
-          tag,
-          sport: sportOf(fixture.league ?? '', entry.title, entry.description, channel.name)
+          known: sport !== null,
+          match: {
+            channelId: channel.id,
+            channelName: channel.name,
+            channelLogo: channel.logo,
+            league: fixture.league ?? channel.group,
+            home: fixture.home,
+            away: fixture.away,
+            start: entry.start,
+            stop: entry.stop,
+            live: isLive,
+            minute: isLive ? Math.floor((now - entry.start) / 60_000) : null,
+            tag,
+            sport: sport ?? 'other'
+          }
         })
       }
     }
 
     /* By kick-off: what is on now started earliest, so it leads without a
        sort by tag, which used to put tomorrow's fixtures above a tape on now. */
-    return found.sort((a, b) => a.start - b.start).slice(0, max)
+    const guideMatches = found.map((entry) => entry.match)
+    if (!fixtures.length) return guideMatches.sort((a, b) => a.start - b.start).slice(0, max)
+
+    const placed = matchFixtures(fixtures, channels, (epgId) => programmes.get(epgId) ?? []).filter(
+      (match) => match.stop > now && match.start >= from && match.start <= to
+    )
+    return [...placed, ...checkGuideMatches(found, fixtures, placed)]
+      .sort((a, b) => a.start - b.start)
+      .slice(0, max)
   },
 
   async vod(): Promise<VodItem[]> {
