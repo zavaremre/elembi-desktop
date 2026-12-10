@@ -55,6 +55,8 @@ jobs:
 
       - run: npm run typecheck
 
+      - run: npm test
+
       # macOS compiles its own ffmpeg, which is a minute of work repeated on
       # every tag for a result that only changes when the script does. The key
       # covers both scripts, and the pinned version lives inside them.
