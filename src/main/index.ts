@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, screen, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { config, HAS_BUILT_IN_TMDB_TOKEN, patchConfig } from './config'
@@ -332,6 +332,23 @@ function registerIpc(): void {
   })
 }
 
+/** The address YouTube is told the trailer is embedded on. */
+const EMBED_REFERRER = 'https://elembi.com/'
+
+/**
+ * YouTube refuses to play an embed whose request names no page ("error 153"),
+ * and a packaged build loads its page from a file, which sends none. The
+ * player is told it sits on the app's site instead; nothing else changes.
+ */
+function nameEmbeddingPage(): void {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://www.youtube-nocookie.com/embed/*', 'https://www.youtube.com/embed/*'] },
+    (details, callback) => {
+      callback({ requestHeaders: { ...details.requestHeaders, Referer: EMBED_REFERRER } })
+    }
+  )
+}
+
 /** A single instance only: the provider allows one simultaneous connection. */
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -347,6 +364,7 @@ if (!app.requestSingleInstanceLock()) {
     /* Before anything reads config: the folder may have just been renamed. */
     migrateUserData()
     registerIpc()
+    nameEmbeddingPage()
     /* Windows and Linux would otherwise put Electron's stock File/Edit/View
        bar, developer tools included, on top of the window. macOS keeps its
        menu: that is where Quit, Hide and the edit shortcuts live there. */
