@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { config } from './config'
 import { decodeXmlText, parseXmltvTime } from './fixtures'
 import type { EpgEntry } from '../shared/types'
-import { throttleProvider } from './ratelimit'
+import { withProvider } from './ratelimit'
 import { describeStatus } from './httperror'
 
 const PROGRAMME_RE = /<programme\s+start="([^"]+)"\s+stop="([^"]+)"\s+channel="([^"]*)"[^>]*>([\s\S]*?)<\/programme>/g
@@ -12,6 +12,8 @@ const TITLE_RE = /<title[^>]*>([\s\S]*?)<\/title>/
 const DESC_RE = /<desc[^>]*>([\s\S]*?)<\/desc>/
 const TTL_MS = 3 * 3600_000
 const FETCH_TIMEOUT_MS = 90_000
+/* After a failed download the panel is left alone this long: every page asks for the guide, and each ask was a new 2 MB request. */
+const RETRY_AFTER_MS = 30 * 60_000
 
 type Guide = Map<string, EpgEntry[]>
 
@@ -22,6 +24,8 @@ interface Cached {
 
 let memory: Cached | null = null
 let loading: Promise<Guide> | null = null
+/** The last failed download, so the panel is not asked again before RETRY_AFTER_MS. */
+let failure: { at: number; error: Error } | null = null
 
 const diskPath = (): string => join(app.getPath('userData'), 'xmltv-cache.json')
 
@@ -72,16 +76,19 @@ async function download(): Promise<Guide> {
   url.searchParams.set('username', XTREAM_USER)
   url.searchParams.set('password', XTREAM_PASS)
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-  try {
-    await throttleProvider()
-    const res = await fetch(url, { signal: controller.signal })
-    if (!res.ok) throw new Error(describeStatus(url.toString(), res.status))
-    return parse(await res.text())
-  } finally {
-    clearTimeout(timer)
-  }
+  /* The whole download holds the gate: ~2 MB, and nothing else should be asked of the panel meanwhile. */
+  const body = await withProvider(async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+    try {
+      const res = await fetch(url, { signal: controller.signal })
+      if (!res.ok) throw new Error(describeStatus(url.toString(), res.status, true))
+      return await res.text()
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+  return parse(body)
 }
 
 /**
@@ -98,13 +105,21 @@ export async function guide(): Promise<Guide> {
     if (disk && Date.now() - disk.at < TTL_MS) return disk.guide
   }
 
+  /* A recent failure: the old guide if there is one, else the same error, without asking the panel again. */
+  if (failure && Date.now() - failure.at < RETRY_AFTER_MS) {
+    if (memory) return memory.guide
+    throw failure.error
+  }
+
   loading = download()
     .then((fresh) => {
+      failure = null
       memory = { at: Date.now(), guide: fresh }
       writeDisk(memory)
       return fresh
     })
     .catch((e: unknown) => {
+      failure = { at: Date.now(), error: e instanceof Error ? e : new Error(String(e)) }
       if (memory) return memory.guide
       throw e
     })
@@ -115,6 +130,8 @@ export async function guide(): Promise<Guide> {
   return loading
 }
 
+/** Called on refresh and on a new subscription, which may answer where the last one failed. */
 export function resetGuide(): void {
   memory = null
+  failure = null
 }

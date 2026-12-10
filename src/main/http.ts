@@ -1,5 +1,5 @@
 import { describeFailure, describeStatus } from './httperror'
-import { isProviderUrl, throttleProvider } from './ratelimit'
+import { isProviderUrl, withProvider } from './ratelimit'
 
 /** JSON fetcher with an in-memory TTL cache that also de-duplicates concurrent requests. */
 
@@ -21,6 +21,8 @@ export async function getJson<T>(
     timeout?: number
     /** Work nobody is waiting on; yields to anything the viewer triggered. */
     background?: boolean
+    /** Gate it as the panel even before its host is saved, as when a new subscription is checked. */
+    provider?: boolean
   } = {}
 ): Promise<T> {
   const ttl = opts.ttl ?? 10 * 60_000
@@ -36,23 +38,30 @@ export async function getJson<T>(
      * out bursts, and a new call site added later would otherwise slip past.
      * TMDB is untouched.
      */
-    if (isProviderUrl(url)) await throttleProvider(opts.background)
-    const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15_000)
-    try {
-      let res: Response
+    const provider = opts.provider || isProviderUrl(url)
+    const request = async (): Promise<T> => {
+      /* Timed from the moment it leaves, not from when it joined the gate's queue. */
+      const ctrl = new AbortController()
+      const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15_000)
       try {
-        res = await fetch(url, { headers: opts.headers, signal: ctrl.signal })
-      } catch (error) {
-        /* Nothing came back at all, which reads differently from a refusal. */
-        throw new Error(describeFailure(url, error))
+        let res: Response
+        try {
+          res = await fetch(url, { headers: opts.headers, signal: ctrl.signal })
+        } catch (error) {
+          /* Nothing came back at all, which reads differently from a refusal. */
+          throw new Error(describeFailure(url, error, provider))
+        }
+        if (!res.ok) throw new Error(describeStatus(url, res.status, provider))
+        return (await res.json()) as T
+      } finally {
+        clearTimeout(t)
       }
-      if (!res.ok) throw new Error(describeStatus(url, res.status))
-      const data = (await res.json()) as T
+    }
+    try {
+      const data = provider ? await withProvider(request, opts.background) : await request()
       cache.set(url, { at: Date.now(), ttl, data })
       return data
     } finally {
-      clearTimeout(t)
       inflight.delete(url)
     }
   })()

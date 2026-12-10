@@ -435,6 +435,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'err.net.reset': '{where} closed the connection. It may have blocked your address',
   'err.net.tls': '{where} would not set up a secure connection',
   'err.net.unreachable': '{where} could not be reached',
+  'err.net.noConnection': '{where} could not be connected to. The server may be down or blocking your address',
 
   'status.noCredentials': 'No provider details entered (.env)',
   'status.authFailed': 'Authentication failed — username or password',

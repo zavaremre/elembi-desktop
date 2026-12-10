@@ -229,10 +229,15 @@ export const xtream = {
    */
   async connect(account: XtreamCredentials): Promise<ProviderStatus> {
     let accepted: boolean
+    /* Whatever was cached belongs to the subscription being replaced. Cleared
+       before the check rather than after, so status() below finds this answer
+       instead of logging in to the panel a second time in the same instant. */
+    clearCache()
     try {
       const info = await getJson<{ user_info?: { auth: number } }>(api(undefined, {}, account), {
-        ttl: 0,
-        timeout: 12_000
+        ttl: 60_000,
+        timeout: 12_000,
+        provider: true
       })
       accepted = Boolean(info.user_info && info.user_info.auth !== 0)
     } catch (e) {
@@ -241,7 +246,6 @@ export const xtream = {
     if (!accepted) return { ok: false, message: t('status.authFailed') }
 
     patchConfig({ XTREAM_HOST: account.host, XTREAM_USER: account.user, XTREAM_PASS: account.pass })
-    clearCache()
     this.resetGuideCache()
     return this.status()
   },

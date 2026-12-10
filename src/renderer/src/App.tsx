@@ -255,7 +255,8 @@ export function App(): React.JSX.Element {
           onSaved={() => {
             setSetupOpen(false)
             setSetupNonce((n) => n + 1)
-            data.reload()
+            /* The check that enabled Start has just fetched the new panel's catalogue; asking again is a second burst. */
+            data.reload(false)
           }}
           onCancel={configured ? () => setSetupOpen(false) : undefined}
         />
@@ -265,7 +266,7 @@ export function App(): React.JSX.Element {
 
   const refresh = (): void => {
     setRefreshing(true)
-    data.reload()
+    data.reload(true)
     window.setTimeout(() => setRefreshing(false), 1200)
   }
 

@@ -44,7 +44,8 @@ export interface HomeData {
   providerIndex: ProviderIndex
   /** True when the title can actually be played from the provider catalogue. */
   isPlayable: (item: TmdbItem) => boolean
-  reload: () => void
+  /** Re-reads everything; with refresh, the panel is asked again instead of the saved copies. */
+  reload: (refresh: boolean) => void
 }
 
 function dedupe(items: TmdbItem[]): TmdbItem[] {
@@ -170,7 +171,8 @@ export function useHomeData(): HomeData {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [featured.map((c) => c.id).join(','), nonce])
 
-  const reload = useCallback(() => {
+  const reload = useCallback((refresh: boolean) => {
+    if (!refresh) return setNonce((n) => n + 1)
     window.elembi.app
       .refresh()
       .then(() => setNonce((n) => n + 1))

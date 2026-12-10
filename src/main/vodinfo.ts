@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from './config'
-import { throttleProvider } from './ratelimit'
+import { withProvider } from './ratelimit'
 import type { AudioVariant } from '../shared/types'
 
 /*
@@ -75,20 +75,24 @@ async function lookup(id: number): Promise<AudioInfo> {
   url.searchParams.set('action', 'get_vod_info')
   url.searchParams.set('vod_id', String(id))
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
     /* Nobody is waiting on a badge, so it queues behind interactive work. */
-    await throttleProvider(true)
-    const res = await fetch(url, { signal: controller.signal })
-    if (!res.ok) return { language: null, variant: null }
-    const body = (await res.json()) as { info?: { audio?: { tags?: { language?: string } } } }
-    const language = body.info?.audio?.tags?.language ?? null
-    return { language, variant: toVariant(language) }
+    return await withProvider(async () => {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+      try {
+        const res = await fetch(url, { signal: controller.signal })
+        if (!res.ok) return { language: null, variant: null }
+        const body = (await res.json()) as { info?: { audio?: { tags?: { language?: string } } } }
+        const language = body.info?.audio?.tags?.language ?? null
+        return { language, variant: toVariant(language) }
+      } finally {
+        clearTimeout(timer)
+      }
+    }, true)
   } catch {
+    /* No badge is better than a guessed one; the next pass asks again. */
     return { language: null, variant: null }
-  } finally {
-    clearTimeout(timer)
   }
 }
 

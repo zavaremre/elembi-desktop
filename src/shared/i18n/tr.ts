@@ -437,6 +437,7 @@ export const tr = {
   'err.net.reset': '{where} bağlantı kesildi. Sağlayıcı adresinizi engellemiş olabilir',
   'err.net.tls': '{where} güvenli bağlantı kurulamadı',
   'err.net.unreachable': '{where} ulaşılamadı',
+  'err.net.noConnection': '{where} bağlantı kurulamadı. Sunucu kapalı olabilir ya da adresinizi engelliyor olabilir',
 
   'status.noCredentials': 'Sağlayıcı bilgileri girilmedi (.env)',
   'status.authFailed': 'Kimlik doğrulama başarısız — kullanıcı adı veya şifre',

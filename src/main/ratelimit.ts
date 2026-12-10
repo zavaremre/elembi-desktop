@@ -19,6 +19,12 @@ const DEFAULT_PER_MINUTE = 60
 const BURST = 8
 /* Background work stops here, leaving the rest of the bucket for the viewer. */
 const BACKGROUND_FLOOR = 0.5
+/*
+ * Even inside the burst, requests leave one at a time. Measured at launch, the
+ * bucket let the login and six catalogue calls out within 20 ms, the pattern a
+ * panel's bot check flags; spaced out, the same calls take about two seconds.
+ */
+const MIN_GAP_MS = 300
 
 function perMinute(): number {
   const raw = Number(config().XTREAM_MAX_PER_MINUTE)
@@ -27,6 +33,11 @@ function perMinute(): number {
 
 let tokens = BURST
 let lastRefill = Date.now()
+let lastGrant = 0
+/* One request in flight at a time: the next waits for the last one's answer, not only for its start. */
+let busy = false
+
+const gapLeft = (): number => Math.max(0, lastGrant + MIN_GAP_MS - Date.now())
 /** Resolvers waiting for a token, interactive ones first. */
 const queue: { background: boolean; resolve: () => void }[] = []
 let pump: ReturnType<typeof setTimeout> | null = null
@@ -39,10 +50,10 @@ function refill(): void {
   lastRefill = now
 }
 
-/** Seconds until one more token exists, for scheduling the next drain. */
+/** Milliseconds until one more request may leave: a token to exist and the gap to pass. */
 function waitForToken(): number {
   const needed = 1 - tokens
-  return Math.max(10, Math.ceil((needed / perMinute()) * WINDOW_MS))
+  return Math.max(10, gapLeft(), Math.ceil((needed / perMinute()) * WINDOW_MS))
 }
 
 function drain(): void {
@@ -56,31 +67,49 @@ function drain(): void {
     const next = queue[index]
 
     const floor = next.background ? BURST * BACKGROUND_FLOOR : 1
-    if (tokens < 1 || tokens < floor) break
+    if (busy || tokens < 1 || tokens < floor || gapLeft() > 0) break
 
     queue.splice(index, 1)
     tokens -= 1
+    lastGrant = Date.now()
+    busy = true
     next.resolve()
   }
 
-  if (queue.length > 0 && pump === null) pump = setTimeout(drain, waitForToken())
+  /* While a request is out, its release schedules the next drain; no polling meanwhile. */
+  if (queue.length > 0 && pump === null && !busy) pump = setTimeout(drain, waitForToken())
 }
 
-/**
- * Waits until the panel may be asked again. `background` marks work nobody is
- * waiting on, so it yields to anything the viewer triggered.
- */
-export function throttleProvider(background = false): Promise<void> {
+/** Waits for a turn at the panel; the caller holds it until withProvider releases it. */
+function acquire(background: boolean): Promise<void> {
   refill()
   const floor = background ? BURST * BACKGROUND_FLOOR : 1
-  if (queue.length === 0 && tokens >= 1 && tokens >= floor) {
+  if (!busy && queue.length === 0 && tokens >= 1 && tokens >= floor && gapLeft() === 0) {
     tokens -= 1
+    lastGrant = Date.now()
+    busy = true
     return Promise.resolve()
   }
   return new Promise<void>((resolve) => {
     queue.push({ background, resolve })
-    if (pump === null) pump = setTimeout(drain, waitForToken())
+    if (pump === null && !busy) pump = setTimeout(drain, waitForToken())
   })
+}
+
+/**
+ * Runs one request to the panel once it may be asked again, and holds the
+ * panel until the answer has been read, so requests never overlap.
+ * `background` marks work nobody is waiting on, so it yields to anything the
+ * viewer triggered. Every panel call goes through here (see CLAUDE.md).
+ */
+export async function withProvider<T>(work: () => Promise<T>, background = false): Promise<T> {
+  await acquire(background)
+  try {
+    return await work()
+  } finally {
+    busy = false
+    if (queue.length > 0 && pump === null) pump = setTimeout(drain, waitForToken())
+  }
 }
 
 /** True when the url points at the provider rather than TMDB or artwork hosts. */

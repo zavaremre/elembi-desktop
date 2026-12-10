@@ -35,8 +35,8 @@ function tmdbReason(status: number): string {
 }
 
 /** A readable explanation for a response that came back with a failing status. */
-export function describeStatus(url: string, status: number): string {
-  const reason = isProviderUrl(url) ? providerReason(status) : tmdbReason(status)
+export function describeStatus(url: string, status: number, provider = isProviderUrl(url)): string {
+  const reason = provider ? providerReason(status) : tmdbReason(status)
   return `${reason} (HTTP ${status})`
 }
 
@@ -44,17 +44,23 @@ export function describeStatus(url: string, status: number): string {
  * The same for a request that never got a response. These arrive as opaque
  * fetch failures, so the shape of the error is all there is to go on.
  */
-export function describeFailure(url: string, error: unknown): string {
-  const where = t(isProviderUrl(url) ? 'err.where.provider' : 'err.where.tmdb')
+export function describeFailure(url: string, error: unknown, provider = isProviderUrl(url)): string {
+  /* A panel being checked before it is saved is still the panel, though its host is not the saved one yet. */
+  const where = t(provider ? 'err.where.provider' : 'err.where.tmdb')
   if (error instanceof Error) {
     if (error.name === 'AbortError') return t('err.net.timeout', { where })
-    if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(error.message)) return t('err.net.dns', { where })
-    if (/ECONNREFUSED/i.test(error.message)) return t('err.net.refused', { where })
-    if (/ECONNRESET|socket hang up|terminated/i.test(error.message)) {
+    /* Node's fetch says only "fetch failed"; the system's reason is on the cause. */
+    const cause = error.cause instanceof Error ? error.cause : null
+    const detail = `${error.message} ${cause?.message ?? ''} ${(cause as NodeJS.ErrnoException | null)?.code ?? ''}`
+    if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(detail)) return t('err.net.dns', { where })
+    if (/ECONNREFUSED/i.test(detail)) return t('err.net.refused', { where })
+    /* No connection at all, which is a server that is down or one that drops this address, not a slow answer. */
+    if (/UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(detail)) return t('err.net.noConnection', { where })
+    if (/ECONNRESET|socket hang up|terminated|UND_ERR_SOCKET/i.test(detail)) {
       /* The signature of the block this provider applied in October. */
       return t('err.net.reset', { where })
     }
-    if (/certificate|SSL|TLS/i.test(error.message)) return t('err.net.tls', { where })
+    if (/certificate|SSL|TLS/i.test(detail)) return t('err.net.tls', { where })
   }
   return t('err.net.unreachable', { where })
 }
