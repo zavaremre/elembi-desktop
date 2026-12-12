@@ -297,6 +297,19 @@ export function App(): React.JSX.Element {
     window.setTimeout(() => setRefreshing(false), 1200)
   }
 
+  /*
+   * A favourite is listed only while the provider carries it: a TMDB title by
+   * its name in the catalogue, a provider entry by its id, which another
+   * subscription does not share. Until the catalogue has loaded, everything
+   * stays, so nothing blinks out and back.
+   */
+  const favoriteAvailable = (row: Favorite): boolean => {
+    if (row.kind === 'vod') return data.vod.data ? data.vod.data.some((item) => item.id === row.id) : true
+    if (row.kind === 'series') return data.providerSeries.data ? data.providerSeries.data.some((item) => item.id === row.id) : true
+    if (data.providerIndex.size === 0) return true
+    return data.providerIndex.find([row.title], null, row.kind === 'tmdb-tv' ? 'series' : 'vod') !== null
+  }
+
   /* Two films for every series, the popular ones the provider carries. */
   const playableMovies = (data.movies.data ?? []).filter(data.isPlayable)
   const playableSeries = (data.series.data ?? []).filter(data.isPlayable)
@@ -375,7 +388,7 @@ export function App(): React.JSX.Element {
         ) : section === 'favorites' && !providerSeries && !providerMovie && !person ? (
           /* Opening a provider favourite fills providerMovie but leaves the
              section alone, and this branch used to swallow it. */
-          <FavoritesPage favorites={favorites} onOpen={openFavorite} />
+          <FavoritesPage favorites={favorites} onOpen={openFavorite} isAvailable={favoriteAvailable} />
         ) : section === 'settings' ? (
           <SettingsPanel
             onLanguage={(next) => {
