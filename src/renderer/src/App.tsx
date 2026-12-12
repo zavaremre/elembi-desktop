@@ -80,7 +80,6 @@ export function App(): React.JSX.Element {
   const { section, collection, detailRef, providerSeries, providerMovie, providerScope, filters, person } = stack.view
   const { replace: stackReplace } = stack
   /* Titles the provider does not carry are hidden by default. */
-  const [providerOnly, setProviderOnly] = useState(true)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -192,7 +191,10 @@ export function App(): React.JSX.Element {
       back()
       return
     }
-    go({ section: next, person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
+    /* Discover from the header starts at everything: the filters a "see all" row opened it with (series only,
+       one genre) were that row's, not the page's. Back still returns to them. */
+    const fresh = next === 'search' ? { filters: DEFAULT_FILTERS } : {}
+    go({ section: next, person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, ...fresh })
   }
 
   /** Someone's own page: portraits, biography and what they played in. */
@@ -465,9 +467,7 @@ export function App(): React.JSX.Element {
             providerIndex={data.providerIndex}
             catalogue={catalogue}
             onOpenVod={openVod}
-            providerOnly={providerOnly}
             onChange={(patch) => stack.replace({ filters: { ...filters, ...patch } })}
-            onProviderOnly={setProviderOnly}
             onReset={() => stack.replace({ filters: { ...DEFAULT_FILTERS, kind: filters.kind } })}
             onOpenItem={openDetail}
             onOpenPerson={openPerson}
