@@ -42,11 +42,30 @@ export function marksLive(rawTitle: string): boolean {
 /** "SUPER LIG (26-27) 3. HAFTA" style prefixes carry the competition name. */
 const LEAGUE_PREFIX = /^(.{3,44}?)\s*\((?:\d{2}-\d{2}|\d{4})\)\s*(?:\d+\s*\.?\s*(?:HAFTA|TUR|HFT|HAFTASI)\s*)?/iu
 const SEPARATOR = /\s+(?:-|–|—|vs\.?)\s+/i
-const NOISE =
-  /(?<!\p{L})(BANT|TEKRA?R|TKR|CANL[Iı]|LIVE|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
+/** "UEFA Avrupa Ligi: Hoffenheim - Anderlecht": the competition before a colon, when the two sides follow it. */
+const COLON_PREFIX = /^([^:]{3,44}):\s+(?=\S)/u
+const NOISE = /(?<!\p{L})(BANT|TEKRA?R|TKR|CANL[Iı]|LIVE|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
 /** Sides that name a session rather than a competitor. */
 const NOT_A_TEAM =
   /^(yarış|race|tur|seans|antrenman|sıralama|qualifying|free practice|fp\d|heat|etap|stage|und |campeonato|clausura|apertura|serie [a-d]|bundesliga|premier|gulf cup|eredivisie)/iu
+/** Whole sides that name a sport or a motorsport class rather than a competitor ("Fußball Live", "Moto 3"). */
+const SPORT_NAME = /^(fu(ß|ss)ball|football|futbol|soccer|moto ?(gp|\d))$/iu
+/** A matchday ("11. Spieltag", "3. Hafta"), which some guides put where a team would be. */
+const MATCHDAY = /^\d+\s*\.\s*(spieltag|hafta(s[ıi])?|matchday|round|tur)(?!\p{L})/iu
+/** Everything up to a matchday glued to the next word: "... Karşılaşması 15.haftabodrum Fk". */
+const GLUED_MATCHDAY = /^.*\d+\s*\.\s*hafta(s[ıi])?(?=\p{L})/iu
+/**
+ * A lower-case word of three letters or more, which team names do not have but episode titles do: sport
+ * channels also air shows ("Hausmeister Krause - Ordnung muss sein"). The particles real clubs carry are
+ * let through ("Brighton and Hove Albion", "Rayo Vallecano", "Las Palmas" stay capitalised anyway).
+ */
+const SENTENCE_WORD = /(?<!\p{L})(?!(?:and|del|los|las|van)(?!\p{L}))\p{Ll}\p{L}{2,}/u
+/** Shows sport channels fill their day with, titled like a match: "4x4 - Das Allrad Magazin". */
+const MAGAZINE = /(?<!\p{L})(magazin|magazine|dergi|talk ?show|show|belgesel|documentary|dokumentation)(?!\p{L})/iu
+/** A generic heading glued to the home side: "Futbol KarşılaşmasıInter - Genoa". */
+const GLUED_HEADING = /^.*?(?:karşılaşması|karsilasmasi|müsabakası|musabakasi)\s*[:\-]?\s*(?=\p{L})/iu
+/** "90in30": a whole game cut to half an hour, shown after it was played. */
+const CONDENSED = /^\s*90\s*in\s*30\s*:\s*/i
 const TEAM_MAX = 26
 
 export interface ParsedFixture {
@@ -57,7 +76,7 @@ export interface ParsedFixture {
 }
 
 const tidy = (value: string): string =>
-    value
+  value
     .replace(/\([^)]*\)/g, ' ')
     .replace(NOISE, ' ')
     .replace(/['"‘’“”]{2,}/g, ' ')
@@ -66,6 +85,9 @@ const tidy = (value: string): string =>
     .replace(/^\s*-\s*/, '')
     .replace(/\s+/g, ' ')
     .trim()
+
+/** Upper-cases a side's first letter, the Turkish way for i, after a cut left it starting mid-title. */
+const capitalise = (side: string): string => (side.startsWith('i') ? `İ${side.slice(1)}` : side.charAt(0).toUpperCase() + side.slice(1))
 
 /** Keeps the last words of an over-long side, which is where the team name sits. */
 const trimSide = (side: string): string => {
@@ -82,6 +104,7 @@ const trimSide = (side: string): string => {
 export function parseFixture(rawTitle: string): ParsedFixture | null {
   const title = decodeXmlText(rawTitle)
   if (!title || /haber|bülten|bulten|gündem|gundem|basın|program rehberi/i.test(title)) return null
+  if (MAGAZINE.test(title)) return null
 
   let tag: FixtureTag = 'scheduled'
   for (const marker of MARKERS) {
@@ -90,51 +113,77 @@ export function parseFixture(rawTitle: string): ParsedFixture | null {
       break
     }
   }
+  if (CONDENSED.test(title)) tag = 'replay'
 
   const leagueMatch = LEAGUE_PREFIX.exec(title)
-  const league = leagueMatch ? tidy(leagueMatch[1]) : null
-  const body = leagueMatch ? title.slice(leagueMatch[0].length) : title
+  let league = leagueMatch ? tidy(leagueMatch[1]) : null
+  let body = (leagueMatch ? title.slice(leagueMatch[0].length) : title).replace(CONDENSED, '')
+  /* Left in a side, the competition became part of the team's name ("Ligi: Hoffenheim"). */
+  const colon = leagueMatch ? null : COLON_PREFIX.exec(body)
+  if (colon && !SEPARATOR.test(colon[1]) && SEPARATOR.test(body.slice(colon[0].length))) {
+    league = tidy(colon[1]) || null
+    body = body.slice(colon[0].length)
+  }
 
-  const parts = tidy(body).split(SEPARATOR).filter(Boolean)
+  let parts = tidy(body).split(SEPARATOR).filter(Boolean)
+  /* "Club TV - 11. Spieltag, Home - Away": the match is what follows the matchday. */
+  const afterMatchday = parts[1] && MATCHDAY.test(parts[1]) ? parts.slice(1).join(' - ') : null
+  if (afterMatchday?.includes(',')) {
+    parts = afterMatchday
+      .slice(afterMatchday.indexOf(',') + 1)
+      .split(SEPARATOR)
+      .filter(Boolean)
+  }
   if (parts.length < 2) return null
 
-  const home = trimSide(parts[0])
+  const home = capitalise(trimSide(parts[0].replace(GLUED_MATCHDAY, '').replace(GLUED_HEADING, '')))
   const away = trimSide(parts[1])
   if (!home || !away) return null
   if (home.length < 2 || away.length < 2) return null
   if (home.length > TEAM_MAX || away.length > TEAM_MAX) return null
   if (/^\d+$/.test(home) || /^\d+$/.test(away)) return null
   if (NOT_A_TEAM.test(home) || NOT_A_TEAM.test(away)) return null
+  if (SPORT_NAME.test(home) || SPORT_NAME.test(away)) return null
+  if (MATCHDAY.test(home) || MATCHDAY.test(away)) return null
+  if (SENTENCE_WORD.test(home) || SENTENCE_WORD.test(away)) return null
 
   return { league: league && league.length <= 44 ? league : null, home, away, tag }
 }
 
 /*
- * Checked in order against the league, title and description, since a guide
- * entry seldom names its sport: "BSL (26-27) 10.Hafta Tofaş - Galatasaray" is
- * basketball only because of the league. The word "lig" is in basketball and
- * volleyball leagues too, so football is the last of the named sports.
+ * Tried on each text in turn (league, title, description, channel), the first that names a sport deciding,
+ * since a guide entry seldom names its sport: "BSL (26-27) 10.Hafta Tofaş - Galatasaray" is basketball only
+ * because of the league. The specific sports come first, as "Şampiyonlar Ligi" is volleyball's or
+ * basketball's too, and every word is matched whole: "lig" or "cup" inside a German sentence ("möglich",
+ * "Cupcake") names no sport. After the mobile app's sport.ts; combat sports and "other" (darts, snooker)
+ * are the desktop's own.
  */
 const SPORT_WORDS: { sport: Sport; re: RegExp }[] = [
-  { sport: 'basketball', re: /basket|(?<!\p{L})(BSL|NBA|ACB|euroleague|eurocup|TBL)(?!\p{L})/iu },
-  { sport: 'volleyball', re: /voleybol|volley|sultanlar ligi|efeler ligi|(?<!\p{L})CEV(?!\p{L})/iu },
-  { sport: 'handball', re: /hentbol|handball|starligue/iu },
-  { sport: 'tennis', re: /tenis|tennis|(?<!\p{L})(WTA|ATP)(?!\p{L})|wimbledon|roland garros|davis cup|billie jean king/iu },
+  { sport: 'volleyball', re: /voley|volley|(?<!\p{L})(cev|fivb|vnl)(?!\p{L})|sultanlar ligi|efeler ligi/u },
+  {
+    sport: 'basketball',
+    re: /basket|(?<!\p{L})(nba|wnba|bsl|kbsl|tbl|bcl|acb|fiba|ncaa|thy)(?!\p{L})|euroleague|eurocup|euroliga|turkish airlines/u
+  },
+  { sport: 'tennis', re: /tenis|tennis|(?<!\p{L})(atp|wta)(?!\p{L})|wimbledon|roland garros|davis cup|billie jean king/u },
+  { sport: 'handball', re: /hentbol|handball|handbal|starligue|(?<!\p{L})ehf(?!\p{L})/u },
   {
     sport: 'motorsport',
-    re: /formula ?(1|2|3|e)|(?<!\p{L})F[123](?!\p{L})|moto ?gp|moto ?[23](?!\p{L})|superbike|nascar|indycar|(?<!\p{L})(WRC|DTM|WEC)(?!\p{L})|rall[iy]|grand prix/iu
+    re: /formula|(?<!\p{L})(f1|f2|f3|wrc|wec|dtm|nascar|indycar)(?!\p{L})|moto ?gp|moto ?[23](?!\p{N})|grand prix|ralli|rally|superbike/u
   },
-  /* Before football, whose pattern would take "American football" and "NFL"'s league. */
-  { sport: 'americanFootball', re: /amerikan futbol|american football|(?<!\p{L})(NFL|NCAAF)(?!\p{L})|super bowl/iu },
-  { sport: 'hockey', re: /hokey|hockey|(?<!\p{L})(NHL|KHL|IIHF)(?!\p{L})|stanley cup/iu },
-  { sport: 'baseball', re: /beyzbol|baseball|(?<!\p{L})MLB(?!\p{L})|world series/iu },
-  { sport: 'combat', re: /(?<!\p{L})(UFC|MMA|boks|boxing|boxen|kickboks|güreş|wrestling|WWE)(?!\p{L})/iu },
-  { sport: 'other', re: /darts|snooker|golf|bilardo|billiard|tuning|(?<!\p{L})PS(?!\p{L})/iu },
+  /* Before football, whose pattern "football" alone would take it. */
+  { sport: 'americanFootball', re: /amerikan futbol|american football|(?<!\p{L})(nfl|ncaaf)(?!\p{L})|super bowl/u },
+  { sport: 'hockey', re: /hokey|hockey|(?<!\p{L})(nhl|khl|iihf)(?!\p{L})|stanley cup/u },
+  { sport: 'baseball', re: /beyzbol|baseball|(?<!\p{L})mlb(?!\p{L})|world series/u },
+  { sport: 'combat', re: /(?<!\p{L})(ufc|mma|boks|boxing|boxen|kickboks|güreş|wrestling|wwe)(?!\p{L})/u },
+  { sport: 'other', re: /darts|snooker|golf|bilardo|billiard|tuning|(?<!\p{L})ps(?!\p{L})/u },
   {
     sport: 'football',
-    re: /futbol|football|fu(ss|ß)ball|soccer|lig|liga|league|kupa|cup|copa|coppa|pokal|serie a|bundesliga|eredivisie|primeira|clausura|clasura|uefa|fifa|spieltag|(?<!\p{L})(BL|FC|SK|SC|AFC)(?!\p{L})/iu
+    re: /futbol|fu(ß|ss)ball|soccer|football|(?<!\p{L})(lig|ligi|liga|laliga|league|ligue|serie a|bundesliga|eredivisie|uefa|fifa|conmebol|copa|coppa|coupe|pokal|kupa|kupasi|cup|mls|spieltag|hafta)(?!\p{L})|premier|şampiyonlar|champions|hazirlik maçi/u
   }
 ]
+
+/** Lower case with both of Turkish's i's as one: guides write "SUPER LIG" as often as "Süper Lig", and "Türkiye Kupası". */
+const foldSport = (text: string): string => text.replace(/İ/g, 'i').toLowerCase().replace(/ı/g, 'i')
 
 /**
  * The sport an entry names, or null when nothing in it does. Kept apart from
@@ -143,8 +192,12 @@ const SPORT_WORDS: { sport: Sport; re: RegExp }[] = [
  * darts final with it.
  */
 export function detectSport(...texts: string[]): Sport | null {
-  const text = texts.join(' ')
-  return SPORT_WORDS.find((entry) => entry.re.test(text))?.sport ?? null
+  for (const text of texts) {
+    const folded = foldSport(text)
+    const found = SPORT_WORDS.find((entry) => entry.re.test(folded))
+    if (found) return found.sport
+  }
+  return null
 }
 
 /** The sport a fixture is played at; "other" when nothing in its entry says. */
@@ -174,7 +227,10 @@ export function cleanChannelName(name: string): string {
 
 /** Category names arrive as "[TR] Spor". */
 export function cleanGroupName(group: string): string {
-  return group.replace(/^\[[^\]]*\]\s*/, '').replace(/\s+/g, ' ').trim()
+  return group
+    .replace(/^\[[^\]]*\]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /** Categories arrive as "[TR] Spor" and names as "TR:STAR TV" or "DE.Some Movie". */

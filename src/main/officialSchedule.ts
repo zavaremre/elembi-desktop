@@ -1,0 +1,256 @@
+import type { Channel, EpgEntry, Sport } from '../shared/types'
+import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
+import { matchClock, qualityRank, type GuideMatch } from './matchFixtures'
+import { foldName, programmeKind } from './teamNames'
+
+/**
+ * What the Turkish channels air, from outside the panel (the sports Worker reads it), carried beside the
+ * day's fixtures: the channels' own listings (beIN SPORTS, S Sport Plus, Digiturk) and a bookmaker's
+ * bulletin, which names the channel of each game still to be played. A panel's guide often lacks a match its
+ * channel shows; these do not, so a match is put on the panel channel of the name they give, whatever the
+ * panel's guide says.
+ *
+ * Ported from the mobile app (packages/core officialSchedule.ts), which is the reference for the rules.
+ */
+export interface ScheduleEntry {
+  /** The source's name for the channel: "beIN SPORTS 1", "S Sport 2", "TRT SPOR". */
+  channel: string
+  start: number
+  stop: number
+  title: string
+  description: string
+  /**
+   * From a list of the games to be played: the game itself at its kick-off, never a replay, with its sides
+   * and (where the list knows it) its sport, and the competition as the description.
+   */
+  live?: boolean
+  home?: string
+  away?: string
+  sport?: Sport
+}
+
+type Json = Record<string, unknown>
+const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null)
+
+/** The sports a list names; "combat" and "other" are the guide's own words and never come from it. */
+const LISTED_SPORTS: readonly Sport[] = [
+  'football',
+  'basketball',
+  'volleyball',
+  'tennis',
+  'handball',
+  'motorsport',
+  'americanFootball',
+  'hockey',
+  'baseball'
+]
+const isSport = (value: unknown): value is Sport => LISTED_SPORTS.some((sport) => sport === value)
+
+/** The listings in a feed answer; anything not shaped as expected is skipped. */
+export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
+  if (!isObject(body) || !Array.isArray(body.schedule)) return []
+  const entries: ScheduleEntry[] = []
+  for (const item of body.schedule) {
+    if (!isObject(item)) continue
+    const channel = text(item.channel)
+    const title = text(item.title)
+    const { start, stop } = item
+    if (!channel || !title || typeof start !== 'number' || typeof stop !== 'number' || stop <= start) continue
+    const entry: ScheduleEntry = { channel, start, stop, title, description: text(item.description) ?? '' }
+    const home = text(item.home)
+    const away = text(item.away)
+    // A game is listed with both its sides; without them the entry is a programme like any other.
+    if (item.live === true && home && away) {
+      entry.live = true
+      entry.home = home
+      entry.away = away
+      if (isSport(item.sport)) entry.sport = item.sport
+    }
+    entries.push(entry)
+  }
+  return entries
+}
+
+/**
+ * Words of a channel's name that say how it is sent or where, not which channel it is: panels call the full
+ * HD copy "BEIN SPORTS 1 FULL" too.
+ */
+const NOT_THE_CHANNEL = new Set(['tr', 'hd', 'fhd', 'uhd', 'sd', 'full', '4k', 'hevc', 'h265', 'raw', 'backup', 'yedek'])
+/** A channel two names go by, as the one the panels use more. */
+const SAME_CHANNEL: Record<string, string> = { smartspor: 'sporsmart' }
+
+/**
+ * A channel's name reduced to what tells it apart, so a broadcaster's and a panel's spelling meet: "TR:
+ * beIN SPORTS 1 ᴴᴰ", "BEIN SPORT 1 FHD" and "beIN SPORTS 1" are all "beinspor"; "TV 8.5" and "TV8,5"
+ * both "tv85"; "S SPORT+" is "S Sport Plus", not S Sport. A first channel's 1 goes, as panels call beIN
+ * SPORTS 1 "beIN SPORTS" too.
+ */
+export function channelKey(name: string): string {
+  const key = foldName(name.replace(/[ᴴᴰᵁᶠᴾᴷᴬᵂᴿᴸᵛᴹᴱ⁴⁺ᵏ]/g, ' ').replace(/\+/g, ' plus '))
+    .split(' ')
+    .filter((word) => word && !NOT_THE_CHANNEL.has(word))
+    .join('')
+    .replace(/sports?/g, 'spor')
+    .replace(/spor1$/, 'spor')
+  return SAME_CHANNEL[key] ?? key
+}
+
+type PanelChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'group' | 'epgId' | 'country'>
+
+/**
+ * The panel's filler entries ("Bilgi ekranı", "#### SPOR ####"), whose names can read as a channel's; as
+ * the renderer's lib/channels.ts leaves them out.
+ */
+const NOT_A_CHANNEL = /bilgi ekran|info ?screen|^test|^#|^-{2,}|dummy/i
+
+/**
+ * The listings are Turkish channels'. The catalogue drops the "AR:" of "AR: beIN SPORTS 1" from its name,
+ * so another country's channel of the same name is told apart by its country; a panel that tags none is
+ * taken at its word.
+ */
+const mayCarry = (channel: PanelChannel): boolean =>
+  !NOT_A_CHANNEL.test(channel.name) && (channel.country === null || channel.country === 'TR')
+
+/** The guide id a panel channel's official listing goes under, apart from the panel's own guide ids. */
+const OFFICIAL = 'official:'
+
+/**
+ * A sport as a word detectSport reads, the description of a listed game's programme: its competition's
+ * name would say football of a basketball "Süper Lig", and name countries that are teams too.
+ */
+const SPORT_SAID: Partial<Record<Sport, string>> = {
+  football: 'Futbol',
+  basketball: 'Basketbol',
+  volleyball: 'Voleybol',
+  tennis: 'Tenis',
+  handball: 'Hentbol',
+  motorsport: 'Formula',
+  americanFootball: 'Amerikan Futbolu',
+  hockey: 'Hokey',
+  baseball: 'Beyzbol'
+}
+
+/** A listed game on the panel channels that carry its channel's name, the sharpest first. */
+type ListedGame<C> = { entry: ScheduleEntry; channels: C[] }
+
+export type OfficialGuide<C extends PanelChannel = PanelChannel> = {
+  /** The panel channels the listings name, each under a guide id of its own. */
+  channels: C[]
+  /** Their programmes by that id, the listed games among them: the feed's fixtures are placed on these. */
+  programmes: Map<string, EpgEntry[]>
+  /** The listed games, each once. */
+  games: ListedGame<C>[]
+}
+
+/**
+ * The panel channels the listings name, each once more under a guide id of its own whose programmes are the
+ * listings': placed with the panel's own (matchFixtures), they put a fixture on its channel even where the
+ * panel's guide is silent, or where the channel has no guide id at all.
+ */
+export function officialGuide<C extends PanelChannel>(schedule: readonly ScheduleEntry[], channels: readonly C[]): OfficialGuide<C> {
+  const byKey = new Map<string, ScheduleEntry[]>()
+  for (const entry of schedule) {
+    const key = channelKey(entry.channel)
+    const list = byKey.get(key)
+    if (list) list.push(entry)
+    else byKey.set(key, [entry])
+  }
+  const named: C[] = []
+  const programmes = new Map<string, EpgEntry[]>()
+  const games = new Map<ScheduleEntry, ListedGame<C>>()
+  for (const channel of channels) {
+    if (!mayCarry(channel)) continue
+    const entries = byKey.get(channelKey(channel.name))
+    if (!entries) continue
+    const epgId = `${OFFICIAL}${channel.id}`
+    const own = { ...channel, epgId }
+    named.push(own)
+    programmes.set(
+      epgId,
+      entries.map((entry) => ({
+        start: entry.start,
+        stop: entry.stop,
+        title: entry.title,
+        description: (entry.live && entry.sport && SPORT_SAID[entry.sport]) || entry.description
+      }))
+    )
+    for (const entry of entries) {
+      if (!entry.live) continue
+      const game = games.get(entry)
+      if (game) game.channels.push(own)
+      else games.set(entry, { entry, channels: [own] })
+    }
+  }
+  for (const game of games.values()) game.channels.sort((a, b) => qualityRank(a.name) - qualityRank(b.name))
+  return { channels: named, programmes, games: [...games.values()] }
+}
+
+/**
+ * The listings as matches of their own, for the games no fixture feed has or names another way: a listed
+ * game exactly as its list gives it, and the channels' other programmes read like a guide's (readGuide).
+ * The feed's check (checkGuideMatches) drops those the feed did place and fills in those it knows.
+ */
+export function officialMatches<C extends PanelChannel>(official: OfficialGuide<C>, now: number, until: number): GuideMatch[] {
+  const listed: GuideMatch[] = []
+  const slots = new Set<string>()
+  for (const { entry, channels } of official.games) {
+    const [channel, ...others] = channels
+    for (const other of channels) slots.add(`${other.epgId}|${entry.start}`)
+    /* Over: as the guide's, there is nothing left to watch. */
+    if (!channel || entry.start < now - MATCH_WINDOW_BACK_MS || entry.start > until || entry.stop <= now) continue
+    const onAir = entry.start <= now
+    const football = entry.sport === 'football' || entry.sport === undefined
+    listed.push({
+      known: entry.sport !== undefined,
+      kind: programmeKind(entry.title, entry.description),
+      marked: true,
+      listed: true,
+      match: {
+        channelId: channel.id,
+        channelName: channel.name,
+        channelLogo: channel.logo,
+        league: entry.description || channel.group,
+        sport: entry.sport ?? 'other',
+        home: entry.home ?? '',
+        away: entry.away ?? '',
+        start: entry.start,
+        stop: entry.stop,
+        live: onAir,
+        clock: onAir && football ? matchClock(Math.floor((now - entry.start) / 60_000)) : null,
+        tag: onAir ? 'live' : 'scheduled',
+        alternatives: others.map((other) => ({ channelId: other.id, channelName: other.name }))
+      }
+    })
+  }
+  // The channels' other programmes, the listed games taken out: those are read above.
+  const rest = (epgId: string): EpgEntry[] =>
+    (official.programmes.get(epgId) ?? []).filter((programme) => !slots.has(`${epgId}|${programme.start}`))
+  return [...listed, ...readGuide(official.channels, rest, now, until, true)]
+}
+
+/** Two matches on a channel that share this much time are one broadcast. */
+const SAME_SLOT_MS = 30 * 60_000
+
+/**
+ * The panel guide's matches without those a listing has on the same channel at the same time: the
+ * broadcaster knows its channel better than a panel's guide, which can be days old, and the same game twice
+ * under two spellings is one row.
+ */
+export function besideOfficial(guide: readonly GuideMatch[], official: readonly GuideMatch[]): GuideMatch[] {
+  const slots = new Map<string, GuideMatch['match'][]>()
+  for (const { match } of official) {
+    const names = [match.channelName, ...(match.alternatives ?? []).map((other) => other.channelName)]
+    for (const key of new Set(names.map(channelKey))) {
+      const list = slots.get(key)
+      if (list) list.push(match)
+      else slots.set(key, [match])
+    }
+  }
+  return guide.filter(
+    ({ match }) =>
+      !slots
+        .get(channelKey(match.channelName))
+        ?.some((other) => Math.min(match.stop, other.stop) - Math.max(match.start, other.start) >= SAME_SLOT_MS)
+  )
+}

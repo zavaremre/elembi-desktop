@@ -1,293 +1,559 @@
-import type { Channel, EpgEntry, Match } from '../shared/types'
+import type { Channel, EpgEntry, Match, MatchClock, Sport } from '../shared/types'
 import type { FeedFixture } from './fixtureFeed'
 import { detectSport, parseFixture } from './fixtures'
+import {
+  fixtureKind,
+  isAlone,
+  isWeak,
+  programmeKind,
+  sameKind,
+  sharedWords,
+  teamIdentity,
+  teamWords,
+  textWords,
+  type TeamKind
+} from './teamNames'
+
+type Programme = EpgEntry
+type ParsedFixture = NonNullable<ReturnType<typeof parseFixture>>
 
 /**
- * Puts the feed's fixtures on the panel's channels and checks the guide's own
- * matches against them. Ported from the mobile app (packages/core
- * matchFixtures.ts), which is the reference for the rules.
+ * Puts the feed's fixtures on the panel's channels and checks the guide's own matches against them.
  *
- * The guide is right about what is on which channel and often wrong about what
- * it is: a youth game or a replay marked live, a magazine read as a match. The
- * feed is right about which matches exist and when. So a fixture's channel is
- * the one whose guide has a programme naming it around kick-off, whatever the
- * channel is called, and a guide match whose team plays at another time that
- * day in the feed is a replay, whatever its title says.
+ * The guide is right about what is on which channel and often wrong about what it is: a youth game or a
+ * replay marked live, a magazine read as a match. The feed is right about which matches exist and when.
+ * So a fixture's channel is the one whose guide has a programme with both teams' names around kick-off,
+ * however the channel itself is named ("beIN SPORTS 2 ᴴᴰ" or "TR: BEIN 2 FHD"); and a guide match whose
+ * team plays at another time in the feed is a replay, whatever its title says. What is live is worked out
+ * from kick-off and the clock rather than read from the feed, whose state runs up to an hour behind.
+ *
+ * A club is many teams (teamNames.ts), so a name is not enough: a programme is a fixture's only when the
+ * sport and the kind of side it says agree with it, and a programme is one fixture's, the one it names best.
+ *
+ * Ported from the mobile app (packages/core matchFixtures.ts), which is the reference for the rules.
  */
+
+/** A first half with its stoppage time, the break after it, and the last minute a guide block is trusted. */
+const FIRST_HALF_MINUTES = 47
+const BREAK_MINUTES = 15
+const LAST_TRUSTED_MINUTE = 125
+
+/**
+ * The game's minute from the minutes since kick-off. Only the wall clock is known, so the half-time break
+ * is taken out: 116 minutes after kick-off is the end of the second half, not "116'". Past the second
+ * half's stoppage time (extra time, or a block that runs on) it gives no minute at all.
+ */
+export function matchClock(elapsed: number): MatchClock {
+  if (elapsed < 0 || elapsed > LAST_TRUSTED_MINUTE) return null
+  if (elapsed <= FIRST_HALF_MINUTES) return { minute: Math.min(Math.max(elapsed, 1), 45), added: elapsed > 45 }
+  if (elapsed <= FIRST_HALF_MINUTES + BREAK_MINUTES) return 'halftime'
+  const minute = 45 + elapsed - FIRST_HALF_MINUTES - BREAK_MINUTES
+  return { minute: Math.min(minute, 90), added: minute > 90 }
+}
 
 /** How far a programme's start may be from kick-off: channels open their slot with a build-up. */
 const KICKOFF_SLACK_MS = 45 * 60_000
-/** How far apart the same team's two games must be for the guide's to be a replay of the feed's. */
-const REPLAY_GAP_MS = 3 * 3600_000
-/** A fixture's slot when the guide's is shorter: a football match with its break. */
-const DEFAULT_LENGTH_MS = 115 * 60_000
-/** Programmes are found by the quarter hour they start in, so a fixture looks only at those near kick-off. */
-const BUCKET_MS = 15 * 60_000
-/** A programme that names one side only ranks after every one that names both. */
-const ONE_SIDE_RANK = 20
-
 /**
- * Words too common in club names to tell teams apart ("FC", "City", "United").
- * Without them "Manchester City" is "manchester", which with the other side's
- * name still finds the one programme.
+ * How long before kick-off a slot may open and still be the match's own, when it names both sides and runs
+ * on for an hour of the game: some channels file the build-up and the match as one programme.
  */
-const GENERIC = new Set([
-  'fc', 'cf', 'sc', 'sk', 'ac', 'as', 'afc', 'cd', 'ud', 'sv', 'fk', 'bk', 'if', 'vfl', 'vfb', 'tsg', 'rb',
-  'club', 'de', 'del', 'la', 'le', 'the', 'and', 'city', 'united', 'utd', 'real', 'calcio', 'spor', 'sport',
-  'football', 'futbol', 'kulubu', 'women', 'men'
-])
+const EARLY_SLOT_MS = 2 * 3600_000
+const EARLY_SLOT_COVERS_MS = 3600_000
+/**
+ * How near a team's other game must be for a programme of it to be a replay: no team plays twice in a day,
+ * and a football team not on two days running (Saturday afternoon's is not the side that plays on Sunday).
+ */
+const SAME_DAY_MS = 20 * 3600_000
+const FOOTBALL_REST_MS = 36 * 3600_000
+const restOf = (sport: Sport): number => (sport === 'football' ? FOOTBALL_REST_MS : SAME_DAY_MS)
+/** API-Sports' lists are every game of the day in their sport; ESPN's are the leagues it carries. */
+const COMPLETE_FEED = 'apisports:'
+/**
+ * How long a game runs from kick-off to the final whistle at most, breaks and stoppages included: a
+ * fixture's slot when the guide gives a shorter one, and the time after which the feed's "being played" is
+ * out of date.
+ */
+const USUAL_MINUTES: Partial<Record<Sport, number>> = {
+  football: 125,
+  basketball: 150,
+  volleyball: 165,
+  tennis: 180,
+  handball: 105,
+  motorsport: 120,
+  americanFootball: 210,
+  hockey: 170,
+  baseball: 210
+}
+/* The guide's own "combat" and "other" never come from the feed; a football match's length stands for them. */
+const usualLength = (sport: Sport): number => (USUAL_MINUTES[sport] ?? USUAL_MINUTES.football ?? 125) * 60_000
+/** How much longer a game the feed last saw in extra time, overtime or penalties may run. */
+const OVERTIME_MS = 50 * 60_000
+/** The periods past a game's usual end, as API-Sports writes them in the clock (football's is its minute). */
+const OVERTIME = /(?<![\p{L}\p{N}])(?:ot|et|bt|pt|ap|p)(?![\p{L}\p{N}])/iu
+const LAST_USUAL_MINUTE = 90
 
-/** Places Turkish guides name in Turkish, as the feed names them in English. */
-const EXONYMS: Record<string, string[]> = {
-  munich: ['munih'],
-  cologne: ['koln'],
-  lisbon: ['lizbon'],
-  moscow: ['moskova'],
-  turkey: ['turkiye'],
-  germany: ['almanya'],
-  spain: ['ispanya'],
-  england: ['ingiltere'],
-  france: ['fransa'],
-  italy: ['italya'],
-  netherlands: ['hollanda'],
-  portugal: ['portekiz'],
-  belgium: ['belcika'],
-  croatia: ['hirvatistan'],
-  austria: ['avusturya'],
-  switzerland: ['isvicre'],
-  greece: ['yunanistan'],
-  internazionale: ['inter'],
-  kobenhavn: ['kopenhag'],
-  copenhagen: ['kopenhag'],
-  belgrade: ['belgrad'],
-  star: ['kizilyildiz'],
-  zvezda: ['kizilyildiz'],
-  prague: ['prag'],
-  warsaw: ['varsova'],
-  bucharest: ['bukres'],
-  athens: ['atina'],
-  kyiv: ['kiev'],
-  seville: ['sevilla'],
-  marseille: ['marsilya'],
-  brugge: ['bruj'],
-  bruges: ['brugge', 'bruj'],
-  zurich: ['zurih'],
-  geneva: ['cenevre']
+function inOvertime(fixture: FeedFixture): boolean {
+  if (fixture.state !== 'in' || !fixture.clock) return false
+  if (fixture.sport !== 'football') return OVERTIME.test(fixture.clock)
+  const minute = /^(\d{1,3})'/.exec(fixture.clock)
+  return minute !== null && Number(minute[1]) > LAST_USUAL_MINUTE
 }
 
 /**
- * Words that stand for a team when both sides are named but not alone: they
- * start many clubs' names ("Red Star", "Red Bull Salzburg", "Inter" and
- * "Inter d'Escaldes" on the same evening).
+ * Whether the feed's game is over, by its own word or by the clock. The Worker reads football every half
+ * hour and the other sports every hour, so the feed can still call a game played long after the whistle (and
+ * never updates yesterday's): once both its usual length and its channel's slot have run out, it is over,
+ * unless the feed last saw it in extra time, which a slot planned for ninety minutes does not cover.
  */
-const WEAK = new Set([
-  'red', 'star', 'bull', 'young', 'boys', 'saint', 'union', 'sporting', 'athletic', 'atletico', 'olympic',
-  'olympique', 'dynamo', 'dinamo', 'racing', 'stade', 'borussia', 'inter', 'nacional', 'national', 'deportivo',
-  'rapid', 'universitatea', 'university', 'new', 'san', 'santa', 'west', 'villa'
-])
+const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
+  fixture.state === 'post' ||
+  now >= Math.max(slotStop, fixture.start + usualLength(fixture.sport) + (inOvertime(fixture) ? OVERTIME_MS : 0))
 
-/** Lower case without accents, Turkish dotless i folded by hand, and only letters and digits left. */
-export function foldName(value: string): string {
-  return value
-    .replace(/I/g, 'ı')
-    .replace(/İ/g, 'i')
-    .toLowerCase()
-    .replace(/ı/g, 'i')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
+/**
+ * Whether the feed's game is on now: kicked off and not over. Not the feed's own state, which runs up to an
+ * hour behind: a game it last saw before kick-off is on from its kick-off all the same.
+ */
+const fixtureOn = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
+  now >= fixture.start && !fixtureOver(fixture, slotStop, now)
+
+/** The minute worked out from kick-off, as for the guide's own matches: the feed's is up to half an hour old. */
+const liveClock = (fixture: FeedFixture, now: number): MatchClock =>
+  fixture.sport === 'football' ? matchClock(Math.floor((now - fixture.start) / 60_000)) : null
+
+/** A slot that ends this soon after kick-off is the build-up to the game, not its broadcast. */
+const INTO_GAME_MS = 30 * 60_000
+
+/** Whether a programme running from [start] to [stop] is the broadcast of a game that kicks off at [kickoff]. */
+const atKickoff = (start: number, stop: number, kickoff: number): boolean =>
+  (Math.abs(start - kickoff) <= KICKOFF_SLACK_MS && stop >= kickoff + INTO_GAME_MS) ||
+  (start < kickoff && kickoff - start <= EARLY_SLOT_MS && stop >= kickoff + EARLY_SLOT_COVERS_MS)
+
+type Side = ReadonlySet<string>
+/** A fixture with its sides' words and their kind, read once. */
+type Team = { fixture: FeedFixture; home: Side; away: Side; kind: TeamKind }
+
+/**
+ * The feed read for placing: each fixture's sides, the words several teams share, the words that name a
+ * team the feed knows (every one that is not many clubs'), and the teams by each word and by each name.
+ */
+type Feed = {
+  teams: Team[]
+  shared: Set<string>
+  known: Set<string>
+  byWord: Map<string, Team[]>
+  byName: Map<string, Team[]>
 }
 
-/** The words that pick a team out of a title: its names' distinctive words and their Turkish forms. */
-export function teamWords(names: readonly string[]): Set<string> {
-  const words = new Set<string>()
-  for (const name of names) {
-    for (const word of foldName(name).split(' ')) {
-      if (word.length < 3 || GENERIC.has(word)) continue
-      words.add(word)
-      for (const alias of EXONYMS[word] ?? []) words.add(alias)
+const file = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
+}
+
+function readFeed(fixtures: readonly FeedFixture[]): Feed {
+  const teams = fixtures.map((fixture) => ({
+    fixture,
+    home: teamWords(fixture.home),
+    away: teamWords(fixture.away),
+    kind: fixtureKind([...fixture.home, ...fixture.away])
+  }))
+  const known = new Set<string>()
+  const byWord = new Map<string, Team[]>()
+  const byName = new Map<string, Team[]>()
+  for (const team of teams) {
+    for (const word of new Set([...team.home, ...team.away])) {
+      file(byWord, word, team)
+      if (!isWeak(word)) known.add(word)
     }
+    for (const name of new Set([...team.fixture.home, ...team.fixture.away].map(teamIdentity))) file(byName, name, team)
   }
-  return words
+  const shared = sharedWords(teams.flatMap((team) => [team.home, team.away]))
+  return { teams, shared, known, byWord, byName }
 }
 
-const mentions = (title: Set<string>, team: Set<string>): boolean => [...team].some((word) => title.has(word))
-/** A team named on its own: by a word that is its alone, not one it shares with other clubs. */
-const mentionsAlone = (title: Set<string>, team: Set<string>): boolean =>
-  [...team].some((word) => !WEAK.has(word) && title.has(word))
-const wordsOf = (text: string): Set<string> => new Set(foldName(text).split(' '))
+/**
+ * One reading a feed answer: the pages work the matches out every few minutes from the same answer, and
+ * folding thousands of names each time held the JavaScript thread.
+ */
+const feeds = new WeakMap<readonly FeedFixture[], Feed>()
+function feedOf(fixtures: readonly FeedFixture[]): Feed {
+  let feed = feeds.get(fixtures)
+  if (!feed) {
+    feed = readFeed(fixtures)
+    feeds.set(fixtures, feed)
+  }
+  return feed
+}
 
-/** The minute the feed gives while a game is on ("67'", "45'+2'"); null at half-time or when it names none. */
-export function feedMinute(clock: string | null): number | null {
-  const found = clock ? /^(\d{1,3})'/.exec(clock.trim()) : null
-  return found ? Number(found[1]) : null
+/**
+ * Turkish clubs go by a name with and without "spor" (the feed's "Amed" is the guide's "Amedspor", its
+ * "Çorum FK" the guide's "Çorumspor"), so a word also stands for itself with the ending on or off.
+ */
+const SPOR = 'spor'
+const MIN_STEM = 4
+/** A word as itself, with "spor" on, and with it off. */
+const forms = (word: string): string[] =>
+  word.endsWith(SPOR) && word.length - SPOR.length >= MIN_STEM ? [word, word + SPOR, word.slice(0, -SPOR.length)] : [word, word + SPOR]
+const carries = (words: Side, word: string): boolean => forms(word).some((form) => words.has(form))
+
+const hits = (words: Side, side: Side): string[] => [...side].filter((word) => carries(words, word))
+
+/**
+ * Both sides named in [first] and [second] (the same words for a title): each by a word, the two by different
+ * words ("Nilüfer Belediyespor - İzmir Belediyespor" is not every pair of municipal clubs), and one at
+ * least by a word that is not many clubs'.
+ */
+function namesBoth(first: Side, second: Side, home: Side, away: Side): boolean {
+  const named = [...hits(first, home), ...hits(second, away)]
+  return hits(first, home).length > 0 && hits(second, away).length > 0 && new Set(named).size > 1 && named.some((word) => !isWeak(word))
+}
+
+const namesAlone = (words: Side, side: Side, shared: Side): boolean => [...side].some((word) => isAlone(word, shared) && words.has(word))
+
+/**
+ * Whether a programme can be a fixture's by the kind of its sides. A youth or second team's game is always
+ * said so. A women's is too, unless both sides are named and nothing says another sport: "VakıfBank -
+ * Eczacıbaşı" needs no word for it.
+ */
+function kindFits(fixture: TeamKind, said: TeamKind, bothNamed: boolean, sportAgrees: boolean): boolean {
+  if (fixture.youth !== said.youth || fixture.reserve !== said.reserve) return false
+  if (fixture.women === said.women) return true
+  return fixture.women && bothNamed && sportAgrees
+}
+
+type SportChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'group' | 'epgId'>
+
+/** What a programme says, read once however many fixtures ask. */
+type Reading = {
+  title: Set<string>
+  /** The title's words and the description's. */
+  all: Set<string>
+  sport: Sport | null
+  parsed: ParsedFixture | null
+  kind: TeamKind
+}
+
+/** A programme on its channel, with its words; the rest of its reading waits for a fixture that asks. */
+type Entry = { channel: SportChannel; programme: Programme; all: Set<string>; reading?: Reading }
+
+function readingOf(entry: Entry): Reading {
+  const { programme } = entry
+  entry.reading ??= {
+    title: textWords(programme.title),
+    all: entry.all,
+    sport: detectSport(programme.title, programme.description),
+    parsed: parseFixture(programme.title),
+    kind: programmeKind(programme.title, programme.description)
+  }
+  return entry.reading
+}
+
+/**
+ * Whether a programme that names [named] has, for its other side, a team the feed knows that is not
+ * [other]: "Galatasaray - Kasımpaşa" is not Galatasaray's game against Eyüpspor at the same hour.
+ */
+function namesAnotherTeam(parsed: ParsedFixture, named: Side, other: Side, known: Side): boolean {
+  const sides = [teamWords([parsed.home]), teamWords([parsed.away])]
+  const rest = sides.filter((side) => hits(side, named).length === 0)
+  return rest.some((side) => [...side].some((word) => known.has(word) && !carries(other, word)))
+}
+
+/**
+ * How a programme at the fixture's hour names it: both sides in its title, or one side alone in its title
+ * or description, as guides write the other in Turkish ("Kopenhag") or leave it out ("UEFA Konferans Ligi:
+ * Trabzonspor"). Null when it does not, or when it says another sport, another kind of side or another
+ * opponent: one name is a club's every team.
+ */
+function programmeNames(reading: Reading, team: Team, shared: Side, known: Side): 'both' | 'one' | null {
+  const { fixture, home, away, kind } = team
+  const said = reading.sport
+  if (namesBoth(reading.title, reading.title, home, away)) {
+    // A sport named outright is that sport's game between the same clubs; "lig" alone is anyone's.
+    if (said && said !== fixture.sport && said !== 'football') return null
+    return kindFits(kind, reading.kind, true, said === null || said === fixture.sport) ? 'both' : null
+  }
+  const homeAlone = namesAlone(reading.all, home, shared)
+  if (!homeAlone && !namesAlone(reading.all, away, shared)) return null
+  // One side alone counts only in a programme that reads as a match ("A - B", or a competition named):
+  // "Sabah" is a club in Malaysia and the morning news in Turkey.
+  if (!said && !reading.parsed) return null
+  // A club's name alone is its football team's, unless the programme says the fixture's own sport.
+  if (fixture.sport === 'football' ? said !== null && said !== 'football' : said !== fixture.sport) return null
+  if (!sameKind(kind, reading.kind)) return null
+  if (reading.parsed) {
+    if (reading.parsed.tag === 'replay' || reading.parsed.tag === 'highlights') return null
+    const [named, other] = homeAlone ? [home, away] : [away, home]
+    if (namesAnotherTeam(reading.parsed, named, other, known)) return null
+  }
+  return 'one'
+}
+
+/** A channel that shows a fixture: how sure it is the live broadcast, and how well the programme names it. */
+type Showing = {
+  channel: SportChannel
+  programme: Programme
+  /** The competition as the programme's title gives it. */
+  league: string | null
+  rank: number
+  claim: number
 }
 
 /** Sharper pictures first among the channels that show the same match. */
-const qualityRank = (name: string): number =>
-  /4k|uhd/i.test(name) ? 0 : /fhd/i.test(name) ? 1 : /hd|ᴴᴰ/i.test(name) ? 2 : 3
+export const qualityRank = (name: string): number => (/4k|uhd/i.test(name) ? 0 : /fhd/i.test(name) ? 1 : /hd|ᴴᴰ/i.test(name) ? 2 : 3)
 
-/** A programme's title words and those of its title and description, read once however many fixtures ask. */
-type ProgrammeWords = { title: Set<string>; all: Set<string> }
-
-/**
- * How a programme at the fixture's hour names it: both sides in its title, or
- * one side alone in its title or description, as guides write the other in
- * Turkish ("Kopenhag") or leave it out ("UEFA Konferans Ligi: Trabzonspor").
- * Null when it does not, or names another sport.
- */
-function programmeNames(
-  programme: EpgEntry,
-  words: ProgrammeWords,
-  fixture: FeedFixture,
-  home: Set<string>,
-  away: Set<string>
-): 'both' | 'one' | null {
-  if (mentions(words.title, home) && mentions(words.title, away)) return 'both'
-  if (!mentionsAlone(words.all, home) && !mentionsAlone(words.all, away)) return null
-  const sport = detectSport(programme.title, programme.description)
-  /* One side alone counts only in a programme that reads as a match ("A - B",
-     or a competition named): "Sabah" is a club in Malaysia and the morning
-     news in Turkey. */
-  if (!sport && !parseFixture(programme.title)) return null
-  /* "Fenerbahçe" at the hour of its football game may be its basketball one on another channel. */
-  return sport && sport !== fixture.sport && sport !== 'football' ? null : 'one'
-}
-
-type Showing = { channel: Channel; programme: EpgEntry; rank: number }
+/** A programme that names one side only ranks after every one that names both. */
+const ONE_SIDE_RANK = 20
+/** A replay or highlights slot of the same game at the same hour is not the broadcast to open. */
+const NOT_LIVE_RANK = 10
 
 /**
- * The feed's fixtures on the channels whose guide shows them, on any channel
- * with a guide: a big match is as often on a general channel as on a sport
- * one. A fixture no guide names is left out, as there is nothing to play.
+ * The feed's fixtures on the channels whose guide shows them, each with the other channels that do as
+ * alternatives. A fixture no channel's guide names is left out: there is nothing to play. A programme
+ * goes to one fixture, the one it names best, so a club's other game of the hour does not land on it too.
  */
 export function matchFixtures(
   fixtures: readonly FeedFixture[],
-  channels: readonly Channel[],
-  programmesOf: (epgId: string) => readonly EpgEntry[]
+  channels: readonly SportChannel[],
+  programmesOf: (epgId: string) => readonly Programme[],
+  now: number
 ): Match[] {
-  const byBucket = new Map<number, { channel: Channel; programme: EpgEntry }[]>()
+  const { teams, shared, known, byWord } = feedOf(fixtures)
+  // The programmes by each team word they carry: a fixture then looks only at those that name a side of
+  // it, on any channel (a big match is as often on a general channel as on a sport one), and the
+  // thousands of fixtures no guide names cost nothing.
+  const naming = new Map<string, Entry[]>()
   for (const channel of channels) {
     if (!channel.epgId) continue
     for (const programme of programmesOf(channel.epgId)) {
-      const bucket = Math.floor(programme.start / BUCKET_MS)
-      const list = byBucket.get(bucket)
-      if (list) list.push({ channel, programme })
-      else byBucket.set(bucket, [{ channel, programme }])
+      const entry: Entry = {
+        channel,
+        programme,
+        all: textWords(`${programme.title} ${programme.description}`)
+      }
+      for (const word of entry.all) for (const form of forms(word)) if (byWord.has(form)) file(naming, form, entry)
     }
   }
-  const wordsCache = new Map<EpgEntry, ProgrammeWords>()
-  const programmeWords = (programme: EpgEntry): ProgrammeWords => {
-    let words = wordsCache.get(programme)
-    if (!words) {
-      words = { title: wordsOf(programme.title), all: wordsOf(`${programme.title} ${programme.description}`) }
-      wordsCache.set(programme, words)
+
+  const placed: { team: Team; showings: Showing[] }[] = []
+  for (const team of teams) {
+    const { fixture } = team
+    if (fixture.state === 'post' || !team.home.size || !team.away.size) continue
+    const entries = new Set<Entry>()
+    for (const word of [...team.home, ...team.away]) {
+      for (const entry of naming.get(word) ?? [])
+        if (atKickoff(entry.programme.start, entry.programme.stop, fixture.start)) entries.add(entry)
     }
-    return words
+    if (!entries.size) continue
+    // One showing a channel: the programme on at kick-off, else its earliest that names the match.
+    const byChannel = new Map<number, Showing>()
+    const holds = (programme: Programme): boolean => programme.start <= fixture.start && programme.stop > fixture.start
+    for (const entry of [...entries].sort((a, b) => a.programme.start - b.programme.start)) {
+      const { channel, programme } = entry
+      const has = byChannel.get(channel.id)
+      if (has && (holds(has.programme) || !holds(programme))) continue
+      const reading = readingOf(entry)
+      const named = programmeNames(reading, team, shared, known)
+      if (named === null) continue
+      // A slot that opens long before kick-off is the match's only when it names both sides.
+      const apart = Math.abs(programme.start - fixture.start)
+      if (apart > KICKOFF_SLACK_MS && named !== 'both') continue
+      const sure = named === 'both' ? 0 : ONE_SIDE_RANK
+      const notLive = reading.parsed?.tag === 'replay' || reading.parsed?.tag === 'highlights'
+      byChannel.set(channel.id, {
+        channel,
+        programme,
+        league: reading.parsed?.league ?? null,
+        rank: sure + (notLive ? NOT_LIVE_RANK : 0) + qualityRank(channel.name),
+        // Both sides before one, then the sport and kind the programme says, then the nearer kick-off.
+        claim: sure + (reading.sport === fixture.sport ? 0 : 2) + (sameKind(team.kind, reading.kind) ? 0 : 1) + apart / EARLY_SLOT_MS
+      })
+    }
+    if (byChannel.size) placed.push({ team, showings: [...byChannel.values()] })
+  }
+
+  const claimed = new Map<Programme, { team: Team; claim: number }>()
+  for (const { team, showings } of placed) {
+    for (const showing of showings) {
+      const best = claimed.get(showing.programme)
+      if (!best || showing.claim < best.claim) claimed.set(showing.programme, { team, claim: showing.claim })
+    }
   }
 
   const matches: Match[] = []
-  for (const fixture of fixtures) {
-    if (fixture.state === 'post') continue
-    const home = teamWords(fixture.home)
-    const away = teamWords(fixture.away)
-    if (!home.size || !away.size) continue
-
-    /* One showing a channel: its earliest programme at kick-off that names the match. */
-    const byChannel = new Map<number, Showing>()
-    const first = Math.floor((fixture.start - KICKOFF_SLACK_MS) / BUCKET_MS)
-    const last = Math.floor((fixture.start + KICKOFF_SLACK_MS) / BUCKET_MS)
-    for (let bucket = first; bucket <= last; bucket++) {
-      for (const { channel, programme } of byBucket.get(bucket) ?? []) {
-        if (Math.abs(programme.start - fixture.start) > KICKOFF_SLACK_MS) continue
-        const known = byChannel.get(channel.id)
-        if (known && known.programme.start <= programme.start) continue
-        const named = programmeNames(programme, programmeWords(programme), fixture, home, away)
-        if (named === null) continue
-        const parsed = parseFixture(programme.title)
-        /* A replay or highlights slot of the same game at the same hour is not the broadcast to open. */
-        const notLive = parsed?.tag === 'replay' || parsed?.tag === 'highlights'
-        const rank = (named === 'both' ? 0 : ONE_SIDE_RANK) + (notLive ? 10 : 0) + qualityRank(channel.name)
-        byChannel.set(channel.id, { channel, programme, rank })
-      }
-    }
-    const best = [...byChannel.values()].sort((a, b) => a.rank - b.rank)[0]
-    if (!best) continue
-
-    const live = fixture.state === 'in'
+  for (const { team, showings: found } of placed) {
+    const { fixture } = team
+    const showings = found.filter((showing) => claimed.get(showing.programme)?.team === team).sort((a, b) => a.rank - b.rank)
+    const best = showings[0]
+    if (!best || fixtureOver(fixture, best.programme.stop, now)) continue
+    const live = fixtureOn(fixture, best.programme.stop, now)
     matches.push({
       channelId: best.channel.id,
       channelName: best.channel.name,
       channelLogo: best.channel.logo,
-      league: parseFixture(best.programme.title)?.league ?? fixture.league ?? best.channel.group,
+      league: best.league ?? fixture.league ?? best.channel.group,
       sport: fixture.sport,
       home: fixture.home[0] ?? '',
       away: fixture.away[0] ?? '',
       start: fixture.start,
-      stop: Math.max(best.programme.stop, fixture.start + DEFAULT_LENGTH_MS),
+      stop: Math.max(best.programme.stop, fixture.start + usualLength(fixture.sport)),
       live,
-      minute: live ? feedMinute(fixture.clock) : null,
+      clock: live ? liveClock(fixture, now) : null,
       tag: live ? 'live' : 'scheduled',
       score: fixture.score,
       homeLogo: fixture.homeLogo,
       awayLogo: fixture.awayLogo,
-      verified: true
+      verified: true,
+      alternatives: showings.slice(1).map((showing) => ({ channelId: showing.channel.id, channelName: showing.channel.name }))
     })
   }
   return matches
 }
 
+const PLAIN: TeamKind = { women: false, youth: false, reserve: false }
+
 /**
- * The guide's matches checked against the feed. One the feed also has is
- * dropped when the feed's copy was placed on a channel, and otherwise takes
- * the feed's sport, score and logos; one whose team plays at another time that
- * day in the feed is a replay. A guide entry of no known sport that the feed
- * does not know is left out once the football feed answered: the big leagues'
- * real matches are in it, and what is left is a programme whose title only
- * looks like one ("Vicky Chakalaka - From Stage to Track").
+ * A match read from the guide alone, with what the check needs beside it: whether the guide named its
+ * sport ("other" from the guide, darts or snooker, is a sport named), what kind of sides it says, and
+ * whether its title says the game is shown live ("CANLI").
+ */
+export type GuideMatch = {
+  match: Match
+  known: boolean
+  kind: TeamKind
+  marked: boolean
+  /**
+   * A list of the games to be played names this channel for it (officialSchedule.ts): it is that game at
+   * that hour, whatever the feed makes of its sides.
+   */
+  listed?: boolean
+}
+
+/** Both of a guide match's sides named by a fixture's two, either way round. */
+const namesPair = (home: Side, away: Side, team: Team): boolean =>
+  namesBoth(home, away, team.home, team.away) || namesBoth(home, away, team.away, team.home)
+
+/**
+ * One of a guide match's sides named by a word that is a fixture side's alone, while its other side is not
+ * another team the feed knows: the guide wrote the opponent its own way, or left it out.
+ */
+function namesOne(home: Side, away: Side, team: Team, shared: Side, known: Side): boolean {
+  const ways: [Side, Side][] = [
+    [team.home, team.away],
+    [team.away, team.home]
+  ]
+  const one = (mine: Side, rest: Side): boolean =>
+    ways.some(([side, other]) => namesAlone(mine, side, shared) && ![...rest].some((word) => known.has(word) && !carries(other, word)))
+  return one(home, away) || one(away, home)
+}
+
+/** How far a listed game's kick-off may be from the feed's: both give the kick-off itself, not a slot. */
+const LISTED_SLACK_MS = 15 * 60_000
+/** Past that, how near the same two sides' game must be to be the listed one under another hour. */
+const LISTED_SAME_GAME_MS = 3 * 3600_000
+/** The shortest start of a name that stands for it ("Man." for Manchester), and the shortest end ("gladbach"). */
+const MIN_SHORT = 3
+const MIN_TAIL = 5
+
+/** One of [mine] is a short form of one of [theirs]: its start, or (a longer one) its end. */
+const shortFor = (mine: Side, theirs: Side): boolean =>
+  [...mine].some(
+    (short) =>
+      short.length >= MIN_SHORT &&
+      [...theirs].some(
+        (full) => full.length > short.length && (full.startsWith(short) || (short.length >= MIN_TAIL && full.endsWith(short)))
+      )
+  )
+
+/**
+ * A listed game's sides as a fixture's, the way a bookmaker shortens them: one named outright and the other
+ * by a short form ("Man. City - Chelsea", "M'gladbach - E. Frankfurt", "Dep. La Coruna - Ath Bilbao"). Only
+ * for a game listed at the fixture's own kick-off: a short form alone would be many clubs'.
+ */
+function namesShort(home: Side, away: Side, team: Team): boolean {
+  const way = (first: Side, second: Side): boolean =>
+    (hits(home, first).length > 0 && shortFor(away, second)) || (hits(away, second).length > 0 && shortFor(home, first))
+  return way(team.home, team.away) || way(team.away, team.home)
+}
+
+/**
+ * The guide's matches checked against the feed.
  *
- * `known` says whether the guide named the entry's sport; "other" from the
- * guide (darts, snooker) is a sport named, unlike "other" for nothing found.
+ * One the feed also has is dropped when the feed's copy was placed on a channel or the game is over, and
+ * otherwise becomes the feed's game on the guide's channel: its sides, kick-off, sport, score and logos
+ * (the guide's hour is its slot's, build-up included). One whose two sides play at another time in the
+ * feed is that game shown again (or its build-up, left out when it runs up to the kick-off); the feed
+ * holds yesterday's games for it, as channels repeat them the next day under the old title. One of whose sides plays another game that day is a replay too. And one the
+ * feed has no game for, though it lists every game of the sport and knows a side of it, is not called live
+ * unless its own title says so: it is listed, as the channel does show it, but an old game under its old
+ * title is the likeliest. Sides the feed has never heard of (a friendly, a panel's own fixtures) are the
+ * guide's to tell. A match a list of the games to be played puts on its channel (listed) is kept as it is.
+ *
+ * A guide entry of no known sport that the feed does not know is left out once the football feed answered,
+ * unless its own title says it is shown live: real matches of the big leagues are in the feed, and what is
+ * left is a programme whose title only looks like one ("Vicky Chakalaka - From Stage to Track").
  */
 export function checkGuideMatches(
-  guideMatches: readonly { match: Match; known: boolean }[],
+  guideMatches: readonly GuideMatch[],
   fixtures: readonly FeedFixture[],
-  feedMatches: readonly Match[]
+  feedMatches: readonly Match[],
+  now: number
 ): Match[] {
-  const teams = fixtures.map((fixture) => ({ fixture, home: teamWords(fixture.home), away: teamWords(fixture.away) }))
+  const { shared, known, byWord, byName } = feedOf(fixtures)
+  const placed = new Set(feedMatches.map((feed) => `${feed.start}|${feed.home}`))
   const footballRead = fixtures.some((fixture) => fixture.sport === 'football')
-  type Team = (typeof teams)[number]
-  const names = (words: Set<string>, team: Team): boolean =>
-    [...words].some((word) => team.home.has(word) || team.away.has(word))
-  /* The same game: one side named by a word that is its alone. */
-  const alone = (words: Set<string>, team: Team): boolean =>
-    [...words].some((word) => !WEAK.has(word) && (team.home.has(word) || team.away.has(word)))
-
+  const complete = new Set(fixtures.filter((fixture) => fixture.id.startsWith(COMPLETE_FEED)).map((fixture) => fixture.sport))
   const kept: Match[] = []
-  for (const { match, known } of guideMatches) {
-    /* Only the feed's own sport is checked: Fenerbahçe's basketball game is no
-       replay of its football one. A match of no known sport is checked against
-       them all, and takes the sport of the one it is. */
-    const sameSport = known ? teams.filter((team) => team.fixture.sport === match.sport) : teams
+  for (const { match: listed, known: sportNamed, kind, marked, listed: onList } of guideMatches) {
+    /* The mobile reading of a guide match: a sport it does not name is null. */
+    const match = { ...listed, sport: sportNamed ? listed.sport : null, kind, marked }
+    const said = match.kind ?? PLAIN
     const home = teamWords([match.home])
     const away = teamWords([match.away])
-    const sameGame = sameSport.find(
-      (team) =>
-        Math.abs(team.fixture.start - match.start) <= KICKOFF_SLACK_MS &&
-        ((names(home, team) && names(away, team)) || alone(home, team) || alone(away, team))
-    )
-    if (sameGame) {
-      const { fixture } = sameGame
-      const placed = feedMatches.some((feed) => feed.start === fixture.start && feed.home === fixture.home[0])
-      if (placed) continue
-      const live = fixture.state === 'in'
+    // Only the fixtures that carry a word of either side can be its game.
+    const teams = [...new Set([...home, ...away].flatMap((word) => forms(word).flatMap((form) => byWord.get(form) ?? [])))]
+    // Both sides named is the game whatever sport the guide's words suggest ("THY Avrupa Ligi" reads as
+    // football's); only a sport it names outright is another game. One side alone is its own sport's only.
+    const pairSport = ({ fixture }: Team): boolean => !match.sport || match.sport === 'football' || match.sport === fixture.sport
+    const oneSport = ({ fixture }: Team): boolean => !match.sport || match.sport === fixture.sport
+    const pairs = (team: Team): boolean =>
+      pairSport(team) && namesPair(home, away, team) && kindFits(team.kind, said, true, !match.sport || match.sport === team.fixture.sport)
+    const game =
+      teams.find((team) => atKickoff(match.start, match.stop, team.fixture.start) && pairs(team)) ??
+      teams.find(
+        (team) =>
+          Math.abs(team.fixture.start - match.start) <= KICKOFF_SLACK_MS &&
+          oneSport(team) &&
+          sameKind(team.kind, said) &&
+          namesOne(home, away, team, shared, known)
+      ) ??
+      (onList
+        ? teams.find(
+            (team) =>
+              Math.abs(team.fixture.start - match.start) <= LISTED_SLACK_MS &&
+              oneSport(team) &&
+              sameKind(team.kind, said) &&
+              namesShort(home, away, team)
+          )
+        : undefined)
+    if (game) {
+      const { fixture } = game
+      // The feed has it; drop the guide's copy unless the feed's could not be placed on a channel.
+      if (placed.has(`${fixture.start}|${fixture.home[0]}`) || fixtureOver(fixture, match.stop, now)) continue
+      if (match.tag === 'replay' || match.tag === 'highlights') {
+        kept.push(listed)
+        continue
+      }
+      const live = fixtureOn(fixture, match.stop, now)
       kept.push({
-        ...match,
+        ...listed,
         sport: fixture.sport,
+        home: fixture.home[0] ?? match.home,
+        away: fixture.away[0] ?? match.away,
+        start: fixture.start,
+        stop: Math.max(match.stop, fixture.start + usualLength(fixture.sport)),
         live,
-        minute: live ? feedMinute(fixture.clock) : null,
-        tag: live ? 'live' : match.tag === 'live' ? 'scheduled' : match.tag,
+        clock: live ? liveClock(fixture, now) : null,
+        tag: live ? 'live' : 'scheduled',
         score: fixture.score,
         homeLogo: fixture.homeLogo,
         awayLogo: fixture.awayLogo,
@@ -295,11 +561,59 @@ export function checkGuideMatches(
       })
       continue
     }
-    if (!known && footballRead) continue
-    const playsElsewhere = sameSport.some(
-      (team) => Math.abs(team.fixture.start - match.start) > REPLAY_GAP_MS && names(new Set([...home, ...away]), team)
+    // A list of the games to be played holds no replay and no build-up: the game is on that channel then,
+    // though the feed does not have it or writes its sides another way.
+    if (onList) {
+      // The feed may have the game at another hour (one of the two is wrong): its names and logos still fit.
+      const same = teams.find((team) => pairs(team) && Math.abs(team.fixture.start - match.start) <= LISTED_SAME_GAME_MS)?.fixture
+      kept.push(
+        same
+          ? {
+              ...listed,
+              sport: same.sport,
+              home: same.home[0] ?? match.home,
+              away: same.away[0] ?? match.away,
+              homeLogo: same.homeLogo,
+              awayLogo: same.awayLogo
+            }
+          : listed
+      )
+      continue
+    }
+    // A programme of the two sides that runs up to their kick-off is the build-up to the game, which has
+    // its own row: "Maç Önü: Galatasaray - Fenerbahçe" an hour before it is no second match.
+    const leadsIn = teams.some(
+      (team) => team.fixture.start > match.start && team.fixture.start <= match.stop + KICKOFF_SLACK_MS && pairs(team)
     )
-    kept.push(playsElsewhere ? { ...match, live: false, minute: null, tag: 'replay' } : match)
+    if (leadsIn) continue
+    const replay = (): Match => ({ ...listed, live: false, clock: null, tag: 'replay' })
+    // The same two sides at another hour: the game itself, shown again or ahead of its day, under the
+    // feed's names for it (the guide's can carry half its title).
+    const again = teams.find(pairs)?.fixture
+    if (again) {
+      kept.push({
+        ...replay(),
+        sport: again.sport,
+        home: again.home[0] ?? match.home,
+        away: again.away[0] ?? match.away,
+        homeLogo: again.homeLogo,
+        awayLogo: again.awayLogo
+      })
+      continue
+    }
+    if (!match.sport && footballRead && !match.marked) continue
+    // A guide match of no known sport is taken for football, as its clock is.
+    const sport = match.sport ?? 'football'
+    const busy = [match.home, match.away]
+      .flatMap((name) => byName.get(teamIdentity(name)) ?? [])
+      .some(
+        ({ fixture, kind }) => fixture.sport === sport && sameKind(kind, said) && Math.abs(fixture.start - match.start) <= restOf(sport)
+      )
+    const knows = (side: Side): boolean => [...side].some((word) => known.has(word))
+    if (busy) kept.push(replay())
+    else if (complete.has(sport) && !match.marked && (knows(home) || knows(away)))
+      kept.push({ ...listed, live: false, clock: null, tag: match.tag === 'live' ? 'scheduled' : match.tag })
+    else kept.push(listed)
   }
   return kept
 }

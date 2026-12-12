@@ -21,7 +21,6 @@ import { useReminders } from './hooks/useReminders'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
 import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
-import { sportChannels } from './lib/channels'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
 import { LiveTvPage } from './pages/LiveTvPage'
@@ -477,13 +476,11 @@ export function App(): React.JSX.Element {
         ) : section === 'sports' && !collection ? (
           <SportsPage
             matches={data.matches.data ?? []}
-            channels={sportChannels(data.channels.data ?? [])}
             /* Only the first load shows the placeholder; the five-minute refresh updates the rows in place. */
-            loading={(data.matches.loading && !data.matches.data) || data.channels.loading}
+            loading={data.matches.loading && !data.matches.data}
             reminders={reminders}
             teamBadges={data.teamBadges}
             onPlayMatch={playMatch}
-            onPlayChannel={playback.playChannel}
           />
         ) : (
           <Home

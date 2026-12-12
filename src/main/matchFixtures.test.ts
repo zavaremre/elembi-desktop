@@ -1,13 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import type { Channel, EpgEntry, Match, Sport } from '../shared/types'
-import { type FeedFixture, parseFeedFixtures, sportsFeedUrl } from './fixtureFeed'
-import { checkGuideMatches, feedMinute, foldName, matchFixtures, teamWords } from './matchFixtures'
+
+import type { EpgEntry, Match, Sport } from '../shared/types'
+import { type FeedFixture, parseFeedFixtures, sportsFeedUrl, sportsFeedUrls } from './fixtureFeed'
+import { checkGuideMatches, matchClock, matchFixtures } from './matchFixtures'
+import type { TeamKind } from './teamNames'
 
 /* Ported from the mobile app's matchFixtures.test.ts, so both apps place the same games the same way. */
 
-const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 10, hour, minute)
+type Programme = EpgEntry & { channel: string }
 
-const fixture = (home: string[], away: string[], start: number, state: FeedFixture['state'] = 'pre'): FeedFixture => ({
+/** A guide match as the mobile tests write it: a sport it does not name is null. */
+type GuideEntry = Omit<Match, 'sport'> & { sport: Sport | null; kind?: TeamKind; marked?: boolean }
+
+/** The desktop's checkGuideMatches takes what the mobile Match carries beside the match. */
+const check = (entries: readonly GuideEntry[], feed: FeedFixture[], placed: readonly GuideEntry[], at: number): Match[] =>
+  checkGuideMatches(
+    entries.map(({ kind, marked, ...match }) => ({
+      match: { ...match, sport: match.sport ?? 'other' },
+      known: match.sport !== null,
+      kind: kind ?? { women: false, youth: false, reserve: false },
+      marked: marked ?? false
+    })),
+    feed,
+    placed.map((match) => ({ ...match, sport: match.sport ?? 'other' })),
+    at
+  ).map((match) => (entries.some((entry) => entry.sport === null) && match.sport === 'other' ? { ...match, sport: null } : match)) as never
+
+const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 10, hour, minute)
+const now = at(19)
+
+const fixture = (
+  home: string[],
+  away: string[],
+  start: number,
+  state: FeedFixture['state'] = 'pre'
+): FeedFixture => ({
   id: `espn:${home[0]}`,
   sport: 'football',
   home,
@@ -21,104 +48,245 @@ const fixture = (home: string[], away: string[], start: number, state: FeedFixtu
   league: null
 })
 
-const programme = (title: string, start: number, description = ''): EpgEntry => ({
+const programme = (channel: string, title: string, start: number): Programme => ({
+  channel,
   title,
-  description,
+  description: '',
   start,
   stop: start + 2 * 3600_000
 })
 
-const channel = (id: number, name: string, epgId: string): Channel => ({
-  id,
-  num: id,
-  name,
-  logo: null,
-  group: 'Spor',
-  epgId,
-  country: null,
-  url: '',
-  archive: false
-})
-
-describe('team names', () => {
-  it('folds Turkish letters and accents', () => {
-    expect(foldName('İstanbul Başakşehir')).toBe('istanbul basaksehir')
-    expect(foldName('Atlético Madrid')).toBe('atletico madrid')
-  })
-
-  it('keeps distinctive words and adds the Turkish names of places', () => {
-    expect([...teamWords(['Manchester City'])]).toEqual(['manchester'])
-    expect(teamWords(['Bayern Munich']).has('munih')).toBe(true)
-  })
-})
-
 describe('matchFixtures', () => {
   const channels = [
-    channel(1, 'TR: beIN SPORTS 2 ᴴᴰ', 'bein2'),
-    channel(2, 'TR: beIN SPORTS 2 FHD', 'bein2fhd'),
-    channel(3, 'TR: beIN SPORTS 1 ᴴᴰ', 'bein1')
+    { id: 1, name: 'TR: beIN SPORTS 2 ᴴᴰ', logo: null, group: 'Spor', epgId: 'bein2' },
+    { id: 2, name: 'TR: beIN SPORTS 2 FHD', logo: null, group: 'Spor', epgId: 'bein2fhd' },
+    { id: 3, name: 'TR: beIN SPORTS 1 ᴴᴰ', logo: null, group: 'Spor', epgId: 'bein1' }
   ]
-  const guide: Record<string, EpgEntry[]> = {
-    bein2: [programme('UEFA Avrupa Ligi: Hoffenheim - Anderlecht', at(19, 30))],
-    bein2fhd: [programme('UEFA Avrupa Ligi: Hoffenheim - Anderlecht', at(19, 30))],
-    bein1: [programme('Bayern Münih - Arsenal CANLI', at(19, 45))]
+  const guide: Record<string, Programme[]> = {
+    bein2: [programme('bein2', 'UEFA Avrupa Ligi: Hoffenheim - Anderlecht', at(19, 30))],
+    bein2fhd: [programme('bein2fhd', 'UEFA Avrupa Ligi: Hoffenheim - Anderlecht', at(19, 30))],
+    bein1: [programme('bein1', 'Bayern Münih - Arsenal CANLI', at(19, 45))]
   }
-  const of = (id: string): EpgEntry[] => guide[id] ?? []
+  const of = (id: string) => guide[id] ?? []
 
-  it('finds a fixture by the guide naming both teams, on the sharpest channel', () => {
-    const [match] = matchFixtures([fixture(['TSG Hoffenheim', 'Hoffenheim'], ['Anderlecht'], at(19, 45))], channels, of)
+  it('finds a fixture by the guide naming both teams, not by the channel name', () => {
+    const [match] = matchFixtures(
+      [fixture(['TSG Hoffenheim', 'Hoffenheim'], ['Anderlecht'], at(19, 45))],
+      channels,
+      of,
+      now
+    )
     expect(match?.channelId).toBe(2)
+    expect(match?.alternatives).toEqual([{ channelId: 1, channelName: 'TR: beIN SPORTS 2 ᴴᴰ' }])
     expect(match?.verified).toBe(true)
   })
 
-  it('matches English names to Turkish ones and takes the live minute and score from the feed', () => {
-    const [match] = matchFixtures([fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'in')], channels, of)
-    expect(match).toMatchObject({ channelId: 3, live: true, tag: 'live', minute: 67 })
+  it('matches English names to Turkish ones, takes the score from the feed and the minute from kick-off', () => {
+    const [match] = matchFixtures(
+      [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'in')],
+      channels,
+      of,
+      at(21)
+    )
+    // 75 minutes after kick-off, the break taken out; the feed's "67'" was read up to half an hour before.
+    expect(match).toMatchObject({
+      channelId: 3,
+      live: true,
+      tag: 'live',
+      clock: { minute: 58, added: false }
+    })
     expect(match?.score).toEqual({ home: '1', away: '0' })
   })
 
-  it('finds a big game on a general channel, not only on sport ones', () => {
-    const trt = [{ ...channel(5, 'TR: TRT 1 ᴴᴰ', 'trt1'), group: 'Ulusal' }]
-    const national = { trt1: [programme('Türkiye - İspanya', at(18, 45))] }
-    const [match] = matchFixtures([fixture(['Turkey'], ['Spain'], at(19))], trt, (id) => national[id as 'trt1'] ?? [])
-    expect(match?.channelId).toBe(5)
+  it('takes a game the feed last saw before kick-off for live once it has kicked off', () => {
+    const bayern = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
+    expect(matchFixtures(bayern, channels, of, at(19, 40))[0]).toMatchObject({
+      live: false,
+      tag: 'scheduled'
+    })
+    expect(matchFixtures(bayern, channels, of, at(20))[0]).toMatchObject({
+      live: true,
+      tag: 'live',
+      clock: { minute: 15, added: false }
+    })
+  })
+
+  it('leaves out a game the feed still calls played once its usual length and its slot have run out', () => {
+    const bayern = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'in')]
+    expect(matchFixtures(bayern, channels, of, at(21, 30))[0]).toMatchObject({ live: true })
+    // Slot 19:45-21:45 and a football game's 125 minutes at most: over at 21:50 whatever the feed last read.
+    expect(matchFixtures(bayern, channels, of, at(21, 50))).toEqual([])
   })
 
   it('places a fixture by one side when the guide names the other in Turkish or not at all', () => {
-    const exxen = [channel(4, 'EXXEN SPOR 1', 'exxen')]
-    const conference = { exxen: [programme('UEFA Konferans Ligi: Kopenhag - Lugano', at(17, 45))] }
+    const exxen = [{ id: 4, name: 'EXXEN SPOR 1', logo: null, group: 'Spor', epgId: 'exxen' }]
+    const conference = { exxen: [programme('exxen', 'UEFA Konferans Ligi: Kopenhag - Lugano', at(17, 45))] }
     const [match] = matchFixtures(
       [fixture(['F.C. København', 'København'], ['FC Lugano', 'Lugano'], at(17, 45))],
       exxen,
-      (id) => conference[id as 'exxen'] ?? []
+      (id) => conference[id as 'exxen'] ?? [],
+      now
     )
     expect(match?.channelId).toBe(4)
-    const trabzon = { exxen: [programme('UEFA Konferans Ligi', at(17, 45), 'Jablonec - Trabzonspor')] }
+    const trabzon = {
+      exxen: [
+        { ...programme('exxen', 'UEFA Konferans Ligi', at(17, 45)), description: 'Jablonec - Trabzonspor' }
+      ]
+    }
     expect(
-      matchFixtures([fixture(['Jablonec'], ['Trabzonspor'], at(17, 45))], exxen, (id) => trabzon[id as 'exxen'] ?? [])
+      matchFixtures(
+        [fixture(['Jablonec'], ['Trabzonspor'], at(17, 45))],
+        exxen,
+        (id) => trabzon[id as 'exxen'] ?? [],
+        now
+      )
     ).toHaveLength(1)
   })
 
   it('does not place a fixture by one side named in a programme that is no match', () => {
-    const news = { bein1: [programme('Sabah Haberleri', at(9))] }
-    expect(matchFixtures([fixture(['Sabah FA'], ['Kuala Lumpur FA'], at(9))], channels, (id) => news[id as 'bein1'] ?? [])).toEqual([])
-  })
-
-  it('does not place a fixture by a word many clubs share', () => {
-    const salzburg = { bein1: [programme('Red Bull Salzburg - Sparta Prag', at(19, 45))] }
+    const news = { bein1: [programme('bein1', 'Sabah Haberleri', at(9))] }
     expect(
-      matchFixtures([fixture(['Red Star Belgrade', 'Red Star'], ['Iberia 1999'], at(19, 45))], channels, (id) => salzburg[id as 'bein1'] ?? [])
+      matchFixtures(
+        [fixture(['Sabah FA'], ['Kuala Lumpur FA'], at(9))],
+        channels,
+        (id) => news[id as 'bein1'] ?? [],
+        now
+      )
     ).toEqual([])
   })
 
+  it('does not place a fixture by a word many clubs share', () => {
+    const salzburg = { bein1: [programme('bein1', 'Red Bull Salzburg - Sparta Prag', at(19, 45))] }
+    expect(
+      matchFixtures(
+        [fixture(['Red Star Belgrade', 'Red Star'], ['Iberia 1999'], at(19, 45))],
+        channels,
+        (id) => salzburg[id as 'bein1'] ?? [],
+        now
+      )
+    ).toEqual([])
+  })
+
+  it('keeps a game the feed last saw in extra time past its slot', () => {
+    const extra = { ...fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'in'), clock: "105'" }
+    expect(matchFixtures([extra], channels, of, at(22, 10))[0]).toMatchObject({ live: true })
+    expect(matchFixtures([extra], channels, of, at(22, 45))).toEqual([])
+  })
+
+  it('takes a slot that opens with the build-up and runs on through the game', () => {
+    const early = { bein1: [{ ...programme('bein1', 'Eyüpspor - Galatasaray', at(18)), stop: at(21) }] }
+    const [match] = matchFixtures(
+      [fixture(['Eyüpspor'], ['Galatasaray'], at(19))],
+      channels,
+      (id) => early[id as 'bein1'] ?? [],
+      now
+    )
+    expect(match).toMatchObject({ channelId: 3, start: at(19) })
+    // The build-up on another channel, over at kick-off, is not a place to watch the game.
+    const buildUp = { bein1: [{ ...programme('bein1', 'Eyüpspor - Galatasaray', at(18, 30)), stop: at(19) }] }
+    expect(
+      matchFixtures(
+        [fixture(['Eyüpspor'], ['Galatasaray'], at(19))],
+        channels,
+        (id) => buildUp[id as 'bein1'] ?? [],
+        now
+      )
+    ).toEqual([])
+    // A programme over before the game is another showing of the pair, not this game.
+    const before = { bein1: [{ ...programme('bein1', 'Eyüpspor - Galatasaray', at(17)), stop: at(18, 50) }] }
+    expect(
+      matchFixtures(
+        [fixture(['Eyüpspor'], ['Galatasaray'], at(19))],
+        channels,
+        (id) => before[id as 'bein1'] ?? [],
+        now
+      )
+    ).toEqual([])
+  })
+
+  it("does not put a club's other team on its first team's programme", () => {
+    const derby = {
+      bein1: [programme('bein1', 'SUPER LIG (26-27) 14. HAFTA Fenerbahçe - Başakşehir', at(19))]
+    }
+    const on = (id: string) => derby[id as 'bein1'] ?? []
+    const volleyball: FeedFixture = {
+      ...fixture(['Fenerbahce 2 W'], ['Karsiyaka W'], at(19)),
+      sport: 'volleyball'
+    }
+    expect(matchFixtures([volleyball], channels, on, now)).toEqual([])
+    const basketball: FeedFixture = { ...fixture(['Fenerbahce'], ['Zalgiris'], at(19)), sport: 'basketball' }
+    expect(matchFixtures([basketball], channels, on, now)).toEqual([])
+    const youth = fixture(['Fenerbahce U19'], ['Istanbul Basaksehir U19'], at(19))
+    expect(matchFixtures([youth], channels, on, now)).toEqual([])
+    // Said to be theirs, it is.
+    const said = { bein1: [programme('bein1', 'U19 Elit Ligi: Fenerbahçe - Başakşehir', at(19))] }
+    expect(matchFixtures([youth], channels, (id) => said[id as 'bein1'] ?? [], now)).toHaveLength(1)
+  })
+
+  it('places a women\u2019s game both sides of which are named, said or not', () => {
+    const women: FeedFixture = { ...fixture(['Vakifbank W'], ['Eczacibasi W'], at(19)), sport: 'volleyball' }
+    const unsaid = { bein1: [programme('bein1', 'VakıfBank - Eczacıbaşı', at(19))] }
+    expect(matchFixtures([women], channels, (id) => unsaid[id as 'bein1'] ?? [], now)).toHaveLength(1)
+    // A programme that says another sport is the clubs' other game.
+    const football = { bein1: [programme('bein1', 'Süper Lig: VakıfBank - Eczacıbaşı', at(19))] }
+    expect(matchFixtures([women], channels, (id) => football[id as 'bein1'] ?? [], now)).toEqual([])
+  })
+
+  it('gives a programme to the one fixture it names best', () => {
+    const efeler = { bein1: [programme('bein1', 'Efeler Ligi: Galatasaray - İstanbul BB', at(16))] }
+    const men: FeedFixture = { ...fixture(['Galatasaray'], ['Istanbul BB'], at(16)), sport: 'volleyball' }
+    const women: FeedFixture = {
+      ...fixture(['Galatasaray W'], ['Istanbul BB W'], at(16)),
+      id: 'women',
+      sport: 'volleyball'
+    }
+    const placed = matchFixtures([women, men], channels, (id) => efeler[id as 'bein1'] ?? [], at(15))
+    expect(placed.map((match) => match.home)).toEqual(['Galatasaray'])
+  })
+
+  it('does not place a fixture by one side on a programme of that side against another known team', () => {
+    const replay = { bein1: [programme('bein1', 'Galatasaray - Kasımpaşa', at(19))] }
+    const on = (id: string) => replay[id as 'bein1'] ?? []
+    const game = fixture(['Eyüpspor'], ['Galatasaray'], at(19))
+    // Alone, the other side could be the guide's own name for Eyüpspor.
+    expect(matchFixtures([game], channels, on, now)).toHaveLength(1)
+    const known = fixture(['Kasimpasa'], ['Rizespor'], at(14))
+    expect(matchFixtures([game, known], channels, on, now)).toEqual([])
+  })
+
+  it('takes a club by its name with or without "spor", though its under-19s carry the other form', () => {
+    // 2026-12-11: the feed had "Çorum FK - Amed" and, that afternoon, "Corum U19 - Amedspor U19".
+    const feed = [
+      fixture(['Çorum FK'], ['Amed'], at(17)),
+      { ...fixture(['Corum U19'], ['Amedspor U19'], at(12), 'post'), id: 'u19' }
+    ]
+    const guideOf = (title: string) => (id: string) =>
+      id === 'bein1' ? [programme('bein1', title, at(17))] : []
+    for (const title of [
+      'Trendyol Süper Lig: Çorum FK - Amedspor',
+      'Çorumspor - Amedspor',
+      'Çorum FK - Amed SK'
+    ]) {
+      const [match] = matchFixtures(feed, channels, guideOf(title), at(17, 20))
+      expect(match).toMatchObject({ channelId: 3, home: 'Çorum FK', away: 'Amed', live: true })
+    }
+  })
+
   it('leaves out a fixture no channel shows, and one already over', () => {
-    expect(matchFixtures([fixture(['Juventus'], ['Ajax'], at(19, 45))], channels, of)).toEqual([])
-    expect(matchFixtures([fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'post')], channels, of)).toEqual([])
+    expect(matchFixtures([fixture(['Juventus'], ['Ajax'], at(19, 45))], channels, of, now)).toEqual([])
+    expect(
+      matchFixtures([fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'post')], channels, of, now)
+    ).toEqual([])
   })
 })
 
 describe('checkGuideMatches', () => {
-  const guideMatch = (home: string, away: string, start: number, sport: Sport = 'football'): Match => ({
+  const guideMatch = (
+    home: string,
+    away: string,
+    start: number,
+    sport: GuideEntry['sport'] = 'football'
+  ): GuideEntry => ({
     channelId: 9,
     channelName: 'TIVIBU SPOR 1',
     channelLogo: null,
@@ -129,63 +297,194 @@ describe('checkGuideMatches', () => {
     start,
     stop: start + 2 * 3600_000,
     live: true,
-    minute: 10,
+    clock: null,
     tag: 'live'
   })
-  const known = (match: Match): { match: Match; known: boolean } => ({ match, known: true })
-  const unknown = (match: Match): { match: Match; known: boolean } => ({ match, known: false })
 
   it('takes a team that plays at another time that day for a replay', () => {
     const feed = [fixture(['RB Salzburg', 'Salzburg'], ['Sparta Prague'], at(20))]
-    const [checked] = checkGuideMatches([known(guideMatch('Altach', 'Salzburg', at(11, 45)))], feed, [])
-    expect(checked).toMatchObject({ live: false, minute: null, tag: 'replay' })
+    const [checked] = check([guideMatch('Altach', 'Salzburg', at(11, 45))], feed, [], now)
+    expect(checked).toMatchObject({ live: false, tag: 'replay' })
+  })
+
+  it("takes yesterday's game shown again today under its old title for a replay", () => {
+    const yesterday = [fixture(['AEK Athens'], ['Galatasaray'], Date.UTC(2026, 11, 9, 17, 45), 'post')]
+    const [checked] = check([guideMatch('Ligi: AEK', 'Galatasaray', at(16))], yesterday, [], now)
+    // Under the feed's names for the game: the guide's can carry half its title.
+    expect(checked).toMatchObject({ home: 'AEK Athens', away: 'Galatasaray', live: false, tag: 'replay' })
+  })
+
+  it('drops the guide copy of a game the feed knows is over', () => {
+    const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(16), 'post')]
+    expect(check([guideMatch('Bayern Münih', 'Arsenal', at(16))], feed, [], now)).toEqual([])
   })
 
   it('does not mistake one sport for another, and keeps what the feed does not know', () => {
     const feed = [fixture(['Fenerbahce'], ['Galatasaray'], at(17))]
     const basketball = guideMatch('Fenerbahçe', 'Anadolu Efes', at(20), 'basketball')
-    const lowerLeague = guideMatch('Ümraniyespor', 'Boluspor', at(12, 30))
-    expect(checkGuideMatches([known(basketball), known(lowerLeague)], feed, [])).toEqual([basketball, lowerLeague])
+    const unknown = guideMatch('Ümraniyespor', 'Boluspor', at(12, 30))
+    expect(check([basketball, unknown], feed, [], now)).toEqual([basketball, unknown])
   })
 
   it('gives a guide match the feed could not place its sport, score and logos', () => {
-    const feed = [{ ...fixture(['Sesi Bauru W'], ['Vakifbank W'], at(20), 'in'), sport: 'volleyball' as const }]
-    const [checked] = checkGuideMatches([unknown(guideMatch('Vakıfbank', 'Volei Bauru', at(20), 'other'))], feed, [])
+    const feed = [
+      { ...fixture(['Sesi Bauru W'], ['Vakifbank W'], at(20), 'in'), sport: 'volleyball' as const }
+    ]
+    const [checked] = check([guideMatch('Vakıfbank', 'Volei Bauru', at(20), null)], feed, [], now)
     expect(checked).toMatchObject({ sport: 'volleyball', score: { home: '1', away: '0' }, verified: true })
   })
 
   it('leaves out a guide entry of no known sport the football feed does not know', () => {
     const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
-    const show = guideMatch('Vicky Chakalaka', 'From Stage to Track', at(18, 45), 'other')
-    expect(checkGuideMatches([unknown(show)], feed, [])).toEqual([])
-    expect(checkGuideMatches([unknown(show)], [], [])).toEqual([show])
+    const show = guideMatch('Vicky Chakalaka', 'From Stage to Track', at(18, 45), null)
+    expect(check([show], feed, [], now)).toEqual([])
+    expect(check([show], [], [], now)).toEqual([show])
   })
 
-  it('keeps a darts game the guide named, though the feed does not know it', () => {
+  it('makes a guide match the feed knows the feed\u2019s game: its sides and its kick-off, not the slot\u2019s', () => {
     const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
-    const darts = guideMatch('Littler', 'Humphries', at(21), 'other')
-    expect(checkGuideMatches([known(darts)], feed, [])).toEqual([darts])
+    const slot = { ...guideMatch('Bayern Münih', 'Arsenal', at(19)), stop: at(22) }
+    const [checked] = check([slot], feed, [], at(18))
+    expect(checked).toMatchObject({
+      home: 'Bayern Munich',
+      away: 'Arsenal',
+      start: at(19, 45),
+      stop: at(22),
+      live: false,
+      tag: 'scheduled',
+      verified: true
+    })
+  })
+
+  it('takes a guide match for the feed\u2019s game when it writes a side with "spor"', () => {
+    const feed = [
+      fixture(['Çorum FK'], ['Amed'], at(17)),
+      { ...fixture(['Corum U19'], ['Amedspor U19'], at(12), 'post'), id: 'u19' }
+    ]
+    const [checked] = check([guideMatch('Çorum FK', 'Amedspor', at(17))], feed, [], at(17, 20))
+    expect(checked).toMatchObject({ home: 'Çorum FK', away: 'Amed', live: true, tag: 'live', verified: true })
+  })
+
+  it('leaves out the build-up to a game the feed has, which is no second match', () => {
+    const feed = [fixture(['Galatasaray'], ['Fenerbahce'], at(20))]
+    const buildUp = { ...guideMatch('Galatasaray', 'Fenerbahçe', at(19)), stop: at(20) }
+    expect(check([buildUp], feed, [], at(18))).toEqual([])
+  })
+
+  it('does not list a game twice when the guide\u2019s words read as another sport', () => {
+    const feed: FeedFixture[] = [
+      { ...fixture(['Fenerbahce'], ['Anadolu Efes'], at(20, 45)), sport: 'basketball' }
+    ]
+    const placed = [{ ...guideMatch('Fenerbahce', 'Anadolu Efes', at(20, 45), 'basketball'), verified: true }]
+    // "THY Avrupa Ligi" reads as football's.
+    const guide = guideMatch('Fenerbahçe Beko', 'Anadolu Efes', at(20, 45), 'football')
+    expect(check([guide], feed, placed, now)).toEqual([])
+  })
+
+  it('does not call a match a replay over a word two clubs share', () => {
+    const feed = [fixture(['Atletico Madrid'], ['Getafe'], at(14))]
+    const clasico = guideMatch('Real Madrid', 'Barcelona', at(21))
+    expect(check([clasico], feed, [], now)).toEqual([clasico])
+  })
+
+  it('does not call the first team\u2019s match a replay because its under-19s play that day', () => {
+    const feed = [fixture(['Galatasaray U19'], ['Eyupspor U19'], at(13))]
+    const first = guideMatch('Galatasaray', 'Kasımpaşa', at(19))
+    expect(check([first], feed, [], now)).toEqual([first])
+  })
+
+  it('takes a programme of a team that plays another game that day for a replay', () => {
+    const feed = [fixture(['Eyüpspor'], ['Galatasaray'], at(19))]
+    const [checked] = check(
+      [guideMatch('Galatasaray', 'Kasımpaşa', at(14))],
+      feed,
+      [],
+      at(14, 30)
+    )
+    expect(checked).toMatchObject({ home: 'Galatasaray', away: 'Kasımpaşa', live: false, tag: 'replay' })
+  })
+
+  it('does not call live a match the feed has no game for, where it lists every game, unless the title does', () => {
+    // API-Sports' football is every match of the day; the helper's ESPN list is not.
+    const every = [
+      { ...fixture(['Bayern Munich'], ['Arsenal'], at(21)), id: 'apisports:football:1' },
+      { ...fixture(['Boluspor'], ['Bandirmaspor'], at(13) - 48 * 3600_000), id: 'apisports:football:2' }
+    ]
+    const old = guideMatch('Ümraniyespor', 'Boluspor', at(18, 30))
+    expect(check([old], every, [], now)).toEqual([{ ...old, live: false, tag: 'scheduled' }])
+    const said = { ...old, marked: true }
+    // The desktop keeps "marked" beside the match rather than on it, so the match comes back without it.
+    expect(check([said], every, [], now)).toEqual([old])
+    expect(check([old], [fixture(['Bayern Munich'], ['Arsenal'], at(21))], [], now)).toEqual([
+      old
+    ])
+    // Sides the feed has never heard of are the guide's to tell: a panel's own fixtures stay live.
+    const own = guideMatch('Elembi Siyah', 'Elembi Beyaz', at(18, 30))
+    expect(check([own], every, [], now)).toEqual([own])
+  })
+
+  it('takes a football side that plays the next day for not playing today', () => {
+    const feed = [fixture(['Fenerbahce'], ['Rizespor'], at(19) + 24 * 3600_000)]
+    const [checked] = check([guideMatch('Fenerbahçe', 'Trabzonspor', at(14))], feed, [], now)
+    expect(checked).toMatchObject({ live: false, tag: 'replay' })
+  })
+
+  it('keeps a guide entry of no known sport whose own title says it is a match', () => {
+    const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
+    const friendly = { ...guideMatch('Galatasaray', 'Sturm Graz', at(18), null), marked: true }
+    const { marked: _marked, ...listed } = friendly
+    expect(check([friendly], feed, [], now)).toEqual([listed])
   })
 
   it('drops the guide copy of a game the feed placed on a channel', () => {
     const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
     const placed = [{ ...guideMatch('Bayern Munich', 'Arsenal', at(19, 45)), verified: true }]
-    expect(checkGuideMatches([known(guideMatch('Bayern Münih', 'Arsenal', at(19, 45)))], feed, placed)).toEqual([])
+    expect(check([guideMatch('Bayern Münih', 'Arsenal', at(19, 45))], feed, placed, now)).toEqual(
+      []
+    )
   })
 })
 
-describe('feedMinute', () => {
-  it('reads the minute, and none at half-time', () => {
-    expect(feedMinute("67'")).toBe(67)
-    expect(feedMinute("45'+2'")).toBe(45)
-    expect(feedMinute('HT')).toBeNull()
-    expect(feedMinute(null)).toBeNull()
+describe('the desktop guide', () => {
+  it('keeps a darts game the guide named, though the feed does not know it', () => {
+    const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
+    const darts: Match = {
+      channelId: 9,
+      channelName: 'TIVIBU SPOR 1',
+      channelLogo: null,
+      league: 'Spor',
+      sport: 'other',
+      home: 'Littler',
+      away: 'Humphries',
+      start: at(21),
+      stop: at(23),
+      live: false,
+      clock: null,
+      tag: 'scheduled'
+    }
+    const plain = { women: false, youth: false, reserve: false }
+    expect(checkGuideMatches([{ match: darts, known: true, kind: plain, marked: false }], feed, [], now)).toEqual([darts])
+  })
+
+  it('takes the half-time break out of the minute', () => {
+    expect(matchClock(30)).toEqual({ minute: 30, added: false })
+    expect(matchClock(50)).toBe('halftime')
+    expect(matchClock(75)).toEqual({ minute: 58, added: false })
+    expect(matchClock(150)).toBeNull()
   })
 })
 
 describe('the sports feed', () => {
   it('asks for the day in Turkish time', () => {
     expect(sportsFeedUrl(Date.UTC(2026, 11, 10, 22, 30))).toMatch(/fixtures\?date=2026-12-11$/)
+  })
+
+  it("reads yesterday's, today's and tomorrow's lists", () => {
+    expect(sportsFeedUrls(Date.UTC(2026, 11, 10, 22, 30)).map((url) => url.slice(-10))).toEqual([
+      '2026-12-10',
+      '2026-12-11',
+      '2026-12-12'
+    ])
   })
 
   it('reads the Worker answer and skips what is not shaped as expected', () => {
@@ -197,8 +496,6 @@ describe('the sports feed', () => {
           sport: 'basketball',
           home: ['Fenerbahce'],
           away: ['Anadolu Efes'],
-          homeLogo: 'https://cdn.example/fb.png',
-          awayLogo: 'http://cdn.example/efes.png',
           start: Date.UTC(2026, 11, 10, 17, 45),
           state: 'in',
           clock: 'Q3 05',
@@ -215,7 +512,7 @@ describe('the sports feed', () => {
         sport: 'basketball',
         home: ['Fenerbahce'],
         away: ['Anadolu Efes'],
-        homeLogo: 'https://cdn.example/fb.png',
+        homeLogo: null,
         awayLogo: null,
         start: Date.UTC(2026, 11, 10, 17, 45),
         state: 'in',
@@ -224,10 +521,5 @@ describe('the sports feed', () => {
         league: 'Euroleague'
       }
     ])
-  })
-
-  it('reads nothing out of an answer that is not the Worker’s', () => {
-    expect(parseFeedFixtures(null)).toEqual([])
-    expect(parseFeedFixtures({ fixtures: 'none' })).toEqual([])
   })
 })

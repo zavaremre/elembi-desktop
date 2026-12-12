@@ -57,10 +57,20 @@ export const SPORTS_FEED_URL = 'https://elembi-sports.elembi-demo-content.worker
 /** Turkey keeps UTC+3 all year, and the Worker files each day by Turkish time. */
 const TURKEY_OFFSET_MS = 3 * 3600_000
 
+const DAY_MS = 24 * 3600_000
+
 /** Every sport's fixtures of the Turkish day of the given time. */
 export function sportsFeedUrl(at: number): string {
   const day = new Date(at + TURKEY_OFFSET_MS).toISOString().slice(0, 10)
   return `${SPORTS_FEED_URL}/fixtures?date=${day}`
+}
+
+/**
+ * The days the Sports page reads around the given time: today's and tomorrow's for the matches, and
+ * yesterday's for the games still on after midnight and those channels show again the next day.
+ */
+export function sportsFeedUrls(at: number): string[] {
+  return [at - DAY_MS, at, at + DAY_MS].map(sportsFeedUrl)
 }
 
 /** The Worker's answer read into fixtures; anything not shaped as expected is skipped, never trusted. */

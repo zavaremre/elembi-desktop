@@ -98,7 +98,8 @@ export interface Match {
   start: number
   stop: number
   live: boolean
-  minute: number | null
+  /** Where a football game is while live (see matchClock in main/matchFixtures.ts), else null. */
+  clock: MatchClock
   tag: FixtureTag
   sport: Sport
   /** From the fixture feed while the game is on or over; the guide alone has none. */
@@ -108,7 +109,12 @@ export interface Match {
   awayLogo?: string | null
   /** Confirmed by the fixture feed: the game exists, and live means live. */
   verified?: boolean
+  /** Other channels whose guide shows the same match, the sharpest first. */
+  alternatives?: { channelId: number; channelName: string }[]
 }
+
+/** A match's clock: the minute played (with "+" once past ninety), half-time, or null when unknown. */
+export type MatchClock = { minute: number; added: boolean } | 'halftime' | null
 
 /** Xtream VOD movie or series entry. */
 export interface VodItem {

@@ -1,18 +1,9 @@
 import { config, patchConfig } from './config'
-import {
-  audioVariant,
-  cleanChannelName,
-  cleanGroupName,
-  cleanTitle,
-  countryFromGroup,
-  detectSport,
-  countryFromName,
-  fillCountries,
-  marksLive,
-  parseFixture
-} from './fixtures'
-import { parseFeedFixtures, sportsFeedUrl, type FeedFixture } from './fixtureFeed'
+import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
+import { parseFeedFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
+import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
+import { besideOfficial, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
@@ -111,12 +102,22 @@ export function seriesUrl(episodeId: number, ext = 'mp4'): string {
 }
 
 /* ── fixtures ─────────────────────────────────── */
-const SPORT_RE = /spor|sport|bein|futbol|match/i
-const MATCH_WINDOW_BACK_MS = 4 * 3600_000
-const MATCH_WINDOW_AHEAD_MS = 30 * 3600_000
-/* Enough for every sport's tab to fill a screen on a busy weekend; a day and a
-   half of a full sports bouquet came to about a hundred and twenty. */
-const MATCH_LIMIT = 160
+/* Today's and tomorrow's matches, as on the phone; a busy weekend of a full
+   sports bouquet stays under it. */
+const MATCH_LIMIT = 200
+const TAG_ORDER: Record<FixtureTag, number> = { live: 0, scheduled: 1, replay: 2, highlights: 3 }
+
+/** The end of tomorrow on this computer's clock: a rolling day and a quarter left tomorrow evening's matches out until the afternoon. */
+function endOfTomorrow(now: number): number {
+  const day = new Date(now)
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime()
+}
+
+/** On air first, then what is still to come by tag, and matches already over last; what a cap should keep. */
+function rankMatches(matches: readonly Match[], now: number): Match[] {
+  const rank = (match: Match): number => (match.live ? -1 : match.stop <= now ? 10 : TAG_ORDER[match.tag])
+  return [...matches].sort((a, b) => rank(a) - rank(b) || a.start - b.start)
+}
 
 /* ── public API ───────────────────────────────── */
 /* ── catalogue loaders ─────────────────────────── */
@@ -193,100 +194,76 @@ async function loadSeries(): Promise<VodItem[]> {
 const FEED_TTL_MS = 3 * 60_000
 const FEED_TIMEOUT_MS = 8_000
 
+/** A round's answer: the days' fixtures and the channels' own listings (officialSchedule.ts). */
+type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[] }
+const NO_FEED: FeedDay = { fixtures: [], schedule: [] }
+
+/** The last round in which every day answered; one the same object while nothing new came, so its reading is kept. */
+let lastFeed: { key: string; feed: FeedDay } | null = null
+
 /**
- * Today's and tomorrow's fixtures by Turkish day. A day that cannot be read
- * counts as empty, and both failing leaves the guide's reading alone.
+ * Yesterday's, today's and tomorrow's fixtures by Turkish day, yesterday's for
+ * the late games and the next day's replays. The three are one answer: a round
+ * that loses a day fails whole and the last full list stays, as a missing day
+ * would drop its matches or turn them into replays. With no full list yet the
+ * guide's reading stands.
  */
-async function feedFixtures(): Promise<FeedFixture[]> {
-  const now = Date.now()
-  const days = await Promise.allSettled(
-    [now, now + 24 * 3600_000].map((at) =>
-      getJson<unknown>(sportsFeedUrl(at), { ttl: FEED_TTL_MS, timeout: FEED_TIMEOUT_MS })
+async function feedFixtures(): Promise<FeedDay> {
+  try {
+    const days = await Promise.all(
+      sportsFeedUrls(Date.now()).map((url) => getJson<unknown>(url, { ttl: FEED_TTL_MS, timeout: FEED_TIMEOUT_MS }))
     )
-  )
-  const fixtures = new Map<string, FeedFixture>()
-  for (const day of days) {
-    if (day.status === 'rejected') {
-      console.warn('[sports] fixture feed unavailable:', day.reason instanceof Error ? day.reason.message : day.reason)
-      continue
+    const fixtures = new Map<string, FeedFixture>()
+    const schedule = new Map<string, ScheduleEntry>()
+    for (const day of days) {
+      for (const fixture of parseFeedFixtures(day)) fixtures.set(fixture.id, fixture)
+      for (const entry of parseFeedSchedule(day)) schedule.set(`${entry.channel}|${entry.start}|${entry.title}`, entry)
     }
-    for (const fixture of parseFeedFixtures(day.value)) fixtures.set(fixture.id, fixture)
+    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()] }
+    const key = [
+      ...feed.fixtures.map((f) => `${f.id}:${f.state}:${f.clock ?? ''}:${f.score?.home ?? ''}-${f.score?.away ?? ''}`),
+      ...schedule.keys()
+    ].join('|')
+    if (lastFeed?.key !== key) lastFeed = { key, feed }
+  } catch (error) {
+    console.warn('[sports] fixture feed unavailable:', error instanceof Error ? error.message : error)
   }
-  return [...fixtures.values()]
+  return lastFeed?.feed ?? NO_FEED
 }
 
 /** How long worked-out matches serve every caller while nothing they come from has changed. */
 const MATCH_RECOMPUTE_MS = 5 * 60_000
-let matchMemo: { at: number; guide: unknown; feed: string; matches: Match[] } | null = null
+let matchMemo: { at: number; guide: unknown; feed: unknown; matches: Match[] } | null = null
 
-/** The day's matches out of the guide and the fixture feed; see xtream.matches. */
-function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>, fixtures: FeedFixture[]): Match[] {
+/** The day's matches out of the guide, the channels' own listings and the fixture feed; see xtream.matches. */
+function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Match[] {
   const now = Date.now()
   const from = now - MATCH_WINDOW_BACK_MS
-  const to = now + MATCH_WINDOW_AHEAD_MS
-  const found: { match: Match; known: boolean }[] = []
-  const seen = new Set<string>()
-
-  for (const channel of channels) {
-    if (!channel.epgId) continue
-    if (!SPORT_RE.test(channel.group) && !SPORT_RE.test(channel.name)) continue
-    const list = programmes.get(channel.epgId)
-    if (!list) continue
-
-    const channelMarksLive = list.some((entry) => marksLive(entry.title))
-
-    for (const entry of list) {
-      if (entry.start < from || entry.start > to) continue
-      /* Over: the channel has moved on, so there is nothing left to watch. */
-      if (entry.stop <= now) continue
-      const fixture = parseFixture(entry.title)
-      if (!fixture) continue
-      const key = `${fixture.home}|${fixture.away}|${Math.round(entry.start / 60_000)}`
-      if (seen.has(key)) continue
-      seen.add(key)
-
-      const onAir = entry.start <= now
-      /*
-       * The guide writes "CANLI" on a live broadcast's slot hours before it
-       * starts, so the word says how it will be shown, not that it is on.
-       * Live is when the slot is on air and is not a tape or a summary;
-       * before that a live slot is only scheduled. On a channel that marks
-       * its live slots, an unmarked one is a rerun.
-       */
-      const isRecorded =
-        fixture.tag === 'replay' || fixture.tag === 'highlights' || (channelMarksLive && fixture.tag === 'scheduled')
-      const isLive = onAir && !isRecorded
-      const tag: FixtureTag = isRecorded ? (fixture.tag === 'scheduled' ? 'replay' : fixture.tag) : isLive ? 'live' : 'scheduled'
-      const sport = detectSport(fixture.league ?? '', entry.title, entry.description, channel.name)
-      found.push({
-        known: sport !== null,
-        match: {
-          channelId: channel.id,
-          channelName: channel.name,
-          channelLogo: channel.logo,
-          league: fixture.league ?? channel.group,
-          home: fixture.home,
-          away: fixture.away,
-          start: entry.start,
-          stop: entry.stop,
-          live: isLive,
-          minute: isLive ? Math.floor((now - entry.start) / 60_000) : null,
-          tag,
-          sport: sport ?? 'other'
-        }
-      })
-    }
-  }
+  const to = endOfTomorrow(now)
+  const { fixtures, schedule } = feed
+  // What the channels air by their own listings and the list of the games to be played: a fixture is put on
+  // its channel where the panel's guide is silent, and a game no feed has is a match all the same.
+  const official = officialGuide(schedule, channels)
+  const listed = officialMatches(official, now, to)
+  const found = [
+    ...besideOfficial(
+      readGuide(channels, (epgId) => programmes.get(epgId), now, to),
+      listed
+    ),
+    ...listed
+  ]
 
   /* By kick-off: what is on now started earliest, so it leads without a
      sort by tag, which used to put tomorrow's fixtures above a tape on now. */
-  const guideMatches = found.map((entry) => entry.match)
-  if (!fixtures.length) return guideMatches.sort((a, b) => a.start - b.start)
+  if (!fixtures.length) return found.map((entry) => entry.match).sort((a, b) => a.start - b.start)
 
-  const placed = matchFixtures(fixtures, channels, (epgId) => programmes.get(epgId) ?? []).filter(
-    (match) => match.stop > now && match.start >= from && match.start <= to
-  )
-  return [...placed, ...checkGuideMatches(found, fixtures, placed)].sort((a, b) => a.start - b.start)
+  const placed = matchFixtures(
+    fixtures,
+    [...channels, ...official.channels],
+    (epgId) => programmes.get(epgId) ?? official.programmes.get(epgId) ?? [],
+    now
+  ).filter((match) => match.stop > now && match.start >= from && match.start <= to)
+  return [...placed, ...checkGuideMatches(found, fixtures, placed, now)]
 }
 
 /* ── api ──────────────────────────────────────── */
@@ -440,10 +417,10 @@ export const xtream = {
     }
     if (!panelFallback) return []
 
-    const res = await getJson<{ epg_listings?: RawShortEpg[] }>(
-      api('get_short_epg', { stream_id: streamId, limit }),
-      { ttl: 5 * 60_000, timeout: 12_000 }
-    )
+    const res = await getJson<{ epg_listings?: RawShortEpg[] }>(api('get_short_epg', { stream_id: streamId, limit }), {
+      ttl: 5 * 60_000,
+      timeout: 12_000
+    })
     return (res.epg_listings ?? [])
       .map((e) => ({
         title: fromBase64(e.title),
@@ -461,9 +438,7 @@ export const xtream = {
     const current = list.find((e) => e.start <= now && e.stop > now) ?? null
     const next = list.find((e) => e.start > now) ?? null
     const progress =
-      current && current.stop > current.start
-        ? Math.min(1, Math.max(0, (now - current.start) / (current.stop - current.start)))
-        : 0
+      current && current.stop > current.start ? Math.min(1, Math.max(0, (now - current.start) / (current.stop - current.start))) : 0
     return { now: current, next, progress }
   },
 
@@ -473,15 +448,18 @@ export const xtream = {
    * channel whose guide shows them. Without the feed the guide's reading stands.
    */
   async matches(max = MATCH_LIMIT): Promise<Match[]> {
-    const [channels, programmes, fixtures] = await Promise.all([this.channels(), guide(), feedFixtures()])
+    const [channels, programmes, feed] = await Promise.all([this.channels(), guide(), feedFixtures()])
     /* Worked out once and shared by every caller until the guide or the feed's
        scores and states change, or five minutes pass for what is on now. */
-    const feedKey = fixtures.map((f) => `${f.id}:${f.state}:${f.score?.home ?? ''}-${f.score?.away ?? ''}`).join('|')
-    if (matchMemo && matchMemo.guide === programmes && matchMemo.feed === feedKey && Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS) {
+    if (matchMemo && matchMemo.guide === programmes && matchMemo.feed === feed && Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS) {
       return matchMemo.matches.slice(0, max)
     }
-    const matches = workOutMatches(channels, programmes, fixtures)
-    matchMemo = { at: Date.now(), guide: programmes, feed: feedKey, matches }
+    /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
+    const now = Date.now()
+    const matches = rankMatches(workOutMatches(channels, programmes, feed), now)
+      .slice(0, MATCH_LIMIT)
+      .sort((a, b) => a.start - b.start)
+    matchMemo = { at: now, guide: programmes, feed, matches }
     return matches.slice(0, max)
   },
 

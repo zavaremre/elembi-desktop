@@ -4,7 +4,7 @@ import type { FixtureTag, Match } from '@shared/types'
 
 const TAG_LABEL: Record<FixtureTag, Key> = {
   live: 'match.live',
-  scheduled: 'match.starting',
+  scheduled: 'match.notStarted',
   replay: 'match.replay',
   highlights: 'match.highlights'
 }
@@ -12,7 +12,8 @@ const TAG_LABEL: Record<FixtureTag, Key> = {
 /* The guide is full of tape-delay and highlight slots, so the tag is what tells them apart. */
 const TAG_STYLE: Record<FixtureTag, string> = {
   live: 'bg-live text-white',
-  scheduled: 'text-acc',
+  /* Quiet: a match still to come is the usual case, and the accent is for what to do. */
+  scheduled: 'border border-line text-tx2',
   replay: 'border border-line bg-white/8 text-tx2',
   highlights: 'border border-line bg-white/8 text-tx2'
 }
