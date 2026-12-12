@@ -4,9 +4,10 @@ import { NoiseOverlay } from './fx/NoiseOverlay'
 import { SplitText } from './fx/SplitText'
 import { StarBorder } from './fx/StarBorder'
 import { Art } from './Art'
+import { Backdrop } from './Backdrop'
 import { useMagnet } from '@/hooks/useFx'
 import { dur, score } from '@/lib/fmt'
-import { backdrop, logo } from '@/lib/img'
+import { logo } from '@/lib/img'
 import type { TmdbItem } from '@shared/types'
 
 interface HeroProps {
@@ -52,7 +53,7 @@ export function Hero({ items, loading, onOpen }: HeroProps): React.JSX.Element {
 
   return (
     <section className="relative h-[clamp(500px,76vh,760px)] shrink-0 -mt-[66px] overflow-hidden">
-      <Art key={item.id} src={backdrop(item.backdrop, 'original')} alt={item.title} shape="fill" anchor="top" flat />
+      <Backdrop key={item.id} path={item.backdrop} alt={item.title} />
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,8,12,.97)_0%,rgba(8,8,12,.8)_34%,rgba(8,8,12,.08)_66%,rgba(8,8,12,.55)_100%),linear-gradient(0deg,var(--color-ink)_1%,rgba(8,8,12,.35)_30%,transparent_62%)]" />
       <NoiseOverlay />
 

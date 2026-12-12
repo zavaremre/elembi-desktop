@@ -3,10 +3,11 @@ import { useT } from '@/i18n'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { Art } from '@/components/Art'
+import { Backdrop } from '@/components/Backdrop'
 import { NoiseOverlay } from '@/components/fx/NoiseOverlay'
 import { useProviderMovie } from '@/hooks/useProviderMovie'
 import { dur, score } from '@/lib/fmt'
-import { backdrop, logo, poster } from '@/lib/img'
+import { logo, poster } from '@/lib/img'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
 interface ProviderMoviePageProps {
@@ -55,7 +56,7 @@ export function ProviderMoviePage({
   return (
     <main className="pb-24">
       <section className="relative h-[clamp(474px,62vh,656px)] -mt-[66px] overflow-hidden">
-        <Art src={backdrop(tmdb?.backdrop, 'original')} alt={item.name} shape="fill" anchor="top" flat />
+        <Backdrop path={tmdb?.backdrop} alt={item.name} />
         <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-ink)_2%,rgba(8,8,12,.5)_48%,rgba(8,8,12,.78)_100%)]" />
         <NoiseOverlay />
       </section>

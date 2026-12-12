@@ -210,6 +210,45 @@
       linear-gradient(0deg, rgb(4 4 8 / 0.78) 0%, rgb(4 4 8 / 0.08) 46%, rgb(4 4 8 / 0.22) 100%),
       radial-gradient(120% 96% at 50% 44%, transparent 42%, rgb(3 3 6 / 0.58) 100%);
   }
+  /*
+   * A stage's backdrop (Backdrop.tsx): the frame as its own 16:9, never scaled
+   * past it. A stage wider than that (a full screen) used to blow the image up
+   * until it was cropped hard and read as stretched; there the frame's sides
+   * fade out over a blurred, dimmed copy of it, so it never reads as a box.
+   */
+  .backdrop-frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    container-type: size;
+  }
+  .backdrop-stage {
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: min(100cqw, 100cqh * 16 / 9);
+    translate: -50% 0;
+  }
+  .backdrop-halo {
+    display: none;
+  }
+  @container (min-aspect-ratio: 16 / 9) {
+    .backdrop-stage {
+      -webkit-mask: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+      mask: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+    }
+    .backdrop-halo {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      scale: 1.15;
+      filter: blur(56px) saturate(1.2) brightness(0.45);
+    }
+  }
   .art.flat::after {
     background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / calc(var(--sh, 0) * 0.18)), transparent 64%);
   }

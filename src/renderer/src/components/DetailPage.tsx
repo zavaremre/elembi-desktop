@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { FavoriteButton } from './FavoriteButton'
 import { Art } from './Art'
+import { Backdrop } from './Backdrop'
 import { NoiseOverlay } from './fx/NoiseOverlay'
 import { PersonCard } from './PersonCard'
 import { PosterCard } from './PosterCard'
@@ -12,7 +13,7 @@ import { ShinyText } from './fx/ShinyText'
 import { TrailerModal } from './TrailerModal'
 import { WatchOptionsPanel } from './WatchOptionsPanel'
 import { dur, score } from '@/lib/fmt'
-import { backdrop, logo, poster } from '@/lib/img'
+import { logo, poster } from '@/lib/img'
 import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
@@ -101,7 +102,7 @@ export function DetailPage({
   return (
     <main className="pb-24">
       <section className="relative h-[clamp(583px,85vh,839px)] -mt-[66px] overflow-hidden">
-        <Art src={backdrop(detail.backdrop, 'original')} alt={detail.title} shape="fill" anchor="top" flat />
+        <Backdrop path={detail.backdrop} alt={detail.title} />
         <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-ink)_2%,rgba(8,8,12,.5)_46%,rgba(8,8,12,.75)_100%)]" />
         <NoiseOverlay />
       </section>
