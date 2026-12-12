@@ -4,9 +4,10 @@ import { AnimatedList } from './fx/AnimatedList'
 import { Art } from './Art'
 import { norm } from '@/lib/match'
 import { poster } from '@/lib/img'
-import type { Channel, PersonHit, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, PersonHit, VodItem } from '@shared/types'
+import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
-import { entryKey, hitKey } from '@/lib/tmdbAtProvider'
+import { entryKey } from '@/lib/tmdbAtProvider'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import { ChannelLogo } from './ChannelLogo'
 
@@ -28,7 +29,6 @@ interface SearchPaletteProps {
   series: VodItem[]
   onPlayChannel: (channel: Channel) => void
   onPlayVod: (item: VodItem) => void
-  onOpenTmdb: (item: TmdbItem) => void
   /** Opens a person's own work, for when the text was a name. */
   onOpenPerson: (person: { id: number; name: string }) => void
   onSeeAll: (query: string) => void
@@ -54,7 +54,6 @@ export function SearchPalette({
   series,
   onPlayChannel,
   onPlayVod,
-  onOpenTmdb,
   onOpenPerson,
   onSeeAll,
   providerIndex,
@@ -63,7 +62,6 @@ export function SearchPalette({
 }: SearchPaletteProps): React.JSX.Element | null {
   const t = useT()
   const [query, setQuery] = useState('')
-  const [tmdbHits, setTmdbHits] = useState<TmdbItem[]>([])
   const [peopleHits, setPeopleHits] = useState<PersonHit[]>([])
   const [cursor, setCursor] = useState(0)
   const [typed, setTyped] = useState('')
@@ -75,7 +73,6 @@ export function SearchPalette({
       inputRef.current?.focus()
     } else {
       setQuery('')
-      setTmdbHits([])
       setPeopleHits([])
       setCursor(0)
     }
@@ -121,16 +118,10 @@ export function SearchPalette({
 
   useEffect(() => {
     if (!query.trim()) {
-      setTmdbHits([])
       setPeopleHits([])
       return
     }
     const timer = window.setTimeout(() => {
-      window.elembi.tmdb
-        .search(query)
-        .then((r) => setTmdbHits(r.slice(0, LIMIT_PER_GROUP)))
-        .catch(() => setTmdbHits([]))
-      /* Same endpoint as the titles above, answered from its cache. */
       window.elembi.tmdb
         .searchPeople(query)
         .then((r) => setPeopleHits(r ?? []))
@@ -147,6 +138,12 @@ export function SearchPalette({
   const listed = useMemo(() => new Set(localTitles.map(entryKey)), [localTitles])
   /* Then what TMDB knows by another name: "room" finds the panel's "Oda". */
   const viaTmdb = useTmdbAtProvider(query, providerIndex, listed)
+  const providerTitles = useMemo(
+    () => [...localTitles, ...viaTmdb.items.slice(0, LIMIT_PER_GROUP)],
+    [localTitles, viaTmdb.items]
+  )
+  /* Many panel entries have no cover, or a broken one, though TMDB has the film's poster, as its page shows. */
+  const tmdbPosters = useProviderPosters(providerTitles)
 
   const hits = useMemo<PaletteHit[]>(() => {
     const q = norm(query)
@@ -162,36 +159,26 @@ export function SearchPalette({
         art: 'logo',
         run: () => onPlayChannel(c)
       }))
-    const providerHits = [...localTitles, ...viaTmdb.items.slice(0, LIMIT_PER_GROUP)].map<PaletteHit>((v) => ({
+    const providerHits = providerTitles.map<PaletteHit>((v) => ({
       id: `${v.kind}-${v.id}`,
       label: v.name,
       kindLabel: v.kind === 'vod' ? t('fav.kind.vod') : t('fav.kind.series'),
-      image: v.cover,
+      image: poster(tmdbPosters.paths.get(entryKey(v)), 'w185') ?? (tmdbPosters.resolved.has(entryKey(v)) ? v.cover : null),
       art: 'poster',
       run: () => onPlayVod(v)
     }))
-    /* A TMDB hit the panel carries is listed above as something to play, not again as a TMDB page. */
-    const discoveryHits = tmdbHits
-      .filter((item) => !viaTmdb.byHit.has(hitKey(item.kind, item.id)))
-      .map<PaletteHit>((item) => ({
-        id: `tmdb-${item.kind}-${item.id}`,
-        label: item.title,
-        kindLabel: `${t(item.kind === 'tv' ? 'fav.kind.tv' : 'fav.kind.movie')} · TMDB${item.year ? ` ${item.year}` : ''}`,
-        image: poster(item.poster, 'w185'),
-        art: 'poster',
-        run: () => onOpenTmdb(item)
-      }))
+    /* Only what the provider carries is listed: a title it does not have cannot be watched here. */
     /* People first: typing a name means the name, not a film with it in the title. */
     const personHits = peopleHits.map<PaletteHit>((p) => ({
       id: `person-${p.id}`,
       label: p.name,
-      kindLabel: p.known ? `oyuncu · ${p.known}` : 'oyuncu · TMDB',
+      kindLabel: p.known ? `oyuncu · ${p.known}` : 'oyuncu',
       image: p.profile,
       art: 'poster',
       run: () => onOpenPerson({ id: p.id, name: p.name })
     }))
-    return [...personHits, ...channelHits, ...providerHits, ...discoveryHits]
-  }, [query, channels, localTitles, viaTmdb, tmdbHits, peopleHits, onPlayChannel, onPlayVod, onOpenTmdb, onOpenPerson])
+    return [...personHits, ...channelHits, ...providerHits]
+  }, [query, channels, providerTitles, tmdbPosters, peopleHits, onPlayChannel, onPlayVod, onOpenPerson])
 
   useEffect(() => setCursor(0), [query])
 

@@ -42,8 +42,8 @@ export const tr = {
     'Henüz bir şey eklemediniz. Bir film veya dizinin üzerine gelip kalbe dokunduğunuzda burada toplanır; liste bu bilgisayarda kalır, hiçbir yere gönderilmez.',
   'fav.kind.movie': 'film',
   'fav.kind.tv': 'dizi',
-  'fav.kind.vod': 'film · sağlayıcı',
-  'fav.kind.series': 'dizi · sağlayıcı',
+  'fav.kind.vod': 'film',
+  'fav.kind.series': 'dizi',
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'home.platforms': 'Platformlar',
@@ -150,7 +150,7 @@ export const tr = {
   'search.more': 'Daha fazla göster',
   'search.loading': 'yükleniyor…',
   'palette.placeholder': 'Yazmaya başla: kanal adı, film adı ya da dizi adı',
-  'palette.none': 'Sonuç yok — sağlayıcıda ve TMDB’de arandı',
+  'palette.none': 'Sonuç yok',
   'palette.open': '↵ aç',
   'palette.live': 'canlı · {group}',
 

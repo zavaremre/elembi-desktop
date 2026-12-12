@@ -40,8 +40,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
     'Nothing here yet. Hover a film or series and tap the heart; it is collected here, stays on this computer and is sent nowhere.',
   'fav.kind.movie': 'film',
   'fav.kind.tv': 'series',
-  'fav.kind.vod': 'film · provider',
-  'fav.kind.series': 'series · provider',
+  'fav.kind.vod': 'film',
+  'fav.kind.series': 'series',
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'home.platforms': 'Platforms',
@@ -148,7 +148,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'search.more': 'Show more',
   'search.loading': 'loading…',
   'palette.placeholder': 'Start typing: a channel, a film or a series',
-  'palette.none': 'Nothing found — searched the provider and TMDB',
+  'palette.none': 'No results',
   'palette.open': '↵ open',
   'palette.live': 'live · {group}',
 

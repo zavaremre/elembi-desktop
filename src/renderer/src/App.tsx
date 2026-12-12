@@ -580,7 +580,6 @@ export function App(): React.JSX.Element {
         series={data.providerSeries.data ?? []}
         onPlayChannel={playback.playChannel}
         onPlayVod={openVod}
-        onOpenTmdb={openDetail}
         onOpenPerson={openPerson}
         onSeeAll={(query) =>
           go({ section: 'search', person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, filters: { ...DEFAULT_FILTERS, query } })
