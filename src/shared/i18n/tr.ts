@@ -358,12 +358,16 @@ export const tr = {
   'browse.byNumber': 'Kanal numarası',
 
   /* ── setup ─────────────────────────────────────────────────────── */
-  'setup.title': 'IPTV bağlantını kur',
-  'setup.lead': 'Sağlayıcının verdiği bağlantı adresini yapıştır, gerisini kendisi bulur. M3U, Xtream API ya da EPG adresi — hangisi elindeyse olur.',
+  'setup.title': 'Sağlayıcı bilgilerinle giriş yap',
+  'setup.leadLink': 'Sağlayıcının verdiği bağlantıyı yapıştır. M3U, Xtream API ve EPG adreslerini tanır.',
+  'setup.leadFields': 'Sunucu adresi, kullanıcı adı ve şifre; sağlayıcının e-postasında yazar.',
+  'setup.storage': 'Şifren yalnızca bu cihazda, sistem kasasıyla şifrelenerek tutulur.',
+  'setup.showPass': 'Göster',
+  'setup.hidePass': 'Gizle',
   'setup.playerOnly': 'Elembi bir oynatıcıdır: içinde hiçbir kanal, film ya da dizi yoktur ve abonelik satmaz.',
   'setup.linkLabel': 'IPTV bağlantı adresi',
-  'setup.linkHint': 'Sağlayıcının verdiği bağlantı adresini yapıştır.',
-  'setup.manual': 'Sunucu ve kullanıcı bilgilerini elle gir',
+  'setup.modeLink': 'Bağlantı adresi',
+  'setup.modeFields': 'Kullanıcı adı ve şifre',
   'setup.user': 'Kullanıcı adı',
   'setup.pass': 'Şifre',
   'setup.test': 'Bağlantıyı dene',
@@ -372,11 +376,9 @@ export const tr = {
   'setup.failed': 'Bağlanamadı',
   'setup.unreachable': 'Bağlanılamadı',
   'setup.unresolved': 'Bağlantı çözümlenemedi.',
-  'setup.needFields': 'Sunucu, kullanıcı adı ve şifre gerekiyor.',
   'setup.newKey': 'Değiştirmek için yeni anahtar',
   'setup.freeKey': 'Ücretsiz anahtar al',
   'setup.defined': '· tanımlı',
-  'setup.pastePlaceholder': 'Bağlantı adresi yapıştır',
 
   /* ── home extras ───────────────────────────────────────────────── */
   'row.sportChannels': 'Spor Kanalları',

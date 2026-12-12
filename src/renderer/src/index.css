@@ -585,3 +585,43 @@
 @keyframes pls { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.72); } }
 @keyframes rspin { to { transform: rotate(360deg); } }
 @keyframes blink { 50% { opacity: 0; } }
+
+/* The setup screen's film strip (components/splash/FilmStrip.tsx), timed as the phone's splash: it
+   unspools, keeps rolling, and the dot pops and rings. At rest under reduced motion: whole and still. */
+.film-ring {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.film-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-unspool { animation: film-unspool 1.5s cubic-bezier(0.6, 0, 0.2, 1) 0.35s both; }
+  /* One frame plus its gap (84 + 23), which is also four sprocket holes, so the loop has no seam. */
+  .film-roll { animation: film-roll 2.6s linear infinite; }
+  .film-dot { animation: film-pop 0.5s ease-out 1.5s both; }
+  .film-ring { animation: film-ring 2.2s cubic-bezier(0, 0, 0.58, 1) 1.9s infinite; }
+  .film-ring-late { animation-delay: 3s; }
+}
+/* A slow Ken Burns drift over the whole picture, small enough to read as depth rather than motion. A
+   transform only, so it stays on the compositor. */
+@media (prefers-reduced-motion: no-preference) {
+  .ken-burns {
+    transform-origin: 45% 50%;
+    animation: ken-burns 28s ease-in-out infinite alternate;
+  }
+}
+@keyframes ken-burns {
+  from { transform: scale(1); }
+  to { transform: scale(1.045) translate3d(-1.2%, -0.8%, 0); }
+}
+@keyframes film-unspool { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes film-roll { to { stroke-dashoffset: -107; } }
+@keyframes film-pop {
+  0% { opacity: 0; transform: scale(0.8); }
+  62% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes film-ring { from { opacity: 0.9; transform: scale(0.2); } to { opacity: 0; transform: scale(1); } }

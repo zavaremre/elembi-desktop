@@ -356,12 +356,16 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'browse.byNumber': 'Channel number',
 
   /* ── setup ─────────────────────────────────────────────────────── */
-  'setup.title': 'Set up your IPTV link',
-  'setup.lead': 'Paste the address your provider gave you and it works out the rest. M3U, Xtream API or EPG — whichever you have.',
+  'setup.title': 'Sign in with your provider’s details',
+  'setup.leadLink': 'Paste the link your provider gave you. M3U, Xtream API and EPG addresses all work.',
+  'setup.leadFields': 'Server address, username and password; your provider’s email lists them.',
+  'setup.storage': 'Your password stays on this device, encrypted with the system keychain.',
+  'setup.showPass': 'Show',
+  'setup.hidePass': 'Hide',
   'setup.playerOnly': 'Elembi is a player: it contains no channels, films or series and sells no subscriptions.',
   'setup.linkLabel': 'IPTV link',
-  'setup.linkHint': 'Paste the address your provider gave you.',
-  'setup.manual': 'Enter the server and account by hand',
+  'setup.modeLink': 'Link',
+  'setup.modeFields': 'Username and password',
   'setup.user': 'Username',
   'setup.pass': 'Password',
   'setup.test': 'Test the connection',
@@ -370,11 +374,9 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'setup.failed': 'Could not connect',
   'setup.unreachable': 'Could not be reached',
   'setup.unresolved': 'The address could not be resolved.',
-  'setup.needFields': 'A server, a username and a password are needed.',
   'setup.newKey': 'A new key, to replace it',
   'setup.freeKey': 'Get a free key',
   'setup.defined': '· set',
-  'setup.pastePlaceholder': 'Paste the link',
 
   /* ── home extras ───────────────────────────────────────────────── */
   'row.sportChannels': 'Sport Channels',
