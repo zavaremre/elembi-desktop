@@ -87,7 +87,7 @@ export function AppHeader({
 
     /*
      * Measured once, the pill kept whatever width the fallback font gave the
-     * labels: Manrope swaps in afterwards, every button moves, and the pill
+     * labels: the web font swaps in afterwards, every button moves, and the pill
      * stays behind sitting off the word it belongs to. These re-measure when
      * the real metrics exist — fonts.ready for the swap, the observer for any
      * other reflow of the row.

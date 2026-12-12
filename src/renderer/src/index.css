@@ -25,9 +25,12 @@
   --color-glass-line: rgba(255, 255, 255, 0.16);
   --color-tab-open: rgba(255, 255, 255, 0.14);
   --color-tab-focus: rgba(255, 255, 255, 0.34);
+  /* The logo's live dot, which the setup screen's film strip pops and rings. */
+  --color-dot: #ff4a1c;
 
-  --font-disp: 'Archivo', system-ui, sans-serif;
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  /* One family for headings and text: Roboto, open source (Apache 2.0). */
+  --font-disp: 'Roboto', system-ui, sans-serif;
+  --font-sans: 'Roboto', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   --radius-card: 14px;
@@ -88,7 +91,6 @@
   h3,
   .disp {
     font-family: var(--font-disp);
-    font-variation-settings: 'wdth' 118;
     margin: 0;
     letter-spacing: -0.02em;
     text-wrap: balance;
