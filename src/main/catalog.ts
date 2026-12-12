@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { savedAccount } from './config'
 
 /*
  * The catalogue is ~12k entries spread over three endpoints and it changes
@@ -13,6 +14,8 @@ import { join } from 'node:path'
 interface Row<T> {
   at: number
   data: T
+  /** Whose catalogue it is: another subscription's streams and ids are not this one's. */
+  account?: string
 }
 
 const NAMES = ['channels', 'vod', 'series'] as const
@@ -38,7 +41,9 @@ function read<T>(name: CatalogName): Row<T> | null {
     const path = file(name)
     if (!existsSync(path)) return null
     const row = JSON.parse(readFileSync(path, 'utf8')) as Row<T>
-    return typeof row?.at === 'number' && row.data !== undefined ? row : null
+    /* Another subscription's copy, or one from before copies said whose they were, is no copy of this one. */
+    if (row?.account !== savedAccount()) return null
+    return typeof row.at === 'number' && row.data !== undefined ? row : null
   } catch {
     /* A corrupt cache is simply no cache. */
     return null
@@ -54,7 +59,7 @@ export async function catalog<T>(name: CatalogName, ttlMs: number, load: () => P
   try {
     const data = await load()
     try {
-      writeFileSync(file(name), JSON.stringify({ at: Date.now(), data } satisfies Row<T>))
+      writeFileSync(file(name), JSON.stringify({ at: Date.now(), data, account: savedAccount() } satisfies Row<T>))
     } catch {
       /* A cache that cannot be written is still a successful fetch. */
     }

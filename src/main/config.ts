@@ -157,6 +157,16 @@ export function config(): Config {
   return cache
 }
 
+/**
+ * The saved subscription as a key, for whatever is kept per subscription: the
+ * guide, the catalogue and the line's health are another panel's once the
+ * subscription changes. The password stays out of it.
+ */
+export function savedAccount(): string {
+  const { XTREAM_HOST, XTREAM_USER } = config()
+  return `${XTREAM_HOST}|${XTREAM_USER}`
+}
+
 export function patchConfig(patch: Partial<Config>): Config {
   const next = { ...config(), ...patch }
   cache = next

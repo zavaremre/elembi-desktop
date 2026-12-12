@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { config } from './config'
+import { savedAccount } from './config'
 import { t } from './i18n'
 import { current, healthAfter, LINE_OK, mayAskPanel, minutesLeft, type FailureKind } from './lineHealth'
 import type { LineHealth } from '../shared/types'
@@ -19,7 +19,6 @@ interface Saved {
 const file = (): string => join(app.getPath('userData'), 'line-health.json')
 
 const accountKey = (host: string, user: string): string => `${host}|${user}`
-const savedAccount = (): string => accountKey(config().XTREAM_HOST, config().XTREAM_USER)
 
 let health: LineHealth | null = null
 /* The account `health` was learnt for; a subscription saved any other way starts from its own record. */

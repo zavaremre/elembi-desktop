@@ -8,7 +8,8 @@ let userData = ''
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { n?: number }) => (vars?.n ? `${key}:${vars.n}` : key) }))
 vi.mock('./config', () => ({
-  config: () => ({ XTREAM_MAX_PER_MINUTE: '60', XTREAM_HOST: 'http://panel.example:8080', XTREAM_USER: 'demo' })
+  config: () => ({ XTREAM_MAX_PER_MINUTE: '60', XTREAM_HOST: 'http://panel.example:8080', XTREAM_USER: 'demo' }),
+  savedAccount: () => 'http://panel.example:8080|demo'
 }))
 
 /* A request that takes `ms` to answer, recording when it left and when it came back. */

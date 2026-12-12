@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { config } from './config'
+import { config, savedAccount } from './config'
 import { withProvider } from './ratelimit'
 import { describeStatus, ProviderError, statusKind } from './httperror'
 import type { AudioVariant } from '../shared/types'
@@ -34,22 +34,29 @@ interface CacheRow extends AudioInfo {
   at: number
 }
 
-let cache: Record<string, CacheRow> | null = null
+/* Filed by VOD id, which is the panel's own: another subscription's ids name other films. */
+let cache: { account: string; rows: Record<string, CacheRow> } | null = null
 const file = (): string => join(app.getPath('userData'), 'vod-audio.json')
 
 function read(): Record<string, CacheRow> {
-  if (cache) return cache
+  const account = savedAccount()
+  if (cache?.account === account) return cache.rows
   try {
-    cache = existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as Record<string, CacheRow>) : {}
+    const saved = existsSync(file())
+      ? (JSON.parse(readFileSync(file(), 'utf8')) as { account?: string; rows?: Record<string, CacheRow> })
+      : null
+    /* Another subscription's rows, or the old file that did not say whose they were, start the cache afresh. */
+    cache = { account, rows: saved?.account === account && saved.rows ? saved.rows : {} }
   } catch {
-    cache = {}
+    cache = { account, rows: {} }
   }
-  return cache
+  return cache.rows
 }
 
 function persist(): void {
   try {
-    writeFileSync(file(), JSON.stringify(read()))
+    const rows = read()
+    writeFileSync(file(), JSON.stringify({ account: savedAccount(), rows }))
   } catch {
     /* a failed cache write must not break the listing */
   }

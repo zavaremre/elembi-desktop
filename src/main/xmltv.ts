@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { config } from './config'
+import { config, savedAccount } from './config'
 import { decodeXmlText, parseXmltvTime } from './fixtures'
 import type { EpgEntry } from '../shared/types'
 import { withProvider } from './ratelimit'
@@ -20,10 +20,13 @@ type Guide = Map<string, EpgEntry[]>
 interface Cached {
   at: number
   guide: Guide
+  /** Whose guide it is: another subscription's channels have other guide ids, so its guide matches none of them. */
+  account: string
 }
 
 let memory: Cached | null = null
-let loading: Promise<Guide> | null = null
+/* The download under way and whose guide it is: one started before a change of subscription is not the new one's. */
+let loading: { account: string; guide: Promise<Guide> } | null = null
 /** The last failed download, so the panel is not asked again before RETRY_AFTER_MS. */
 let failure: { at: number; error: Error } | null = null
 
@@ -55,8 +58,10 @@ function parse(xml: string): Guide {
 function readDisk(): Cached | null {
   try {
     if (!existsSync(diskPath())) return null
-    const raw = JSON.parse(readFileSync(diskPath(), 'utf8')) as { at: number; channels: [string, EpgEntry[]][] }
-    return { at: raw.at, guide: new Map(raw.channels) }
+    const raw = JSON.parse(readFileSync(diskPath(), 'utf8')) as { at: number; account?: string; channels: [string, EpgEntry[]][] }
+    /* A guide kept for another subscription, or from before the cache said whose it was, is not this one's. */
+    if (raw.account !== savedAccount()) return null
+    return { at: raw.at, guide: new Map(raw.channels), account: raw.account }
   } catch {
     return null
   }
@@ -64,7 +69,7 @@ function readDisk(): Cached | null {
 
 function writeDisk(cached: Cached): void {
   try {
-    writeFileSync(diskPath(), JSON.stringify({ at: cached.at, channels: [...cached.guide] }))
+    writeFileSync(diskPath(), JSON.stringify({ at: cached.at, account: cached.account, channels: [...cached.guide] }))
   } catch {
     /* a failed cache write must not break playback */
   }
@@ -98,8 +103,9 @@ async function download(): Promise<Guide> {
  * xmltv.php: ~2 MB, parsed once and then cached in memory and on disk.
  */
 export async function guide(): Promise<Guide> {
+  if (memory && memory.account !== savedAccount()) resetGuide()
   if (memory && Date.now() - memory.at < TTL_MS) return memory.guide
-  if (loading) return loading
+  if (loading?.account === savedAccount()) return loading.guide
 
   if (!memory) {
     const disk = readDisk()
@@ -113,23 +119,28 @@ export async function guide(): Promise<Guide> {
     throw failure.error
   }
 
-  loading = download()
+  const account = savedAccount()
+  const fetching = download()
     .then((fresh) => {
+      /* Kept only while it is still the saved subscription's guide. */
+      if (account !== savedAccount()) return fresh
       failure = null
-      memory = { at: Date.now(), guide: fresh }
+      memory = { at: Date.now(), guide: fresh, account }
       writeDisk(memory)
       return fresh
     })
     .catch((e: unknown) => {
+      /* Another subscription's failure must not hold the new one's guide back for half an hour. */
+      if (account !== savedAccount()) throw e
       failure = { at: Date.now(), error: e instanceof Error ? e : new Error(String(e)) }
       if (memory) return memory.guide
       throw e
     })
     .finally(() => {
-      loading = null
+      if (loading?.guide === fetching) loading = null
     })
-
-  return loading
+  loading = { account, guide: fetching }
+  return fetching
 }
 
 /** Called on refresh and on a new subscription, which may answer where the last one failed. */
