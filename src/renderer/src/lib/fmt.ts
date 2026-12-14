@@ -9,6 +9,15 @@ import type { Translate } from '@/i18n'
 export const clock = (ms: number): string =>
   new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
 
+/** Time left as m:ss (h:mm:ss past an hour), for a countdown that moves by the second. */
+export function countdown(msLeft: number): string {
+  const total = Math.max(0, Math.ceil(msLeft / 1000))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = String(total % 60).padStart(2, '0')
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`
+}
+
 /** One formatter per locale: building an Intl object per render is wasteful. */
 const dayNames = new Map<string, Intl.DateTimeFormat>()
 function dayName(locale: string): Intl.DateTimeFormat {

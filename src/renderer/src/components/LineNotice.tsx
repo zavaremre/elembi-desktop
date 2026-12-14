@@ -1,5 +1,6 @@
 import { useT } from '@/i18n'
 import { useNow } from '@/hooks/useNow'
+import { countdown } from '@/lib/fmt'
 import type { LineHealth } from '@shared/types'
 
 interface LineNoticeProps {
@@ -8,8 +9,8 @@ interface LineNoticeProps {
   onUpdateDetails: () => void
 }
 
-/* The countdown only needs to move by the minute. */
-const TICK_MS = 15_000
+/* The time left is shown to the second, so the viewer sees the pause running out rather than a fixed "~15 min". */
+const TICK_MS = 1_000
 
 /**
  * Says why the panel is not being asked: a refused password or a block. Each
@@ -23,7 +24,8 @@ export function LineNotice({ health, onUpdateDetails }: LineNoticeProps): React.
   if (health.state === 'ok' || health.state === 'unreachable') return null
   if (health.state === 'blocked' && now >= health.until) return null
 
-  const minutes = health.state === 'blocked' ? Math.max(1, Math.ceil((health.until - now) / 60_000)) : 0
+  const left = health.state === 'blocked' ? health.until - now : 0
+  const minutes = Math.max(1, Math.ceil(left / 60_000))
 
   return (
     <div
@@ -34,7 +36,17 @@ export function LineNotice({ health, onUpdateDetails }: LineNoticeProps): React.
       <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-live" aria-hidden="true" />
       <div className="min-w-0">
         <div className="text-[13px] font-bold">
-          {health.state === 'badCredentials' ? t('line.badCredentials') : t('line.blocked', { n: minutes })}
+          {health.state === 'badCredentials' ? (
+            t('line.badCredentials')
+          ) : (
+            <>
+              {/* Read out by the minute: a status announced every second would talk over everything else. */}
+              <span className="tabular-nums" aria-hidden="true">
+                {t('line.blockedCountdown', { time: countdown(left) })}
+              </span>
+              <span className="sr-only">{t('line.blocked', { n: minutes })}</span>
+            </>
+          )}
         </div>
         <p className="mt-0.5 text-[12px] leading-snug text-tx2">
           {health.state === 'badCredentials' ? t('line.badCredentialsBody') : t('line.blockedBody')}
