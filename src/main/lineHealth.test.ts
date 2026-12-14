@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCKED_PAUSE_MS, current, healthAfter, mayAskPanel, minutesLeft, UNREACHABLE_PAUSE_MS } from './lineHealth'
+import { BLOCKED_PAUSE_MS, current, DROP_MEMORY_MS, healthAfter, mayAskPanel, minutesLeft, UNREACHABLE_PAUSE_MS } from './lineHealth'
 
 const NOW = 1_000_000
 
@@ -10,8 +10,16 @@ describe('healthAfter', () => {
   })
 
   it('reads a firewall answer as a block, not as a wrong password', () => {
-    for (const kind of ['blocked', 'rateLimited', 'connectionReset', 'connectionRefused'] as const) {
+    for (const kind of ['blocked', 'rateLimited'] as const) {
       expect(healthAfter(kind, NOW)).toEqual({ state: 'blocked', until: NOW + BLOCKED_PAUSE_MS })
+    }
+  })
+
+  it('pauses briefly on a first dropped connection and holds on a second one soon after', () => {
+    for (const kind of ['connectionReset', 'connectionRefused'] as const) {
+      expect(healthAfter(kind, NOW)).toEqual({ state: 'unreachable', until: NOW + UNREACHABLE_PAUSE_MS })
+      expect(healthAfter(kind, NOW, NOW - UNREACHABLE_PAUSE_MS)).toEqual({ state: 'blocked', until: NOW + BLOCKED_PAUSE_MS })
+      expect(healthAfter(kind, NOW, NOW - DROP_MEMORY_MS - 1)).toEqual({ state: 'unreachable', until: NOW + UNREACHABLE_PAUSE_MS })
     }
   })
 
