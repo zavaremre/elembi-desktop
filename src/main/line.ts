@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { savedAccount } from './config'
 import { t } from './i18n'
-import { current, healthAfter, LINE_OK, mayAskPanel, minutesLeft, type FailureKind } from './lineHealth'
+import { current, healthAfter, isDrop, LINE_OK, mayAskPanel, minutesLeft, type FailureKind } from './lineHealth'
 import type { LineHealth } from '../shared/types'
 
 /*
@@ -24,6 +24,8 @@ let health: LineHealth | null = null
 /* The account `health` was learnt for; a subscription saved any other way starts from its own record. */
 let healthAccount = ''
 const listeners = new Set<(health: LineHealth) => void>()
+/* When the panel last dropped a connection; an answer clears it. In memory only: a restart allows one short pause again. */
+let lastDropAt: number | null = null
 
 function load(): LineHealth {
   try {
@@ -65,11 +67,14 @@ export function setLineHealth(next: LineHealth): void {
 
 /** Records how a request to the saved panel failed; failures that say nothing about the line change nothing. */
 export function noteFailure(kind: FailureKind): void {
-  const next = healthAfter(kind, Date.now())
+  const now = Date.now()
+  const next = healthAfter(kind, now, lastDropAt)
+  if (isDrop(kind)) lastDropAt = now
   if (next) setLineHealth(next)
 }
 
 export function noteAnswer(): void {
+  lastDropAt = null
   if (lineHealth().state !== 'ok') setLineHealth(LINE_OK)
 }
 

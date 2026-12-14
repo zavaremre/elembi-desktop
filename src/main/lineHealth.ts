@@ -40,22 +40,36 @@ export class ProviderError extends Error {
 /** Long enough for the portal's block (11 minutes measured) to lapse before the next try. */
 export const BLOCKED_PAUSE_MS = 15 * 60_000
 export const UNREACHABLE_PAUSE_MS = 2 * 60_000
+/**
+ * A dropped connection is the block's signature, but also a Wi-Fi blip or a laptop lid. The first drop
+ * pauses briefly; a second within this window (the retry after that pause) is read as the block.
+ */
+export const DROP_MEMORY_MS = 10 * 60_000
 /** The account is checked at launch and on coming back to the window, never more often than this. */
 export const LINE_CHECK_EVERY_MS = 10 * 60_000
 
 export const LINE_OK: LineHealth = { state: 'ok' }
 
-/** The state a failure leaves the line in, or null when it says nothing about the line. */
-export function healthAfter(kind: FailureKind, now: number): LineHealth | null {
+/** A connection the panel's side cut or turned away, which a block and a network blip both cause. */
+export const isDrop = (kind: FailureKind): boolean => kind === 'connectionReset' || kind === 'connectionRefused'
+
+/**
+ * The state a failure leaves the line in, or null when it says nothing about the line. 403 and 429 are
+ * the panel saying so and hold at once; a dropped connection only when [lastDropAt] was a moment ago.
+ */
+export function healthAfter(kind: FailureKind, now: number, lastDropAt: number | null = null): LineHealth | null {
   switch (kind) {
     case 'auth':
     case 'unknownLine':
       return { state: 'badCredentials' }
     case 'blocked':
     case 'rateLimited':
+      return { state: 'blocked', until: now + BLOCKED_PAUSE_MS }
     case 'connectionReset':
     case 'connectionRefused':
-      return { state: 'blocked', until: now + BLOCKED_PAUSE_MS }
+      return lastDropAt !== null && now - lastDropAt <= DROP_MEMORY_MS
+        ? { state: 'blocked', until: now + BLOCKED_PAUSE_MS }
+        : { state: 'unreachable', until: now + UNREACHABLE_PAUSE_MS }
     case 'timeout':
     case 'dns':
     case 'unreachable':
