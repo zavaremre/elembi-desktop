@@ -432,6 +432,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'line.badCredentialsBody': 'The provider rejected the username or password. Nothing is sent to it until you update your details.',
   'line.update': 'Update details',
   'line.blocked': 'The provider is blocking us for now, ~{n} min',
+  'line.blockedCountdown': 'The provider is blocking us for now · trying again in {time}',
   'line.blockedBody': 'Nothing is sent to the provider meanwhile. The block lifts by itself.',
   'line.unreachable': 'The provider cannot be reached, trying again in {n} min',
   'line.updateTitle': 'Update your password',

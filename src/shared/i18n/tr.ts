@@ -434,6 +434,7 @@ export const tr = {
   'line.badCredentialsBody': 'Sağlayıcı kullanıcı adını ya da şifreyi reddetti. Bilgilerini güncelleyene kadar sağlayıcıya istek gönderilmiyor.',
   'line.update': 'Bilgileri güncelle',
   'line.blocked': 'Sağlayıcı geçici olarak engelledi, ~{n} dk',
+  'line.blockedCountdown': 'Sağlayıcı geçici olarak engelledi · {time} sonra yeniden denenecek',
   'line.blockedBody': 'Bu sürede sağlayıcıya istek gönderilmiyor. Engel kendiliğinden kalkar.',
   'line.unreachable': 'Sağlayıcıya ulaşılamıyor, {n} dk sonra yeniden denenecek',
   'line.updateTitle': 'Şifreni güncelle',
