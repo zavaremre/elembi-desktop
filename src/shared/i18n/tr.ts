@@ -197,7 +197,7 @@ export const tr = {
   'sport.liveCount': '{n} canlı',
   'match.live': 'CANLI',
   'match.notStarted': 'BAŞLAMADI',
-  'match.replay': 'TEKRAR YAYIN',
+  'match.replay': 'TEKRAR',
   'match.highlights': 'ÖZET',
   'match.watch': 'İzle',
   'match.remind': 'Hatırlat',
