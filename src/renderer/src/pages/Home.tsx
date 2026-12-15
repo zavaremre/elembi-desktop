@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useT } from '@/i18n'
+import { ChannelCard } from '@/components/ChannelCard'
 import { ContinueCard } from '@/components/ContinueCard'
 import { Hero } from '@/components/Hero'
 import { PersonCard } from '@/components/PersonCard'
@@ -7,14 +8,16 @@ import { PlatformCard } from '@/components/PlatformCard'
 import { PosterCard } from '@/components/PosterCard'
 import { Row } from '@/components/Row'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
 import { titleKey } from '@/lib/genreRails'
 import { buildPlatforms } from '@/lib/platforms'
 import { poster } from '@/lib/img'
+import { recentEntries } from '@/lib/recent'
 import type { HomeData } from '@/hooks/useHomeData'
-import type { Favorite, Genre, Progress, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, Favorite, Genre, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
 export type SeeAllTarget = 'popular-movies' | 'popular-series' | 'favorites'
@@ -23,9 +26,11 @@ interface HomeProps {
   data: HomeData
   favorites: Favorites
   progress: Progress[]
+  recentChannels: RecentChannel[]
   onOpenTmdb: (item: TmdbItem) => void
   onPlayVod: (item: VodItem) => void
   onPlayProgress: (item: Progress) => void
+  onPlayChannel: (channel: Channel) => void
   onOpenGenre: (genre: Genre) => void
   onOpenPlatform: (name: string, categories: string[]) => void
   onOpenPerson: (person: { id: number; name: string }) => void
@@ -39,7 +44,7 @@ const GENRE_PLACEHOLDERS = 3
 const CONTINUE_LIMIT = 20
 
 /**
- * The home screen, as on the TV: the hero, then platforms, continue watching,
+ * The home screen, as on the TV: the hero, then platforms, what was watched lately,
  * favourites, what was added lately, TMDB's popular films and series the
  * provider carries and the people of the week, then a row per genre. Live
  * channels, fixtures and the guide have their own tabs and are not repeated here.
@@ -48,9 +53,11 @@ export function Home({
   data,
   favorites,
   progress,
+  recentChannels,
   onOpenTmdb,
   onPlayVod,
   onPlayProgress,
+  onPlayChannel,
   onOpenGenre,
   onOpenPlatform,
   onOpenPerson,
@@ -58,6 +65,12 @@ export function Home({
   onSeeAll
 }: HomeProps): React.JSX.Element {
   const t = useT()
+  /* Kept memoised: matching ids walks the whole channel list, thousands long, on every render otherwise. */
+  const recent = useMemo(
+    () => recentEntries(recentChannels, data.channels.data ?? [], progress).slice(0, CONTINUE_LIMIT),
+    [recentChannels, data.channels.data, progress]
+  )
+  const recentGuide = useRecentGuide(recent.flatMap((entry) => (entry.kind === 'channel' ? [entry.channel.id] : [])))
   /*
    * Read from the catalogue rather than from a list of platform names: these are
    * the provider's own series categories, so one it adds — or renames — appears
@@ -108,11 +121,20 @@ export function Home({
           </Row>
         ) : null}
 
-        {progress.length > 0 ? (
+        {recent.length > 0 ? (
           <Row title={t('row.continue')} tagline={t('row.tagline.continue')} skeleton="still">
-            {progress.slice(0, CONTINUE_LIMIT).map((item) => (
-              <ContinueCard key={item.key} item={item} onPlay={() => onPlayProgress(item)} />
-            ))}
+            {recent.map((entry) =>
+              entry.kind === 'channel' ? (
+                <ChannelCard
+                  key={entry.key}
+                  channel={entry.channel}
+                  guide={recentGuide.get(entry.channel.id) ?? null}
+                  onPlay={() => onPlayChannel(entry.channel)}
+                />
+              ) : (
+                <ContinueCard key={entry.key} item={entry.progress} onPlay={() => onPlayProgress(entry.progress)} />
+              )
+            )}
           </Row>
         ) : null}
 

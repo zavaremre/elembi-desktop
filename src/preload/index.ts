@@ -17,6 +17,7 @@ import type {
   PersonDetail,
   PersonHit,
   Progress,
+  RecentChannel,
   ProviderStatus,
   SearchResult,
   TitleHit,
@@ -115,6 +116,8 @@ const api = {
   store: {
     progress: () => call<Progress[]>('store:progress'),
     saveProgress: (p: Omit<Progress, 'updated'>) => call<Progress[]>('store:saveProgress', p),
+    recentChannels: () => call<RecentChannel[]>('store:recentChannels'),
+    saveRecentChannel: (id: number) => call<RecentChannel[]>('store:saveRecentChannel', id),
     favorites: () => call<Favorite[]>('store:favorites'),
     toggleFavorite: (row: Omit<Favorite, 'added'>) => call<Favorite[]>('store:toggleFavorite', row)
   },

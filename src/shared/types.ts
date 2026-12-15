@@ -158,6 +158,12 @@ export interface Progress {
   updated: number
 }
 
+/** A live channel played lately: its id in the saved subscription's catalogue, and when. */
+export interface RecentChannel {
+  id: number
+  at: number
+}
+
 export interface AppConfig {
   xtream: { host: string; user: string; pass: string; output: string }
   /** builtIn: the build carries its own key, so the viewer is never asked for one. */

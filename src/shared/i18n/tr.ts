@@ -83,10 +83,10 @@ export const tr = {
   'row.popularMovies': 'Popüler Filmler',
   'row.popularSeries': 'Popüler Diziler',
   'row.people': 'Haftanın Oyuncuları',
-  'row.continue': 'İzlemeye Devam Et',
+  'row.continue': 'Son İzlediklerin',
   'row.tagline.popular': 'TMDB popülerlik sırasına göre',
   'row.tagline.week': 'Bu hafta öne çıkan yapımlardan',
-  'row.tagline.continue': 'Kaldığın yerden',
+  'row.tagline.continue': 'Kanallar ve kaldığın yerler',
 
   /* ── hero ──────────────────────────────────────────────────────── */
   'hero.badge': 'Elembi Özel',

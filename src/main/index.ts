@@ -284,6 +284,11 @@ function registerIpc(): void {
   /* local state */
   on('store:progress', () => store.progress())
   on('store:saveProgress', (p: Parameters<typeof store.saveProgress>[0]) => store.saveProgress(p))
+  on('store:recentChannels', () => store.recentChannels())
+  on('store:saveRecentChannel', (id: unknown) => {
+    if (!Number.isInteger(id)) throw new Error('Invalid channel id')
+    return store.saveRecentChannel(id as number)
+  })
   on('store:favorites', () => store.favorites())
   on('store:toggleFavorite', (row: Omit<Favorite, 'added'>) => store.toggleFavorite(row))
 

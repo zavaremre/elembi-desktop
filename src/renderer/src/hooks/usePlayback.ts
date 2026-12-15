@@ -15,12 +15,14 @@ export interface EpisodeSource {
   activeSeason: number
   load: (season: number) => Promise<EpisodeTarget[]>
 }
-import type { Channel, Progress, VodItem } from '@shared/types'
+import type { Channel, Progress, RecentChannel, VodItem } from '@shared/types'
 
 export interface Playback {
   target: PlaybackTarget | null
   mode: 'full' | 'mini'
   progress: Progress[]
+  /** The last channels played, newest first, for the home screen's recent row. */
+  recentChannels: RecentChannel[]
   error: string | null
   /** The episode queued after the current one, when playing from a season list. */
   next: EpisodeTarget | null
@@ -57,11 +59,13 @@ export function usePlayback(): Playback {
   const [browseLoading, setBrowseLoading] = useState(false)
   const [mode, setMode] = useState<'full' | 'mini'>('full')
   const [progress, setProgress] = useState<Progress[]>([])
+  const [recentChannels, setRecentChannels] = useState<RecentChannel[]>([])
   const [error, setError] = useState<string | null>(null)
   const t = useT()
 
   useEffect(() => {
     window.elembi.store.progress().then(setProgress).catch(() => setProgress([]))
+    window.elembi.store.recentChannels().then(setRecentChannels).catch(() => setRecentChannels([]))
   }, [])
 
   const resumeFor = useCallback((key: string): number | undefined => progress.find((p) => p.key === key)?.position, [progress])
@@ -86,6 +90,8 @@ export function usePlayback(): Playback {
       image: channel.logo
     })
     setMode('full')
+    /* Losing the recent row is no reason to hold up playback. */
+    window.elembi.store.saveRecentChannel(channel.id).then(setRecentChannels).catch(() => undefined)
   }, [])
 
   const playVod = useCallback(
@@ -236,6 +242,7 @@ export function usePlayback(): Playback {
     target,
     mode,
     progress,
+    recentChannels,
     error,
     next,
     setMode,

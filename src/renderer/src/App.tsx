@@ -488,9 +488,11 @@ export function App(): React.JSX.Element {
             favorites={favorites}
             data={data}
             progress={playback.progress}
+            recentChannels={playback.recentChannels}
             onOpenTmdb={openDetail}
             onPlayVod={openVod}
             onPlayProgress={playback.playProgress}
+            onPlayChannel={playback.playChannel}
             onOpenGenre={openGenre}
             onSeeAll={seeAll}
             onOpenPerson={openPerson}

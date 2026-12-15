@@ -81,10 +81,10 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'row.popularMovies': 'Popular Films',
   'row.popularSeries': 'Popular Series',
   'row.people': 'People of the Week',
-  'row.continue': 'Continue Watching',
+  'row.continue': 'Recently watched',
   'row.tagline.popular': 'In TMDB popularity order',
   'row.tagline.week': "From this week's standouts",
-  'row.tagline.continue': 'Where you left off',
+  'row.tagline.continue': 'Channels and where you left off',
 
   /* ── hero ──────────────────────────────────────────────────────── */
   'hero.badge': 'Elembi Pick',

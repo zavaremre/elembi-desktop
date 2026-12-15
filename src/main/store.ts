@@ -1,7 +1,8 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Favorite, Progress, SubtitleSync } from '../shared/types'
+import { savedAccount } from './config'
+import type { Favorite, Progress, RecentChannel, SubtitleSync } from '../shared/types'
 
 interface Shape {
   progress: Progress[]
@@ -11,7 +12,18 @@ interface Shape {
    * than making the viewer find the same value again on every episode.
    */
   subtitleSync: Record<string, SubtitleSync>
+  /** The last channels played and whose they are: another subscription's ids name other channels. */
+  recentChannels?: { account: string; rows: RecentChannel[] }
 }
+
+/** As on the phones and TVs: the last three channels stand beside the half-watched titles. */
+const RECENT_CHANNEL_LIMIT = 3
+
+const isRecentChannel = (row: unknown): row is RecentChannel =>
+  typeof row === 'object' &&
+  row !== null &&
+  Number.isInteger((row as RecentChannel).id) &&
+  typeof (row as RecentChannel).at === 'number'
 
 const file = (): string => join(app.getPath('userData'), 'state.json')
 let state: Shape | null = null
@@ -65,6 +77,19 @@ export const store = {
     if (sync.delay === 0) delete s.subtitleSync[key]
     else s.subtitleSync[key] = { delay: sync.delay }
     write()
+  },
+  /** Newest first, and only the saved subscription's: a file from another build or line holds none. */
+  recentChannels(): RecentChannel[] {
+    const saved = read().recentChannels
+    if (saved?.account !== savedAccount() || !Array.isArray(saved.rows)) return []
+    return saved.rows.filter(isRecentChannel).sort((a, b) => b.at - a.at)
+  },
+  saveRecentChannel(id: number): RecentChannel[] {
+    const s = read()
+    const rows = [{ id, at: Date.now() }, ...this.recentChannels().filter((row) => row.id !== id)]
+    s.recentChannels = { account: savedAccount(), rows: rows.slice(0, RECENT_CHANNEL_LIMIT) }
+    write()
+    return this.recentChannels()
   },
   /** Newest first: the shelf reads as what you just added. */
   favorites(): Favorite[] {
