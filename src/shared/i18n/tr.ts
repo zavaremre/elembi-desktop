@@ -261,7 +261,7 @@ export const tr = {
   'audio.singleStream': 'Bu yayın tek ses parçası veriyor',
   'audio.switchNote': 'Dil değiştirmek akışı yeniden başlatır, birkaç saniye sürer.',
   'audio.local': 'Ses · yerel olarak çözülüyor',
-  'audio.embedded': 'Dosyanın içinde altyazı var — senkronu kusursuz, ayar gerekmez',
+  'audio.embedded': 'Dosyanın içinde altyazı var: senkronu kusursuz, ayar gerekmez',
   'audio.delayNote': 'Ses görüntüden önce geliyorsa artırın; dudaklar eşleşene kadar 50 ms adımlarla deneyin.',
   'audio.delayUnavailable': 'Ses gecikmesi bu kaynakta ayarlanamıyor; yalnızca yerel olarak çözülen akışlarda kullanılabilir.',
   'audio.syncRemembered': 'Bu başlık için ayarladığın zamanlama hatırlandı',
@@ -275,7 +275,7 @@ export const tr = {
   'style.reset': 'sıfırla',
 
   /* ── playback errors ───────────────────────────────────────────── */
-  'err.streamFailed': 'Akış açılamadı — sağlayıcı bu yayını vermiyor olabilir',
+  'err.streamFailed': 'Akış açılamadı. Sağlayıcı bu yayını vermiyor olabilir',
   'err.localFailed': 'Yerel akış açılamadı',
   'err.localStart': 'Yerel akış başlatılamadı',
   'err.playback': 'Oynatma başlatılamadı',
@@ -460,10 +460,10 @@ export const tr = {
   'err.net.noConnection': '{where} bağlantı kurulamadı. Sunucu kapalı olabilir ya da adresinizi engelliyor olabilir',
 
   'status.noCredentials': 'Sağlayıcı bilgileri girilmedi (.env)',
-  'status.authFailed': 'Kimlik doğrulama başarısız — kullanıcı adı veya şifre',
+  'status.authFailed': 'Kimlik doğrulama başarısız: kullanıcı adı veya şifre',
   'status.connected': 'Bağlandı',
   'status.unreachable': 'Sağlayıcıya ulaşılamadı',
-  'status.offlineCatalog': 'Ulaşılamıyor — {date} tarihli kayıtlı katalog, oynatma çalışmaz',
+  'status.offlineCatalog': 'Ulaşılamıyor. {date} tarihli kayıtlı katalog açık, oynatma çalışmaz',
   'provider.otherGroup': 'Diğer',
 
   'resolve.notALink':
@@ -544,7 +544,7 @@ export const tr = {
   'set.upd.lead': 'Elembi kendini güncel tutar: yeni sürüm arka planda iner, yeniden başlattığında ya da uygulamayı kapattığında kurulur. .deb paketi ve taşınabilir zip kendini güncelleyemez; onlarda indirme sayfası açılır.',
   'set.upd.current': '{version} kullanıyorsun',
   'set.upd.latest': 'Bu en son sürüm.',
-  'set.upd.found': '{version} çıkmış — indirme sayfasını açabilirsin.',
+  'set.upd.found': '{version} çıkmış. İndirme sayfasını açabilirsin.',
   'set.upd.off': 'Kontrol kapalı, yeni sürüm olup olmadığına bakılmıyor.',
   'set.upd.checkNow': 'Şimdi kontrol et',
   'set.upd.checking': 'Bakılıyor…',

@@ -23,12 +23,18 @@ const DICT: Record<Lang, Partial<Record<Key, string>>> = { tr, en }
 
 export type Vars = Record<string, string | number>
 
-/** Fills {name} placeholders. Missing ones are left visible rather than blanked. */
-function fill(text: string, vars?: Vars): string {
+/**
+ * Fills {name} placeholders, and picks between {name|one|other} by whether the value is one ("1 season",
+ * "2 seasons"): English counts need it, Turkish ones never do. A count may come formatted ("1.234"), so only
+ * a value that reads exactly "1" is one. Missing names are left visible rather than blanked.
+ */
+export function fill(text: string, vars?: Vars): string {
   if (!vars) return text
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
-    name in vars ? String(vars[name]) : whole
-  )
+  return text
+    .replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (whole, name: string, one: string, other: string) =>
+      name in vars ? (String(vars[name]).trim() === '1' ? one : other) : whole
+    )
+    .replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole))
 }
 
 export type Translate = (key: Key, vars?: Vars) => string
