@@ -59,7 +59,7 @@ function locate(name: string): string {
   return name
 }
 
-const FFMPEG = locate('ffmpeg')
+export const FFMPEG = locate('ffmpeg')
 const FFPROBE = locate('ffprobe')
 const PROBE_TIMEOUT_MS = 20_000
 
@@ -114,6 +114,7 @@ interface RawStream {
   index: number
   codec_type?: string
   codec_name?: string
+  pix_fmt?: string
   channels?: number
   tags?: { language?: string; title?: string }
   disposition?: Record<string, number>
@@ -157,12 +158,15 @@ export async function probe(url: string): Promise<MediaProbe> {
       text: TEXT_SUBTITLES.has(stream.codec_name ?? '')
     }))
 
+  const picture = streams.find((stream) => stream.codec_type === 'video')
+
   const format = data.format?.format_name ?? ''
   const seekable = /mp4|mov|m4a/.test(format)
   const unplayableAudio = audio.length > 0 && !audio.some((track) => track.playable)
 
   return {
     duration: Number(data.format?.duration ?? 0) || 0,
+    video: picture ? { codec: picture.codec_name ?? '', pixFmt: picture.pix_fmt ?? null } : null,
     audio,
     subtitles,
     needsRemux: !seekable || audio.length > 1 || unplayableAudio

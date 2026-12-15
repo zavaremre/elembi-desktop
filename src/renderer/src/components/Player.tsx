@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '@/i18n'
+import { CastMenu } from './CastMenu'
+import { CastScreen } from './CastScreen'
 import { NextEpisodeCard } from './NextEpisodeCard'
 import { PlayerAudioMenu } from './PlayerAudioMenu'
 import { PlayerEpisodePanel } from './PlayerEpisodePanel'
@@ -7,6 +9,7 @@ import { PlayerLoading } from './PlayerLoading'
 import { PlayerSeekBar } from './PlayerSeekBar'
 import { SubtitleOverlay } from './SubtitleOverlay'
 import { PlayerSettingsMenu } from './PlayerSettingsMenu'
+import { useCast } from '@/hooks/useCast'
 import { useMiniWindow } from '@/hooks/useMiniWindow'
 import { usePlayerControls } from '@/hooks/usePlayerControls'
 import { useAudioDelay } from '@/hooks/useAudioDelay'
@@ -66,7 +69,7 @@ const SAVE_EVERY_MS = 10_000
 const NEXT_COUNTDOWN_S = 8
 
 /** One open menu at a time, so clicking the same control closes it again. */
-type OpenMenu = 'episodes' | 'audio' | 'settings' | null
+type OpenMenu = 'episodes' | 'audio' | 'settings' | 'cast' | null
 
 function IconButton({
   label,
@@ -131,6 +134,14 @@ export function Player({
   const full = mode === 'full'
   const t = useT()
   const mini = useMiniWindow(!full, containerRef)
+  const cast = useCast()
+  /*
+   * The title a TV last played. Once the cast ends its status keeps the TV's place, and the element starts
+   * there; read during render, so the first render after the cast already has it.
+   */
+  const [castFor, setCastFor] = useState<string | null>(null)
+  const resumeAt =
+    castFor === target.key && !cast.active && !isLive && cast.status.position > 0 ? cast.status.position : target.resumeAt
 
   useEffect(() => {
     if (!menu) return
@@ -141,7 +152,7 @@ export function Player({
     return () => window.removeEventListener('keydown', onKey)
   }, [menu])
 
-  const engine = usePlayerEngine(videoRef, target.url, tapped, target.resumeAt, line)
+  const engine = usePlayerEngine(videoRef, target.url, tapped, resumeAt, line, cast.active)
   /* A tapped element stays tapped, so later titles must keep using the pipe. */
   const audioDelay = useAudioDelay(videoRef, engine.mode === 'remux' || engine.mode === 'hls', () => setTapped(true))
   const syncKey = syncKeyFor(target.kind, target.id, target.title)
@@ -153,8 +164,9 @@ export function Player({
   const subtitleStyle = useSubtitleStyle()
   const controls = usePlayerControls(videoRef, {
     isLive,
-    enabled: full,
-    resumeAt: target.resumeAt,
+    /* While a TV plays, Space and the arrows must not drive the closed element. */
+    enabled: full && !cast.active,
+    resumeAt,
     timeline: engine.timeline,
     /* Escape closes an open menu first, so the player must not minimise then. */
     menuOpen: menu !== null,
@@ -171,6 +183,11 @@ export function Player({
   /* The last place read, for the save on unmount: React has let go of the video ref by then. */
   const lastPlace = useRef<{ key: string; seconds: number; duration: number } | null>(null)
   const place = (): { seconds: number; duration: number } | null => {
+    if (cast.active) {
+      if (cast.status.duration <= 0) return null
+      lastPlace.current = { key: target.key, seconds: cast.status.position, duration: cast.status.duration }
+      return lastPlace.current
+    }
     const video = videoRef.current
     if (!video) return lastPlace.current?.key === target.key ? lastPlace.current : null
     if (loadedKey.current !== target.key) return null
@@ -205,6 +222,42 @@ export function Player({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.key])
+
+  /* The TV's place is saved as the element's would be. */
+  useEffect(() => {
+    if (cast.active) persist()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cast.status.position])
+
+  /* Another title chosen while a TV plays the last one: the TV is let go and this one plays here. */
+  const castKey = useRef(target.key)
+  useEffect(() => {
+    if (castKey.current === target.key) return
+    castKey.current = target.key
+    if (cast.active) void cast.stop()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target.key])
+
+  const startCast = (device: { id: string }): void => {
+    setMenu(null)
+    persist(true)
+    setCastFor(target.key)
+    cast.start({
+      deviceId: device.id,
+      src: target.url,
+      live: isLive,
+      title: target.title,
+      sub: target.sub,
+      image: target.image ?? null,
+      start: isLive ? 0 : (place()?.seconds ?? resumeAt ?? 0),
+      /* A repackaged file plays the track the viewer picked; anything else carries its first one. */
+      audioOrder: engine.mode === 'remux' ? engine.audioTrack : 0
+    })
+  }
+
+  const backHere = (): void => {
+    void cast.stop()
+  }
 
   const chrome = full
     ? 'win-clip fixed inset-0 z-80 bg-black'
@@ -253,6 +306,16 @@ export function Player({
         }}
       />
 
+      {cast.active ? (
+        full ? (
+          <CastScreen cast={cast} title={target.title} sub={target.sub} image={target.image} onBackHere={backHere} />
+        ) : (
+          <div className="absolute inset-x-0 top-0 grid aspect-video place-items-center bg-ink">
+            <span className="mono text-[11px] tracking-[0.08em] text-acc uppercase">{cast.status.device ?? t('cast.mini')}</span>
+          </div>
+        )
+      ) : null}
+
       {/* One source at a time: a loaded file wins, else what the stream carries. */}
       <SubtitleOverlay
         lines={subs.active ? subs.cues : engine.embeddedCues}
@@ -260,7 +323,7 @@ export function Player({
         raised={full && controls.controlsVisible}
       />
 
-      {full && (engine.preparing || waiting) && !engine.error ? (
+      {full && !cast.active && (engine.preparing || waiting) && !engine.error ? (
         <PlayerLoading preparing={engine.preparing} />
       ) : null}
 
@@ -370,7 +433,7 @@ export function Player({
             </button>
           </div>
 
-          {!controls.playing ? (
+          {!controls.playing && !cast.active ? (
             <button
               type="button"
               onClick={controls.toggle}
@@ -393,8 +456,9 @@ export function Player({
           ) : null}
 
           <div
+            /* Gone while a TV plays: the cast screen has the TV's controls, and these drive the element here. */
             className={`absolute inset-x-0 bottom-0 z-10 bg-[linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,.55)_58%,transparent)] px-[var(--pad)] pt-16 pb-4 transition-opacity duration-300 ${
-              controls.controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+              cast.active ? 'hidden' : controls.controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
             }`}
           >
             {!isLive && controls.duration > 0 ? (
@@ -564,6 +628,25 @@ export function Player({
                   </svg>
                 </IconButton>
               ) : null}
+
+              <div className="relative">
+                <IconButton label={t('cast.button')} onClick={() => toggleMenu('cast')} active={menu === 'cast'}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+                    <path d="M2 20h.01" />
+                  </svg>
+                </IconButton>
+                {menu === 'cast' ? (
+                  <CastMenu
+                    cast={cast}
+                    onPick={startCast}
+                    onStop={() => {
+                      setMenu(null)
+                      backHere()
+                    }}
+                  />
+                ) : null}
+              </div>
 
               <IconButton label={t('player.pip')} onClick={controls.togglePip}>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

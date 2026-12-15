@@ -636,5 +636,32 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── language ──────────────────────────────────────────────────── */
   'lang.label': 'Interface language',
-  'lang.note': 'TMDB posters, overviews and titles follow this language too. Switching reloads the interface and matches your provider against the new titles.'
+  'lang.note': 'TMDB posters, overviews and titles follow this language too. Switching reloads the interface and matches your provider against the new titles.',
+
+  /* ── cast ──────────────────────────────────────────────────────── */
+  'cast.button': 'Cast to TV',
+  'cast.searching': 'Looking for TVs on this network…',
+  'cast.none': 'No TV found. The TV must be on and on the same Wi-Fi network as this computer.',
+  'cast.retry': 'Search again',
+  'cast.denied': 'Elembi has no access to the local network. Turn it on for Elembi in System Settings > Privacy & Security > Local Network.',
+  'cast.openSettings': 'Open Settings',
+  'cast.kind.chromecast': 'Chromecast',
+  'cast.kind.dlna': 'Smart TV',
+  'cast.note': 'This computer receives the stream and passes it to the TV; keep it on while you watch.',
+  'cast.connecting': 'Getting {device} ready…',
+  'cast.playingOn': 'Playing on {device}',
+  'cast.pausedOn': 'Paused on {device}',
+  'cast.buffering': 'Loading on {device}…',
+  'cast.ended': 'Finished',
+  'cast.mini': 'On TV',
+  'cast.stop': 'Stop casting',
+  'cast.backHere': 'Watch on this computer',
+  'cast.failed': 'Could not play on the TV',
+  'cast.err.gone': 'This TV can no longer be found. Refresh the list and try again.',
+  'cast.err.noFfmpeg': 'Casting to a TV needs ffmpeg.',
+  'cast.err.noNetwork': 'This computer is not on the same local network as the TV.',
+  'cast.err.connect': 'Could not connect to the TV. Make sure it is on and on the same network.',
+  'cast.err.load': 'The TV could not open the stream.',
+  'cast.err.stream': 'The stream stopped. The provider may not be serving it.',
+  'cast.err.lost': 'The connection to the TV was lost.'
 }

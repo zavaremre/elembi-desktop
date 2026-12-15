@@ -26,7 +26,8 @@
   <true/>
   <!--
     The player feeds the video element from a server of its own on 127.0.0.1,
-    which ffmpeg writes the repackaged stream into (src/main/transcode.ts).
+    which ffmpeg writes the repackaged stream into (src/main/transcode.ts), and
+    casting serves the stream to a TV on the local network (src/main/cast/).
   -->
   <key>com.apple.security.network.server</key>
   <true/>

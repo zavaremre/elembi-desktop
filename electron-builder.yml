@@ -37,6 +37,12 @@ mac:
   notarize: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    # Casting to a TV looks for Chromecasts (Bonjour) and DLNA TVs on the local
+    # network; macOS asks the viewer first and shows this text.
+    NSLocalNetworkUsageDescription: Elembi looks for Chromecasts and smart TVs on your network so you can watch on your TV.
+    NSBonjourServices:
+      - _googlecast._tcp
   # Built per architecture by scripts/prepare-ffmpeg.mjs before packaging.
   extraResources:
     - from: resources/ffmpeg/darwin-${arch}
@@ -66,6 +72,12 @@ mas:
     ElectronTeamID: 98S5S5XK97
     # Only HTTPS, which is exempt; without this every upload asks.
     ITSAppUsesNonExemptEncryption: false
+    # Repeated: the store build's extendInfo replaces the one under mac.
+    # Casting to a TV looks for Chromecasts (Bonjour) and DLNA TVs on the local
+    # network; macOS asks the viewer first and shows this text.
+    NSLocalNetworkUsageDescription: Elembi looks for Chromecasts and smart TVs on your network so you can watch on your TV.
+    NSBonjourServices:
+      - _googlecast._tcp
 
 win:
   target:
@@ -102,6 +114,11 @@ appx:
   # The tiles are transparent, so this is the colour behind the logo; it is
   # the kit's Gece Siyahi, not the window background, which is a different black.
   backgroundColor: "#14161B"
+  # Casting serves the stream to a TV on the home network; the Store lists
+  # this, so the package says it rather than relying on full trust.
+  capabilities:
+    - internetClient
+    - privateNetworkClientServer
   languages:
     - tr-TR
     - en-US

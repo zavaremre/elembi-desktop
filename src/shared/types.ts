@@ -158,6 +158,49 @@ export interface Progress {
   updated: number
 }
 
+export type CastProtocol = 'chromecast' | 'dlna'
+
+/** A TV on the local network that can be sent what is playing. */
+export interface CastDevice {
+  id: string
+  name: string
+  protocol: CastProtocol
+  model: string | null
+}
+
+/** A search's result: the TVs found, or that the OS kept the app off the local network. */
+export interface CastSearch {
+  devices: CastDevice[]
+  /** The viewer has to allow Local Network access in the system settings first. */
+  denied: boolean
+}
+
+export type CastState = 'idle' | 'connecting' | 'buffering' | 'playing' | 'paused' | 'ended' | 'error'
+
+export interface CastStatus {
+  state: CastState
+  /** The TV's name while a cast runs. */
+  device: string | null
+  /** Seconds into the title; for a channel, how long it has been on the TV. */
+  position: number
+  duration: number
+  live: boolean
+  error: string | null
+}
+
+/** What the player hands over when the viewer picks a TV. */
+export interface CastRequest {
+  deviceId: string
+  /** The stream the player had open; the computer keeps reading it and serves it on. */
+  src: string
+  live: boolean
+  title: string
+  sub?: string
+  image?: string | null
+  start: number
+  audioOrder: number
+}
+
 /** A live channel played lately: its id in the saved subscription's catalogue, and when. */
 export interface RecentChannel {
   id: number
@@ -444,6 +487,8 @@ export interface SubtitleTrackInfo {
 
 export interface MediaProbe {
   duration: number
+  /** The first picture stream: a TV that cannot decode it gets it re-encoded. */
+  video: { codec: string; pixFmt: string | null } | null
   audio: AudioTrackInfo[]
   subtitles: SubtitleTrackInfo[]
   needsRemux: boolean

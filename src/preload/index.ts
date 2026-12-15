@@ -10,6 +10,9 @@ import type {
   Favorite,
   Genre,
   LineHealth,
+  CastSearch,
+  CastRequest,
+  CastStatus,
   Match,
   MediaKind,
   MediaProbe,
@@ -93,6 +96,24 @@ const api = {
     liveUrl: (id: number) => call<string>('iptv:liveUrl', id),
     vodUrl: (id: number, ext?: string) => call<string>('iptv:vodUrl', id, ext),
     seriesUrl: (id: number, ext?: string) => call<string>('iptv:seriesUrl', id, ext)
+  },
+  cast: {
+    /** Searches the local network for a few seconds. */
+    devices: () => call<CastSearch>('cast:devices'),
+    openNetworkSettings: () => call<boolean>('cast:openNetworkSettings'),
+    start: (request: CastRequest) => call<CastStatus>('cast:start', request),
+    control: (action: 'play' | 'pause') => call<CastStatus>('cast:control', action),
+    seek: (seconds: number) => call<CastStatus>('cast:seek', seconds),
+    /** Ends the cast; the status carries where the title was. */
+    stop: () => call<CastStatus>('cast:stop'),
+    /** The cast's state as it changes; returns the unsubscribe. */
+    onStatus: (listener: (status: CastStatus) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, status: CastStatus): void => listener(status)
+      ipcRenderer.on('cast:status', handler)
+      return () => {
+        ipcRenderer.removeListener('cast:status', handler)
+      }
+    }
   },
   media: {
     available: () => call<boolean>('media:available'),

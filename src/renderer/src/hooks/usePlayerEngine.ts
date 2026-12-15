@@ -95,7 +95,9 @@ export function usePlayerEngine(
   /** Where a remuxed file starts; native and HLS sources are resumed by the controls instead. */
   resumeAt?: number,
   /** The subscription line; a held one (refused password, block) starts nothing. */
-  line: LineHealth = { state: 'ok' }
+  line: LineHealth = { state: 'ok' },
+  /** While a TV plays the title the element opens nothing: the subscription allows one connection. */
+  suspended = false
 ): PlayerEngine {
   /* Read when a title starts: a line that changes mid-title does not restart it. */
   const lineRef = useRef(line)
@@ -267,6 +269,11 @@ export function usePlayerEngine(
     setStats({ level: t('quality.auto'), bitrate: 0, dropped: 0, buffer: 0 })
     openCall.current++
 
+    if (suspended) {
+      setPreparing(false)
+      return
+    }
+
     /* The stream carries the refused password too: nothing is requested until the viewer deals with the line. */
     const held = lineFailure(lineRef.current, t, '')
     if (held) {
@@ -407,7 +414,7 @@ export function usePlayerEngine(
       video.removeAttribute('src')
       video.load()
     }
-  }, [url, attempt, videoRef, openLocal, lang, t])
+  }, [url, attempt, videoRef, openLocal, lang, t, suspended])
 
   useEffect(() => {
     const timer = window.setInterval(() => {

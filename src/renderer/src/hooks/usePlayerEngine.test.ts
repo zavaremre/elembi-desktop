@@ -28,6 +28,7 @@ vi.mock('hls.js', () => {
 const REMUXED: MediaProbe = {
   duration: 7200,
   needsRemux: true,
+  video: null,
   subtitles: [],
   audio: [{ order: 0, language: 'tur', title: null, codec: 'ac3', channels: 6, playable: false }]
 }

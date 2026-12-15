@@ -638,5 +638,32 @@ export const tr = {
 
   /* ── language ──────────────────────────────────────────────────── */
   'lang.label': 'Arayüz dili',
-  'lang.note': 'TMDB afişleri, özetleri ve başlıkları da bu dili izler. Dil değişince arayüz yeniden yüklenir ve sağlayıcı eşleştirmesi yeni başlıklarla yapılır.'
+  'lang.note': 'TMDB afişleri, özetleri ve başlıkları da bu dili izler. Dil değişince arayüz yeniden yüklenir ve sağlayıcı eşleştirmesi yeni başlıklarla yapılır.',
+
+  /* ── cast ──────────────────────────────────────────────────────── */
+  'cast.button': 'TV’ye yansıt',
+  'cast.searching': 'Aynı ağdaki TV’ler aranıyor…',
+  'cast.none': 'TV bulunamadı. TV açık olmalı ve bilgisayarla aynı Wi-Fi ağında olmalı.',
+  'cast.retry': 'Yeniden ara',
+  'cast.denied': 'Elembi’nin yerel ağa erişimi kapalı. Sistem Ayarları’nda Gizlilik ve Güvenlik > Yerel Ağ bölümünden Elembi’yi aç.',
+  'cast.openSettings': 'Ayarları aç',
+  'cast.kind.chromecast': 'Chromecast',
+  'cast.kind.dlna': 'Akıllı TV',
+  'cast.note': 'Yayını bilgisayar alır ve TV’ye iletir; izlerken bilgisayarı kapatma.',
+  'cast.connecting': '{device} hazırlanıyor…',
+  'cast.playingOn': '{device} cihazında oynuyor',
+  'cast.pausedOn': '{device} cihazında duraklatıldı',
+  'cast.buffering': '{device} yükleniyor…',
+  'cast.ended': 'Yayın bitti',
+  'cast.mini': 'TV’de',
+  'cast.stop': 'Yansıtmayı durdur',
+  'cast.backHere': 'Bilgisayarda izle',
+  'cast.failed': 'TV’de oynatılamadı',
+  'cast.err.gone': 'Bu TV artık bulunamıyor. Listeyi yenileyip yeniden dene.',
+  'cast.err.noFfmpeg': 'TV’ye yansıtmak için ffmpeg gerekiyor.',
+  'cast.err.noNetwork': 'Bilgisayar, TV ile aynı yerel ağda değil.',
+  'cast.err.connect': 'TV’ye bağlanılamadı. Açık ve aynı ağda olduğundan emin ol.',
+  'cast.err.load': 'TV yayını açamadı.',
+  'cast.err.stream': 'Yayın kesildi. Sağlayıcı bu yayını vermiyor olabilir.',
+  'cast.err.lost': 'TV ile bağlantı koptu.'
 } as const

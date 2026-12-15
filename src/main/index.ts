@@ -15,6 +15,8 @@ import { resolveProviderLink } from './resolve'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { audioInfo } from './vodinfo'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
+import { controlCast, findDevices, onCastStatus, readCastRequest, seekCast, startCast, stopCast } from './cast/session'
+import { stopCastStream } from './cast/stream'
 import { liveUrl, seriesUrl, vodUrl, xtream } from './xtream'
 import type {
   AppConfig,
@@ -266,6 +268,29 @@ function registerIpc(): void {
     return true
   })
 
+  /* cast to a TV: the computer keeps the stream and serves it on the local network */
+  on('cast:devices', () => findDevices())
+  /* Only on macOS: the page where Local Network access is given, for when a search was refused. */
+  on('cast:openNetworkSettings', async () => {
+    if (process.platform !== 'darwin') return false
+    await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork')
+    return true
+  })
+  on('cast:start', (value: unknown) => {
+    const request = readCastRequest(value)
+    if (!request) throw new Error('Invalid cast request')
+    return startCast(request)
+  })
+  on('cast:control', (action: unknown) => {
+    if (action !== 'play' && action !== 'pause') throw new Error('Invalid cast action')
+    return controlCast(action)
+  })
+  on('cast:seek', (seconds: unknown) => {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) throw new Error('Invalid position')
+    return seekCast(seconds)
+  })
+  on('cast:stop', () => stopCast())
+
   /* artwork */
   on('art:posters', (requests: ArtworkRequest[]) => posters(requests))
   on('art:facts', (requests: ArtworkRequest[]) => titleFacts(requests))
@@ -382,6 +407,9 @@ if (!app.requestSingleInstanceLock()) {
     onLineHealth((health) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('line:health', health)
     })
+    onCastStatus((status) => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('cast:status', status)
+    })
     /* Coming back to the app is when a changed password or a lapsed block matters; at most every ten minutes. */
     app.on('browser-window-focus', () => void xtream.checkLine())
     /* Windows and Linux would otherwise put Electron's stock File/Edit/View
@@ -395,8 +423,13 @@ if (!app.requestSingleInstanceLock()) {
   })
 }
 
-/* ffmpeg and its temp directory must not outlive the app. */
-app.on('will-quit', () => stopHls())
+/* ffmpeg and its temp directory must not outlive the app, and a TV is let go rather than left waiting. */
+app.on('will-quit', () => {
+  stopHls()
+  /* The stream goes at once; telling the TV may not finish before the process does. */
+  stopCastStream()
+  void stopCast()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
