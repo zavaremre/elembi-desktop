@@ -12,3 +12,37 @@ export function pickFeatured(channels: Channel[], count: number): Channel[] {
   const rest = real.filter((c) => !preferredIds.has(c.id))
   return [...preferred, ...rest].slice(0, count)
 }
+
+/**
+ * Groups that hold the provider's account details or announcements rather than channels to watch:
+ * such a group is no category to browse. Read as the whole name, so "INFO TV" stays a channel group.
+ */
+const NOTICE_GROUPS = new Set([
+  'info',
+  'infos',
+  'information',
+  'informations',
+  'bilgi',
+  'bilgilendirme',
+  'duyuru',
+  'duyurular',
+  'announcement',
+  'announcements',
+  'notice',
+  'notices'
+])
+
+/** Folded as the phones fold a search: Turkish dotted and dotless i alike, no accents, no punctuation. */
+const foldGroup = (name: string): string =>
+  name
+    .replace(/[İIı]/g, 'i')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** Whether a channel group is the provider's notice board ("info", "Duyuru") rather than channels. */
+export function isNoticeGroup(group: string): boolean {
+  return NOTICE_GROUPS.has(foldGroup(group))
+}

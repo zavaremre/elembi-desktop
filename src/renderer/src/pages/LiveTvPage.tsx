@@ -4,6 +4,7 @@ import { LiveCategoryItem } from '@/components/LiveCategoryItem'
 import { LiveChannelDetail } from '@/components/LiveChannelDetail'
 import { LiveChannelRow } from '@/components/LiveChannelRow'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
+import { isNoticeGroup } from '@/lib/channels'
 import type { Channel } from '@shared/types'
 
 /**
@@ -54,10 +55,13 @@ export function LiveTvPage({ channels, loading, error, onPlay }: LiveTvPageProps
   const format = (n: number): string => n.toLocaleString(t('locale'))
 
   /* In the provider's own order, which is how its panel and every other
-     player list them. */
+     player list them. The provider's notice group ("info": its account
+     details) is no category to browse; its entries stay under "all". */
   const categories = useMemo((): Category[] => {
     const counts = new Map<string, number>()
-    for (const channel of channels) counts.set(channel.group, (counts.get(channel.group) ?? 0) + 1)
+    for (const channel of channels) {
+      if (!isNoticeGroup(channel.group)) counts.set(channel.group, (counts.get(channel.group) ?? 0) + 1)
+    }
     return [
       { key: 'all', group: null, label: t('live.all'), count: channels.length },
       ...[...counts].map(([name, count]) => ({ key: `group-${name}`, group: name, label: name || '—', count }))

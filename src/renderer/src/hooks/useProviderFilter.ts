@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { norm } from '@/lib/match'
+import { isNoticeGroup } from '@/lib/channels'
 
 export type ProviderSort = 'number' | 'name' | 'newest' | 'rating'
 
@@ -85,7 +86,11 @@ export function useProviderFilter<T extends ProviderEntry>(
     [scoped, country]
   )
 
-  const categories = useMemo(() => countFacets(inCountry.map((i) => i.group)), [inCountry])
+  /* The provider's notice group ("info": its account details) is no category to browse. */
+  const categories = useMemo(
+    () => countFacets(inCountry.map((i) => i.group).filter((group) => !isNoticeGroup(group))),
+    [inCountry]
+  )
 
   const pool = useMemo(() => (category ? inCountry.filter((item) => item.group === category) : inCountry), [inCountry, category])
 
