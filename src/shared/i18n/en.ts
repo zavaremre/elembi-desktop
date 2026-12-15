@@ -464,13 +464,15 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'status.offlineCatalog': 'Unreachable — saved catalogue from {date}, playback will not work',
   'provider.otherGroup': 'Other',
 
-  'resolve.notALink': 'That does not look like a link.',
+  'resolve.notALink':
+    'That does not look like a link. Paste the address your provider sent, as it is, starting with http://.',
   'resolve.badStatus': 'The server returned {status}. Check the link.',
   'resolve.emptyReply': 'The server sent an empty reply.',
   'resolve.notPlaylist': 'The address did not return a playlist. Use the M3U address your provider gave you.',
   'resolve.noXtream': 'No Xtream address was found in the playlist; this provider may not support the API.',
-  'resolve.timeout': 'The server did not reply in time.',
-  'resolve.unreachable': 'The server could not be reached.',
+  'resolve.timeout': 'The server did not reply in time. Try again in a moment.',
+  'resolve.unreachable':
+    'The server could not be reached. Check your internet connection and that the address is spelled right; the provider’s server may also be down.',
 
   'ffmpeg.timeout': '{command} timed out',
   'ffmpeg.exited': '{command} exited with {code}',
