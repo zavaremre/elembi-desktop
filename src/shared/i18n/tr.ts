@@ -466,13 +466,15 @@ export const tr = {
   'status.offlineCatalog': 'Ulaşılamıyor — {date} tarihli kayıtlı katalog, oynatma çalışmaz',
   'provider.otherGroup': 'Diğer',
 
-  'resolve.notALink': 'Bu bir bağlantı adresi gibi görünmüyor.',
+  'resolve.notALink':
+    'Bu bir bağlantı adresi gibi görünmüyor. Sağlayıcının gönderdiği adresi, http:// ile başlayan haliyle olduğu gibi yapıştır.',
   'resolve.badStatus': 'Sunucu {status} döndürdü. Bağlantı adresini kontrol et.',
   'resolve.emptyReply': 'Sunucu boş yanıt verdi.',
   'resolve.notPlaylist': 'Adres bir oynatma listesi vermedi. Sağlayıcının verdiği M3U adresini kullan.',
   'resolve.noXtream': 'Oynatma listesinde Xtream adresi bulunamadı; bu sağlayıcı API desteklemiyor olabilir.',
-  'resolve.timeout': 'Sunucu zamanında yanıt vermedi.',
-  'resolve.unreachable': 'Sunucuya ulaşılamadı.',
+  'resolve.timeout': 'Sunucu zamanında yanıt vermedi. Biraz sonra yeniden dene.',
+  'resolve.unreachable':
+    'Sunucuya ulaşılamadı. İnternet bağlantını ve adresin doğru yazıldığını kontrol et; sağlayıcının sunucusu kapalı da olabilir.',
 
   'ffmpeg.timeout': '{command} zaman aşımına uğradı',
   'ffmpeg.exited': '{command} {code} ile çıktı',

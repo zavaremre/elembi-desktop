@@ -37,10 +37,21 @@ function fromPlaylist(text: string): XtreamCredentials | null {
   return isComplete(found) ? found : null
 }
 
+/**
+ * Whether the host could be a server at all: a dotted name, an IP address, localhost or a host with a port.
+ * A word typed into the field ("deneme") used to be fetched as http://deneme and, failing, told the viewer the
+ * server could not be reached, as if their internet were down.
+ */
+function looksLikeHost(host: string): boolean {
+  const name = host.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+  if (/\s/.test(name)) return false
+  return name.includes('.') || name.includes(':') || name.startsWith('[') || /^localhost$/i.test(name)
+}
+
 export async function resolveProviderLink(link: string): Promise<ResolveResult> {
   const direct = parseXtreamUrl(link)
   if (isComplete(direct)) return { credentials: direct, error: null }
-  if (!direct) return { credentials: null, error: t('resolve.notALink') }
+  if (!direct || !looksLikeHost(direct.host)) return { credentials: null, error: t('resolve.notALink') }
 
   /* The link is the panel's own (get.php, a short link to it): one request through the same gate as the rest.
      A subscription being entered, so the saved line's state does not hold it. */
