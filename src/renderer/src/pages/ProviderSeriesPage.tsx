@@ -1,19 +1,23 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
+import { EpisodeRail } from '@/components/EpisodeRail'
 import { FavoriteButton } from '@/components/FavoriteButton'
+import { PersonCard } from '@/components/PersonCard'
+import { PosterCard } from '@/components/PosterCard'
+import { Row } from '@/components/Row'
+import { TitleStage } from '@/components/TitleStage'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
-import { Art } from '@/components/Art'
-import { NoticeCard } from '@/components/NoticeCard'
-import { MetaChip, TitleStage } from '@/components/TitleStage'
+import { useAsync } from '@/hooks/useAsync'
 import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
-import { useProviderSeries, type ProviderEpisode } from '@/hooks/useProviderSeries'
-import { logo, poster } from '@/lib/img'
+import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSeries'
 import { score } from '@/lib/fmt'
+import { backdrop, logo, poster } from '@/lib/img'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
-type ProviderSeriesEpisodes = ProviderEpisode[]
+/** Watched this far, an episode counts as seen and Play moves on to the next (core isWatched). */
+const WATCHED = 0.95
 
 interface ProviderSeriesPageProps {
   item: VodItem
@@ -21,26 +25,61 @@ interface ProviderSeriesPageProps {
   onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
   favorites: Favorites
   onOpenTmdb: (item: TmdbItem) => void
+  onPerson: (person: { id: number; name: string }) => void
+  /** Only titles the provider carries are offered as related watching. */
+  isPlayable: (item: TmdbItem) => boolean
 }
 
-function Skeleton({ className = '' }: { className?: string }): React.JSX.Element {
-  return <span className={`block bg-white/8 motion-safe:animate-pulse ${className}`} aria-hidden="true" />
+/**
+ * Where Play carries on, as core seriesPlayTarget: the episode watched last if unfinished, the one after it
+ * if finished, else the first.
+ */
+function playTarget(seasons: ProviderSeason[], progress: Progress[]): { season: number; index: number; resumed: boolean } | null {
+  const ordered = [...seasons].sort((a, b) => a.season - b.season)
+  const byKey = new Map(progress.map((row) => [row.key, row]))
+  let last: { season: number; index: number; row: Progress } | null = null
+  ordered.forEach((season) =>
+    season.episodes.forEach((episode, index) => {
+      const row = byKey.get(`series:${episode.id}`)
+      if (row && (!last || row.updated > last.row.updated)) last = { season: season.season, index, row }
+    })
+  )
+  const found = last as { season: number; index: number; row: Progress } | null
+  if (found) {
+    const share = found.row.duration > 0 ? found.row.position / found.row.duration : 0
+    if (share < WATCHED) return { season: found.season, index: found.index, resumed: true }
+    const at = ordered.findIndex((season) => season.season === found.season)
+    if (found.index + 1 < ordered[at].episodes.length) return { season: found.season, index: found.index + 1, resumed: true }
+    const next = ordered.slice(at + 1).find((season) => season.episodes.length > 0)
+    if (next) return { season: next.season, index: 0, resumed: true }
+  }
+  const first = ordered.find((season) => season.episodes.length > 0)
+  return first ? { season: first.season, index: 0, resumed: false } : null
 }
 
-/** Season and episode list for a series in the provider catalogue. */
-export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, onOpenTmdb }: ProviderSeriesPageProps): React.JSX.Element {
+/**
+ * A series' page as the TV draws it (apps/tv-android detail/SeriesScreen.kt): TMDB's backdrop behind the
+ * page and no poster, the facts line, the logo, the score and genres, the plot, Play (or where the viewer
+ * left off) and the heart; then "Episodes" with the seasons as tabs and the season's episodes as a row,
+ * then the cast and the similar and recommended titles the provider has.
+ */
+export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, onOpenTmdb, onPerson, isPlayable }: ProviderSeriesPageProps): React.JSX.Element {
   const t = useT()
   const view = useProviderSeries(item)
-  const [activeSeason, setActiveSeason] = useState<number | null>(null)
-
   const seasons = view.data?.seasons ?? []
-  const current = activeSeason ?? seasons[0]?.season ?? null
-  const episodes = seasons.find((season) => season.season === current)?.episodes ?? []
   const tmdb = view.data?.tmdb ?? null
-  const watched = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
+  const target = playTarget(seasons, progress)
+  const [picked, setPicked] = useState<number | null>(null)
+  const current = picked ?? target?.season ?? seasons[0]?.season ?? 1
+  const episodes = seasons.find((season) => season.season === current)?.episodes ?? []
+  const full = useAsync(async () => (tmdb ? window.elembi.tmdb.full('tv', tmdb.id) : null), [tmdb?.id])
+  const tmdbSeason = useAsync(async () => (tmdb ? window.elembi.tmdb.season(tmdb.id, current).catch(() => null) : null), [tmdb?.id, current])
+  const named = new Map((tmdbSeason.data?.episodes ?? []).map((episode) => [episode.number, episode]))
+  const shares = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
+  const detail = full.data
 
-  const toQueue = (seasonNumber: number, list: ProviderSeriesEpisodes): EpisodeTarget[] =>
-    list.map((episode) => ({
+  const queueOf = (seasonNumber: number): EpisodeTarget[] =>
+    (seasons.find((season) => season.season === seasonNumber)?.episodes ?? []).map((episode) => ({
       url: episode.url,
       title: item.name,
       sub: `${t('episode.seasonEpisode', { season: seasonNumber, episode: episode.num })}${episode.title ? ` · ${episode.title}` : ''}`,
@@ -51,67 +90,46 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
     }))
 
   /** Everything is already loaded, so season switching inside the player is local. */
-  const source: EpisodeSource = {
-    seasons: seasons.map((season) => ({
-      number: season.season,
-      label: t('season.label', { n: season.season }),
-      count: season.episodes.length
-    })),
-    activeSeason: current ?? 1,
-    load: (seasonNumber) =>
-      Promise.resolve(toQueue(seasonNumber, seasons.find((season) => season.season === seasonNumber)?.episodes ?? []))
-  }
-
-  /** The whole season is queued, so playback rolls into the next episode. */
-  const queue: EpisodeTarget[] = episodes.map((episode) => ({
-    url: episode.url,
-    title: item.name,
-    sub: `${t('episode.seasonEpisode', { season: current ?? 1, episode: episode.num })}${episode.title ? ` · ${episode.title}` : ''}`,
-    image: episode.still ?? item.cover,
-    episodeId: episode.id,
-    season: current ?? undefined,
-    episode: episode.num
-  }))
+  const sourceFor = (seasonNumber: number): EpisodeSource => ({
+    seasons: seasons.map((season) => ({ number: season.season, label: t('season.label', { n: season.season }), count: season.episodes.length })),
+    activeSeason: seasonNumber,
+    load: (next) => Promise.resolve(queueOf(next))
+  })
+  const play = (seasonNumber: number, index: number): void => onPlayEpisodes(queueOf(seasonNumber), index, sourceFor(seasonNumber))
 
   const { title, year } = splitTitleYear(item.name)
+  const episodeTotal = view.data?.episodeCount ?? 0
+  const playLabel =
+    target && target.resumed
+      ? t('series.episode', { season: target.season, episode: seasons.find((s) => s.season === target.season)?.episodes[target.index]?.num ?? 1 })
+      : t('season.playFirst')
+  const related = (list: TmdbItem[]): TmdbItem[] => list.filter(isPlayable).filter((entry) => entry.id !== tmdb?.id)
+  const similar = related(detail?.similar ?? [])
+  const recommendations = related(detail?.recommendations ?? [])
 
   return (
-    <main className="pb-24">
+    <main className="pb-[calc(var(--u)*96)]">
       <TitleStage
-        backdropPath={tmdb?.backdrop}
-        /* Nothing until TMDB answers: showing the provider cover first and swapping to the poster
-           afterwards reads as a flicker. */
-        posterSrc={view.loading ? null : (poster(tmdb?.poster, 'w500') ?? item.cover)}
+        stageSrc={view.loading ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
         logoSrc={view.loading ? null : logo(tmdb?.logo)}
-        title={title}
-        loading={view.loading}
+        title={tmdb?.title || title}
+        detailsLoading={view.loading}
         kicker={[
           t('hero.kind.tv'),
-          view.data ? t('season.seasons', { n: seasons.length }) : null,
-          view.data ? t('season.episodeCount', { n: view.data.episodeCount }) : null,
-          year
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        meta={
-          <>
-            {item.rating ? <MetaChip strong>★ {score(item.rating, t)}</MetaChip> : null}
-            <MetaChip>{item.group}</MetaChip>
-            {item.country ? <MetaChip>{item.country}</MetaChip> : null}
-          </>
-        }
-        overview={tmdb?.overview}
+          seasons.length ? `${t('season.seasons', { n: seasons.length })} · ${t('season.episodeCount', { n: episodeTotal })}` : null,
+          tmdb?.year ?? (year ? String(year) : null),
+          detail?.episodeRuntime ? t('time.m', { m: detail.episodeRuntime }) : null,
+          item.group
+        ]}
+        rating={item.rating ? score(item.rating, t) : tmdb?.rating ? score(tmdb.rating, t) : null}
+        genres={tmdb?.genres ?? []}
+        plot={tmdb?.overview}
         actions={
           <>
-            {episodes[0] ? (
-              <button type="button" onClick={() => onPlayEpisodes(queue, 0, source)} className="btn-primary pr-6 pl-5">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
-                {t('season.playFirst')}
-              </button>
-            ) : null}
-            {tmdb ? (
-              <button type="button" onClick={() => onOpenTmdb(tmdb)} className="btn-glass">
-                {t('detail.tmdbDetail')}
+            {target ? (
+              <button type="button" onClick={() => play(target.season, target.index)} className="btn-primary">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
+                {playLabel}
               </button>
             ) : null}
             <FavoriteButton
@@ -130,107 +148,59 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
         }
       />
 
-      <section className="shell mt-4 px-[var(--pad)]">
-        <h2 className="section-title mb-4">{t('season.episodes')}</h2>
-        {view.error ? (
-          <div className="max-w-[560px]">
-            <NoticeCard icon="alert" title={t('season.errorTitle')} message={view.error} />
-          </div>
-        ) : view.loading ? (
-          <>
-            <div className="flex gap-2 pb-4">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-9 w-24 rounded-full" />
-              ))}
-            </div>
-            <div className="flex flex-col gap-2">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex items-center gap-4 rounded-[var(--radius-card)] bg-surf p-3">
-                  <Skeleton className="aspect-video w-[148px] shrink-0 rounded-[12px]" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <Skeleton className="h-3.5 w-[42%] rounded-full" />
-                    <Skeleton className="h-3 w-[24%] rounded-full" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : seasons.length === 0 ? (
-          <p className="text-[14px] font-medium text-tx3">{t('season.noList')}</p>
-        ) : (
-          <>
-            <div className="mb-5 inline-flex flex-wrap gap-1.5 rounded-[22px] bg-white/8 p-1.5" role="group" aria-label={t('season.episodes')}>
-              {seasons.map((season) => (
-                <button
-                  key={season.season}
-                  type="button"
-                  onClick={() => setActiveSeason(season.season)}
-                  aria-current={season.season === current}
-                  className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] transition-colors ${
-                    season.season === current ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:bg-white/10 hover:text-tx'
-                  }`}
-                >
-                  {t('season.label', { n: season.season })}
-                  <span className={`text-[12px] font-medium tabular-nums ${season.season === current ? 'text-ink/55' : 'text-white/45'}`}>
-                    {season.episodes.length}
-                  </span>
-                </button>
-              ))}
-            </div>
+      <EpisodeRail
+        seasons={seasons.map((season) => ({ number: season.season, label: t('season.label', { n: season.season }) }))}
+        active={current}
+        onSeason={setPicked}
+        loading={view.loading}
+        error={view.error}
+        empty={t('season.noList')}
+        episodes={episodes.map((episode, index) => {
+          const share = Math.min(shares.get(`series:${episode.id}`) ?? 0, 1)
+          const facts = named.get(episode.num)
+          return {
+            key: String(episode.id),
+            code: [t('season.episodeShort', { n: episode.num }), facts?.runtime ? t('time.m', { m: facts.runtime }) : null].filter(Boolean).join(' · '),
+            /* TMDB's name first: panels often title episodes "Series S01E03". */
+            title: facts?.name || episode.title || t('season.episode', { n: episode.num }),
+            note: facts?.overview || (share > 0 && share < WATCHED ? t('season.resumeNote') : t('season.playable', { season: current })),
+            share,
+            watched: share >= WATCHED,
+            onPlay: () => play(current, index)
+          }
+        })}
+      />
 
-            <ul className="flex flex-col gap-2">
-              {episodes.map((episode, index) => {
-                const ratio = watched.get(`series:${episode.id}`) ?? 0
-                return (
-                  <li key={episode.id}>
-                    <button
-                      type="button"
-                      onClick={() => onPlayEpisodes(queue, index, source)}
-                      className="flex w-full items-center gap-4 rounded-[var(--radius-card)] bg-surf p-3 text-left transition-colors hover:bg-surf2"
-                    >
-                      <div className="relative w-[148px] shrink-0">
-                        <Art
-                          src={episode.still}
-                          alt={episode.title}
-                          shape="still"
-                          className="rounded-[12px]"
-                        />
-                        <span className="pointer-events-none absolute inset-0 z-3 grid place-items-center">
-                          <span className="grid h-9 w-9 place-items-center rounded-full border border-white/65 bg-ink/50 backdrop-blur-sm">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                          </span>
-                        </span>
-                        {ratio > 0 ? (
-                          <span className="absolute inset-x-1.5 bottom-1.5 z-4 h-[3px] overflow-hidden rounded-full bg-black/55">
-                            <i className="block h-full bg-white" style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }} />
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="text-[13px] font-semibold text-tx3 tabular-nums">{t('season.episodeShort', { n: episode.num })}</span>
-                          <h3 className="truncate text-[16px] font-semibold">{episode.title || t('season.episode', { n: episode.num })}</h3>
-                          {ratio > 0.95 ? (
-                            <span className="flex items-center gap-1 text-[12px] font-semibold text-score">
-                              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-                                <path d="m5 13 4 4L19 7" />
-                              </svg>
-                              {t('episode.watched')}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="mt-1 text-[13px] font-medium text-tx3">
-                          {ratio > 0 && ratio < 0.95 ? t('season.resumeNote') : t('season.playable', { season: current })}
-                        </div>
-                      </div>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        )}
-      </section>
+      <div className="pt-[calc(var(--u)*40)]">
+        {detail && detail.cast.length > 0 ? (
+          <Row title={t('detail.castTitle')} meta={t('detail.cast', { n: detail.cast.length })}>
+            {detail.cast.map((person) => (
+              <PersonCard
+                key={person.id}
+                id={person.id}
+                name={person.name}
+                profile={person.profile}
+                note={person.character}
+                onOpen={() => onPerson({ id: person.id, name: person.name })}
+              />
+            ))}
+          </Row>
+        ) : null}
+        {similar.length > 0 ? (
+          <Row title={t('detail.similar')} meta={t('detail.inProvider', { n: similar.length })}>
+            {similar.map((entry) => (
+              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
+            ))}
+          </Row>
+        ) : null}
+        {recommendations.length > 0 ? (
+          <Row title={t('detail.recommended')} meta={t('detail.inProvider', { n: recommendations.length })}>
+            {recommendations.map((entry) => (
+              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
+            ))}
+          </Row>
+        ) : null}
+      </div>
     </main>
   )
 }

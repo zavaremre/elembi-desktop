@@ -148,7 +148,7 @@ export function TitleBento({ items, series, popular, topRated, progress, loading
             </span>
             {meta ? <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">{meta}</span> : null}
             {detail?.overview ? (
-              <span className="line-clamp-2 text-[max(13px,calc(var(--u)*19))] leading-[1.3] text-white/78">{detail.overview}</span>
+              <span className="line-clamp-2 text-[max(13px,calc(var(--u)*19))] leading-[1.77] text-white/78">{detail.overview}</span>
             ) : null}
             <span className="mt-[calc(var(--u)*8)] flex gap-[calc(var(--u)*12)]">
               <button type="button" onClick={() => onPlayVod(lead)} className="btn-primary">

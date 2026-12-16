@@ -24,6 +24,7 @@ import { useReminders } from './hooks/useReminders'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
 import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
+import { splitTitleYear } from '@shared/title'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
 import { LiveTvPage } from './pages/LiveTvPage'
@@ -62,6 +63,21 @@ const DEFAULT_FILTERS: DiscoverFilters = {
   language: null,
   sort: 'popularity.desc',
   page: 1
+}
+
+/**
+ * A film's copies at the provider, the one asked for first: the same name and year under other categories
+ * (4K, dubbed, subtitled), as the TV's catalogue filmVersions does.
+ */
+function filmVersions(film: VodItem, all: VodItem[]): VodItem[] {
+  const named = splitTitleYear(film.name)
+  const key = named.title.toLocaleLowerCase('tr').trim()
+  const same = all.filter((item) => {
+    if (item.kind !== 'vod' || item.id === film.id) return false
+    const other = splitTitleYear(item.name)
+    return other.title.toLocaleLowerCase('tr').trim() === key && (!named.year || !other.year || named.year === other.year)
+  })
+  return [film, ...same]
 }
 
 export function App(): React.JSX.Element {
@@ -370,7 +386,7 @@ export function App(): React.JSX.Element {
     <LanguageProvider lang={lang}>
       <div id="page" className="scroll-y relative flex-1">
         <AppHeader
-          section={section}
+          section={detailRef || providerSeries || providerMovie || person ? null : section}
           onSection={goSection}
           onSearch={() => {
             setPaletteQuery('')
@@ -406,6 +422,7 @@ export function App(): React.JSX.Element {
             onPlayEpisodes={playback.playEpisodeList}
             progress={playback.progress}
             isPlayable={data.isPlayable}
+            versions={providerMatchState.kind === 'found' && providerMatchState.item.kind === 'vod' ? filmVersions(providerMatchState.item, data.vod.data ?? []) : []}
             onManualSearch={(title) => {
               setPaletteQuery(title)
               setPaletteOpen(true)
@@ -460,6 +477,8 @@ export function App(): React.JSX.Element {
             onPlayEpisodes={playback.playEpisodeList}
             progress={playback.progress}
             onOpenTmdb={openDetail}
+            onPerson={openPerson}
+            isPlayable={data.isPlayable}
           />
         ) : providerMovie ? (
           <ProviderMoviePage

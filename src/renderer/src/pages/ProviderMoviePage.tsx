@@ -2,10 +2,10 @@ import { useEffect } from 'react'
 import { useT } from '@/i18n'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
-import { MetaChip, TitleStage } from '@/components/TitleStage'
+import { TitleStage } from '@/components/TitleStage'
 import { useProviderMovie } from '@/hooks/useProviderMovie'
 import { dur, score } from '@/lib/fmt'
-import { logo, poster } from '@/lib/img'
+import { backdrop, logo, poster } from '@/lib/img'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
@@ -51,30 +51,24 @@ export function ProviderMoviePage({
   const resuming = ratio > 0 && ratio < 0.95
 
   return (
-    <main className="pb-24">
+    <main className="pb-[calc(var(--u)*96)]">
       <TitleStage
-        backdropPath={tmdb?.backdrop}
+        stageSrc={view.loading ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
         /* Nothing until TMDB answers: showing the provider cover first and swapping to the poster
            afterwards reads as a flicker. */
         posterSrc={view.loading ? null : (poster(tmdb?.poster, 'w500') ?? item.cover)}
         logoSrc={view.loading ? null : logo(tmdb?.logo)}
         title={title}
-        loading={view.loading}
-        kicker={[t('hero.kind.movie'), tmdb?.year ?? year, dur(tmdb?.runtime, t)].filter(Boolean).join(' · ')}
-        meta={
-          <>
-            {item.rating ? <MetaChip strong>★ {score(item.rating, t)}</MetaChip> : null}
-            <MetaChip>{item.group}</MetaChip>
-            {item.country ? <MetaChip>{item.country}</MetaChip> : null}
-            {item.audio ? <MetaChip>{item.audio === 'dub' ? t('provider.dubbed') : t('provider.subtitled')}</MetaChip> : null}
-          </>
-        }
-        overview={tmdb?.overview}
+        detailsLoading={view.loading}
+        kicker={[t('hero.kind.movie'), tmdb?.year ?? (year ? String(year) : null), dur(tmdb?.runtime, t), item.group]}
+        rating={item.rating ? score(item.rating, t) : null}
+        genres={tmdb?.genres ?? []}
+        plot={tmdb?.overview}
         actions={
           <>
-            <button type="button" onClick={onPlay} className="btn-primary pr-6 pl-5">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
-              {resuming ? t('common.resume') : t('match.watch')}
+            <button type="button" onClick={onPlay} className="btn-primary">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
+              {resuming ? t('common.resume') : t('common.play')}
             </button>
             <FavoriteButton
               variant="bar"
@@ -89,16 +83,13 @@ export function ProviderMoviePage({
               }
             />
             {resuming ? (
-              <span className="flex items-center gap-2 text-[13px] font-medium text-tx3 tabular-nums">
-                <span className="block h-[3px] w-24 overflow-hidden rounded-full bg-white/15">
-                  <i className="block h-full bg-white" style={{ width: `${Math.round(ratio * 100)}%` }} />
-                </span>
-                %{Math.round(ratio * 100)}
+              <span className="block h-[max(3px,calc(var(--u)*4))] w-[calc(var(--u)*120)] overflow-hidden rounded-full bg-white/15">
+                <i className="block h-full bg-live" style={{ width: `${Math.round(ratio * 100)}%` }} />
               </span>
             ) : null}
           </>
         }
-        footer={!view.loading && !tmdb ? <p className="text-[13.5px] font-medium text-tx3">{t('provider.unknownTitle')}</p> : null}
+        footer={!view.loading && !tmdb ? <p className="text-[max(13px,calc(var(--u)*17))] font-medium text-white/55">{t('provider.unknownTitle')}</p> : null}
       />
     </main>
   )

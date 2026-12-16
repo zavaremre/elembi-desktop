@@ -377,6 +377,7 @@ export const tr = {
   'detail.recommended': 'Bunu izleyenler',
   'detail.errorTitle': 'Bu sayfa açılamadı',
   'detail.inProvider': 'Sağlayıcıda {n}',
+  'detail.versions': 'Sürümler',
   'detail.trailer': 'Fragman',
 
   /* ── seasons ───────────────────────────────────────────────────── */
@@ -388,6 +389,7 @@ export const tr = {
   'season.notInProvider': 'sağlayıcıda yok',
   'season.count': '· {n} bölüm',
   'season.providerCount': '· sağlayıcıda {n}',
+  'series.episode': '{season}. sezon {episode}. bölüm',
   'season.playFirst': 'İlk bölümü oynat',
   'season.resumeNote': 'kaldığın yerden devam eder',
   'season.playable': '{season}. sezon · sağlayıcıda oynatılabilir',

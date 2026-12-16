@@ -4,7 +4,8 @@ import { useT, type Key } from '@/i18n'
 export type Section = 'home' | 'search' | 'movies' | 'series' | 'live' | 'sports' | 'favorites' | 'settings'
 
 interface AppHeaderProps {
-  section: Section
+  /** The open tab; none on a title's or a person's page, as on the TV (TvDetailChrome). */
+  section: Section | null
   onSection: (section: Section) => void
   onSearch: () => void
   /** A page opened from another (a title, a person, a list): the back button shows. */

@@ -1,81 +1,161 @@
 import type { ReactNode } from 'react'
 import { Art } from './Art'
-import { Backdrop } from './Backdrop'
 
 interface TitleStageProps {
-  /** TMDB's backdrop path, when the title is known there. */
-  backdropPath: string | null | undefined
-  posterSrc: string | null
+  /** The picture behind the page: TMDB's backdrop, the poster only where TMDB has none. */
+  stageSrc: string | null
+  /** A film's poster at the right; series pages have none, as on the TV. */
+  posterSrc?: string | null
   logoSrc: string | null
   title: string
-  /** The small line over the title: kind, seasons, year. */
-  kicker?: ReactNode
-  /** Score and genre chips, or the provider's facts. */
-  meta?: ReactNode
-  overview?: ReactNode
-  /** İzle, the heart and the rest, in a row. */
+  /** The small line over the title: kind, year, length, category. */
+  kicker: (string | null | undefined)[]
+  /** TMDB's (or the panel's) score, formatted, as the first chip. */
+  rating?: string | null
+  genres: string[]
+  plot?: string | null
+  /** Between the plot and the actions: a film's versions, a credit. */
+  extra?: ReactNode
+  /** Play, Trailer, the heart. */
   actions: ReactNode
-  /** Under the buttons: a note, a progress line. */
+  /** Under the actions: a note when TMDB does not know the title, where else it streams. */
   footer?: ReactNode
-  /** TMDB is still being asked: placeholders hold the title's and overview's places. */
+  /** The title itself is still being read: still bars hold the places of its words and buttons. */
   loading?: boolean
+  /** TMDB is still on the way: bars hold the plot's lines. */
+  detailsLoading?: boolean
 }
 
-function Skeleton({ className = '' }: { className?: string }): React.JSX.Element {
-  return <span className={`block bg-white/8 motion-safe:animate-pulse ${className}`} aria-hidden="true" />
+/* The TV's scrims over the title's art (apps/tv-android detail/TitleHead.kt), in the page's colour: across
+   from the left, up from the foot so the art fades into the page, and a light one behind the header. */
+const SCRIMS = [
+  'linear-gradient(to bottom, rgb(8 9 11 / .55) 0%, rgb(8 9 11 / 0) 22%)',
+  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11 / 0) 45%, rgb(8 9 11 / .5) 100%)',
+  'linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .55) 55%, rgb(8 9 11 / .25) 100%)'
+].join(', ')
+
+function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className="block max-w-full rounded-full bg-surf motion-safe:animate-pulse"
+      style={{ width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` }}
+    />
+  )
 }
 
 /**
- * The top of a provider title's page, laid out as the TV's title pages (boards 07 and 08): the backdrop
- * fading into the page behind a column with the kicker, the title's logo art or name, its meta, the
- * overview and the buttons, with the poster on the right.
+ * The top of a film's or series' page as the TV draws it (apps/tv-android detail/TitleHead.kt, boards P07
+ * and P08): the title's art behind the page, dimmed into it, and over it a 940 px column with the facts
+ * line, the title (TMDB's logo art, else the name in 60 px), the score and genres as chips, the plot in
+ * four lines, the page's own block and the actions; a film's poster stands at the right.
  */
-export function TitleStage({ backdropPath, posterSrc, logoSrc, title, kicker, meta, overview, actions, footer, loading }: TitleStageProps): React.JSX.Element {
+export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading }: TitleStageProps): React.JSX.Element {
+  const facts = kicker.filter((part): part is string => Boolean(part))
+  const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-[max(12.5px,calc(var(--u)*17))]'
+
   return (
-    <section className="relative -mt-[var(--header)] overflow-hidden">
-      <div className="absolute inset-y-0 right-0 w-[80%]">
-        <Backdrop path={backdropPath} alt="" />
+    <section className="relative -mt-[var(--header)]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_75%_75%_at_68%_34%,var(--color-surf),var(--color-ink))]">
+        {stageSrc ? <img key={stageSrc} src={stageSrc} alt="" draggable={false} className="fadein absolute inset-0 h-full w-full object-cover" /> : null}
+        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
       </div>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_24%,rgba(8,9,11,.7)_46%,rgba(8,9,11,.2)_72%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.6)_26%,rgba(8,9,11,0)_55%),linear-gradient(180deg,rgba(8,9,11,.6)_0%,rgba(8,9,11,0)_20%)]"
-      />
-      <div className="shell relative flex items-start justify-between gap-10 px-[var(--pad)] pt-[clamp(120px,15vh,170px)] pb-10">
-        <div className="flex max-w-[min(760px,100%)] min-w-0 flex-1 flex-col gap-4">
-          {kicker ? <span className="text-[14px] font-semibold text-white/65">{kicker}</span> : null}
-          {loading ? (
-            <Skeleton className="h-[56px] w-[60%] rounded-[12px]" />
-          ) : logoSrc ? (
-            <img src={logoSrc} alt={title} className="max-h-[clamp(80px,11vh,130px)] max-w-[min(440px,80%)] self-start object-contain object-left" />
-          ) : (
-            <h1 className="text-[clamp(34px,3.2vw,60px)] leading-[1.04] font-bold tracking-[-0.03em]">{title}</h1>
-          )}
-          {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
-          {loading ? (
-            <div className="flex max-w-[68ch] flex-col gap-2">
-              <Skeleton className="h-3.5 w-full rounded-full" />
-              <Skeleton className="h-3.5 w-[92%] rounded-full" />
-              <Skeleton className="h-3.5 w-[64%] rounded-full" />
-            </div>
-          ) : overview ? (
-            <p className="max-w-[68ch] text-[clamp(15px,0.95vw,18px)] leading-[1.55] text-white/82">{overview}</p>
-          ) : null}
-          <div className="mt-2 flex flex-wrap items-center gap-3">{actions}</div>
-          {footer}
-        </div>
-        <div className="hidden w-[clamp(200px,17vw,320px)] flex-none lg:block">
-          <Art src={posterSrc} alt={title} shape="poster" className="rounded-[20px] shadow-[0_40px_80px_rgba(0,0,0,.6)]" />
-        </div>
+
+      <div className="relative flex items-start gap-[calc(var(--u)*40)] px-[var(--pad)] pt-[calc(var(--header)+var(--u)*56)] pb-[calc(var(--u)*90)]">
+        {loading ? (
+          <div aria-busy="true" className="flex w-[min(calc(var(--u)*940),100%)] flex-col gap-[calc(var(--u)*18)]">
+            <Bar w={260} h={20} />
+            <Bar w={520} h={160} />
+            <Bar w={380} h={38} />
+            <Bar w={780} h={22} />
+            <Bar w={720} h={22} />
+            <Bar w={520} h={22} />
+            <span className="mt-[calc(var(--u)*8)] flex gap-[calc(var(--u)*12)]">
+              <Bar w={160} h={64} />
+              <Bar w={64} h={64} />
+            </span>
+          </div>
+        ) : (
+          <div className="flex w-[min(calc(var(--u)*940),100%)] min-w-0 flex-col gap-[calc(var(--u)*18)]">
+            {facts.length ? <span className="text-[max(12.5px,calc(var(--u)*17))] font-semibold text-white/55">{facts.join(' · ')}</span> : null}
+            {/* The title's box keeps its height whichever is shown, so nothing moves when the logo arrives. */}
+            <span className="flex h-[calc(var(--u)*160)] min-h-[96px] items-center">
+              {logoSrc ? (
+                <img src={logoSrc} alt={title} className="max-h-full max-w-[min(calc(var(--u)*520),100%)] object-contain object-left" />
+              ) : (
+                <h1 className="line-clamp-2 text-[max(34px,calc(var(--u)*60))] leading-[1.08] font-bold tracking-[-0.03em]">{title}</h1>
+              )}
+            </span>
+            {rating || genres.length ? (
+              <span className="flex flex-wrap gap-[calc(var(--u)*10)]">
+                {rating ? <span className={`${chip} bg-white/14 font-semibold`}>★ {rating}</span> : null}
+                {genres.slice(0, 3).map((genre) => (
+                  <span key={genre} className={`${chip} bg-white/10 font-medium`}>
+                    {genre}
+                  </span>
+                ))}
+              </span>
+            ) : null}
+            {plot ? (
+              <p className="line-clamp-4 w-[min(calc(var(--u)*820),100%)] text-[max(14.5px,calc(var(--u)*22))] leading-[1.77] text-white/82">{plot}</p>
+            ) : detailsLoading ? (
+              <span className="flex flex-col gap-[calc(var(--u)*14)]">
+                <Bar w={780} h={22} />
+                <Bar w={720} h={22} />
+                <Bar w={520} h={22} />
+              </span>
+            ) : null}
+            {extra}
+            <div className="mt-[calc(var(--u)*8)] flex flex-wrap items-center gap-[calc(var(--u)*12)]">{actions}</div>
+            {footer}
+          </div>
+        )}
+        {posterSrc !== undefined ? (
+          <div className="ml-auto hidden w-[calc(var(--u)*400)] flex-none lg:block">
+            <Art src={loading ? null : posterSrc} alt={title} shape="box" flat className="aspect-[2/3] w-full rounded-[var(--radius-bento)] shadow-[0_24px_48px_rgba(0,0,0,.55)]" />
+          </div>
+        ) : null}
       </div>
     </section>
   )
 }
 
-/** A chip in a title's meta row: the score stands out, the rest are quiet. */
-export function MetaChip({ children, strong }: { children: ReactNode; strong?: boolean }): React.JSX.Element {
+/** A film's copies at the provider (Bento P07 "Versions"): the one Play opens is white. */
+export function VersionCards<T extends { id: number; label: string; sub: string }>({
+  heading,
+  versions,
+  picked,
+  onPick
+}: {
+  heading: string
+  versions: T[]
+  picked: number
+  onPick: (id: number) => void
+}): React.JSX.Element {
   return (
-    <span className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-[13.5px] ${strong ? 'bg-white/14 font-semibold' : 'bg-white/8 font-medium'}`}>
-      {children}
-    </span>
+    <div className="flex flex-col gap-[calc(var(--u)*12)] pt-[calc(var(--u)*10)]">
+      <span className="text-[max(12.5px,calc(var(--u)*17))] font-semibold text-white/55">{heading}</span>
+      <span className="flex flex-wrap gap-[calc(var(--u)*12)]">
+        {versions.map((version) => {
+          const chosen = version.id === picked
+          return (
+            <button
+              key={version.id}
+              type="button"
+              onClick={() => onPick(version.id)}
+              aria-pressed={chosen}
+              className={`group/version flex h-[max(46px,calc(var(--u)*64))] flex-col justify-center rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] text-left transition-[background-color,transform] duration-150 hover:scale-[1.035] hover:bg-white ${
+                chosen ? 'bg-white/90' : 'border border-white/30 bg-white/10'
+              }`}
+            >
+              <span className={`text-[max(13px,calc(var(--u)*18))] font-bold group-hover/version:text-ink ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
+              {version.sub ? (
+                <span className={`text-[max(11px,calc(var(--u)*14))] font-semibold group-hover/version:text-ink/55 ${chosen ? 'text-ink/55' : 'text-white/55'}`}>{version.sub}</span>
+              ) : null}
+            </button>
+          )
+        })}
+      </span>
+    </div>
   )
 }

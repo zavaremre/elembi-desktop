@@ -375,6 +375,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'detail.recommended': 'Viewers also watched',
   'detail.errorTitle': 'This page could not be opened',
   'detail.inProvider': '{n} at the provider',
+  'detail.versions': 'Versions',
   'detail.trailer': 'Trailer',
 
   /* ── seasons ───────────────────────────────────────────────────── */
@@ -386,6 +387,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'season.notInProvider': 'not at the provider',
   'season.count': '· {n} {n|episode|episodes}',
   'season.providerCount': '· {n} at the provider',
+  'series.episode': 'Season {season}, episode {episode}',
   'season.playFirst': 'Play the first episode',
   'season.resumeNote': 'carries on where you left off',
   'season.playable': 'season {season} · playable at the provider',

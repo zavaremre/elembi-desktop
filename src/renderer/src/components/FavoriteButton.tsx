@@ -20,7 +20,7 @@ export function FavoriteButton({ active, onToggle, variant = 'card' }: FavoriteB
       ? `absolute top-2.5 right-2.5 z-4 grid h-8 w-8 place-items-center rounded-full border border-white/18 bg-black/55 backdrop-blur-md transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100 ${
           active ? 'opacity-100' : 'opacity-0'
         }`
-      : 'btn-glass btn-round'
+      : 'btn-icon is-large'
 
   return (
     <button
@@ -36,13 +36,13 @@ export function FavoriteButton({ active, onToggle, variant = 'card' }: FavoriteB
       className={chrome}
     >
       <svg
-        width={variant === 'card' ? 16 : 18}
-        height={variant === 'card' ? 16 : 18}
+        width={16}
+        height={16}
         viewBox="0 0 24 24"
         fill={active ? 'currentColor' : 'none'}
         stroke="currentColor"
         strokeWidth="1.9"
-        className={active ? 'text-live' : 'text-tx'}
+        className={variant === 'card' ? (active ? 'text-live' : 'text-tx') : undefined}
         aria-hidden="true"
       >
         <path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 1 1 19.4 13Z" strokeLinejoin="round" />

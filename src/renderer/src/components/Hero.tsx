@@ -130,7 +130,7 @@ export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.E
           </p>
 
           {overview ? (
-            <p className="mt-[calc(var(--u)*16)] line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.3] font-medium text-white/70">
+            <p className="mt-[calc(var(--u)*16)] line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.77] font-medium text-white/70">
               {overview}
             </p>
           ) : null}
