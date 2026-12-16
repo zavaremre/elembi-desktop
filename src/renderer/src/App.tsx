@@ -463,8 +463,10 @@ export function App(): React.JSX.Element {
         ) : section === 'live' && !collection ? (
           <LiveTvPage
             channels={data.channels.data ?? []}
+            recentChannels={playback.recentChannels}
             loading={data.channels.loading}
             error={data.channels.error}
+            onRetry={refresh}
             onPlay={playback.playChannel}
           />
         ) : browser ? (
