@@ -132,7 +132,7 @@ export interface VodItem {
 }
 
 /** What a favourite has to carry to be drawn without asking anyone again. */
-export type FavoriteKind = 'tmdb-movie' | 'tmdb-tv' | 'vod' | 'series'
+export type FavoriteKind = 'tmdb-movie' | 'tmdb-tv' | 'vod' | 'series' | 'live'
 
 export interface Favorite {
   /** "<kind>:<id>" — a TMDB film and a provider film share id numbers. */

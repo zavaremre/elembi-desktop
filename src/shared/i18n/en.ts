@@ -37,7 +37,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'fav.title': 'Favourites',
   'fav.tagline': 'The ones you kept',
   'fav.empty':
-    'Nothing here yet. Hover a film or series and tap the heart; it is collected here, stays on this computer and is sent nowhere.',
+    'Nothing here yet. Titles you add with the favourite button on a film or series page, and channels you heart in Live TV, gather here; the list stays on this computer and is sent nowhere.',
   'fav.kind.movie': 'film',
   'fav.kind.tv': 'series',
   'fav.kind.vod': 'film',
@@ -162,6 +162,11 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'live.errorTitle': 'Channels could not be loaded',
   'live.all': 'All',
   'live.channelCount': '{n} {n|channel|channels}',
+  'live.nextUp': 'Next: {title}',
+  'live.favouriteChannels': 'Your favourite channels',
+  'live.empty': 'Your provider has no channels to show.',
+  'row.liveTv': 'Live TV',
+  'live.channels': 'Channels',
   'live.channelNumber': 'Channel {n}',
   'guide.now': 'Now {time}',
   'guide.upNext': 'Up next',
@@ -420,7 +425,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'setup.unresolved': 'The address could not be resolved.',
 
   /* ── home extras ───────────────────────────────────────────────── */
-  'row.sportChannels': 'Sport channels',
+  'row.sportChannels': 'Sport Channels',
   'row.todayOnAir': 'On air today',
   'row.nowPlaying': 'In cinemas',
   'row.topRated': 'Highest rated',

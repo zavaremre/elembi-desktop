@@ -164,6 +164,11 @@ export function App(): React.JSX.Element {
    * TMDB page, a provider id opens the provider's.
    */
   const openFavorite = (row: Favorite): void => {
+    if (row.kind === 'live') {
+      const channel = data.channels.data?.find((c) => c.id === row.id)
+      if (channel) playback.playChannel(channel)
+      return
+    }
     if (row.kind === 'tmdb-movie' || row.kind === 'tmdb-tv') {
       go({ detailRef: { kind: row.kind === 'tmdb-tv' ? 'tv' : 'movie', id: row.id }, providerSeries: null, providerMovie: null, providerScope: null })
       return
@@ -320,6 +325,7 @@ export function App(): React.JSX.Element {
    * stays, so nothing blinks out and back.
    */
   const favoriteAvailable = (row: Favorite): boolean => {
+    if (row.kind === 'live') return data.channels.data ? data.channels.data.some((channel) => channel.id === row.id) : true
     if (row.kind === 'vod') return data.vod.data ? data.vod.data.some((item) => item.id === row.id) : true
     if (row.kind === 'series') return data.providerSeries.data ? data.providerSeries.data.some((item) => item.id === row.id) : true
     if (data.providerIndex.size === 0) return true
@@ -408,7 +414,13 @@ export function App(): React.JSX.Element {
         ) : section === 'favorites' && !providerSeries && !providerMovie && !person ? (
           /* Opening a provider favourite fills providerMovie but leaves the
              section alone, and this branch used to swallow it. */
-          <FavoritesPage favorites={favorites} onOpen={openFavorite} isAvailable={favoriteAvailable} />
+          <FavoritesPage
+            favorites={favorites}
+            channels={data.channels.data ?? []}
+            onOpen={openFavorite}
+            onPlayChannel={playback.playChannel}
+            isAvailable={favoriteAvailable}
+          />
         ) : section === 'settings' ? (
           <SettingsPanel
             onLanguage={(next) => {
@@ -462,6 +474,7 @@ export function App(): React.JSX.Element {
         ) : section === 'live' && !collection ? (
           <LiveTvPage
             channels={data.channels.data ?? []}
+            favorites={favorites}
             recentChannels={playback.recentChannels}
             loading={data.channels.loading}
             error={data.channels.error}

@@ -39,7 +39,7 @@ export const tr = {
   'fav.title': 'Favorilerim',
   'fav.tagline': 'Kalbe dokunduklarınız',
   'fav.empty':
-    'Henüz bir şey eklemediniz. Bir film veya dizinin üzerine gelip kalbe dokunduğunuzda burada toplanır; liste bu bilgisayarda kalır, hiçbir yere gönderilmez.',
+    "Henüz bir şey eklemedin. Bir film ya da dizinin sayfasındaki favori düğmesiyle, bir kanalı da Canlı TV'deki kalple eklediğinde burada toplanır; liste bu bilgisayarda kalır, hiçbir yere gönderilmez.",
   'fav.kind.movie': 'film',
   'fav.kind.tv': 'dizi',
   'fav.kind.vod': 'film',
@@ -164,6 +164,11 @@ export const tr = {
   'live.errorTitle': 'Kanallar yüklenemedi',
   'live.all': 'Tümü',
   'live.channelCount': '{n} kanal',
+  'live.nextUp': 'Sırada: {title}',
+  'live.favouriteChannels': 'Favori kanalların',
+  'live.empty': 'Sağlayıcında gösterilecek kanal yok.',
+  'row.liveTv': 'Canlı TV',
+  'live.channels': 'Kanallar',
   'live.channelNumber': 'Kanal {n}',
   'guide.now': 'Şimdi {time}',
   'guide.upNext': 'Sırada',
@@ -422,7 +427,7 @@ export const tr = {
   'setup.unresolved': 'Bağlantı çözümlenemedi.',
 
   /* ── home extras ───────────────────────────────────────────────── */
-  'row.sportChannels': 'Spor kanalları',
+  'row.sportChannels': 'Spor Kanalları',
   'row.todayOnAir': 'Bugün yayında',
   'row.nowPlaying': 'Vizyonda olanlar',
   'row.topRated': 'En çok oylananlar',

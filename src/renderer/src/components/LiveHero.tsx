@@ -2,40 +2,45 @@ import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
 import { clock } from '@/lib/fmt'
 import liveHeroArt from '@/assets/heroes/live-hero.webp'
-import { ChannelLogo } from './ChannelLogo'
 import type { Channel, EpgEntry } from '@shared/types'
 
-/** How many of the programmes after the one on now the hero lists. */
-const UPCOMING = 5
-/** Enough for what is on now and the ones after it, with room for a gap in the guide. */
-const GUIDE_LIMIT = 10
-/** A burst of choices (keyboard arrows) settles before the guide is read. */
+/** What is on now and the programme after it, with room for a gap in the guide. */
+const GUIDE_LIMIT = 4
+/** A burst of choices settles before the guide is read. */
 const SETTLE_MS = 120
-/** How often the progress bar and the time left move on. */
-const TICK_MS = 30_000
-const MINUTE_MS = 60_000
+/** The progress moves on each minute (LivePage.kt GUIDE_REFRESH_MS). */
+const TICK_MS = 60_000
 
 interface LiveHeroProps {
-  channel: Channel
+  channel: Channel | null
+  favorite: boolean
   onPlay: () => void
+  onToggleFavorite: () => void
 }
 
+/* The TV's scrims over the Live TV picture (LivePage.kt), in the page's colour. */
+const SCRIMS = [
+  'linear-gradient(to right, rgb(8 9 11) 0%, rgb(8 9 11) 20%, rgb(8 9 11 / .6) 32%, rgb(8 9 11 / 0) 50%)',
+  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11 / .7) 22%, rgb(8 9 11 / 0) 50%)'
+].join(', ')
+
 /**
- * The Live TV page's hero, as on the TV (board "03 · Canlı TV"): the chosen channel live, what it shows
- * now and how far in, and the guide's next programmes beside it. Read from the XMLTV guide only, never
- * the panel, so choosing channels costs the line nothing.
+ * The Live TV hero as on the TV (apps/tv-android live/LivePage.kt): the TV's living-room picture from 380
+ * px in, the LIVE chip with the channel and its number, what it airs now in 52 px, the hours with the
+ * progress and what comes next, the programme's description, Watch and the heart. Read from the XMLTV
+ * guide only, never the panel.
  */
-export function LiveHero({ channel, onPlay }: LiveHeroProps): React.JSX.Element {
+export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHeroProps): React.JSX.Element {
   const t = useT()
   const [guide, setGuide] = useState<{ id: number; entries: EpgEntry[] } | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
+    if (!channel) return
     let alive = true
     const timer = window.setTimeout(() => {
       window.elembi.iptv
         .guide(channel.id, GUIDE_LIMIT)
-        /* A guide that cannot be read reads as no guide, which is what the hero then says. */
         .catch(() => [])
         .then((entries) => {
           if (alive) setGuide({ id: channel.id, entries })
@@ -45,103 +50,83 @@ export function LiveHero({ channel, onPlay }: LiveHeroProps): React.JSX.Element 
       alive = false
       window.clearTimeout(timer)
     }
-  }, [channel.id])
+  }, [channel])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), TICK_MS)
     return () => window.clearInterval(timer)
   }, [])
 
-  /* Another channel's programmes are never shown under this one's name. */
-  const entries = guide?.id === channel.id ? guide.entries : null
-  const current = entries?.find((entry) => entry.start <= now && entry.stop > now) ?? null
-  const upcoming = (entries ?? []).filter((entry) => entry.start >= (current?.stop ?? now)).slice(0, UPCOMING)
-  const progress = current ? (now - current.start) / (current.stop - current.start) : 0
-  const leftMinutes = current ? Math.max(1, Math.round((current.stop - now) / MINUTE_MS)) : 0
-  const left =
-    leftMinutes >= 60
-      ? t('time.leftHm', { h: Math.floor(leftMinutes / 60), m: leftMinutes % 60 })
-      : t('time.leftM', { m: leftMinutes })
+  const entries = channel && guide?.id === channel.id ? guide.entries : []
+  const current = entries.find((entry) => entry.start <= now && entry.stop > now) ?? null
+  const next = current ? (entries.find((entry) => entry.start >= current.stop) ?? null) : null
+  const progress = current ? Math.min(1, (now - current.start) / (current.stop - current.start)) : 0
+  const description = current?.description.trim()
 
   return (
-    <section aria-label={channel.name} className="relative -mt-[var(--header)] shrink-0 overflow-hidden">
-      {/* The TV's Live TV picture: a channel has none of its own. */}
-      <img src={liveHeroArt} alt="" aria-hidden="true" draggable={false} className="absolute inset-y-0 right-0 h-full w-[80%] object-cover object-[50%_60%]" />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_20%,rgba(8,9,11,.6)_32%,rgba(8,9,11,0)_50%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.7)_22%,rgba(8,9,11,0)_50%),linear-gradient(180deg,rgba(8,9,11,.7)_0%,rgba(8,9,11,0)_20%)]"
-      />
+    <section aria-label={channel?.name ?? t('live.empty')} className="relative -mt-[var(--header)] h-[calc(var(--header)+var(--u)*470)] min-h-[400px] shrink-0">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--u)*684)] min-h-[470px] overflow-hidden">
+        <img src={liveHeroArt} alt="" draggable={false} className="absolute top-0 right-0 left-[calc(var(--u)*380)] h-full w-[calc(100%-var(--u)*380)] object-cover" />
+        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
+      </div>
 
-      <div className="shell relative flex min-h-[clamp(380px,50vh,520px)] items-end gap-10 px-[var(--pad)] pt-[108px] pb-[clamp(28px,4vh,48px)]">
-        <div key={channel.id} className="fadeup flex min-w-0 flex-1 flex-col gap-4">
-          <span className="flex items-center gap-3 text-[14px] font-semibold text-white/80">
-            <span className="live-badge">
-              <i className="h-1.5 w-1.5 rounded-full bg-white" />
-              {t('badge.live')}
-            </span>
-            <span className="truncate">
-              {channel.name} · {t('live.channelNumber', { n: channel.num })}
-            </span>
-          </span>
-
-          <h1 className="line-clamp-2 max-w-[720px] text-[clamp(32px,2.7vw,50px)] leading-[1.08] font-bold tracking-[-0.025em]">
-            {current?.title ?? channel.name}
-          </h1>
-
-          {current ? (
-            <span className="flex flex-wrap items-center gap-3.5 text-[14px] font-medium text-white/70 tabular-nums">
-              {clock(current.start)}
-              <span
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progress * 100)}
-                aria-label={left}
-                className="flex h-1 w-[clamp(140px,12vw,220px)] overflow-hidden rounded-full bg-white/18"
-              >
-                <span className="rounded-full bg-live" style={{ width: `${progress * 100}%` }} />
+      <div className="relative flex h-full flex-col justify-end px-[var(--pad)]">
+        {channel ? (
+          <div key={channel.id} className="fadein flex flex-col items-start gap-[calc(var(--u)*18)]">
+            <span className="flex items-center gap-[calc(var(--u)*12)]">
+              <span className="live-badge">
+                <i className="block h-[max(5px,calc(var(--u)*7))] w-[max(5px,calc(var(--u)*7))] rounded-full bg-white" aria-hidden="true" />
+                {t('match.live')}
               </span>
-              {clock(current.stop)} · {left}
+              <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">
+                {channel.name} · {t('live.channelNumber', { n: channel.num })}
+              </span>
             </span>
-          ) : entries ? (
-            /* Nothing while the guide is read, so a channel with one does not flash "no guide" first. */
-            <span className="text-[14px] font-medium text-white/60">{t('guide.none')}</span>
-          ) : (
-            <span className="h-5" />
-          )}
 
-          {current?.description ? (
-            <p className="line-clamp-2 max-w-[640px] text-[clamp(14.5px,0.85vw,17px)] leading-[1.5] font-medium text-white/70">
-              {current.description}
-            </p>
-          ) : null}
+            <h1 className="line-clamp-2 w-[min(calc(var(--u)*720),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
+              {current?.title ?? channel.name}
+            </h1>
 
-          <div className="mt-1 flex gap-3">
-            <button type="button" onClick={onPlay} className="btn-primary pr-6 pl-5">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M7 4.5v15l12-7.5z" />
-              </svg>
-              {t('match.watch')}
-            </button>
+            {current ? (
+              <span className="flex items-center gap-[calc(var(--u)*14)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/70 tabular-nums">
+                {clock(current.start)}
+                <span
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress * 100)}
+                  className="flex h-[max(3px,calc(var(--u)*4))] w-[calc(var(--u)*220)] overflow-hidden rounded-full bg-white/14"
+                >
+                  <span className="rounded-full bg-live" style={{ width: `${progress * 100}%` }} />
+                </span>
+                {[clock(current.stop), next ? t('live.nextUp', { title: next.title }) : null].filter(Boolean).join(' · ')}
+              </span>
+            ) : null}
+
+            {description && description !== current?.title ? (
+              <p className="line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.5] font-medium text-white/70">
+                {description}
+              </p>
+            ) : null}
+
+            <div className="mt-[calc(var(--u)*6)] flex gap-[calc(var(--u)*12)]">
+              <button type="button" onClick={onPlay} aria-label={`${t('match.watch')}: ${channel.name}`} className="btn-primary">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4.5v15l12-7.5z" />
+                </svg>
+                {t('match.watch')}
+              </button>
+              <button type="button" onClick={onToggleFavorite} aria-pressed={favorite} className="btn-glass">
+                <svg viewBox="0 0 24 24" fill={favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 1 1 19.4 13Z" strokeLinejoin="round" />
+                </svg>
+                {favorite ? t('fav.remove') : t('fav.add')}
+              </button>
+            </div>
           </div>
-        </div>
-
-        <div className="hidden w-[clamp(280px,26vw,420px)] flex-none flex-col gap-3 lg:flex">
-          <span className="plate h-[clamp(64px,5vw,92px)] w-[clamp(110px,8.5vw,156px)] self-end p-3">
-            <ChannelLogo name={channel.name} logo={channel.logo} size={24} />
-          </span>
-          {upcoming.length > 0 ? (
-            <section aria-label={t('guide.upNext')} className="flex flex-col">
-              <span className="mb-1 text-[13px] font-semibold text-tx3">{t('guide.upNext')}</span>
-              {upcoming.map((entry) => (
-                <div key={`${entry.start}-${entry.title}`} className="flex gap-4 border-b border-white/8 py-2 last:border-b-0">
-                  <span className="w-[46px] flex-none text-[14px] font-semibold text-tx3 tabular-nums">{clock(entry.start)}</span>
-                  <span className="truncate text-[14.5px] font-medium text-tx2">{entry.title}</span>
-                </div>
-              ))}
-            </section>
-          ) : null}
-        </div>
+        ) : (
+          <h1 className="text-[max(30px,calc(var(--u)*52))] font-bold tracking-[-0.025em]">{t('live.empty')}</h1>
+        )}
       </div>
     </section>
   )

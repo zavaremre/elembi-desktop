@@ -10,74 +10,44 @@ interface ChannelCardProps {
   guide: NowNext | null
   layout?: CardLayout
   onPlay: () => void
-  /** Shows the channel's guide where the page keeps it (Live TV's hero), without playing it. */
-  onShowGuide?: () => void
+  /** The pointer rests on the card: Live TV's hero follows it, as it follows focus on the TV. */
+  onHover?: () => void
 }
 
 /**
- * A live channel as the TV draws it: a solid card with the logo on its light plate, what is on now, and
- * how far in it is between its start and end times.
+ * A channel as the TV's card (apps/tv-android cards/ChannelTile.kt, 316 x 262): its logo on the light
+ * plate and its number, the channel's name, what it airs now with the hours, and how far it has run, grey
+ * at rest and the brand red under the pointer.
  */
-export function ChannelCard({ channel, guide, layout = 'rail', onPlay, onShowGuide }: ChannelCardProps): React.JSX.Element {
+export function ChannelCard({ channel, guide, layout = 'rail', onPlay, onHover }: ChannelCardProps): React.JSX.Element {
   const t = useT()
   const now = guide?.now ?? null
-  const next = guide?.next ?? null
-  const progress = Math.round((guide?.progress ?? 0) * 100)
+  const hours = now ? `${clock(now.start)} – ${clock(now.stop)}` : null
 
   return (
-    <div className={`group relative ${layout === 'rail' ? 'w-[var(--wide-w)] flex-none' : 'w-full'}`}>
     <button
       type="button"
       onClick={onPlay}
-      aria-label={`${channel.name}${now ? `, ${now.title}` : ''}`}
-      className="tile flex aspect-[2/1] w-full flex-col justify-between p-[clamp(14px,1.25vw,22px)] text-left"
+      onMouseEnter={onHover}
+      onFocus={onHover}
+      aria-label={[channel.name, now?.title ?? t('card.noGuide'), hours].filter(Boolean).join(', ')}
+      className={`group/tile flex h-[max(200px,calc(var(--u)*262))] flex-col rounded-[var(--radius-card)] bg-surf px-[calc(var(--u)*22)] py-[calc(var(--u)*20)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff] ${
+        layout === 'rail' ? 'w-[var(--wide-w)] flex-none' : 'w-full'
+      }`}
     >
-      <span className="flex items-center justify-between gap-3">
-        <span className="plate h-[clamp(34px,2.4vw,44px)] w-[clamp(60px,4.2vw,78px)] flex-none p-1">
-          <ChannelLogo name={channel.name} logo={channel.logo} size={13} />
+      <span className="flex items-start justify-between gap-3">
+        <span className="plate h-[calc(var(--u)*90)] min-h-[60px] w-[calc(var(--u)*160)] min-w-[106px] flex-none rounded-[calc(var(--u)*12)] p-[calc(var(--u)*10)]">
+          <ChannelLogo name={channel.name} logo={channel.logo} size={14} />
         </span>
-        <span className="text-[13px] font-semibold text-tx3 tabular-nums">{channel.num}</span>
+        <span className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/55 tabular-nums">{channel.num}</span>
       </span>
-
-      <span className="min-w-0">
-        <span className="block truncate text-[clamp(15px,1.15vw,20px)] leading-tight font-semibold">
-          {now?.title ?? channel.name}
-        </span>
-        {next ? (
-          <span className="mt-1 block truncate text-[12.5px] font-medium text-tx3">
-            {t('channel.next', { title: next.title })} · {clock(next.start)}
-          </span>
-        ) : now ? null : (
-          <span className="mt-1 block truncate text-[12.5px] font-medium text-tx3">{t('card.noGuide')}</span>
-        )}
+      <span className="mt-[calc(var(--u)*10)] block truncate text-[max(12px,calc(var(--u)*16.5))] font-semibold text-white/70">{channel.name}</span>
+      <span className="flex-1" />
+      <span className="block truncate text-[max(14px,calc(var(--u)*20))] font-semibold">{now?.title ?? t('card.noGuide')}</span>
+      {hours ? <span className="mt-[calc(var(--u)*6)] block text-[max(12px,calc(var(--u)*16))] font-medium text-white/55 tabular-nums">{hours}</span> : null}
+      <span className={`mt-[calc(var(--u)*14)] flex h-[max(3px,calc(var(--u)*4))] overflow-hidden rounded-full bg-white/10 ${now ? '' : 'invisible'}`}>
+        <span className="rounded-full bg-white/70 group-hover/tile:bg-live" style={{ width: `${Math.round((guide?.progress ?? 0) * 100)}%` }} />
       </span>
-
-      {now ? (
-        <span className="flex items-center gap-2.5 text-[12.5px] font-medium text-tx3 tabular-nums">
-          {clock(now.start)}
-          <span className="flex h-[3px] flex-1 overflow-hidden rounded-full bg-white/14">
-            <span className="rounded-full bg-live" style={{ width: `${progress}%` }} />
-          </span>
-          {clock(now.stop)}
-        </span>
-      ) : (
-        <span className="live-badge self-start">{t('badge.live')}</span>
-      )}
     </button>
-    {onShowGuide ? (
-      <button
-        type="button"
-        onClick={onShowGuide}
-        aria-label={t('live.showGuide', { name: channel.name })}
-        title={t('live.showGuide', { name: channel.name })}
-        className="absolute top-2.5 right-2.5 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-tx opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="17" rx="2" />
-          <path d="M3 9h18M8 2v4M16 2v4" />
-        </svg>
-      </button>
-    ) : null}
-    </div>
   )
 }

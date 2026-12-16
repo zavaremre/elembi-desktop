@@ -4,6 +4,18 @@ import type { Channel } from '@shared/types'
 const PREFERRED = /^(trt ?1|star tv|show tv|atv|kanal d|now|tv8|fox|teve2|bein sports 1|trt spor|a spor|ntv|cnn türk|habertürk)\b/i
 const NOT_A_CHANNEL = /bilgi ekran|info ?screen|^test|^#|^-{2,}|dummy/i
 
+/** A real channel, not one of the panel's filler entries (core isRealChannel). */
+export function isRealChannel(name: string): boolean {
+  return !NOT_A_CHANNEL.test(name)
+}
+
+/** The TV's sport test (apps/tv-android sport/SportsBoard.kt SPORT_CHANNEL): named, or filed under, sport. */
+const SPORT_CHANNEL = /spor|sport|bein|futbol/i
+
+export function isSportChannel(channel: { name: string; group: string }): boolean {
+  return SPORT_CHANNEL.test(channel.group) || SPORT_CHANNEL.test(channel.name)
+}
+
 /** Keeps the national channels at the front and drops the panel's filler entries. */
 export function pickFeatured(channels: Channel[], count: number): Channel[] {
   const real = channels.filter((c) => !NOT_A_CHANNEL.test(c.name))
