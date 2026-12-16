@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FFMPEG, stopHls } from '../transcode'
+import { streamInputArgs } from '../userAgent'
 import { DLNA_FEATURES, TS_MIME } from './upnp'
 import type { MediaProbe } from '../../shared/types'
 
@@ -126,6 +127,7 @@ export function castArgs(options: CastStreamOptions, encoder: string | null, dir
     '-nostdin',
     '-v', 'error',
     ...(options.start > 0 ? ['-noaccurate_seek', '-ss', String(options.start)] : []),
+    ...streamInputArgs(options.src),
     '-i', options.src,
     '-map', '0:v:0',
     /* A channel's HLS source may name its audio differently; a missing track must not stop the picture. */

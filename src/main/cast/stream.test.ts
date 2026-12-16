@@ -40,6 +40,13 @@ describe('the ffmpeg run for a TV', () => {
     expect(args.at(-1)).toBe('/tmp/x/index.m3u8')
   })
 
+  it('names the app to the panel when it reads the stream', () => {
+    const args = castArgs({ ...base, format: 'hls' }, null, '/tmp/x')
+    const name = args.indexOf('-user_agent')
+    expect(args[name + 1]).toMatch(/^Elembi\/\d+\.\d+\.\d+ \((macOS|Windows|Linux); Electron\)$/)
+    expect(name).toBeLessThan(args.indexOf('-i'))
+  })
+
   it('keeps a short window for a channel', () => {
     const args = castArgs({ ...base, format: 'hls', live: true }, null, '/tmp/x')
     expect(args).toContain('delete_segments+independent_segments+temp_file')

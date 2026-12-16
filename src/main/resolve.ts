@@ -1,4 +1,5 @@
 import { withProvider } from './ratelimit'
+import { panelHeaders } from './userAgent'
 import { parseXtreamUrl, isComplete, type XtreamCredentials } from '../shared/xtreamUrl'
 import { t } from './i18n'
 
@@ -63,7 +64,7 @@ async function readLink(link: string): Promise<ResolveResult> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    const res = await fetch(link, { signal: controller.signal })
+    const res = await fetch(link, { headers: panelHeaders(), signal: controller.signal })
     if (!res.ok) {
       return { credentials: null, error: t('resolve.badStatus', { status: res.status }) }
     }

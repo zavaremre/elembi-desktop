@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { config, savedAccount } from './config'
 import { withProvider } from './ratelimit'
 import { describeStatus, ProviderError, statusKind } from './httperror'
+import { panelHeaders } from './userAgent'
 import type { AudioVariant } from '../shared/types'
 
 /*
@@ -89,7 +90,7 @@ async function lookup(id: number): Promise<AudioInfo> {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
       try {
-        const res = await fetch(url, { signal: controller.signal })
+        const res = await fetch(url, { headers: panelHeaders(), signal: controller.signal })
         /* A refused password or a block holds the whole line, so the gate must hear of it; a missing title does not. */
         const kind = res.ok ? 'other' : statusKind(res.status, false)
         if (kind !== 'other') throw new ProviderError(describeStatus(url.toString(), res.status, true), kind)

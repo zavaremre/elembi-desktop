@@ -1,5 +1,6 @@
 import { subscribe } from 'node:diagnostics_channel'
 import { describeFailure, networkKind, ProviderError } from './httperror'
+import { panelHeaders } from './userAgent'
 
 /*
  * fetch for the panel, telling a dead kept-alive socket apart from a panel that drops us.
@@ -50,7 +51,7 @@ export async function panelFetch(url: string | URL, init: RequestInit = {}): Pro
   const lastAnswer = answeredAt.get(host)
   const pooled = lastAnswer !== undefined && Date.now() - lastAnswer < POOL_WINDOW_MS
   try {
-    return await fetch(href, init)
+    return await fetch(href, { ...init, headers: panelHeaders(init.headers) })
   } catch (error) {
     const kind = networkKind(error)
     const reused = pooled && (attempts.get(host) ?? 0) === before
