@@ -3,12 +3,14 @@ import { useT } from '@/i18n'
 import { ChannelCard } from '@/components/ChannelCard'
 import { ContinueCard } from '@/components/ContinueCard'
 import { Hero } from '@/components/Hero'
+import { MatchCard } from '@/components/MatchCard'
 import { PersonCard } from '@/components/PersonCard'
 import { PlatformCard } from '@/components/PlatformCard'
 import { PosterCard } from '@/components/PosterCard'
 import { Row } from '@/components/Row'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { useNow } from '@/hooks/useNow'
 import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
@@ -17,7 +19,7 @@ import { buildPlatforms } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import { recentEntries } from '@/lib/recent'
 import type { HomeData } from '@/hooks/useHomeData'
-import type { Channel, Favorite, Genre, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, Favorite, Genre, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
 export type SeeAllTarget = 'popular-movies' | 'popular-series' | 'favorites'
@@ -28,6 +30,9 @@ interface HomeProps {
   progress: Progress[]
   recentChannels: RecentChannel[]
   onOpenTmdb: (item: TmdbItem) => void
+  /** The hero's "İzle": a film plays, a series opens its episodes. */
+  onPlayHero: (item: TmdbItem) => void
+  onPlayMatch: (match: Match) => void
   onPlayVod: (item: VodItem) => void
   onPlayProgress: (item: Progress) => void
   onPlayChannel: (channel: Channel) => void
@@ -42,12 +47,14 @@ interface HomeProps {
 const GENRE_PLACEHOLDERS = 3
 /* The shelf shows the latest; the full list stays with playback so older titles still resume. */
 const CONTINUE_LIMIT = 20
+/** How often the live-matches row moves on: matches leave it at the final whistle. */
+const MATCH_CLOCK_MS = 30_000
 
 /**
- * The home screen, as on the TV: the hero, then platforms, what was watched lately,
- * favourites, what was added lately, TMDB's popular films and series the
- * provider carries and the people of the week, then a row per genre. Live
- * channels, fixtures and the guide have their own tabs and are not repeated here.
+ * The home screen in the TV's order (elembi-mobile apps/native/src/tv/TvHomeScreen.tsx): the hero, what
+ * was watched lately, the matches on now, the platforms, popular films and the series the provider
+ * updated lately; then what the desktop had beside them (favourites, new in the catalogue, popular
+ * series, the people of the week and a row per genre).
  */
 export function Home({
   data,
@@ -55,6 +62,8 @@ export function Home({
   progress,
   recentChannels,
   onOpenTmdb,
+  onPlayHero,
+  onPlayMatch,
   onPlayVod,
   onPlayProgress,
   onPlayChannel,
@@ -87,6 +96,12 @@ export function Home({
     () => recentlyAdded(data.vod.data ?? [], data.providerSeries.data ?? []),
     [data.vod.data, data.providerSeries.data]
   )
+  /* Series the provider added or updated lately: the TV's "Yeni bölümler". */
+  const newEpisodes = useMemo(() => fresh.filter((item) => item.kind === 'series'), [fresh])
+  const now = useNow(MATCH_CLOCK_MS)
+  const liveMatches = (data.matches.data ?? []).filter(
+    (match) => match.start <= now && match.stop > now && match.tag !== 'replay' && match.tag !== 'highlights'
+  )
   const { rails: genreRails, loading: genresLoading, facts } = data.genreRails
   const tmdbPosters = useProviderPosters(fresh)
   /* Nothing until the lookup answers: showing the provider cover first and
@@ -102,12 +117,43 @@ export function Home({
 
   return (
     <>
-      <Hero items={data.hero.data ?? []} loading={data.hero.loading} onOpen={onOpenTmdb} />
+      <Hero items={data.hero.data ?? []} loading={data.hero.loading} onPlay={onPlayHero} onOpen={onOpenTmdb} />
 
-      <main className="shell relative z-4 -mt-10 pb-24">
+      <main className="shell relative z-4 pt-2 pb-24">
+
+        {recent.length > 0 ? (
+          <Row title={t('row.continue')} skeleton="still">
+            {recent.map((entry) =>
+              entry.kind === 'channel' ? (
+                <ChannelCard
+                  key={entry.key}
+                  channel={entry.channel}
+                  guide={recentGuide.get(entry.channel.id) ?? null}
+                  onPlay={() => onPlayChannel(entry.channel)}
+                />
+              ) : (
+                <ContinueCard key={entry.key} item={entry.progress} onPlay={() => onPlayProgress(entry.progress)} />
+              )
+            )}
+          </Row>
+        ) : null}
+
+        {liveMatches.length > 0 ? (
+          <Row title={t('home.liveMatches')} meta={t('sport.liveCount', { n: liveMatches.length })}>
+            {liveMatches.map((match) => (
+              <MatchCard
+                key={`${match.channelId}-${match.start}-${match.home}`}
+                match={match}
+                badges={data.teamBadges}
+                now={now}
+                onPlay={() => onPlayMatch(match)}
+              />
+            ))}
+          </Row>
+        ) : null}
 
         {platforms.length > 0 ? (
-          <Row title={t('home.platforms')} meta={t('home.platforms.meta', { n: platforms.length })} tagline={t('home.platforms.tagline')}>
+          <Row title={t('home.platforms')} meta={t('home.platforms.meta', { n: platforms.length })}>
             {platforms.map((entry) => (
               <PlatformCard
                 key={entry.key}
@@ -121,20 +167,48 @@ export function Home({
           </Row>
         ) : null}
 
-        {recent.length > 0 ? (
-          <Row title={t('row.continue')} tagline={t('row.tagline.continue')} skeleton="still">
-            {recent.map((entry) =>
-              entry.kind === 'channel' ? (
-                <ChannelCard
-                  key={entry.key}
-                  channel={entry.channel}
-                  guide={recentGuide.get(entry.channel.id) ?? null}
-                  onPlay={() => onPlayChannel(entry.channel)}
+        <Row
+          title={t('row.popularMovies')}
+          meta={data.movies.data ? t('detail.inProvider', { n: data.movies.data.length }) : undefined}
+          loading={data.movies.loading || data.vod.loading}
+          error={data.movies.error}
+          empty={data.movies.data?.length === 0 ? t('row.empty.movies') : undefined}
+          action={t('common.seeAll')}
+          onAction={() => onSeeAll('popular-movies')}
+        >
+          {(data.movies.data ?? []).map((item) => (
+            <PosterCard
+              key={item.id}
+              title={item.title}
+              image={poster(item.poster)}
+              rating={item.rating}
+              meta={[item.year, dur(item.runtime, t)].filter(Boolean).join(' · ')}
+              {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
+              onOpen={() => onOpenTmdb(item)}
+            />
+          ))}
+        </Row>
+
+        {newEpisodes.length >= 4 ? (
+          <Row title={t('home.newEpisodes')} meta={t('home.newEpisodes.meta')}>
+            {newEpisodes.map((item) => {
+              const image = artworkFor(`series-${item.id}`, item.cover)
+              return (
+                <PosterCard
+                  key={`series-${item.id}`}
+                  title={item.name}
+                  image={image}
+                  rating={item.rating}
+                  meta={(() => {
+                    const label = addedLabel(item.added)
+                    return label ? t(label.key, { n: label.days }) : null
+                  })()}
+                  audio={item.audio}
+                  {...favOf('series', item.id, item.name, image)}
+                  onOpen={() => onPlayVod(item)}
                 />
-              ) : (
-                <ContinueCard key={entry.key} item={entry.progress} onPlay={() => onPlayProgress(entry.progress)} />
               )
-            )}
+            })}
           </Row>
         ) : null}
 
@@ -181,28 +255,6 @@ export function Home({
             ))}
           </Row>
         ) : null}
-
-        <Row
-          title={t('row.popularMovies')}
-          meta={data.movies.data ? t('detail.inProvider', { n: data.movies.data.length }) : undefined}
-          loading={data.movies.loading || data.vod.loading}
-          error={data.movies.error}
-          empty={data.movies.data?.length === 0 ? t('row.empty.movies') : undefined}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('popular-movies')}
-        >
-          {(data.movies.data ?? []).map((item) => (
-            <PosterCard
-              key={item.id}
-              title={item.title}
-              image={poster(item.poster)}
-              rating={item.rating}
-              meta={[item.year, dur(item.runtime, t)].filter(Boolean).join(' · ')}
-              {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
-              onOpen={() => onOpenTmdb(item)}
-            />
-          ))}
-        </Row>
 
         <Row
           title={t('row.popularSeries')}

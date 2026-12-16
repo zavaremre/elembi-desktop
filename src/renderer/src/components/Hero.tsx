@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
-import { NoiseOverlay } from './fx/NoiseOverlay'
-import { SplitText } from './fx/SplitText'
-import { StarBorder } from './fx/StarBorder'
-import { Art } from './Art'
 import { Backdrop } from './Backdrop'
-import { useMagnet } from '@/hooks/useFx'
 import { dur, score } from '@/lib/fmt'
 import { logo } from '@/lib/img'
 import type { TmdbItem } from '@shared/types'
@@ -13,24 +8,32 @@ import type { TmdbItem } from '@shared/types'
 interface HeroProps {
   items: TmdbItem[]
   loading: boolean
+  /** Plays the title the provider carries: a film starts, a series opens its episodes. */
+  onPlay: (item: TmdbItem) => void
   onOpen: (item: TmdbItem) => void
 }
 
 const ROTATE_MS = 7600
+/** The overview is cut to a few lines, as on the TV. */
+const OVERVIEW_MAX = 200
 
-/** Full-bleed featured stage: one slide at a time, title entering with SplitText. */
-export function Hero({ items, loading, onOpen }: HeroProps): React.JSX.Element {
+/**
+ * The home page's featured title as the TV draws it: the backdrop on the right fading into the page on
+ * the left and at the bottom, the title's logo art (its name when TMDB has none), one meta line, a short
+ * overview, "İzle" and "Detaylar", and the page dots. It rotates on its own unless motion is reduced.
+ */
+export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.Element {
   const t = useT()
   const [index, setIndex] = useState(0)
   /* Bumped on manual navigation so the auto-rotate timer starts over. */
   const [epoch, setEpoch] = useState(0)
-  const openRef = useMagnet<HTMLButtonElement>()
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    if (items.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (paused || items.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = window.setInterval(() => setIndex((i) => (i + 1) % items.length), ROTATE_MS)
     return () => window.clearInterval(timer)
-  }, [items.length, epoch])
+  }, [items.length, epoch, paused])
 
   const goTo = (target: number): void => {
     if (items.length === 0) return
@@ -42,80 +45,89 @@ export function Hero({ items, loading, onOpen }: HeroProps): React.JSX.Element {
 
   if (loading || !item) {
     return (
-      <section className="relative h-[clamp(500px,76vh,760px)] shrink-0 -mt-[66px]">
-        <Art src={null} alt="" shape="fill" />
-        <div className="absolute inset-x-0 bottom-0 h-[140px] bg-linear-to-t from-ink to-transparent" />
+      <section aria-busy="true" className="relative -mt-[66px] h-[clamp(460px,68vh,720px)] shrink-0">
+        <div className="shell flex h-full flex-col justify-end gap-4 px-[var(--pad)] pb-[clamp(56px,8vh,96px)]">
+          <span className="h-[72px] w-[300px] rounded-[14px] bg-surf" />
+          <span className="h-4 w-[260px] rounded-full bg-surf" />
+          <span className="h-4 w-[420px] max-w-full rounded-full bg-surf" />
+          <span className="mt-2 h-11 w-[220px] rounded-full bg-surf" />
+        </div>
       </section>
     )
   }
 
-  const meta = [item.year, item.kind === 'tv' ? t('season.seasons', { n: item.seasons ?? 1 }) : dur(item.runtime, t), item.genres.join(', ')].filter(Boolean)
+  const art = logo(item.logo)
+  const meta = [
+    item.kind === 'tv' ? t('hero.kind.tv') : t('hero.kind.movie'),
+    item.kind === 'tv' ? t('season.seasons', { n: item.seasons ?? 1 }) : dur(item.runtime, t),
+    item.year,
+    item.genres.slice(0, 2).join(', ')
+  ].filter(Boolean)
+  const overview = item.overview.length > OVERVIEW_MAX ? `${item.overview.slice(0, OVERVIEW_MAX - 1).trimEnd()}…` : item.overview
 
   return (
-    <section className="relative h-[clamp(500px,76vh,760px)] shrink-0 -mt-[66px] overflow-hidden">
-      <Backdrop key={item.id} path={item.backdrop} alt={item.title} />
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,8,12,.97)_0%,rgba(8,8,12,.8)_34%,rgba(8,8,12,.08)_66%,rgba(8,8,12,.55)_100%),linear-gradient(0deg,var(--color-ink)_1%,rgba(8,8,12,.35)_30%,transparent_62%)]" />
-      <NoiseOverlay />
-
-      <div className="pointer-events-none absolute inset-0 z-3">
-        <div className="shell relative h-full">
-      <div className="pointer-events-auto absolute bottom-[clamp(92px,10.5vh,126px)] left-[var(--pad)] max-w-[min(620px,52vw)]">
-        <div className="fadeup flex items-center gap-2.5 text-[11.5px] tracking-[0.18em] text-acc uppercase">
-          <StarBorder>{t('hero.badge')}</StarBorder>
-          <span className="mono">{item.kind === 'tv' ? t('hero.kind.tv') : t('hero.kind.movie')} · {t('hero.weekly')}</span>
-        </div>
-
-        {logo(item.logo) ? (
-          <img src={logo(item.logo) ?? ''} alt={item.title} className="mt-4 max-h-[150px] max-w-[72%] object-contain drop-shadow-[0_6px_40px_rgba(0,0,0,.6)]" />
-        ) : (
-          <h1
-            className="mt-3.5 text-[clamp(44px,6.4vw,92px)] leading-[0.86] font-black tracking-[-0.045em] drop-shadow-[0_6px_40px_rgba(0,0,0,.6)]"
-            style={{ fontVariationSettings: "'wdth' 102" }}
-          >
-            <SplitText text={item.title} runKey={item.id} />
-          </h1>
-        )}
-
-        <div className="fadeup mt-4 flex flex-wrap items-center gap-2.5 text-[13.5px] text-tx2" style={{ animationDelay: '340ms' }}>
-          {item.rating > 0 ? <span className="flex items-center gap-1.5 font-bold text-gold">★ {score(item.rating, t)}</span> : null}
-          {meta.map((m) => (
-            <span key={m}>{m}</span>
-          ))}
-        </div>
-
-        {item.overview ? (
-          <p className="fadeup mt-4 max-w-[52ch] text-[15.5px] leading-[1.6] text-tx2" style={{ animationDelay: '440ms' }}>
-            {item.overview.length > 220 ? `${item.overview.slice(0, 217)}…` : item.overview}
-          </p>
-        ) : null}
-
-{/*
-         * One action, because there was only ever one: the second button said
-         * "{t('common.play')}" and opened the same detail page, since nothing is
-         * played before the detail page has shown what the provider carries.
-         */}
-        <div className="fadeup mt-6 flex flex-wrap items-center gap-2.5" style={{ animationDelay: '560ms' }}>
-          <button
-            ref={openRef}
-            type="button"
-            onClick={() => onOpen(item)}
-            className="spec flex h-[46px] items-center gap-2.5 rounded-[12px] bg-tx px-6 text-[15px] font-bold text-ink shadow-[0_10px_34px_-12px_rgba(255,255,255,.5)] transition-transform duration-[380ms] ease-[var(--ease-out2)]"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v5M12 7.6v.4" strokeLinecap="round" />
-            </svg>
-            {t('common.openDetail')}
-          </button>
-        </div>
+    <section
+      aria-roledescription="carousel"
+      aria-label={t('hero.region')}
+      className="relative -mt-[66px] h-[clamp(460px,68vh,720px)] shrink-0 overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      {/* The picture takes the right three quarters, as on the board, and melts into the page. */}
+      <div className="absolute inset-y-0 right-0 w-[78%]">
+        <Backdrop key={item.id} path={item.backdrop} alt="" />
       </div>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_22%,rgba(8,9,11,.55)_40%,rgba(8,9,11,0)_62%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.45)_22%,rgba(8,9,11,0)_48%),linear-gradient(180deg,rgba(8,9,11,.55)_0%,rgba(8,9,11,0)_18%)]"
+      />
 
-      {items.length > 1 ? (
-        <div className="pointer-events-auto absolute right-[var(--pad)] bottom-[clamp(96px,10.9vh,130px)] flex items-center gap-2.5">
-          <span className="mono text-[11px] text-tx3">
-            {index + 1} / {items.length}
-          </span>
-          <div className="flex items-center gap-1.5">
+      <div className="shell relative z-3 flex h-full flex-col justify-end px-[var(--pad)] pb-[clamp(48px,7vh,88px)]">
+        <div key={item.id} className="fadeup flex max-w-[min(620px,46vw)] flex-col gap-3.5">
+          {art ? (
+            <img
+              src={art}
+              alt={item.title}
+              draggable={false}
+              className="max-h-[clamp(64px,10vh,120px)] w-auto max-w-[min(380px,100%)] self-start object-contain object-left drop-shadow-[0_4px_24px_rgba(0,0,0,.5)]"
+            />
+          ) : (
+            <h1 className="text-[clamp(32px,3vw,48px)] leading-[1.06] font-bold tracking-[-0.025em]">{item.title}</h1>
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[clamp(14px,0.8vw,16px)] font-semibold text-white/80">
+            {item.rating > 0 ? (
+              <span className="flex items-center gap-1 text-gold">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
+                </svg>
+                {score(item.rating, t)}
+              </span>
+            ) : null}
+            {meta.map((m) => (
+              <span key={m}>{m}</span>
+            ))}
+          </div>
+
+          {overview ? <p className="line-clamp-3 text-[clamp(15px,0.9vw,18px)] leading-[1.5] font-medium text-white/72">{overview}</p> : null}
+
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => onPlay(item)} className="btn-primary pr-6 pl-5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7 4.5v15l12-7.5z" />
+              </svg>
+              {t('match.watch')}
+            </button>
+            <button type="button" onClick={() => onOpen(item)} className="btn-glass">
+              {t('hero.details')}
+            </button>
+          </div>
+        </div>
+
+        {items.length > 1 ? (
+          <div className="absolute right-[var(--pad)] bottom-[clamp(48px,7vh,88px)] flex h-11 items-center gap-1">
             {items.map((slide, i) => (
               <button
                 key={slide.id}
@@ -123,38 +135,18 @@ export function Hero({ items, loading, onOpen }: HeroProps): React.JSX.Element {
                 onClick={() => goTo(i)}
                 aria-label={t('hero.nth', { n: i + 1 })}
                 aria-current={i === index}
-                className={`h-[3px] rounded-[3px] transition-all duration-300 ${i === index ? 'w-10 bg-acc shadow-[0_0_12px_var(--color-acc)]' : 'w-[18px] bg-white/25 hover:bg-white/45'}`}
-              />
+                className="grid h-6 place-items-center px-[3px]"
+              >
+                <span
+                  className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none ${
+                    i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/60'
+                  }`}
+                />
+              </button>
             ))}
           </div>
-          <div className="ml-1.5 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => goTo(index - 1)}
-              aria-label={t('hero.prev')}
-              className="grid h-8 w-8 place-items-center rounded-full border border-white/18 bg-ink/50 text-tx backdrop-blur-[14px] transition-colors hover:border-acc/50 hover:bg-ink/75"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
-                <path d="m15 6-6 6 6 6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => goTo(index + 1)}
-              aria-label={t('hero.next')}
-              className="grid h-8 w-8 place-items-center rounded-full border border-white/18 bg-ink/50 text-tx backdrop-blur-[14px] transition-colors hover:border-acc/50 hover:bg-ink/75"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      ) : null}
-        </div>
+        ) : null}
       </div>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-2 h-[140px] bg-linear-to-t from-ink to-transparent" />
     </section>
   )
 }

@@ -490,6 +490,18 @@ export function App(): React.JSX.Element {
             progress={playback.progress}
             recentChannels={playback.recentChannels}
             onOpenTmdb={openDetail}
+            onPlayHero={(item) => {
+              /* The hero only carries titles the provider has; one it no longer finds opens its page. */
+              const found = data.providerIndex.find(
+                [item.title, item.originalTitle],
+                item.year ? Number(item.year) : null,
+                item.kind === 'tv' ? 'series' : 'vod'
+              )
+              if (!found) openDetail(item)
+              else if (found.kind === 'series') openVod(found)
+              else void playback.playVod(found)
+            }}
+            onPlayMatch={playMatch}
             onPlayVod={openVod}
             onPlayProgress={playback.playProgress}
             onPlayChannel={playback.playChannel}

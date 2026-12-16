@@ -28,7 +28,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'common.openDetail': 'Open details',
   'common.loading': 'Loading',
   'common.cancel': 'Cancel',
-  'common.count.titles': '{n} {n|TITLE|TITLES}',
+  'common.count.titles': '{n} {n|title|titles}',
   'common.count.items': '{n} {n|title|titles}',
 
   /* ── favourites ────────────────────────────────────────────────── */
@@ -45,11 +45,14 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'home.platforms': 'Platforms',
-  'home.platforms.meta': '{n} {n|CATEGORY|CATEGORIES}',
+  'home.platforms.meta': '{n} {n|category|categories}',
   'home.platforms.tagline': 'Whatever the provider carries',
-  'home.fresh': 'Recently Added',
+  'home.fresh': 'Recently added',
+  'home.liveMatches': 'Live matches now',
+  'home.newEpisodes': 'New episodes',
+  'home.newEpisodes.meta': 'Series the provider updated lately',
   'home.fresh.tagline': 'What the catalogue gained in 30 days',
-  'home.fresh.provider': 'PROVIDER',
+  'home.fresh.provider': 'At the provider',
 
   /* ── relative days ─────────────────────────────────────────────── */
   'day.today': 'today',
@@ -78,9 +81,9 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'info.legal': 'Legal Notice',
 
   /* ── home rows ─────────────────────────────────────────────────── */
-  'row.popularMovies': 'Popular Films',
-  'row.popularSeries': 'Popular Series',
-  'row.people': 'People of the Week',
+  'row.popularMovies': 'Popular films',
+  'row.popularSeries': 'Popular series',
+  'row.people': 'People of the week',
   'row.continue': 'Recently watched',
   'row.tagline.popular': 'In TMDB popularity order',
   'row.tagline.week': "From this week's standouts",
@@ -92,6 +95,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'hero.kind.movie': 'Film',
   'hero.weekly': "this week's standout",
   'hero.nth': 'featured {n}',
+  'hero.region': 'Featured',
+  'hero.details': 'Details',
   'hero.prev': 'Previous feature',
   'hero.next': 'Next feature',
 
@@ -198,6 +203,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'match.replay': 'REPLAY',
   'match.highlights': 'HIGHLIGHTS',
   'match.watch': 'Watch',
+  'match.halftime': 'Half-time',
   'match.remind': 'Remind me',
   'match.reminded': 'Set',
   'match.openChannel': 'Open channel',
@@ -311,7 +317,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'detail.cast': '{n} {n|PERSON|PEOPLE}',
   'detail.similar': 'Similar Titles',
   'detail.recommended': 'Viewers Also Watched',
-  'detail.inProvider': '{n} AT THE PROVIDER',
+  'detail.inProvider': '{n} at the provider',
   'detail.trailer': 'Trailer',
 
   /* ── seasons ───────────────────────────────────────────────────── */
@@ -379,16 +385,16 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'setup.defined': '· set',
 
   /* ── home extras ───────────────────────────────────────────────── */
-  'row.sportChannels': 'Sport Channels',
-  'row.todayOnAir': 'On Air Today',
-  'row.nowPlaying': 'In Cinemas',
-  'row.topRated': 'Highest Rated',
-  'row.providerArchive': 'Provider Archive',
-  'row.meta.todayTomorrow': 'TODAY AND TOMORROW',
-  'row.meta.titles': '{n} {n|TITLE|TITLES}',
+  'row.sportChannels': 'Sport channels',
+  'row.todayOnAir': 'On air today',
+  'row.nowPlaying': 'In cinemas',
+  'row.topRated': 'Highest rated',
+  'row.providerArchive': 'Provider archive',
+  'row.meta.todayTomorrow': 'Today and tomorrow',
+  'row.meta.titles': '{n} {n|title|titles}',
   'row.empty.movies': "None of this week's popular films are in your provider list.",
   'row.empty.series': 'None of the popular series are in your provider list.',
-  'row.badge.series': 'SERIES',
+  'row.badge.series': 'Series',
 
   /* ── misc ──────────────────────────────────────────────────────── */
   'trailer.close': 'Close the trailer',

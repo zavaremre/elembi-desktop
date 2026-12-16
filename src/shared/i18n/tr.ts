@@ -30,7 +30,7 @@ export const tr = {
   'common.openDetail': 'Detayı aç',
   'common.loading': 'Yükleniyor',
   'common.cancel': 'Vazgeç',
-  'common.count.titles': '{n} BAŞLIK',
+  'common.count.titles': '{n} başlık',
   'common.count.items': '{n} içerik',
 
   /* ── favourites ────────────────────────────────────────────────── */
@@ -47,11 +47,14 @@ export const tr = {
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'home.platforms': 'Platformlar',
-  'home.platforms.meta': '{n} KATEGORİ',
+  'home.platforms.meta': '{n} kategori',
   'home.platforms.tagline': 'Sağlayıcıda ne varsa',
-  'home.fresh': 'Yeni Eklenenler',
+  'home.fresh': 'Yeni eklenenler',
+  'home.liveMatches': 'Şu an canlı maçlar',
+  'home.newEpisodes': 'Yeni bölümler',
+  'home.newEpisodes.meta': 'Sağlayıcının yeni güncellediği diziler',
   'home.fresh.tagline': 'Son 30 günde kataloğa girenler',
-  'home.fresh.provider': 'SAĞLAYICI',
+  'home.fresh.provider': 'Sağlayıcıda',
 
   /* ── relative days ─────────────────────────────────────────────── */
   'day.today': 'bugün',
@@ -80,10 +83,10 @@ export const tr = {
   'info.legal': 'Yasal Uyarı',
 
   /* ── home rows ─────────────────────────────────────────────────── */
-  'row.popularMovies': 'Popüler Filmler',
-  'row.popularSeries': 'Popüler Diziler',
-  'row.people': 'Haftanın Oyuncuları',
-  'row.continue': 'Son İzlediklerin',
+  'row.popularMovies': 'Popüler filmler',
+  'row.popularSeries': 'Popüler diziler',
+  'row.people': 'Haftanın oyuncuları',
+  'row.continue': 'Son izlediklerin',
   'row.tagline.popular': 'TMDB popülerlik sırasına göre',
   'row.tagline.week': 'Bu hafta öne çıkan yapımlardan',
   'row.tagline.continue': 'Kanallar ve kaldığın yerler',
@@ -94,6 +97,8 @@ export const tr = {
   'hero.kind.movie': 'Film',
   'hero.weekly': 'haftanın öne çıkanı',
   'hero.nth': '{n}. öne çıkan',
+  'hero.region': 'Öne çıkanlar',
+  'hero.details': 'Detaylar',
   'hero.prev': 'Önceki öne çıkan',
   'hero.next': 'Sonraki öne çıkan',
 
@@ -200,6 +205,7 @@ export const tr = {
   'match.replay': 'TEKRAR',
   'match.highlights': 'ÖZET',
   'match.watch': 'İzle',
+  'match.halftime': 'Devre arası',
   'match.remind': 'Hatırlat',
   'match.reminded': 'Kurulu',
   'match.openChannel': 'Kanalı aç',
@@ -313,7 +319,7 @@ export const tr = {
   'detail.cast': '{n} KİŞİ',
   'detail.similar': 'Benzer Yapımlar',
   'detail.recommended': 'Bunu İzleyenler',
-  'detail.inProvider': 'SAĞLAYICIDA {n}',
+  'detail.inProvider': 'Sağlayıcıda {n}',
   'detail.trailer': 'Fragman',
 
   /* ── seasons ───────────────────────────────────────────────────── */
@@ -381,16 +387,16 @@ export const tr = {
   'setup.defined': '· tanımlı',
 
   /* ── home extras ───────────────────────────────────────────────── */
-  'row.sportChannels': 'Spor Kanalları',
-  'row.todayOnAir': 'Bugün Yayında',
-  'row.nowPlaying': 'Vizyonda Olanlar',
-  'row.topRated': 'En Çok Oylananlar',
-  'row.providerArchive': 'Sağlayıcı Arşivi',
-  'row.meta.todayTomorrow': 'BUGÜN VE YARIN',
-  'row.meta.titles': '{n} BAŞLIK',
+  'row.sportChannels': 'Spor kanalları',
+  'row.todayOnAir': 'Bugün yayında',
+  'row.nowPlaying': 'Vizyonda olanlar',
+  'row.topRated': 'En çok oylananlar',
+  'row.providerArchive': 'Sağlayıcı arşivi',
+  'row.meta.todayTomorrow': 'Bugün ve yarın',
+  'row.meta.titles': '{n} başlık',
   'row.empty.movies': 'Bu haftanın popüler filmlerinden sağlayıcı listende olan yok.',
   'row.empty.series': 'Popüler dizilerden sağlayıcı listende olan yok.',
-  'row.badge.series': 'DİZİ',
+  'row.badge.series': 'Dizi',
 
   /* ── misc ──────────────────────────────────────────────────────── */
   'trailer.close': 'Fragmanı kapat',
