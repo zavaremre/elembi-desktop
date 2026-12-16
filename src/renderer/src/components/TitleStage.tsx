@@ -26,13 +26,11 @@ interface TitleStageProps {
   detailsLoading?: boolean
 }
 
-/* The TV's scrims over the title's art (apps/tv-android detail/TitleHead.kt), in the page's colour: across
-   from the left, up from the foot so the art fades into the page, and a light one behind the header. */
-const SCRIMS = [
-  'linear-gradient(to bottom, rgb(8 9 11 / .55) 0%, rgb(8 9 11 / 0) 22%)',
-  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11 / 0) 45%, rgb(8 9 11 / .5) 100%)',
-  'linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .55) 55%, rgb(8 9 11 / .25) 100%)'
-].join(', ')
+/* Board P07 and Apple TV's title head (apps/native/src/tv/TvTitleHead.tsx): the poster blurred across the page,
+   so behind the words it reads as the poster's colours fading into the page rather than as a picture, and one
+   shade down the page into its colour. */
+const BLUR = 'blur(calc(var(--u) * 60))'
+const SHADE = 'linear-gradient(to bottom, rgb(8 9 11 / .25) 0%, rgb(8 9 11 / .55) 45%, rgb(8 9 11) 100%)'
 
 function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
   return (
@@ -51,6 +49,7 @@ function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
  * four lines, the page's own block and the actions; a film's poster stands at the right.
  */
 export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading }: TitleStageProps): React.JSX.Element {
+  const blurred = posterSrc || stageSrc || undefined
   const facts = kicker.filter((part): part is string => Boolean(part))
   const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-[max(12.5px,calc(var(--u)*17))]'
 
@@ -59,8 +58,17 @@ export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating
     // being cut off by the rows under it.
     <section className="relative -mt-[var(--header)] min-h-[100vh]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_75%_75%_at_68%_34%,var(--color-surf),var(--color-ink))]">
-        {stageSrc ? <img key={stageSrc} src={stageSrc} alt="" draggable={false} className="fadein absolute inset-0 h-full w-full object-cover" /> : null}
-        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
+        {blurred ? (
+          <img
+            key={blurred}
+            src={blurred}
+            alt=""
+            draggable={false}
+            className="fadein absolute inset-0 h-full w-full object-cover"
+            style={{ filter: BLUR, opacity: 0.75, transform: 'scale(1.2)' }}
+          />
+        ) : null}
+        <div className="absolute inset-0" style={{ backgroundImage: SHADE }} />
       </div>
 
       <div className="relative flex items-start gap-[calc(var(--u)*40)] px-[var(--pad)] pt-[calc(var(--header)+var(--u)*56)] pb-[calc(var(--u)*90)]">
