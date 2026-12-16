@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { AudioTrackInfo, MediaProbe, SubtitleTrackInfo } from '../shared/types'
 import { t } from './i18n'
+import { streamInputArgs } from './userAgent'
 import { languageKey } from '../shared/i18n/languages'
 
 /*
@@ -124,7 +125,7 @@ interface RawStream {
 export async function probe(url: string): Promise<MediaProbe> {
   const text = await run(
     FFPROBE,
-    ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', url],
+    ['-v', 'error', ...streamInputArgs(url), '-print_format', 'json', '-show_format', '-show_streams', url],
     PROBE_TIMEOUT_MS
   )
   const data = JSON.parse(text) as { streams?: RawStream[]; format?: { duration?: string; format_name?: string } }
@@ -276,6 +277,7 @@ function hlsArgs(
      */
     '-noaccurate_seek',
     ...(start > 0 ? ['-ss', String(start)] : []),
+    ...streamInputArgs(src),
     '-i', src,
     '-map', '0:v:0',
     '-map', `0:a:${audioOrder}`,

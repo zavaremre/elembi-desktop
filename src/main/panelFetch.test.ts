@@ -7,6 +7,7 @@ vi.mock('./ratelimit', () => ({ isProviderUrl: () => true }))
 
 const { panelFetch } = await import('./panelFetch')
 const { ProviderError } = await import('./lineHealth')
+const { PANEL_USER_AGENT } = await import('./userAgent')
 
 /*
  * A panel that keeps connections alive and then, like a router or firewall that forgot an idle one,
@@ -14,7 +15,8 @@ const { ProviderError } = await import('./lineHealth')
  * which is the block's own signature.
  */
 function panel({ idleMs = Infinity, resetFresh = false }: { idleMs?: number; resetFresh?: boolean }): Promise<string> {
-  server = createServer((_request, response) => {
+  server = createServer((request, response) => {
+    agents.push(request.headers['user-agent'])
     response.setHeader('keep-alive', 'timeout=60')
     response.end('{"user_info":{"auth":1}}')
   })
@@ -30,7 +32,9 @@ function panel({ idleMs = Infinity, resetFresh = false }: { idleMs?: number; res
 }
 
 let server: Server | null = null
+const agents: (string | undefined)[] = []
 afterEach(() => {
+  agents.length = 0
   server?.closeAllConnections()
   server?.close()
   server = null
@@ -46,6 +50,12 @@ const failure = async (url: string): Promise<InstanceType<typeof ProviderError>>
 }
 
 describe('panelFetch', () => {
+  it('names the app to the panel instead of Node\'s default', async () => {
+    const origin = await panel({})
+    await (await panelFetch(`${origin}/player_api.php`, { headers: { 'User-Agent': 'node' } })).text()
+    expect(agents).toEqual([PANEL_USER_AGENT])
+  })
+
   it('marks a reset on a kept-alive socket the network forgot as stale', async () => {
     const origin = await panel({ idleMs: 50 })
     await (await panelFetch(`${origin}/player_api.php`)).text()

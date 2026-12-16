@@ -16,6 +16,12 @@ the user's home IP. The mobile apps follow the same rules (elembi-mobile CLAUDE.
   panel call uses `getJson` or wraps its fetch in `withProvider`; nothing calls the panel around it.
 - **Only the main process talks to the panel.** The renderer asks over IPC (`window.elembi.iptv.*`) and
   never fetches a panel URL itself, so the gate cannot be bypassed from a component.
+- **One honest name.** Every request to the panel says `User-Agent: Elembi/<version> (macOS|Windows|Linux;
+  Electron)` (`src/main/userAgent.ts`): main-process fetches through `panelFetch`/`panelHeaders`, ffmpeg and
+  ffprobe through `-user_agent`, and the window's streams and panel-hosted artwork through the session's
+  `onBeforeSendHeaders` hook (`setRequestHeaders` in `src/main/index.ts`, which also follows redirects to a
+  stream host). Node's default "node" and ffmpeg's "Lavf" read as bots to a panel's firewall. Never imitate
+  another player or a browser; TMDB, the sports feed and the update check keep their own.
 - **No parallel panel calls.** A `Promise.all` over panel endpoints still leaves through the gate one at
   a time, and only one panel request is in flight at once. Streams themselves (video through hls.js,
   ffmpeg and ffprobe) are not panel API calls.

@@ -12,6 +12,8 @@ import { posters, titleFacts } from './artwork'
 import { captureShots } from './devshots'
 import { migrateUserData } from './migrate'
 import { resolveProviderLink } from './resolve'
+import { isProviderUrl } from './ratelimit'
+import { PANEL_USER_AGENT } from './userAgent'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { audioInfo } from './vodinfo'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
@@ -344,18 +346,58 @@ function registerIpc(): void {
 /** The address YouTube is told the trailer is embedded on. */
 const EMBED_REFERRER = 'https://elembi.com/'
 
+const YOUTUBE_EMBED = /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//
+
 /**
+ * Hosts a panel URL was redirected to (a stream's load balancer): the panel's
+ * own requests, so they carry the app's name as well.
+ */
+const redirectedPanelHosts = new Set<string>()
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
+}
+
+function isPanelRequest(url: string): boolean {
+  if (isProviderUrl(url)) return true
+  const host = hostOf(url)
+  return host !== null && redirectedPanelHosts.has(host)
+}
+
+/**
+ * Headers the window's own requests need. Electron keeps one listener per
+ * event, so both rules live here.
+ *
  * YouTube refuses to play an embed whose request names no page ("error 153"),
  * and a packaged build loads its page from a file, which sends none. The
- * player is told it sits on the app's site instead; nothing else changes.
+ * player is told it sits on the app's site instead.
+ *
+ * Streams and panel-hosted artwork are read by the window, which would name
+ * itself as a browser; the panel is told the same app name as every other
+ * request to it (userAgent.ts).
  */
-function nameEmbeddingPage(): void {
-  session.defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: ['https://www.youtube-nocookie.com/embed/*', 'https://www.youtube.com/embed/*'] },
-    (details, callback) => {
+function setRequestHeaders(): void {
+  const { webRequest } = session.defaultSession
+  webRequest.onBeforeSendHeaders((details, callback) => {
+    if (YOUTUBE_EMBED.test(details.url)) {
       callback({ requestHeaders: { ...details.requestHeaders, Referer: EMBED_REFERRER } })
+      return
     }
-  )
+    if (isPanelRequest(details.url)) {
+      callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': PANEL_USER_AGENT } })
+      return
+    }
+    callback({ requestHeaders: details.requestHeaders })
+  })
+  webRequest.onBeforeRedirect((details) => {
+    if (!isPanelRequest(details.url)) return
+    const host = hostOf(details.redirectURL)
+    if (host) redirectedPanelHosts.add(host)
+  })
 }
 
 /** A single instance only: the provider allows one simultaneous connection. */
@@ -373,7 +415,7 @@ if (!app.requestSingleInstanceLock()) {
     /* Before anything reads config: the folder may have just been renamed. */
     migrateUserData()
     registerIpc()
-    nameEmbeddingPage()
+    setRequestHeaders()
     onLineHealth((health) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('line:health', health)
     })
