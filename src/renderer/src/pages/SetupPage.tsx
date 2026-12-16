@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '@/i18n'
-import logo from '@/assets/brand/elembi-stacked.svg'
-import { FilmStrip } from '@/components/splash/FilmStrip'
+import wordmark from '@/assets/brand/elembi-lockup.svg'
+import { LOGIN_SLIDES, LoginSlides, useLoginSlide } from '@/components/LoginSlides'
+import { NoticeCard } from '@/components/NoticeCard'
 import { manualCredentials, parseXtreamUrl } from '@shared/xtreamUrl'
 import type { ProviderStatus } from '@shared/types'
 
@@ -23,7 +24,7 @@ type Probe = { state: 'idle' } | { state: 'testing' } | { state: 'done'; status:
 
 function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <label htmlFor={htmlFor} className="mono text-[10.5px] tracking-[0.12em] text-tx2 uppercase">
+    <label htmlFor={htmlFor} className="text-[13.5px] font-semibold text-white/65">
       {children}
     </label>
   )
@@ -33,7 +34,7 @@ type Mode = 'link' | 'fields'
 const MODES: Mode[] = ['link', 'fields']
 
 const INPUT =
-  'h-12 w-full rounded-[11px] border border-line bg-surf px-4 text-[15px] outline-none placeholder:text-tx3 focus:border-acc/60 read-only:text-tx3'
+  'h-[52px] w-full rounded-[16px] border border-white/12 bg-white/7 px-[18px] text-[15.5px] font-medium outline-none placeholder:text-tx3 focus:border-white focus:bg-surf2 read-only:text-tx3'
 
 /**
  * First run, and the way back in when a subscription changes.
@@ -46,6 +47,7 @@ const INPUT =
  */
 export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: SetupPageProps): React.JSX.Element {
   const t = useT()
+  const slide = useLoginSlide()
   const [link, setLink] = useState('')
   const [manual, setManual] = useState(passwordOnly)
   const [host, setHost] = useState(initial.host)
@@ -158,7 +160,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
           type="button"
           onClick={onCancel}
           aria-label={t('win.close')}
-          className="nodrag fixed top-4 right-5 z-[60] grid h-10 w-10 place-items-center rounded-full border border-line bg-surf text-tx2 transition-colors hover:text-tx"
+          className="nodrag fixed top-4 right-5 z-[60] grid h-10 w-10 place-items-center rounded-full border border-glass-line bg-glass text-tx backdrop-blur-[24px] transition-colors hover:bg-white/20"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -166,34 +168,48 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
         </button>
       ) : null}
 
-      {/* The phone's splash beside the form: the logo over its rolling film strip. */}
-      <div className="relative hidden w-[min(39vw,500px)] shrink-0 overflow-hidden border-r border-line min-[900px]:block">
-        <div className="ken-burns absolute inset-0">
-          <img src={logo} alt="Elembi IPTV" className="absolute top-[38%] left-1/2 w-[63%] -translate-x-1/2 -translate-y-1/2" />
-          <FilmStrip className="absolute inset-x-0 top-[61%]" />
-        </div>
-      </div>
+      {/* The TV's sign-in (board "11 · Giriş"): its pictures behind, the words on the left, the form on glass. */}
+      <LoginSlides current={slide} />
 
-      <div className="flex min-w-0 flex-1 overflow-y-auto">
+      {/* Scrolls on its own: a short window must still reach the button under the form. */}
+      <div className="relative h-dvh w-full overflow-y-auto">
+      <div className="shell flex min-h-full items-center justify-between gap-[clamp(32px,5vw,96px)] px-[var(--pad)] py-16">
+        <div className="hidden max-w-[520px] flex-1 flex-col gap-5 min-[1000px]:flex">
+          <img src={wordmark} alt="Elembi IPTV" width={150} height={29} className="h-[29px] w-auto self-start" draggable={false} />
+          <h1 className="mt-3 text-[clamp(34px,3vw,52px)] leading-[1.08] font-bold tracking-[-0.03em] text-balance">
+            {passwordOnly ? t('line.updateTitle') : t('setup.title')}
+          </h1>
+          <p className="text-[clamp(15.5px,1vw,19px)] leading-[1.5] font-medium text-white/75">
+            {passwordOnly ? t('line.updateLead') : manual ? t('setup.leadFields') : t('setup.leadLink')}
+          </p>
+          {passwordOnly ? null : <p className="text-[14.5px] leading-[1.5] font-medium text-white/60">{t('setup.playerOnly')}</p>}
+          <span aria-hidden="true" className="mt-8 flex gap-2">
+            {LOGIN_SLIDES.map((src, i) => (
+              <span key={src} className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${i === slide ? 'w-8 bg-white' : 'w-1.5 bg-white/35'}`} />
+            ))}
+          </span>
+        </div>
+
         {/* A form so Enter checks the connection; test() ignores it while a check is running. */}
         <form
-          className="m-auto flex w-full max-w-[600px] flex-col gap-[30px] px-14 py-16"
+          className="glass mx-auto flex w-full max-w-[600px] flex-col gap-[22px] rounded-[30px] p-[clamp(24px,2.2vw,40px)] min-[1000px]:mx-0"
           onSubmit={(event) => {
             event.preventDefault()
             void test()
           }}
         >
-          <div className="flex flex-col gap-3">
-            <h1 className="text-[clamp(28px,3vw,38px)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">
+          {/* The words beside the form leave with a narrow window; then they sit on top of it. */}
+          <div className="flex flex-col gap-2 min-[1000px]:hidden">
+            <h1 className="text-[26px] leading-[1.1] font-bold tracking-[-0.025em] text-balance">
               {passwordOnly ? t('line.updateTitle') : t('setup.title')}
             </h1>
-            <p className="text-[15px] leading-[1.6] text-tx2">
+            <p className="text-[15px] leading-[1.5] text-tx2">
               {passwordOnly ? t('line.updateLead') : manual ? t('setup.leadFields') : t('setup.leadLink')}
             </p>
           </div>
 
           {passwordOnly ? null : (
-            <div role="tablist" aria-label={t('setup.title')} className="flex gap-7 border-b border-line" onKeyDown={moveTab}>
+            <div role="tablist" aria-label={t('setup.title')} className="flex rounded-full bg-white/8 p-1" onKeyDown={moveTab}>
               {MODES.map((mode) => {
                 const selected = (mode === 'fields') === manual
                 return (
@@ -206,8 +222,8 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                     aria-controls="setup-panel"
                     tabIndex={selected ? 0 : -1}
                     onClick={() => chooseMode(mode)}
-                    className={`-mb-px border-b-2 pb-3 text-[14px] font-bold transition-colors ${
-                      selected ? 'border-acc text-tx' : 'border-transparent text-tx2 hover:text-tx'
+                    className={`h-11 flex-1 rounded-full px-4 text-[15px] transition-colors ${
+                      selected ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
                     }`}
                   >
                     {mode === 'link' ? t('setup.modeLink') : t('setup.modeFields')}
@@ -268,7 +284,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                         onClick={() => setShowPass(!showPass)}
                         aria-pressed={showPass}
                         aria-controls="setup-pass"
-                        className="absolute inset-y-0 right-0 px-3.5 text-[13px] font-bold text-tx2 hover:text-tx"
+                        className="absolute inset-y-0 right-0 px-4 text-[13.5px] font-semibold text-tx2 hover:text-tx"
                       >
                         {showPass ? t('setup.hidePass') : t('setup.showPass')}
                       </button>
@@ -323,7 +339,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                   {t('setup.tmdbNote')}{' '}
                   {/* An anchor, not a button: the main process already sends outbound
                       navigation to the system browser, so no new channel is needed. */}
-                  <a href="https://www.themoviedb.org/settings/api" className="text-acc underline-offset-2 hover:underline">
+                  <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-tx underline underline-offset-2">
                     {t('setup.freeKey')}
                   </a>
                 </p>
@@ -331,29 +347,55 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
             )}
           </div>
 
-          {probe.state === 'done' ? (
-            <div
-              role="status"
-              className={`rounded-[14px] border p-4 ${probe.status.ok ? 'border-score/40 bg-score/10' : 'border-live/40 bg-live/10'}`}
-            >
-              <div className="text-[15px] font-bold">{probe.status.ok ? t('setup.connected') : t('setup.failed')}</div>
-              <div className="mt-1 text-[14px] leading-snug text-tx2">{probe.status.message}</div>
+          {probe.state === 'done' && probe.status.ok ? (
+            /* The TV's catalogue board ("12 · Katalog"): how much was found, and each list ticked off. */
+            <div role="status" className="flex flex-col gap-3">
+              <div className="flex items-baseline gap-3">
+                <span className="text-[clamp(36px,3vw,52px)] leading-none font-bold tracking-[-0.03em] tabular-nums">
+                  {(
+                    (probe.status.counts?.live ?? 0) +
+                    (probe.status.counts?.vod ?? 0) +
+                    (probe.status.counts?.series ?? 0)
+                  ).toLocaleString(t('locale'))}
+                </span>
+                <span className="text-[16px] font-semibold text-white/70">{t('setup.found')}</span>
+              </div>
               {probe.status.counts ? (
-                <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-tx2">
-                  <span>{t('setup.channels', { n: probe.status.counts.live })}</span>
-                  <span>{t('setup.movies', { n: probe.status.counts.vod })}</span>
-                  <span>{t('setup.series', { n: probe.status.counts.series })}</span>
-                  {probe.status.user?.expires ? <span>{t('setup.expires', { date: probe.status.user.expires })}</span> : null}
-                  {probe.status.user ? (
-                    <span>
-                      {t('setup.connections', {
-                        active: probe.status.user.activeConnections,
-                        max: probe.status.user.maxConnections
-                      })}
+                <div className="flex flex-col gap-1.5">
+                  {[
+                    { key: 'live', label: t('set.liveChannels'), n: probe.status.counts.live },
+                    { key: 'vod', label: t('set.vodCount'), n: probe.status.counts.vod },
+                    { key: 'series', label: t('set.seriesCount'), n: probe.status.counts.series }
+                  ].map((row) => (
+                    <span key={row.key} className="flex h-12 items-center justify-between rounded-[14px] bg-white/6 px-4">
+                      <span className="flex items-center gap-3 text-[15px] font-semibold">
+                        <span className="grid h-6 w-6 place-items-center rounded-full bg-score/18 text-[#6fdc9f]" aria-hidden="true">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="m4.5 12.5 5 5 10-11" />
+                          </svg>
+                        </span>
+                        {row.label}
+                      </span>
+                      <span className="text-[15px] font-semibold text-white/75 tabular-nums">{row.n.toLocaleString(t('locale'))}</span>
                     </span>
-                  ) : null}
+                  ))}
                 </div>
               ) : null}
+              <span className="text-[13.5px] font-medium text-tx3">
+                {[
+                  probe.status.message,
+                  probe.status.user?.expires ? t('setup.expires', { date: probe.status.user.expires }) : null,
+                  probe.status.user
+                    ? t('setup.connections', { active: probe.status.user.activeConnections, max: probe.status.user.maxConnections })
+                    : null
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+          ) : probe.state === 'done' ? (
+            <div role="alert">
+              <NoticeCard icon={probe.status.message ? 'lock' : 'offline'} title={t('setup.failed')} message={probe.status.message} />
             </div>
           ) : null}
 
@@ -363,7 +405,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
               <button
                 type="button"
                 onClick={onSaved}
-                className="spec flex h-[46px] items-center rounded-[12px] bg-tx px-6 text-[15px] font-bold text-ink"
+                className="btn-primary h-[52px] px-8 text-[16px]"
               >
                 {t('setup.start')}
               </button>
@@ -371,16 +413,17 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
               <button
                 type="submit"
                 disabled={!ready || probe.state === 'testing'}
-                className="spec flex h-[46px] items-center rounded-[12px] bg-tx px-6 text-[15px] font-bold text-ink disabled:opacity-40"
+                className="btn-primary h-[52px] px-8 text-[16px]"
               >
                 {probe.state === 'testing' ? t('setup.testing') : t('setup.test')}
               </button>
             )}
-            <p className="max-w-[260px] text-[14px] leading-[1.45] text-tx2">{t('setup.storage')}</p>
+            <p className="max-w-[280px] text-[13.5px] leading-[1.45] text-tx2">{t('setup.storage')}</p>
           </div>
 
-          {passwordOnly ? null : <p className="text-[13px] leading-[1.5] text-tx2">{t('setup.playerOnly')}</p>}
+          {passwordOnly ? null : <p className="text-[13px] leading-[1.5] text-tx2 min-[1000px]:hidden">{t('setup.playerOnly')}</p>}
         </form>
+      </div>
       </div>
     </main>
   )

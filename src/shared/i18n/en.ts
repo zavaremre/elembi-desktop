@@ -398,6 +398,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'browse.byNumber': 'Channel number',
 
   /* ── setup ─────────────────────────────────────────────────────── */
+  'setup.found': 'titles and channels found',
   'setup.title': 'Sign in with your provider’s details',
   'setup.leadLink': 'Paste the link your provider gave you. M3U, Xtream API and EPG addresses all work.',
   'setup.leadFields': 'Server address, username and password; your provider’s email lists them.',

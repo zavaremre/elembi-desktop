@@ -400,6 +400,7 @@ export const tr = {
   'browse.byNumber': 'Kanal numarası',
 
   /* ── setup ─────────────────────────────────────────────────────── */
+  'setup.found': 'içerik bulundu',
   'setup.title': 'Sağlayıcı bilgilerinle giriş yap',
   'setup.leadLink': 'Sağlayıcının verdiği bağlantıyı yapıştır. M3U, Xtream API ve EPG adreslerini tanır.',
   'setup.leadFields': 'Sunucu adresi, kullanıcı adı ve şifre; sağlayıcının e-postasında yazar.',
