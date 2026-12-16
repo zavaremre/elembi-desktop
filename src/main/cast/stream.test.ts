@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../transcode', () => ({ FFMPEG: 'ffmpeg', stopHls: vi.fn() }))
@@ -37,7 +38,8 @@ describe('the ffmpeg run for a TV', () => {
     expect(args).toContain('0:a:1?')
     expect(args.slice(args.indexOf('-c:v'), args.indexOf('-c:v') + 2)).toEqual(['-c:v', 'copy'])
     expect(args).toContain('event')
-    expect(args.at(-1)).toBe('/tmp/x/index.m3u8')
+    /* join, as castArgs does: the Windows runner writes backslashes. */
+    expect(args.at(-1)).toBe(join('/tmp/x', 'index.m3u8'))
   })
 
   it('names the app to the panel when it reads the stream', () => {
