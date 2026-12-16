@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useT, type Key } from '@/i18n'
+import { Wordmark } from './Wordmark'
 
 export type Section = 'home' | 'search' | 'find' | 'movies' | 'series' | 'live' | 'sports' | 'favorites' | 'settings'
 
@@ -85,18 +86,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
                 </svg>
               </button>
             ) : null}
-            {/* The TV's wordmark (SPEC header: 30 px, 700, an 8 px red dot 4 px after it). */}
-            <span
-              className="flex flex-none items-end text-[max(20px,calc(var(--u)*30))] leading-none font-bold tracking-[-0.02em] text-tx select-none"
-              aria-label="Elembi"
-              role="img"
-            >
-              elembi
-              <span
-                aria-hidden="true"
-                className="mb-[calc(var(--u)*4)] ml-[calc(var(--u)*4)] block h-[max(6px,calc(var(--u)*8))] w-[max(6px,calc(var(--u)*8))] rounded-full bg-live"
-              />
-            </span>
+            <Wordmark />
           </div>
 
           <nav

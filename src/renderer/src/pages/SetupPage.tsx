@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '@/i18n'
-import wordmark from '@/assets/brand/elembi-lockup.svg'
+import { Wordmark } from '@/components/Wordmark'
 import { LOGIN_SLIDES, LoginSlides, useLoginSlide } from '@/components/LoginSlides'
 import { NoticeCard } from '@/components/NoticeCard'
 import { manualCredentials, parseXtreamUrl } from '@shared/xtreamUrl'
@@ -172,7 +172,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
       <div className="relative h-dvh w-full overflow-y-auto">
       <div className="shell flex min-h-full items-center justify-between gap-[clamp(32px,5vw,96px)] px-[var(--pad)] py-16">
         <div className="hidden max-w-[520px] flex-1 flex-col gap-5 min-[1000px]:flex">
-          <img src={wordmark} alt="Elembi IPTV" width={150} height={29} className="h-[29px] w-auto self-start" draggable={false} />
+          <Wordmark size={36} />
           <h1 className="mt-3 text-[clamp(34px,3vw,52px)] leading-[1.08] font-bold tracking-[-0.03em] text-balance">
             {passwordOnly ? t('line.updateTitle') : t('setup.title')}
           </h1>
@@ -372,26 +372,22 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-6">
-            {/* One action at a time: the check, then Start once the panel has accepted. */}
-            {connected ? (
-              <button
-                type="button"
-                onClick={onSaved}
-                className="btn-primary h-[52px] px-8 text-[16px]"
-              >
-                {t('setup.start')}
-              </button>
-            ) : (
+          {/* The TV's two buttons (connect/ConnectScreen.kt): the check across the form, Start beside it once
+              the panel has accepted; the note on where the link is kept under them. */}
+          <div className="flex flex-col gap-[14px]">
+            <div className="flex gap-3">
               <button
                 type="submit"
                 disabled={!ready || probe.state === 'testing'}
-                className="btn-primary h-[52px] px-8 text-[16px]"
+                className="btn-primary is-plain h-[52px] flex-1 text-[16px] disabled:bg-white/85"
               >
                 {probe.state === 'testing' ? t('setup.testing') : t('setup.test')}
               </button>
-            )}
-            <p className="max-w-[280px] text-[13.5px] leading-[1.45] text-tx2">{t('setup.storage')}</p>
+              <button type="button" onClick={onSaved} disabled={!connected} className="btn-primary is-plain h-[52px] px-8 text-[16px] disabled:bg-white/10 disabled:text-white/40">
+                {t('setup.start')}
+              </button>
+            </div>
+            <p className="text-center text-[13.5px] leading-[1.45] text-tx2">{t('setup.storage')}</p>
           </div>
 
           {passwordOnly ? null : <p className="text-[13px] leading-[1.5] text-tx2 min-[1000px]:hidden">{t('setup.playerOnly')}</p>}
