@@ -32,19 +32,19 @@ export function ListPage({
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
   const tmdbItems = view.kind === 'tmdb' ? view.items.filter(isPlayable) : []
   const count = view.kind === 'tmdb' ? tmdbItems.length : view.items.length
-  const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5'
+  const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[clamp(14px,1.05vw,20px)] gap-y-7'
 
   return (
     <main className="shell px-[var(--pad)] pt-6 pb-24">
-      <div className="flex items-center gap-3 pb-5">
-        <h1 className="text-[clamp(26px,3.4vw,38px)] font-extrabold">{view.title}</h1>
-        {view.meta ? <span className="mono pt-2 text-[11px] tracking-[0.1em] text-tx3">{view.meta}</span> : null}
+      <div className="flex items-baseline gap-4 pb-6">
+        <h1 className="page-title">{view.title}</h1>
+        {view.meta ? <span className="text-[14.5px] font-medium text-tx3 tabular-nums">{view.meta}</span> : null}
       </div>
 
       {loading ? (
-        <p className="mono text-[12px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
+        <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>
       ) : count === 0 ? (
-        <p className="text-[14px] text-tx3">
+        <p className="text-[15px] font-medium text-tx3">
           {view.kind === 'tmdb'
             ? t('list.emptyProvider')
             : t('list.empty')}
