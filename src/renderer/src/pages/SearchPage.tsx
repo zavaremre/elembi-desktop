@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useT, type Key } from '@/i18n'
 import { FilterSidebar } from '@/components/FilterSidebar'
-import { SortSelect } from '@/components/SortSelect'
+import { NoticeCard } from '@/components/NoticeCard'
+import { SideSheet } from '@/components/SideSheet'
 import { PosterCard } from '@/components/PosterCard'
 import { useDiscover } from '@/hooks/useDiscover'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
@@ -24,6 +25,13 @@ const SORTS: { value: SortOption; key: Key }[] = [
 ]
 
 /* The Discover grid has no local name matches of its own to keep apart. */
+/** Films, series or both, as chips under the search field: the choice made most often. */
+const KIND_CHIPS: { kind: DiscoverFilters['kind']; key: Key }[] = [
+  { kind: 'all', key: 'filter.kind.all' },
+  { kind: 'movie', key: 'filter.kind.movie' },
+  { kind: 'tv', key: 'filter.kind.tv' }
+]
+
 const NOTHING_LISTED: ReadonlySet<string> = new Set()
 
 interface SearchPageProps {
@@ -62,6 +70,7 @@ export function SearchPage({
   onOpenPerson
 }: SearchPageProps): React.JSX.Element {
   const t = useT()
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [text, setText] = useState(filters.query)
   const suggestions = useSearchSuggestions(text)
   const discover = useDiscover(filters)
@@ -134,71 +143,120 @@ export function SearchPage({
     setText('')
   }
 
-  return (
-    <main className="shell flex gap-8 px-[var(--pad)]">
-      <FilterSidebar
-        filters={filters}
-        genres={genres}
-        filteredLocally={discover.filteredLocally}
-        searching={searching}
-        onChange={onChange}
-        onReset={onReset}
-      />
+  const activeFilters =
+    filters.genreIds.length +
+    filters.keywordIds.length +
+    (filters.kind !== 'all' ? 1 : 0) +
+    (filters.yearFrom ? 1 : 0) +
+    (filters.yearTo ? 1 : 0) +
+    (filters.minRating ? 1 : 0) +
+    (filters.language ? 1 : 0)
 
-      <div className="min-w-0 flex-1 pt-6 pb-24">
-        <div className="flex items-center gap-3.5">
-          <h1 className="text-[clamp(26px,3.4vw,38px)] font-extrabold">{t('search.title')}</h1>
+  return (
+    <main className="shell px-[var(--pad)] pt-6 pb-24">
+      <SideSheet
+        open={sheetOpen}
+        title={t('filter.sheet')}
+        note={searching ? undefined : t('filter.resultCount', { n: visible.length })}
+        onClose={() => setSheetOpen(false)}
+        footer={
+          <>
+            <button type="button" onClick={() => setSheetOpen(false)} className="btn-primary flex-1">
+              {t('filter.done')}
+            </button>
+            <button type="button" onClick={onReset} className="btn-glass">
+              {t('filter.reset')}
+            </button>
+          </>
+        }
+      >
+        {searching ? null : (
+          <fieldset>
+            <legend className="mb-2.5 text-[13px] font-semibold text-tx2">{t('filter.sort')}</legend>
+            <div className="flex flex-wrap gap-2">
+              {SORTS.map((option) => (
+                <button key={option.value} type="button" aria-pressed={option.value === filters.sort} onClick={() => onChange({ sort: option.value })} className="chip">
+                  {t(option.key)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <FilterSidebar
+          filters={filters}
+          genres={genres}
+          filteredLocally={discover.filteredLocally}
+          searching={searching}
+          onChange={onChange}
+          onReset={onReset}
+        />
+      </SideSheet>
+
+      <div className="min-w-0">
+        <div className="flex items-baseline gap-4">
+          <h1 className="page-title">{t('search.title')}</h1>
           {!searching && !discover.loading ? (
-            <span className="text-[14px] text-tx2">{t('filter.resultCount', { n: visible.length })}</span>
+            <span className="text-[14.5px] font-medium text-tx3 tabular-nums">{t('filter.resultCount', { n: visible.length })}</span>
           ) : null}
-          {searching ? null : (
-            <span className="ml-auto">
-              <SortSelect value={filters.sort} options={SORTS} onChange={(sort) => onChange({ sort })} />
-            </span>
-          )}
         </div>
 
-        <label className="mt-4 block">
-          <span className="sr-only">{t('search.srLabel')}</span>
-          <div className="flex h-12 items-center gap-3 rounded-[14px] border border-line bg-surf px-4 focus-within:border-acc/50">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="shrink-0 text-tx3"
-              aria-hidden="true"
-            >
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <label className="relative flex h-[clamp(52px,3.4vw,60px)] min-w-[260px] flex-1 items-center">
+            <span className="sr-only">{t('search.srLabel')}</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-5 text-tx3" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
-              <path d="M16.5 16.5 21 21" />
+              <path d="M20 20l-4-4" />
             </svg>
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t('search.placeholder')}
-              className="h-full flex-1 bg-transparent text-[15px] outline-none placeholder:text-tx3"
+              className="h-full w-full rounded-full border border-white/14 bg-surf2 pr-12 pl-14 text-[clamp(16px,1vw,19px)] font-medium text-tx placeholder:text-tx3 focus:border-white/50 focus:outline-none"
             />
             {text ? (
-              <button type="button" onClick={() => setText('')} aria-label={t('search.clear')} className="text-tx3 hover:text-tx">
+              <button type="button" onClick={() => setText('')} aria-label={t('search.clear')} className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-tx2 hover:bg-white/10 hover:text-tx">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
               </button>
             ) : null}
+          </label>
+          <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" className="btn-glass relative h-[clamp(52px,3.4vw,60px)] pl-5">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M7 12h10M10 18h4" />
+            </svg>
+            {t('browse.filter')}
+            {activeFilters > 0 ? (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1.5 text-[11.5px] font-bold text-ink tabular-nums">{activeFilters}</span>
+            ) : null}
+          </button>
+        </div>
+
+        {!searching ? (
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t('filter.content')}>
+            {KIND_CHIPS.map((option) => (
+              <button
+                key={option.kind}
+                type="button"
+                className="chip"
+                aria-pressed={filters.kind === option.kind}
+                onClick={() => onChange({ kind: option.kind, genreIds: [] })}
+              >
+                {t(option.key)}
+              </button>
+            ))}
           </div>
-        </label>
+        ) : null}
 
         {suggestions.keywords.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">{t('search.byKeyword')}</span>
+            <span className="text-[13px] font-semibold text-tx3">{t('search.byKeyword')}</span>
             {suggestions.keywords.map((keyword) => (
               <button
                 key={keyword.id}
                 type="button"
                 onClick={() => addKeyword(keyword)}
-                className="rounded-full border border-acc/35 bg-acc/10 px-3 py-1 text-[12.5px] text-acc hover:bg-acc/20"
+                className="chip h-8 text-[13px]"
               >
                 {keyword.name}
               </button>
@@ -208,14 +266,14 @@ export function SearchPage({
 
         {suggestions.people.length > 0 && !filters.person ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">{t('search.byPerson')}</span>
+            <span className="text-[13px] font-semibold text-tx3">{t('search.byPerson')}</span>
             {suggestions.people.map((person) => (
               <button
                 key={person.id}
                 type="button"
                 onClick={() => onOpenPerson({ id: person.id, name: person.name })}
                 title={person.known || undefined}
-                className="flex items-center gap-2 rounded-full border border-line bg-white/6 py-1 pr-3 pl-1 text-[12.5px] hover:border-acc/45"
+                className="chip h-8 pr-3.5 pl-1 text-[13px]"
               >
                 {person.profile ? (
                   <img src={person.profile} alt="" loading="lazy" className="h-6 w-6 rounded-full object-cover" />
@@ -232,7 +290,7 @@ export function SearchPage({
 
         {filters.person ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">Oyuncu</span>
+            <span className="text-[13px] font-semibold text-tx3">{t('search.person')}</span>
 
             {/* The name travels in the filter, so the chip says who rather than which id. */}
 
@@ -241,7 +299,7 @@ export function SearchPage({
 
               onClick={() => onChange({ person: null, page: 1 })}
 
-              className="flex items-center gap-1.5 rounded-full border border-acc bg-acc/15 px-3 py-1 text-[12px] font-bold text-acc"
+              className="chip is-on h-8 text-[13px]"
             >
               {filters.person.name}
 
@@ -254,13 +312,13 @@ export function SearchPage({
 
         {filters.keywordIds.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">{t('search.topics')}</span>
+            <span className="text-[13px] font-semibold text-tx3">{t('search.topics')}</span>
             {filters.keywordIds.map((id) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => onChange({ keywordIds: filters.keywordIds.filter((k) => k !== id), page: 1 })}
-                className="flex items-center gap-1.5 rounded-full border border-acc bg-acc/15 px-3 py-1 text-[12.5px] text-acc"
+                className="chip is-on h-8 text-[13px]"
               >
                 #{id}
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
@@ -273,12 +331,12 @@ export function SearchPage({
 
         {searching ? (
           <>
-            <p className="mono mt-6 text-[11px] tracking-[0.1em] text-tx3 uppercase">{t('filter.resultCount', { n: found.length })}</p>
+            <p className="mt-7 text-[14px] font-medium text-tx3">{t('filter.resultCount', { n: found.length })}</p>
             {found.length === 0 ? (
-              <p className="mt-4 text-[14px] text-tx3">{t('search.none')}</p>
+              <p className="mt-4 text-[14.5px] font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
-                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5">
+                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[clamp(14px,1.05vw,20px)] gap-y-7">
                   {found.slice(0, shownFound).map((item) => (
                     <PosterCard
                       key={entryKey(item)}
@@ -298,7 +356,7 @@ export function SearchPage({
                     <button
                       type="button"
                       onClick={() => setShownFound((n) => n + FOUND_PAGE)}
-                      className="rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold hover:bg-white/14"
+                      className="btn-glass"
                     >
                       {t('search.more')}
                     </button>
@@ -310,14 +368,16 @@ export function SearchPage({
         ) : (
           <>
             {discover.error ? (
-              <p className="mt-6 text-[13px] text-live">{discover.error}</p>
+              <div className="mt-6 max-w-[560px]">
+                <NoticeCard icon="alert" title={t('search.errorTitle')} message={discover.error} />
+              </div>
             ) : discover.loading ? (
-              <p className="mono mt-6 text-[12px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
+              <p className="mt-6 text-[14px] font-medium text-tx3">{t('search.loading')}</p>
             ) : visible.length === 0 ? (
-              <p className="mt-6 text-[14px] text-tx3">{t('search.none')}</p>
+              <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
-                <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-4 lg:gap-5">
+                <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[clamp(14px,1.05vw,20px)] gap-y-7">
                   {visible.map((item) => (
                     <PosterCard
                       key={`${item.kind}-${item.id}`}
@@ -333,7 +393,7 @@ export function SearchPage({
 
                 <div ref={sentinelRef} className="h-px" aria-hidden="true" />
                 {discover.loadingMore ? (
-                  <p className="mono mt-6 text-center text-[11.5px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
+                  <p className="mt-8 text-center text-[13px] font-medium text-tx3">{t('search.loading')}</p>
                 ) : stalled && discover.canLoadMore ? (
                   <div className="mt-6 flex justify-center">
                     <button
@@ -343,13 +403,13 @@ export function SearchPage({
                         countAtLoad.current = visible.length
                         discover.loadMore()
                       }}
-                      className="rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold hover:bg-white/14"
+                      className="btn-glass"
                     >
                       {t('search.more')}
                     </button>
                   </div>
                 ) : !discover.canLoadMore ? (
-                  <p className="mono mt-6 text-center text-[11px] text-tx3">listenin sonu</p>
+                  <p className="mt-8 text-center text-[13px] font-medium text-tx3">{t('browse.end')}</p>
                 ) : null}
               </>
             )}

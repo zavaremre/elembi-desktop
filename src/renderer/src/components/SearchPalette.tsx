@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { AnimatedList } from './fx/AnimatedList'
 import { Art } from './Art'
+import { splitTitleYear } from '@shared/title'
 import { norm } from '@/lib/match'
 import { poster } from '@/lib/img'
 import type { Channel, PersonHit, VodItem } from '@shared/types'
@@ -159,20 +160,24 @@ export function SearchPalette({
         art: 'logo',
         run: () => onPlayChannel(c)
       }))
-    const providerHits = providerTitles.map<PaletteHit>((v) => ({
-      id: `${v.kind}-${v.id}`,
-      label: v.name,
-      kindLabel: v.kind === 'vod' ? t('fav.kind.vod') : t('fav.kind.series'),
-      image: poster(tmdbPosters.paths.get(entryKey(v)), 'w185') ?? (tmdbPosters.resolved.has(entryKey(v)) ? v.cover : null),
-      art: 'poster',
-      run: () => onPlayVod(v)
-    }))
+    const providerHits = providerTitles.map<PaletteHit>((v) => {
+      /* The provider's trailing year goes to the line under the name, as everywhere else. */
+      const { title, year } = splitTitleYear(v.name)
+      return {
+        id: `${v.kind}-${v.id}`,
+        label: title,
+        kindLabel: [v.kind === 'vod' ? t('hero.kind.movie') : t('hero.kind.tv'), year, v.group].filter(Boolean).join(' · '),
+        image: poster(tmdbPosters.paths.get(entryKey(v)), 'w185') ?? (tmdbPosters.resolved.has(entryKey(v)) ? v.cover : null),
+        art: 'poster',
+        run: () => onPlayVod(v)
+      }
+    })
     /* Only what the provider carries is listed: a title it does not have cannot be watched here. */
     /* People first: typing a name means the name, not a film with it in the title. */
     const personHits = peopleHits.map<PaletteHit>((p) => ({
       id: `person-${p.id}`,
       label: p.name,
-      kindLabel: p.known ? `oyuncu · ${p.known}` : 'oyuncu',
+      kindLabel: p.known ? `${t('palette.person')} · ${p.known}` : t('palette.person'),
       image: p.profile,
       art: 'poster',
       run: () => onOpenPerson({ id: p.id, name: p.name })
@@ -192,29 +197,36 @@ export function SearchPalette({
   }
 
   return (
-    <div className="win-clip fixed inset-0 z-90 flex items-start justify-center bg-ink/70 px-4 pt-[14vh] backdrop-blur-[6px]" onClick={onClose}>
+    <div className="win-clip fixed inset-0 z-90 flex items-start justify-center bg-black/55 px-4 pt-[12vh]" onClick={onClose}>
       <div
-        className="w-full max-w-[640px] overflow-hidden rounded-[18px] border border-white/12 bg-ink2/92 shadow-[0_40px_90px_-30px_rgba(0,0,0,.9)] backdrop-blur-[26px]"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('shell.search')}
+        className="glass w-full max-w-[680px] overflow-hidden rounded-[var(--radius-panel)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
-          <span className="mono rounded-[4px] bg-white/10 px-1.5 py-0.5 text-[10px] text-acc">⌘K</span>
+        <div className="flex items-center gap-3 border-b border-white/8 px-5 py-4">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="flex-none text-tx3" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
           <label className="flex-1">
-            <span className="sr-only">Ara</span>
+            <span className="sr-only">{t('shell.search')}</span>
             <input
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onKey}
               placeholder={typed || t('palette.placeholder')}
-              className="mono w-full bg-transparent text-[14px] outline-none placeholder:text-tx3"
+              className="w-full bg-transparent text-[17px] font-medium outline-none placeholder:text-tx3"
             />
           </label>
+          <kbd className="rounded-[6px] bg-white/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-tx2">⌘K</kbd>
         </div>
 
         <div className="max-h-[62vh] overflow-y-auto p-2">
           {hits.length === 0 ? (
-            <p className="px-2 py-6 text-center text-[13px] text-tx3">
+            <p className="px-2 py-6 text-center text-[14px] font-medium text-tx3">
               {query ? t('palette.none') : t('palette.placeholder')}
             </p>
           ) : (
@@ -225,9 +237,7 @@ export function SearchPalette({
                   type="button"
                   onMouseEnter={() => setCursor(i)}
                   onClick={() => { hit.run(); onClose() }}
-                  className={`flex w-full items-center gap-3.5 rounded-[11px] px-2.5 py-2 text-left ${
-                    i === cursor ? 'bg-acc/12 shadow-[inset_2px_0_0_var(--color-acc)]' : ''
-                  }`}
+                  className={`flex w-full items-center gap-3.5 rounded-[14px] px-2.5 py-2 text-left ${i === cursor ? 'bg-white/10' : ''}`}
                 >
                   {/* Big enough to know a film by its poster, which is how people tell same-named titles apart. */}
                   {hit.art === 'poster' ? (
@@ -240,7 +250,7 @@ export function SearchPalette({
                   )}
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="truncate text-[14.5px] font-semibold">{hit.label}</span>
-                    <span className="mono truncate text-[10px] tracking-[0.08em] text-tx3 uppercase">{hit.kindLabel}</span>
+                    <span className="truncate text-[12.5px] font-medium text-tx3">{hit.kindLabel}</span>
                   </span>
                 </button>
               ))}
@@ -255,7 +265,7 @@ export function SearchPalette({
               onSeeAll(query)
               onClose()
             }}
-            className="flex w-full items-center gap-2 border-t border-line px-4 py-2.5 text-left text-[12.5px] font-bold text-acc hover:bg-acc/8"
+            className="flex w-full items-center gap-2 border-t border-white/8 px-5 py-3 text-left text-[13.5px] font-semibold text-tx hover:bg-white/8"
           >
             {t('search.allFor', { query })}
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
@@ -264,7 +274,7 @@ export function SearchPalette({
           </button>
         ) : null}
 
-        <div className="mono flex gap-4 border-t border-line bg-white/3 px-4 py-2 text-[10px] text-tx3">
+        <div className="flex gap-4 border-t border-white/8 px-5 py-2.5 text-[12px] font-medium text-tx3">
           <span>{t('palette.browse')}</span>
           <span>{t('palette.open')}</span>
           <span>{t('palette.close')}</span>

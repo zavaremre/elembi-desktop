@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { SideSheet } from './SideSheet'
 import type { Facet, ProviderSort } from '@/hooks/useProviderFilter'
 import { useT, type Key } from '@/i18n'
 
@@ -92,8 +93,7 @@ interface ProviderFilterSheetProps {
 /**
  * The provider pages' order and filters in the TV's side sheet (board "04b · Filtre"): a glass panel from
  * the right edge over a dimmed page, with the sort chips, the provider's countries and categories each
- * with its count, "Göster" and "Sıfırla". Esc or a click on the page closes it; focus goes into it on
- * opening and back to the button that opened it on closing.
+ * with its count, "Göster" and "Sıfırla".
  */
 export function ProviderFilterSheet({
   open,
@@ -111,66 +111,40 @@ export function ProviderFilterSheet({
   onClose
 }: ProviderFilterSheetProps): React.JSX.Element | null {
   const t = useT()
-  const panel = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const opener = document.activeElement as HTMLElement | null
-    panel.current?.focus()
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      opener?.focus()
-    }
-  }, [open, onClose])
-
-  if (!open) return null
   return (
-    <div className="fixed inset-0 z-80">
-      <button type="button" aria-label={t('win.close')} tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-black/45" />
-      <aside
-        ref={panel}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('filter.sheet')}
-        className="glass scroll-y absolute top-3 right-3 bottom-3 flex w-[min(420px,calc(100vw-24px))] flex-col gap-6 rounded-[var(--radius-panel)] p-7 outline-none"
-      >
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-[22px] font-bold tracking-[-0.02em]">{t('filter.sheet')}</h2>
-          <span className="text-[13.5px] font-medium text-tx3 tabular-nums">{t('filter.resultCount', { n: total.toLocaleString(t('locale')) })}</span>
-        </div>
-
-        <fieldset>
-          <legend className="mb-2.5 text-[13px] font-semibold text-tx2">{t('filter.sort')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {sorts.map((option) => (
-              <button key={option.value} type="button" aria-pressed={option.value === sort} onClick={() => onSort(option.value)} className="chip">
-                {t(option.key)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        {countries.length > 1 ? (
-          <FacetList label={t('filter.country')} facets={countries} value={country} moreKey="filter.moreCountries" onSelect={onCountry} />
-        ) : null}
-        {categories.length > 0 ? (
-          <FacetList label={t('browse.category')} facets={categories} value={category} moreKey="filter.moreCategories" onSelect={onCategory} />
-        ) : null}
-
-        <div className="mt-auto flex gap-2.5 pt-2">
+    <SideSheet
+      open={open}
+      title={t('filter.sheet')}
+      note={t('filter.resultCount', { n: total.toLocaleString(t('locale')) })}
+      onClose={onClose}
+      footer={
+        <>
           <button type="button" onClick={onClose} className="btn-primary flex-1">
             {t('filter.show', { n: total.toLocaleString(t('locale')) })}
           </button>
           <button type="button" onClick={onReset} className="btn-glass">
             {t('filter.reset')}
           </button>
+        </>
+      }
+    >
+      <fieldset>
+        <legend className="mb-2.5 text-[13px] font-semibold text-tx2">{t('filter.sort')}</legend>
+        <div className="flex flex-wrap gap-2">
+          {sorts.map((option) => (
+            <button key={option.value} type="button" aria-pressed={option.value === sort} onClick={() => onSort(option.value)} className="chip">
+              {t(option.key)}
+            </button>
+          ))}
         </div>
-      </aside>
-    </div>
+      </fieldset>
+
+      {countries.length > 1 ? (
+        <FacetList label={t('filter.country')} facets={countries} value={country} moreKey="filter.moreCountries" onSelect={onCountry} />
+      ) : null}
+      {categories.length > 0 ? (
+        <FacetList label={t('browse.category')} facets={categories} value={category} moreKey="filter.moreCategories" onSelect={onCategory} />
+      ) : null}
+    </SideSheet>
   )
 }

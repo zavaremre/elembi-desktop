@@ -38,7 +38,7 @@ const YEARS = Array.from({ length: CURRENT_YEAR - 1949 }, (_, i) => CURRENT_YEAR
 const GENRES_SHOWN = 7
 
 const SELECT =
-  'h-[38px] w-full appearance-none rounded-[10px] border border-line bg-surf pr-8 pl-3.5 text-[13px] font-semibold text-tx outline-none focus-visible:border-tx/50'
+  'h-10 w-full appearance-none rounded-[12px] border border-white/12 bg-white/6 pr-8 pl-3.5 text-[13.5px] font-medium text-tx outline-none focus-visible:border-white/50'
 
 function Section({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -79,15 +79,15 @@ function Segmented<T extends string | number>({
   onSelect: (value: T) => void
 }): React.JSX.Element {
   return (
-    <div role="group" aria-label={label} className="flex h-9 items-center gap-0.5 self-start rounded-[11px] border border-line bg-surf p-1">
+    <div role="group" aria-label={label} className="flex h-10 items-center gap-0.5 self-start rounded-full bg-white/8 p-1">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onSelect(option.value)}
-          className={`h-7 rounded-[8px] px-3.5 text-[13px] font-semibold transition-colors ${
-            option.value === value ? 'bg-tx text-ink' : 'text-tx2 hover:text-tx'
+          className={`h-8 rounded-full px-4 text-[13.5px] transition-colors ${
+            option.value === value ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
           }`}
         >
           {option.text}
@@ -98,7 +98,7 @@ function Segmented<T extends string | number>({
 }
 
 /**
- * The Discover page's filters down its left (canvas S02): what to list, its
+ * The Discover page's filters, inside the TV's side sheet: what to list, its
  * genres as a checklist, the years, the lowest score, the votes and the
  * language. Every control maps to a TMDB discover parameter; only what the
  * provider carries is listed.
@@ -125,10 +125,7 @@ export function FilterSidebar({
     onChange({ genreIds: filters.genreIds.includes(id) ? filters.genreIds.filter((g) => g !== id) : [...filters.genreIds, id] })
 
   return (
-    <aside
-      aria-label={t('filter.title')}
-      className="scroll-y sticky top-[66px] flex max-h-[calc(100dvh-66px)] w-[264px] flex-none flex-col gap-[22px] self-start border-r border-line pt-6 pr-6 pb-10"
-    >
+    <div aria-label={t('filter.title')} role="group" className="flex flex-col gap-[22px]">
       <Section label={t('filter.content')}>
         <Segmented
           label={t('filter.content')}
@@ -174,7 +171,7 @@ export function FilterSidebar({
                   type="button"
                   onClick={() => setAllGenres((all) => !all)}
                   aria-expanded={allGenres}
-                  className="mt-1 self-start text-[13px] font-semibold text-acc hover:underline"
+                  className="mt-1 self-start text-[13px] font-semibold text-tx underline-offset-4 hover:underline"
                 >
                   {allGenres ? t('filter.fewerGenres') : t('filter.moreGenres', { n: hiddenGenres })}
                 </button>
@@ -275,9 +272,6 @@ export function FilterSidebar({
         {filters.keywordIds.length > 0 ? <span>{t('filter.keywordsSelected', { n: filters.keywordIds.length })}</span> : null}
       </div>
 
-      <button type="button" onClick={onReset} className="self-start text-[13px] font-semibold text-tx2 hover:text-tx">
-        {t('filter.clear')}
-      </button>
-    </aside>
+    </div>
   )
 }
