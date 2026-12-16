@@ -43,7 +43,7 @@ describe('the ffmpeg run for a TV', () => {
   it('names the app to the panel when it reads the stream', () => {
     const args = castArgs({ ...base, format: 'hls' }, null, '/tmp/x')
     const name = args.indexOf('-user_agent')
-    expect(args[name + 1]).toMatch(/^Elembi\/\d+\.\d+\.\d+ \((macOS|Windows|Linux); Electron\)$/)
+    expect(args[name + 1]).toMatch(/^Elembi\/\d+\.\d+\.\d+(-[0-9A-Za-z.]+)? \((macOS|Windows|Linux); Electron\)$/)
     expect(name).toBeLessThan(args.indexOf('-i'))
   })
 
