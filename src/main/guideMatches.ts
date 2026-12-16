@@ -71,7 +71,8 @@ export function readGuide(
           /* A match the guide does not place is taken for football, most sport channels' fare. */
           clock: isLive && (sport === 'football' || sport === null) ? matchClock(Math.floor((now - entry.start) / 60_000)) : null,
           tag,
-          sport: sport ?? 'other'
+          sport: sport ?? 'other',
+          description: entry.description || null
         }
       })
     }

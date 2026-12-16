@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { useT, type Key } from '@/i18n'
 import { MatchCard } from '@/components/MatchCard'
 import { Row } from '@/components/Row'
+import { ChannelLogo } from '@/components/ChannelLogo'
+import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { isRealChannel, isSportChannel } from '@/lib/channels'
 import sportsHeroArt from '@/assets/heroes/sports-hero.webp'
 import { clock } from '@/lib/fmt'
 import type { SportCategory } from '@/components/SportIcon'
 import { SportCard } from '@/components/sports/SportCard'
 import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
-import type { Match, Sport } from '@shared/types'
+import type { Channel, Match, NowNext, Sport } from '@shared/types'
 
 /** How often the list moves on: tags change at kick-off and rows leave at the final whistle. */
 const CLOCK_MS = 30_000
@@ -52,74 +55,70 @@ const LABEL: Record<SportCategory, Key> = {
 
 interface SportsPageProps {
   matches: Match[]
+  channels: Channel[]
   loading: boolean
   reminders: Reminders
   teamBadges: Map<string, string>
   onPlayMatch: (match: Match) => void
+  onPlayChannel: (channel: Channel) => void
 }
 
 /**
- * The Sports page as on the TV (board "02 · Spor", TvSportScreen): the featured match as the hero, the
- * sport chips and the today/tomorrow switch, the matches on now as a row of match cards, then the ones
- * still to come and the replays. One sport can be picked when the day has more than one. The sport
- * channels are on Live TV.
+ * The Sports page as on the TV (apps/tv-android sport/SportPage.kt): the main live match as the hero over
+ * the TV's sports picture, the sports as picture chips with Today / Tomorrow beside them, then rows of the
+ * matches on now, those still to come today, the sport channels and tomorrow's (short cards). Tomorrow's
+ * tab shows tomorrow's matches as one row of full cards. A match still to come opens its channel; the
+ * desktop keeps its reminders on the card.
  */
-export function SportsPage({ matches: guideMatches, loading, reminders, teamBadges, onPlayMatch }: SportsPageProps): React.JSX.Element {
+export function SportsPage({ matches: guideMatches, channels, loading, reminders, teamBadges, onPlayMatch, onPlayChannel }: SportsPageProps): React.JSX.Element {
   const t = useT()
   const [tab, setTab] = useState<Day>('today')
   const [picked, setPicked] = useState<Sport | null>(null)
-  const format = (n: number): string => n.toLocaleString(t('locale'))
   const now = useNow(CLOCK_MS)
   /* The list was read when the page loaded; what has finished since goes. */
   const all = guideMatches.filter((match) => match.stop > now).sort((a, b) => a.start - b.start)
-  const isLive = (match: Match): boolean => match.live && match.start <= now
-  const wanted = dayOf(tab === 'tomorrow' ? now + DAY_MS : now)
-  const ofDay = all.filter((match) => dayOf(match.start) === wanted || (tab === 'today' && isLive(match)))
+  const recorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
+  const isLive = (match: Match): boolean => match.start <= now && match.stop > now && !recorded(match)
+  const today = dayOf(now)
+  const tomorrow = dayOf(now + DAY_MS)
 
-  /* The day's sports in the page's order; a choice the day no longer has falls back on all. */
-  const sports = SPORTS.filter((sport) => ofDay.some((match) => match.sport === sport))
+  /* The chips count the whole board, today and tomorrow, as on the TV. */
+  const sports = SPORTS.filter((sport) => all.some((match) => match.sport === sport))
   const sport = picked !== null && sports.includes(picked) ? picked : null
-  const listed = sport ? ofDay.filter((match) => match.sport === sport) : ofDay
+  const inSport = sport ? all.filter((match) => match.sport === sport) : all
 
-  const count = (list: Match[]): { matches: number; live: number } => ({
-    matches: list.length,
-    live: list.filter(isLive).length
-  })
+  const liveNow = inSport.filter(isLive)
+  const nextToday = inSport.filter((match) => !isLive(match) && dayOf(match.start) === today)
+  const ofTomorrow = inSport.filter((match) => dayOf(match.start) === tomorrow)
+  const shown = tab === 'today' ? inSport.filter((match) => isLive(match) || dayOf(match.start) === today) : ofTomorrow
+  /* The live match the feed vouches for first, then any live one, then the next to come, then the first. */
+  const pickHero = (list: Match[]): Match | null =>
+    list.find((match) => isLive(match) && match.verified) ??
+    list.find(isLive) ??
+    list.find((match) => match.start > now && !recorded(match)) ??
+    list[0] ??
+    null
+  const hero = pickHero(shown) ?? pickHero(inSport)
+
+  const sportChannels = channels.filter((channel) => isRealChannel(channel.name) && isSportChannel(channel))
+  const channelGuide = useRecentGuide(sportChannels.slice(0, CHANNEL_ROW).map((channel) => channel.id))
+
+  const card = (match: Match, short = false): React.JSX.Element => (
+    <MatchCard
+      key={`${match.channelId}-${match.start}-${match.home}`}
+      match={match}
+      badges={teamBadges}
+      now={now}
+      short={short}
+      reminded={reminders.has(match)}
+      onRemind={() => reminders.toggle(match)}
+      onPlay={() => onPlayMatch(match)}
+    />
+  )
   const tabs: { id: Day; label: string }[] = [
     { id: 'today', label: t('time.today') },
     { id: 'tomorrow', label: t('time.tomorrow') }
   ]
-
-  /* The hero: the match on now the feed vouches for first, else the next to start. */
-  const live = listed.filter(isLive)
-  const liveSorted = [...live].sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)))
-  const recorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
-  const upcoming = listed.filter((match) => !isLive(match) && !recorded(match))
-  const replays = listed.filter((match) => !isLive(match) && recorded(match))
-  const featured = liveSorted[0] ?? upcoming[0] ?? null
-  const card = (match: Match, layout: 'rail' | 'grid'): React.JSX.Element => (
-    <div key={`${match.channelId}-${match.start}-${match.home}`} className={layout === 'grid' ? '[&>div]:w-full' : undefined}>
-      <MatchCard
-        match={match}
-        badges={teamBadges}
-        now={now}
-        reminded={reminders.has(match)}
-        onRemind={() => reminders.toggle(match)}
-        onPlay={() => onPlayMatch(match)}
-      />
-    </div>
-  )
-  const grid = (title: string, list: Match[]): React.JSX.Element | null =>
-    list.length === 0 ? null : (
-      <section className="mb-10 px-[var(--pad)]" aria-label={title}>
-        <h2 className="section-title mb-3.5">
-          {title} <span className="text-[13px] font-medium tracking-normal text-tx3">{format(list.length)}</span>
-        </h2>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(256px,1fr))] gap-4 min-[1800px]:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
-          {list.map((match) => card(match, 'grid'))}
-        </div>
-      </section>
-    )
 
   if (loading && guideMatches.length === 0) {
     return (
@@ -131,36 +130,20 @@ export function SportsPage({ matches: guideMatches, loading, reminders, teamBadg
 
   return (
     <>
-      {featured ? (
-        <SportHero
-          match={featured}
-          now={now}
-          onPlay={(channelId) => onPlayMatch({ ...featured, channelId })}
-        />
-      ) : (
-        <div className="h-6" />
-      )}
+      <SportHero match={hero} now={now} empty={t(all.length ? 'sport.noneInSport' : 'sport.noneDay')} onPlay={(channelId) => hero && onPlayMatch({ ...hero, channelId })} />
 
-      <main className="shell relative pb-24">
-        <div className="flex flex-wrap items-center gap-2.5 px-[var(--pad)] pb-9">
-          {sports.length > 1 ? (
-            <div role="tablist" aria-label={t('sport.kinds')} className="flex min-w-0 flex-1 flex-wrap gap-2.5">
-              <SportCard sport="all" label={t('sport.all')} {...count(ofDay)} selected={sport === null} onSelect={() => setPicked(null)} />
-              {sports.map((item) => (
-                <SportCard
-                  key={item}
-                  sport={item}
-                  label={t(LABEL[item])}
-                  {...count(ofDay.filter((match) => match.sport === item))}
-                  selected={sport === item}
-                  onSelect={() => setPicked(item)}
-                />
-              ))}
-            </div>
-          ) : (
-            <span className="flex-1" />
-          )}
-          <div role="tablist" aria-label={t('nav.sports')} className="ml-auto flex flex-none gap-0.5 rounded-full bg-white/8 p-1">
+      <main className="shell relative pb-[calc(var(--u)*80)]">
+        <div className="flex items-center gap-[calc(var(--u)*10)] px-[var(--pad)]">
+          <div role="tablist" aria-label={t('sport.kinds')} className="flex min-w-0 flex-1 gap-[calc(var(--u)*10)] overflow-hidden">
+            <SportCard sport="all" label={t('live.all')} matches={all.length} live={all.filter(isLive).length} selected={sport === null} onSelect={() => setPicked(null)} />
+            {sports.map((item) => {
+              const of = all.filter((match) => match.sport === item)
+              return (
+                <SportCard key={item} sport={item} label={t(LABEL[item])} matches={of.length} live={of.filter(isLive).length} selected={sport === item} onSelect={() => setPicked(item)} />
+              )
+            })}
+          </div>
+          <div role="tablist" aria-label={t('nav.sports')} className="flex flex-none gap-[calc(var(--u)*2)] rounded-full bg-white/10 p-[calc(var(--u)*4)]">
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -168,8 +151,8 @@ export function SportsPage({ matches: guideMatches, loading, reminders, teamBadg
                 role="tab"
                 aria-selected={item.id === tab}
                 onClick={() => setTab(item.id)}
-                className={`h-8 rounded-full px-4 text-[14px] transition-colors ${
-                  item.id === tab ? 'bg-white/18 font-semibold text-tx' : 'font-medium text-white/70 hover:text-tx'
+                className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-[max(13.5px,calc(var(--u)*19))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink ${
+                  item.id === tab ? 'bg-white/18 text-tx' : 'text-white/70'
                 }`}
               >
                 {item.label}
@@ -178,81 +161,158 @@ export function SportsPage({ matches: guideMatches, loading, reminders, teamBadg
           </div>
         </div>
 
-        {listed.length === 0 ? (
-          <p className="px-[var(--pad)] text-[14.5px] font-medium text-tx3">{t('sport.noneDay')}</p>
-        ) : (
+        {tab === 'today' ? (
           <>
-            {live.length > 0 ? (
-              <Row title={t('sport.liveNow')} meta={format(live.length)} skeleton="still">
-                {liveSorted.map((match) => card(match, 'rail'))}
-              </Row>
+            {liveNow.length > 0 ? <Section title={t('sport.row.live')}>{liveNow.map((match) => card(match))}</Section> : null}
+            {nextToday.length > 0 ? <Section title={t('sport.row.next')}>{nextToday.map((match) => card(match))}</Section> : null}
+            {sportChannels.length > 0 ? (
+              <Section title={t('row.sportChannels')}>
+                {sportChannels.slice(0, CHANNEL_ROW).map((channel) => (
+                  <SportChannelCard key={channel.id} channel={channel} guide={channelGuide.get(channel.id) ?? null} onPlay={() => onPlayChannel(channel)} />
+                ))}
+              </Section>
             ) : null}
-            {grid(t(tab === 'today' ? 'sport.upNextToday' : 'sport.tomorrowMatches'), upcoming)}
-            {grid(t('sport.replays'), replays)}
+            {ofTomorrow.length > 0 ? <Section title={t('time.tomorrow')}>{ofTomorrow.map((match) => card(match, true))}</Section> : null}
           </>
-        )}
+        ) : ofTomorrow.length > 0 ? (
+          <Section title={t('time.tomorrow')}>{ofTomorrow.map((match) => card(match))}</Section>
+        ) : null}
       </main>
     </>
   )
 }
 
-/** The featured match as the TV's sports hero: live badge and minute, the score, the channel, İzle. */
-function SportHero({ match, now, onPlay }: { match: Match; now: number; onPlay: (channelId: number) => void }): React.JSX.Element {
+/** Sport channels shown in their row; the rest are on Live TV. */
+const CHANNEL_ROW = 30
+
+/** A row of the page, 28 under the one above (SportPage.kt sectionParams). */
+function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="pt-[calc(var(--u)*28)] [&>section]:pb-0">
+      <Row title={title}>{children}</Row>
+    </div>
+  )
+}
+
+/** The TV's 260 x 168 sport channel card: logo on its plate and number, what is on, how far it has run. */
+function SportChannelCard({ channel, guide, onPlay }: { channel: Channel; guide: NowNext | null; onPlay: () => void }): React.JSX.Element {
   const t = useT()
-  const onAir = match.start <= now && match.stop > now
+  const now = guide?.now ?? null
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      aria-label={channel.name}
+      className="flex h-[max(120px,calc(var(--u)*168))] w-[max(180px,calc(var(--u)*260))] flex-none flex-col rounded-[calc(var(--u)*22)] bg-surf px-[calc(var(--u)*20)] py-[calc(var(--u)*18)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
+    >
+      <span className="flex items-start justify-between">
+        <span className="plate h-[max(32px,calc(var(--u)*44))] w-[max(56px,calc(var(--u)*76))] rounded-[calc(var(--u)*10)] p-[calc(var(--u)*4)]">
+          <ChannelLogo name={channel.name} logo={channel.logo} size={12} />
+        </span>
+        <span className="text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55 tabular-nums">{channel.num}</span>
+      </span>
+      <span className="flex-1" />
+      <span className={`truncate text-[max(13px,calc(var(--u)*18))] font-semibold ${now ? 'text-tx' : 'text-white/55'}`}>{now?.title ?? t('card.noGuide')}</span>
+      <span className={`mt-[calc(var(--u)*8)] flex h-[max(3px,calc(var(--u)*4))] overflow-hidden rounded-full bg-white/14 ${now ? '' : 'invisible'}`}>
+        <span className="rounded-full bg-live" style={{ width: `${Math.round((guide?.progress ?? 0) * 100)}%` }} />
+      </span>
+    </button>
+  )
+}
+
+/* The TV's scrims over the sports picture (SportPage.kt heroView). */
+const SCRIMS = [
+  'linear-gradient(to right, rgb(8 9 11) 0%, rgb(8 9 11) 18%, rgb(8 9 11 / .55) 30%, rgb(8 9 11 / 0) 46%)',
+  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11 / .7) 22%, rgb(8 9 11 / 0) 50%)'
+].join(', ')
+
+/**
+ * The TV's sports hero: its picture from 300 px in, the copy 150 under the header: the kick-off chip (red
+ * with the minute while live), the league, the teams in 52 px with the score, which channel it is on, the
+ * guide's description, Watch or Open channel, and "Other channels" laying the match's other channels out.
+ */
+function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: number; empty: string; onPlay: (channelId: number) => void }): React.JSX.Element {
+  const t = useT()
+  const [open, setOpen] = useState<string | null>(null)
+  const id = match ? `${match.channelId}|${match.home}|${match.away}|${match.start}` : null
+  const live = match ? match.start <= now && match.stop > now && match.tag !== 'replay' && match.tag !== 'highlights' : false
   const minute =
-    match.clock === 'halftime' ? t('match.halftime') : match.clock ? `${match.clock.minute}${match.clock.added ? '+' : ''}'` : null
-  const others = match.alternatives ?? []
+    match?.clock === 'halftime' ? t('match.halfTime') : match?.clock ? `${match.clock.minute}${match.clock.added ? '+' : ''}'` : null
+  const others = match?.alternatives ?? []
+  const day = match && dayOf(match.start) === dayOf(now) ? t('time.today') : t('time.tomorrow')
 
   return (
-    <section aria-label={`${match.home} – ${match.away}`} className="relative -mt-[var(--header)] shrink-0 overflow-hidden">
-      {/* The TV's Spor picture. */}
-      <img src={sportsHeroArt} alt="" aria-hidden="true" draggable={false} className="absolute inset-y-0 right-0 h-full w-[85%] object-cover" />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_22%,rgba(8,9,11,.55)_42%,rgba(8,9,11,0)_64%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.7)_22%,rgba(8,9,11,0)_55%),linear-gradient(180deg,rgba(8,9,11,.6)_0%,rgba(8,9,11,0)_22%)]"
-      />
-      <div className="shell relative flex min-h-[clamp(360px,48vh,500px)] flex-col justify-end gap-4 px-[var(--pad)] pt-[108px] pb-[clamp(28px,4vh,48px)]">
-        <span className="flex items-center gap-3 text-[14px] font-semibold text-white/80">
-          {onAir ? (
-            <span className="live-badge">
-              <i className="h-1.5 w-1.5 rounded-full bg-white" />
-              {minute ? `${t('badge.live')} · ${minute}` : t('badge.live')}
+    <section aria-label={match ? `${match.home} – ${match.away}` : t('nav.sports')} className="relative -mt-[var(--header)] h-[calc(var(--u)*704)] min-h-[470px] shrink-0">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--u)*728)] min-h-[490px] overflow-hidden">
+        <img src={sportsHeroArt} alt="" draggable={false} className="absolute top-0 right-0 left-[calc(var(--u)*300)] h-full w-[calc(100%-var(--u)*300)] object-cover" />
+        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
+      </div>
+      <div className="relative flex flex-col items-start gap-[calc(var(--u)*18)] px-[var(--pad)] pt-[calc(var(--header)+var(--u)*150)]">
+        {match ? (
+          <>
+            <span className="flex items-center gap-[calc(var(--u)*12)]">
+              <span
+                className={`rounded-full px-[calc(var(--u)*12)] py-[calc(var(--u)*5)] text-[max(12px,calc(var(--u)*16))] font-bold tracking-[0.04em] tabular-nums ${
+                  live ? 'bg-live' : 'bg-white/12'
+                }`}
+              >
+                {live ? [t('match.live'), minute].filter(Boolean).join(' · ') : `${day} ${clock(match.start)}`}
+              </span>
+              <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">{match.league}</span>
             </span>
-          ) : (
-            <span className="rounded-full bg-white/14 px-2.5 py-[3px] text-[12px] font-bold tabular-nums">{clock(match.start)}</span>
-          )}
-          {match.league}
-        </span>
-        <h1 className="max-w-[820px] text-[clamp(32px,2.7vw,50px)] leading-[1.08] font-bold tracking-[-0.025em]">
-          {match.home}{' '}
-          {match.score ? (
-            <span className="font-medium text-white/75 tabular-nums">
-              {match.score.home} – {match.score.away}
-            </span>
-          ) : (
-            <span className="font-medium text-white/50">–</span>
-          )}{' '}
-          {match.away}
-        </h1>
-        <p className="max-w-[640px] text-[clamp(14.5px,0.9vw,17px)] leading-[1.5] font-medium text-white/72">
-          {others.length > 0
-            ? t('sport.heroOn', { channel: match.channelName, n: others.length })
-            : t('sport.heroOnOne', { channel: match.channelName })}
-        </p>
-        <div className="mt-1 flex flex-wrap gap-3">
-          <button type="button" onClick={() => onPlay(match.channelId)} className="btn-primary pr-6 pl-5">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M7 4.5v15l12-7.5z" />
-            </svg>
-            {onAir ? t('match.watch') : t('match.openChannel')}
-          </button>
-          {others.slice(0, 3).map((other) => (
-            <button key={other.channelId} type="button" onClick={() => onPlay(other.channelId)} className="btn-glass">
-              {other.channelName}
-            </button>
-          ))}
-        </div>
+            <h1 className="line-clamp-2 w-[min(calc(var(--u)*820),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
+              {match.home}
+              {match.score ? (
+                <span className="text-white/70 tabular-nums">
+                  {'  '}
+                  {match.score.home} – {match.score.away}
+                  {'  '}
+                </span>
+              ) : (
+                ' – '
+              )}
+              {match.away}
+            </h1>
+            <p className="w-[min(calc(var(--u)*820),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.3] font-medium text-white/70">
+              {[
+                t(live ? 'sport.hero.liveOn' : 'sport.hero.on', { channel: match.channelName }),
+                others.length ? t('sport.hero.alternatives', { n: others.length }) : null
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
+            {match.description && match.description !== match.league ? (
+              <p className="line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*20))] leading-[1.5] font-medium text-white/70">
+                {match.description}
+              </p>
+            ) : null}
+            <div className="mt-[calc(var(--u)*2)] flex flex-wrap gap-[calc(var(--u)*10)]">
+              <button type="button" onClick={() => onPlay(match.channelId)} className="btn-primary">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4.5v15l12-7.5z" />
+                </svg>
+                {live ? t('match.watch') : t('match.openChannel')}
+              </button>
+              {others.length > 0 ? (
+                <button type="button" onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} className="btn-glass is-plain">
+                  {t('sport.otherChannels')}
+                </button>
+              ) : null}
+              {open === id
+                ? others.map((other) => (
+                    <button key={other.channelId} type="button" onClick={() => onPlay(other.channelId)} className="btn-glass is-plain">
+                      {other.channelName}
+                    </button>
+                  ))
+                : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">{t('nav.sports')}</h1>
+            <p className="w-[min(calc(var(--u)*820),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.3] font-medium text-white/70">{empty}</p>
+          </>
+        )}
       </div>
     </section>
   )

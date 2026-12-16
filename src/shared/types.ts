@@ -109,6 +109,8 @@ export interface Match {
   awayLogo?: string | null
   /** Confirmed by the fixture feed: the game exists, and live means live. */
   verified?: boolean
+  /** The guide's words on the programme, shown under the Sports hero as on the TV. */
+  description?: string | null
   /** Other channels whose guide shows the same match, the sharpest first. */
   alternatives?: { channelId: number; channelName: string }[]
 }

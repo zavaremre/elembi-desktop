@@ -403,6 +403,7 @@ export function matchFixtures(
       homeLogo: fixture.homeLogo,
       awayLogo: fixture.awayLogo,
       verified: true,
+      description: best.programme.description || null,
       alternatives: showings.slice(1).map((showing) => ({ channelId: showing.channel.id, channelName: showing.channel.name }))
     })
   }

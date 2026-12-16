@@ -243,8 +243,18 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'match.highlights': 'HIGHLIGHTS',
   'match.watch': 'Watch',
   'match.halftime': 'Half-time',
+  'match.halfTime': 'HT',
   'match.remind': 'Remind me',
   'match.reminded': 'Set',
+  'sport.row.live': 'Live now',
+  'sport.row.next': 'Coming up',
+  'sport.hero.liveOn': 'Live on {channel}.',
+  'sport.hero.on': 'On {channel}.',
+  'sport.hero.alternatives': 'The same match is on {n} more channels; switch if one stutters.',
+  'sport.otherChannels': 'Other channels',
+  'match.starting': 'STARTING',
+  'sport.moreChannels': '+{n} {n|channel|channels}',
+  'sport.noneInSport': 'The guide has no matches in this sport today or tomorrow.',
   'match.openChannel': 'Open channel',
 
   /* ── lists ─────────────────────────────────────────────────────── */

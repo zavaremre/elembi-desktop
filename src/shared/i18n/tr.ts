@@ -245,8 +245,18 @@ export const tr = {
   'match.highlights': 'ÖZET',
   'match.watch': 'İzle',
   'match.halftime': 'Devre arası',
+  'match.halfTime': 'İY',
   'match.remind': 'Hatırlat',
   'match.reminded': 'Kurulu',
+  'sport.row.live': 'Şu an canlı',
+  'sport.row.next': 'Sıradaki maçlar',
+  'sport.hero.liveOn': 'Canlı yayın: {channel}.',
+  'sport.hero.on': 'Kanal: {channel}.',
+  'sport.hero.alternatives': 'Aynı maç {n} kanalda daha var; biri takılırsa diğerine geçebilirsin.',
+  'sport.otherChannels': 'Diğer kanallar',
+  'match.starting': 'BAŞLIYOR',
+  'sport.moreChannels': '+{n} kanal',
+  'sport.noneInSport': 'Rehberde bugün ve yarın için bu sporda karşılaşma yok.',
   'match.openChannel': 'Kanalı aç',
 
   /* ── lists ─────────────────────────────────────────────────────── */

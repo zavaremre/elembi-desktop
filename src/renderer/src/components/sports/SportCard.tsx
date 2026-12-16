@@ -1,5 +1,4 @@
 import { useT } from '@/i18n'
-import { SportIcon } from '@/components/SportIcon'
 import type { Sport } from '@shared/types'
 import { SPORT_ART } from './sportArt'
 
@@ -14,8 +13,8 @@ interface SportCardProps {
 }
 
 /**
- * One sport to narrow the Sports page to, as the TV's chips (board "02 · Spor"): the sport's picture in a
- * small circle, its name and its count, white when chosen. A red dot marks a sport with a match on now.
+ * One sport to narrow the Sports page to, as the TV's chips (apps/tv-android sport/SportPage.kt sportChip):
+ * a 50 px pill with the sport's picture in a circle, its name and its count, white when chosen or pointed at.
  */
 export function SportCard({ sport, label, matches, live, selected, onSelect }: SportCardProps): React.JSX.Element {
   const t = useT()
@@ -31,18 +30,16 @@ export function SportCard({ sport, label, matches, live, selected, onSelect }: S
       aria-selected={selected}
       aria-label={spoken.join(', ')}
       onClick={onSelect}
-      className="chip h-10 flex-none gap-2.5 pr-4 pl-1.5"
+      className={`group/chip flex h-[max(36px,calc(var(--u)*50))] flex-none items-center gap-[calc(var(--u)*10)] rounded-full pr-[calc(var(--u)*16)] text-[max(13.5px,calc(var(--u)*19))] transition-colors duration-150 ${
+        art ? 'pl-[calc(var(--u)*10)]' : 'pl-[calc(var(--u)*18)]'
+      } ${selected ? 'bg-white font-semibold text-ink' : 'bg-white/10 font-medium text-tx hover:bg-white hover:font-semibold hover:text-ink'}`}
     >
-      {art ? (
-        <img src={art} alt="" className="h-7 w-7 rounded-full object-cover" />
-      ) : (
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10" aria-hidden="true">
-          <SportIcon category={sport} size={16} />
-        </span>
-      )}
+      {art ? <img src={art} alt="" className="h-[max(22px,calc(var(--u)*30))] w-[max(22px,calc(var(--u)*30))] rounded-full object-cover" /> : null}
       <span aria-hidden="true">{label}</span>
-      <span aria-hidden="true" className={`flex items-center gap-1 text-[13px] font-semibold tabular-nums ${selected ? 'text-ink/55' : 'text-white/50'}`}>
-        {live > 0 ? <i className="h-1.5 w-1.5 rounded-full bg-live" /> : null}
+      <span
+        aria-hidden="true"
+        className={`text-[max(12px,calc(var(--u)*16))] font-semibold tabular-nums ${selected ? 'text-ink/55' : 'text-white/55 group-hover/chip:text-ink/55'}`}
+      >
         {format(matches)}
       </span>
     </button>
