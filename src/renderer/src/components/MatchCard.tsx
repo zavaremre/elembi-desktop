@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useT, type Translate } from '@/i18n'
 import { clock } from '@/lib/fmt'
 import type { Match } from '@shared/types'
@@ -32,10 +33,11 @@ function corner(match: Match, now: number, t: Translate): { text: string; live: 
 }
 
 function TeamLine({ name, badge, goals }: { name: string; badge?: string | null; goals?: string }): React.JSX.Element {
+  const [failed, setFailed] = useState(false)
   return (
     <span className="flex min-w-0 items-center gap-2.5 text-[clamp(15px,1.1vw,19px)] font-semibold">
-      {badge ? (
-        <img src={badge} alt="" loading="lazy" className="h-[22px] w-[22px] flex-none object-contain" />
+      {badge && !failed ? (
+        <img src={badge} alt="" loading="lazy" onError={() => setFailed(true)} className="h-[22px] w-[22px] flex-none object-contain" />
       ) : (
         <span aria-hidden="true" className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-white/10 text-[9px] font-bold text-tx2">
           {initials(name)}
@@ -64,7 +66,7 @@ export function MatchCard({ match, badges, now, reminded, onRemind, onPlay }: Ma
         type="button"
         onClick={onPlay}
         aria-label={spoken}
-        className="tile flex aspect-[2/1] w-full flex-col justify-between p-[clamp(14px,1.25vw,22px)] text-left"
+        className={`tile flex w-full flex-col justify-between gap-2 p-[clamp(14px,1.25vw,22px)] text-left ${upcoming && onRemind ? 'aspect-[16/9]' : 'aspect-[2/1]'}`}
       >
         <span className="flex items-center justify-between gap-3 text-[12.5px] font-semibold text-white/60">
           <span className="truncate">{match.league}</span>

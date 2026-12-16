@@ -14,10 +14,8 @@ interface SportCardProps {
 }
 
 /**
- * One sport to narrow the Sports page to, as on the phone: a card that is all
- * picture, its name on a label at the foot and its match count at the top,
- * with the live dot when one is on. The chosen one takes a white edge and a
- * white label, so it reads as picked at a glance.
+ * One sport to narrow the Sports page to, as the TV's chips (board "02 · Spor"): the sport's picture in a
+ * small circle, its name and its count, white when chosen. A red dot marks a sport with a match on now.
  */
 export function SportCard({ sport, label, matches, live, selected, onSelect }: SportCardProps): React.JSX.Element {
   const t = useT()
@@ -33,40 +31,19 @@ export function SportCard({ sport, label, matches, live, selected, onSelect }: S
       aria-selected={selected}
       aria-label={spoken.join(', ')}
       onClick={onSelect}
-      className={`group relative h-[92px] w-[148px] flex-none overflow-hidden rounded-[14px] bg-surf text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-tx`}
+      className="chip h-10 flex-none gap-2.5 pr-4 pl-1.5"
     >
       {art ? (
-        <img
-          src={art}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-        />
+        <img src={art} alt="" className="h-7 w-7 rounded-full object-cover" />
       ) : (
-        <span className="absolute inset-0 grid place-items-center text-tx3" aria-hidden="true">
-          <SportIcon category={sport} />
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10" aria-hidden="true">
+          <SportIcon category={sport} size={16} />
         </span>
       )}
-      {/* Darkens the foot so the label stands off any picture. */}
-      <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent to-55%" aria-hidden="true" />
-      <span
-        className="absolute top-2 right-2 flex h-5 items-center gap-1 rounded-full bg-black/45 px-2 text-[11px] font-bold text-white tabular-nums backdrop-blur-sm"
-        aria-hidden="true"
-      >
+      <span aria-hidden="true">{label}</span>
+      <span aria-hidden="true" className={`flex items-center gap-1 text-[13px] font-semibold tabular-nums ${selected ? 'text-ink/55' : 'text-white/50'}`}>
         {live > 0 ? <i className="h-1.5 w-1.5 rounded-full bg-live" /> : null}
         {format(matches)}
-      </span>
-      {/* The edge is drawn inside, over the picture: the scrolling row clips anything outside the card. */}
-      <span
-        className={`pointer-events-none absolute inset-0 rounded-[14px] ring-inset ${selected ? 'ring-2 ring-tx' : 'ring-1 ring-line'}`}
-        aria-hidden="true"
-      />
-      <span
-        className={`absolute bottom-2 left-2 flex h-6 max-w-[132px] items-center truncate rounded-full px-2.5 text-[12px] font-bold ${
-          selected ? 'bg-tx text-ink' : 'bg-black/45 text-white backdrop-blur-sm'
-        }`}
-        aria-hidden="true"
-      >
-        {label}
       </span>
     </button>
   )
