@@ -30,7 +30,13 @@ export type FailureKind =
 export class ProviderError extends Error {
   constructor(
     message: string,
-    readonly kind: FailureKind
+    readonly kind: FailureKind,
+    /**
+     * Cut on a connection kept open from an earlier answer, which the network may have forgotten while it sat
+     * idle (a router, a firewall, a laptop waking up). That says nothing about the line until a fresh
+     * connection fails too, so the gate tries once more instead of recording it.
+     */
+    readonly staleConnection = false
   ) {
     super(message)
     this.name = 'ProviderError'
