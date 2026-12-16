@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useFavorites } from './hooks/useFavorites'
+import { useFavorites, type Favorites } from './hooks/useFavorites'
+import { NoticeCard } from './components/NoticeCard'
+import { ToastStack } from './components/toast/ToastStack'
+import { useToast } from './components/toast/ToastContext'
 import { LanguageProvider, makeT, type Key, type Lang } from './i18n'
 import { AppHeader, type Section } from './components/AppHeader'
 import { DetailPage } from './components/DetailPage'
@@ -137,7 +140,24 @@ export function App(): React.JSX.Element {
     toTop()
   }
 
-  const favorites = useFavorites()
+  const toast = useToast()
+  const storedFavorites = useFavorites()
+  /*
+   * Every heart says what it did, as on the phones: the title's poster and name, and "Geri al" to put it
+   * back. One wrapper here, so every page that toggles a favourite gets it.
+   */
+  const favorites: Favorites = {
+    ...storedFavorites,
+    toggle: (row) => {
+      const was = storedFavorites.has(`${row.kind}:${row.id}`)
+      storedFavorites.toggle(row)
+      toast(was ? t('fav.removed') : t('fav.added'), {
+        caption: row.title,
+        picture: row.image,
+        action: { label: t('common.undo'), onClick: () => storedFavorites.toggle(row) }
+      })
+    }
+  }
 
   /*
    * A favourite row carries only what draws a card, so opening one goes back
@@ -530,25 +550,6 @@ export function App(): React.JSX.Element {
         />
       ) : null}
 
-      {line.state === 'ok' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
-        <ProviderToast
-          status={data.status.data}
-          loading={data.channels.loading || data.vod.loading || data.providerSeries.loading}
-          error={data.channels.error ?? data.vod.error ?? data.providerSeries.error}
-          counts={{
-            channels: data.channels.data?.length ?? 0,
-            movies: data.vod.data?.length ?? 0,
-            series: data.providerSeries.data?.length ?? 0
-          }}
-          onRetry={refresh}
-          onOpenSettings={() => goSection('settings')}
-        />
-      ) : null}
-
-      {/* Hidden while something is playing: a release is never urgent enough
-          to sit over a video. */}
-      {update && !playback.target ? <UpdateToast update={update} onDismiss={dismissUpdate} onInstall={installUpdate} /> : null}
-
       {playback.target ? (
         <Player
           target={playback.target}
@@ -569,16 +570,37 @@ export function App(): React.JSX.Element {
         />
       ) : null}
 
-      {reminders.due ? (
-        <ReminderToast
-          match={reminders.due}
-          onPlay={() => {
-            if (reminders.due) playMatch(reminders.due)
-            reminders.dismiss()
-          }}
-          onDismiss={reminders.dismiss}
-        />
-      ) : null}
+      <ToastStack>
+        {line.state === 'ok' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
+          <ProviderToast
+            status={data.status.data}
+            loading={data.channels.loading || data.vod.loading || data.providerSeries.loading}
+            error={data.channels.error ?? data.vod.error ?? data.providerSeries.error}
+            counts={{
+              channels: data.channels.data?.length ?? 0,
+              movies: data.vod.data?.length ?? 0,
+              series: data.providerSeries.data?.length ?? 0
+            }}
+            onRetry={refresh}
+            onOpenSettings={() => goSection('settings')}
+          />
+        ) : null}
+
+        {/* Hidden while something is playing: a release is never urgent enough
+            to sit over a video. */}
+        {update && !playback.target ? <UpdateToast update={update} onDismiss={dismissUpdate} onInstall={installUpdate} /> : null}
+
+        {reminders.due ? (
+          <ReminderToast
+            match={reminders.due}
+            onPlay={() => {
+              if (reminders.due) playMatch(reminders.due)
+              reminders.dismiss()
+            }}
+            onDismiss={reminders.dismiss}
+          />
+        ) : null}
+      </ToastStack>
 
       <SearchPalette
         open={paletteOpen}
@@ -598,11 +620,13 @@ export function App(): React.JSX.Element {
       />
 
       {playback.error ? (
-        <div className="fixed bottom-5 left-1/2 z-95 -translate-x-1/2 rounded-[12px] border border-live/50 bg-ink2/92 px-4 py-3 text-[13px] backdrop-blur-[18px]">
-          {playback.error}
-          <button type="button" onClick={playback.clearError} className="ml-3 font-bold text-acc">
-            {t('common.dismiss')}
-          </button>
+        <div role="alert" className="fixed bottom-6 left-1/2 z-95 w-[min(480px,calc(100vw-40px))] -translate-x-1/2">
+          <NoticeCard
+            icon="alert"
+            title={t('player.errorTitle')}
+            message={playback.error}
+            actions={[{ label: t('common.dismiss'), onClick: playback.clearError }]}
+          />
         </div>
       ) : null}
     </LanguageProvider>

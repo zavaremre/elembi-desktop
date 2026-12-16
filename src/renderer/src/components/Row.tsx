@@ -1,4 +1,5 @@
 import { Art } from './Art'
+import { NoticeCard } from './NoticeCard'
 import { useT } from '@/i18n'
 import { useRailScroll } from '@/hooks/useRailScroll'
 import type { ReactNode } from 'react'
@@ -55,7 +56,9 @@ export function Row({
       </div>
 
       {error ? (
-        <p className="px-[var(--pad)] text-[13px] text-live">{error}</p>
+        <div className="max-w-[min(560px,100%)] px-[var(--pad)]">
+          <NoticeCard icon="alert" title={t('row.errorTitle')} message={error} />
+        </div>
       ) : loading ? (
         <div className="scroller" aria-busy="true">
           {Array.from({ length: SKELETON_COUNT }, (_, i) => (
@@ -68,7 +71,7 @@ export function Row({
           ))}
         </div>
       ) : empty ? (
-        <p className="px-[var(--pad)] text-[13px] text-tx3">{empty}</p>
+        <p className="px-[var(--pad)] text-[14px] font-medium text-tx3">{empty}</p>
       ) : (
         <div className="relative">
           <div ref={rail.ref} className="scroller">

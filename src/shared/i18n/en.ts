@@ -81,6 +81,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'info.legal': 'Legal Notice',
 
   /* ── home rows ─────────────────────────────────────────────────── */
+  'row.errorTitle': 'This row could not be loaded',
   'row.popularMovies': 'Popular films',
   'row.popularSeries': 'Popular series',
   'row.people': 'People of the week',
@@ -633,7 +634,11 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'update.current': 'You are on {version}',
   'badge.live': 'LIVE',
   'episode.watched': 'watched',
-  'common.dismiss': 'dismiss',
+  'common.undo': 'Undo',
+  'fav.added': 'Added to favourites',
+  'fav.removed': 'Removed from favourites',
+  'player.errorTitle': 'This could not be played',
+  'common.dismiss': 'Dismiss',
   'track.audio': 'Audio {n}',
   'quality.auto': 'auto',
   'locale': 'en-GB',

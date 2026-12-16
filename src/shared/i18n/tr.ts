@@ -83,6 +83,7 @@ export const tr = {
   'info.legal': 'Yasal Uyarı',
 
   /* ── home rows ─────────────────────────────────────────────────── */
+  'row.errorTitle': 'Bu satır yüklenemedi',
   'row.popularMovies': 'Popüler filmler',
   'row.popularSeries': 'Popüler diziler',
   'row.people': 'Haftanın oyuncuları',
@@ -635,7 +636,11 @@ export const tr = {
   'update.current': 'Şu anki sürüm {version}',
   'badge.live': 'CANLI',
   'episode.watched': 'izlendi',
-  'common.dismiss': 'kapat',
+  'common.undo': 'Geri al',
+  'fav.added': 'Favorilere eklendi',
+  'fav.removed': 'Favorilerden çıkarıldı',
+  'player.errorTitle': 'Yayın açılamadı',
+  'common.dismiss': 'Kapat',
   'track.audio': 'Ses {n}',
   'quality.auto': 'otomatik',
   'locale': 'tr-TR',
