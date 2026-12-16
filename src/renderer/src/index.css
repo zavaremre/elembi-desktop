@@ -2,29 +2,32 @@
 
 /* ═══ DESIGN TOKENS ═══ */
 @theme {
-  --color-ink: #08080c;
-  --color-ink2: #0e0f15;
-  --color-surf: #15171f;
-  --color-surf2: #1c1f29;
-  --color-tx: #f7f8fb;
-  --color-tx2: #a8aebe;
-  --color-tx3: #6e7486;
-  --color-acc: #00d8ff;
-  --color-accd: #0094c9;
-  --color-live: #ff2047;
-  --color-score: #19e57a;
+  /* The TV redesign's palette (claude.ai canvas "01 · Ana Sayfa", elembi-mobile apps/native/src/tv):
+     a near-black page, solid content cards a step lighter, and white as the only accent. The brand's
+     red marks live things and progress, nothing else. */
+  --color-ink: #08090b;
+  --color-ink2: #0e1013;
+  --color-surf: #14181d;
+  --color-surf2: #1d2229;
+  --color-tx: #f5f5f7;
+  --color-tx2: #b7b9bd;
+  --color-tx3: #85878c;
+  --color-acc: #ffffff;
+  --color-accd: #d9dadd;
+  --color-live: #ff4a1c;
+  --color-score: #3ecf7f;
   --color-gold: #ffc43d;
-  --color-rec: #ff6b2c;
+  --color-rec: #ff6a45;
   --color-line: rgba(255, 255, 255, 0.09);
   /* From the TV app, which these pages now follow: a light plate behind channel
      logos, which are drawn for a white page as often as a dark one; the frosted
      capsule the header's tabs sit in; and the lens marking the open tab, brighter
      on the one under the pointer. */
   --color-plate: #eceef2;
-  --color-glass: rgba(8, 8, 12, 0.6);
+  --color-glass: rgba(255, 255, 255, 0.1);
   --color-glass-line: rgba(255, 255, 255, 0.16);
-  --color-tab-open: rgba(255, 255, 255, 0.14);
-  --color-tab-focus: rgba(255, 255, 255, 0.34);
+  --color-tab-open: rgba(255, 255, 255, 0.18);
+  --color-tab-focus: rgba(255, 255, 255, 0.3);
   /* The logo's live dot, which the setup screen's film strip pops and rings. */
   --color-dot: #ff4a1c;
 
@@ -33,8 +36,11 @@
   --font-sans: 'Roboto', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  --radius-card: 14px;
-  --radius-panel: 20px;
+  /* The boards' radii at desktop size: card 24, poster 20, bento 28, panel 34 at 1080p. */
+  --radius-card: 18px;
+  --radius-poster: 14px;
+  --radius-bento: 22px;
+  --radius-panel: 26px;
 
   --ease-spring: cubic-bezier(0.22, 1.4, 0.5, 1);
   --ease-out2: cubic-bezier(0.2, 0.8, 0.25, 1);
@@ -58,8 +64,16 @@
   }
 
   /* ═══ BASE ═══ */
+  /*
+   * The page's gutter, and with it the TV's centred container: 120 of 1920 on the TV board (6.25 %),
+   * never under 32 px, and on a very wide screen as much as keeps the content at 1840 px wide.
+   */
   :root {
-    --pad: clamp(20px, 4vw, 56px);
+    --pad: max(32px, 6.25vw, calc((100vw - 1840px) / 2));
+    /* Card widths in a row: a poster is the board's 210 of 1680 (an eighth of the container), a wide
+       card (channel, match, something half watched) twice that minus the gap. */
+    --poster-w: clamp(138px, 10.6vw, 214px);
+    --wide-w: clamp(256px, 21.2vw, 400px);
   }
   * {
     box-sizing: border-box;
@@ -75,7 +89,8 @@
     color: var(--color-tx);
     font-family: var(--font-sans);
     font-size: 15px;
-    line-height: 1.55;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
     user-select: none;
@@ -92,7 +107,7 @@
   .disp {
     font-family: var(--font-disp);
     margin: 0;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   .mono {
@@ -120,10 +135,10 @@
     background-size: 12px;
     cursor: pointer;
   }
+  /* The TV's focus ring, kept for the keyboard: the pointer gets hover states instead. */
   :focus-visible {
-    outline: 2px solid var(--color-acc);
+    outline: 3px solid #fff;
     outline-offset: 3px;
-    border-radius: 6px;
   }
   /*
    * Only on macOS, where the hidden title bar leaves the page to answer for
@@ -149,7 +164,7 @@
    * 23px, 80 left 7px and read as crowded.
    */
   :root[data-platform='darwin'] {
-    --pad: 96px;
+    --pad: max(96px, 6.25vw, calc((100vw - 1840px) / 2));
   }
   .scroll-y {
     overflow-y: auto;
@@ -166,9 +181,8 @@
   .art {
     position: relative;
     overflow: hidden;
-    background: #07070b;
+    background: var(--color-surf);
     isolation: isolate;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13);
   }
   /*
    * One dark ground for every piece of key art, the same one the platform cards
@@ -180,7 +194,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(152deg, #16161d 0%, #101015 58%, #0b0b0f 100%);
+    background: var(--color-surf);
   }
   .art > img {
     position: absolute;
@@ -208,9 +222,7 @@
     inset: 0;
     z-index: 2;
     background:
-      radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / calc(var(--sh, 0) * 0.22)), transparent 64%),
-      linear-gradient(0deg, rgb(4 4 8 / 0.78) 0%, rgb(4 4 8 / 0.08) 46%, rgb(4 4 8 / 0.22) 100%),
-      radial-gradient(120% 96% at 50% 44%, transparent 42%, rgb(3 3 6 / 0.58) 100%);
+      linear-gradient(0deg, rgb(8 9 11 / 0.55) 0%, rgb(8 9 11 / 0) 38%);
   }
   /*
    * A stage's backdrop (Backdrop.tsx): the frame as its own 16:9, never scaled
@@ -252,22 +264,161 @@
     }
   }
   .art.flat::after {
-    background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / calc(var(--sh, 0) * 0.18)), transparent 64%);
+    background: none;
   }
   .poster {
     aspect-ratio: 2 / 3;
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-poster);
   }
   .still {
     aspect-ratio: 16 / 9;
     border-radius: var(--radius-card);
   }
 
-  /* Keeps the layout from sprawling on very wide displays. */
+  /* The page's full width; the gutter (--pad) inside it is what centres and caps the content. */
   .shell {
     width: 100%;
-    max-width: 1760px;
-    margin-inline: auto;
+  }
+
+  /* ═══ TV CONTROLS ═══ */
+  /*
+   * The TV's two buttons: a white pill for the one thing to do, and a glass pill beside it. Glass is
+   * kept for navigation and controls only; content cards are solid (.tile).
+   */
+  .btn-primary,
+  .btn-glass {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: clamp(42px, 2.5vw, 50px);
+    padding: 0 22px;
+    border-radius: 999px;
+    font-size: clamp(14.5px, 0.85vw, 16.5px);
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+  .btn-primary {
+    background: #fff;
+    color: #0a0a0a;
+  }
+  .btn-primary:hover {
+    box-shadow: 0 0 0 4px rgb(255 255 255 / 0.28);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    box-shadow: none;
+    cursor: default;
+  }
+  .btn-glass {
+    background: rgb(255 255 255 / 0.12);
+    border: 1px solid rgb(255 255 255 / 0.18);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    color: var(--color-tx);
+    font-weight: 500;
+  }
+  .btn-glass:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  .btn-round {
+    width: clamp(42px, 2.5vw, 50px);
+    padding: 0;
+  }
+  /* A frosted surface for menus, sheets and the header's capsule. */
+  .glass {
+    background: rgb(22 26 31 / 0.78);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      0 30px 60px rgb(0 0 0 / 0.45);
+    -webkit-backdrop-filter: blur(36px) saturate(160%);
+    backdrop-filter: blur(36px) saturate(160%);
+  }
+  /* A solid content card, a step lighter on hover. */
+  .tile {
+    background: var(--color-surf);
+    border-radius: var(--radius-card);
+    transition:
+      background-color 0.2s ease,
+      transform 0.3s var(--ease-out2),
+      box-shadow 0.3s ease;
+  }
+  .tile:hover,
+  .tile:focus-visible {
+    background: var(--color-surf2);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile:hover,
+    .tile:focus-visible {
+      transform: scale(1.03);
+      box-shadow: 0 20px 40px -14px rgb(0 0 0 / 0.6);
+    }
+  }
+  /* Filter and category pills: white when chosen. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 15px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.08);
+    color: rgb(255 255 255 / 0.86);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 0.2s ease;
+  }
+  .chip:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-selected='true'],
+  .chip[aria-current='true'],
+  .chip.is-on {
+    background: #fff;
+    color: #0a0a0a;
+    font-weight: 600;
+  }
+  /* A row's or a section's heading. */
+  .section-title {
+    font-size: clamp(19px, 1.1vw, 24px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  .page-title {
+    font-size: clamp(28px, 1.8vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  /* The live badge: brand red, white dot. */
+  .live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px 3px 8px;
+    border-radius: 999px;
+    background: var(--color-live);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  /* A channel logo's light plate, as on the TV. */
+  .plate {
+    display: grid;
+    place-items: center;
+    background: var(--color-plate);
+    color: #14161b;
+    border-radius: 9px;
+    overflow: hidden;
   }
 
   /* Full-bleed overlays escape #root's clip, so they carry their own. */
@@ -355,18 +506,25 @@
   }
 
   /* ═══ HORIZONTAL RAIL ═══ */
+  /*
+   * A row as on the TV: its cards start on the container's left edge and fade out over the last part of
+   * the container, never running on past it. The padding above and below leaves room for a card's hover
+   * lift and the keyboard's ring.
+   */
   .scroller {
     display: flex;
-    gap: 14px;
+    gap: 16px;
     overflow-x: auto;
-    padding: 4px var(--pad) 6px;
+    padding: 12px var(--pad) 14px;
+    margin-block: -12px -14px;
     scroll-snap-type: x proximity;
     /* Snap targets land against the padding, not the scroll-port edge, so the
        rail rests at scrollLeft 0 instead of one padding in. */
     scroll-padding-inline: var(--pad);
     scrollbar-width: none;
-    -webkit-mask: linear-gradient(90deg, transparent 0, #000 var(--pad), #000 calc(100% - var(--pad)), transparent 100%);
-    mask: linear-gradient(90deg, transparent 0, #000 var(--pad), #000 calc(100% - var(--pad)), transparent 100%);
+    --fade: clamp(64px, 9vw, 220px);
+    -webkit-mask: linear-gradient(90deg, transparent calc(var(--pad) - 20px), #000 var(--pad), #000 calc(100% - var(--pad) - var(--fade)), transparent calc(100% - var(--pad)));
+    mask: linear-gradient(90deg, transparent calc(var(--pad) - 20px), #000 var(--pad), #000 calc(100% - var(--pad) - var(--fade)), transparent calc(100% - var(--pad)));
   }
   .scroller::-webkit-scrollbar {
     display: none;
@@ -448,7 +606,7 @@
     opacity: 0;
     transition: opacity 0.34s ease;
     border-radius: inherit;
-    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgb(0 216 255 / 0.2), rgb(0 216 255 / 0.05) 42%, transparent 66%);
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.06), transparent 66%);
   }
   .spot:hover::after {
     opacity: 1;
@@ -520,24 +678,22 @@
         transform 0.46s var(--ease-spring),
         box-shadow 0.46s ease;
     }
-    .lift:hover {
-      transform: translateY(-8px) scale(1.035);
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.22),
-        0 24px 54px -14px rgb(0 0 0 / 0.9),
-        0 10px 26px -8px rgb(0 0 0 / 0.85);
+    .lift:hover,
+    :hover > .lift,
+    :focus-visible > .lift {
+      transform: scale(1.04);
+      box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.7);
     }
     .lift-sm {
       transition:
         transform 0.46s var(--ease-spring),
         box-shadow 0.46s ease;
     }
-    .lift-sm:hover {
-      transform: translateY(-6px) scale(1.02);
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.22),
-        0 22px 48px -16px rgb(0 0 0 / 0.86),
-        0 8px 22px -8px rgb(0 0 0 / 0.8);
+    .lift-sm:hover,
+    :hover > .lift-sm,
+    :focus-visible > .lift-sm {
+      transform: scale(1.03);
+      box-shadow: 0 20px 40px -14px rgb(0 0 0 / 0.7);
     }
     .fadeup {
       animation: upIn 0.6s ease both;

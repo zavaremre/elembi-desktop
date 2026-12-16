@@ -2,6 +2,7 @@ import { Art } from './Art'
 import { FavoriteButton } from './FavoriteButton'
 import { useT, type Key } from '@/i18n'
 import { score } from '@/lib/fmt'
+import { titleWithoutYear } from '@shared/title'
 
 type FlagTone = 'new' | 'live' | 'rec'
 
@@ -30,12 +31,15 @@ interface PosterCardProps {
 const AUDIO_BADGE: Record<'dub' | 'sub', Key> = { dub: 'badge.dub', sub: 'badge.sub' }
 
 const FLAG_TONE: Record<FlagTone, string> = {
-  new: 'text-acc border-acc/45 bg-ink/60',
-  live: 'text-white bg-live border-transparent',
-  rec: 'text-white bg-rec border-transparent'
+  new: 'text-white bg-black/55 backdrop-blur-md',
+  live: 'text-white bg-live',
+  rec: 'text-white bg-rec'
 }
 
-/** 2:3 key-art card — serves TMDB movies, top-10 series and provider VOD alike. */
+/**
+ * 2:3 key-art card, as on the TV: a solid poster with the name under it in medium weight. Serves TMDB
+ * movies, top-10 series and provider VOD alike; a provider's trailing year is left off the name.
+ */
 export function PosterCard({
   title,
   image,
@@ -51,50 +55,49 @@ export function PosterCard({
   onOpen
 }: PosterCardProps): React.JSX.Element {
   const t = useT()
+  const name = titleWithoutYear(title)
   return (
     /*
      * A div holding two buttons, not one button holding another: the heart has
      * to be reachable on its own, and a nested button is neither valid nor
      * focusable.
      */
-    <div className={`group relative ${layout === 'rail' ? 'w-[clamp(136px,11.5vw,186px)]' : 'w-full'}`}>
-      <button type="button" onClick={onOpen} className="relative block w-full text-left">
+    <div className={`group relative ${layout === 'rail' ? 'w-[var(--poster-w)]' : 'w-full'}`}>
+      <button type="button" onClick={onOpen} className="relative block w-full rounded-[var(--radius-poster)] text-left">
         {rank ? (
           <span
-            className="pointer-events-none absolute -left-2.5 bottom-[34px] z-3 font-disp text-[clamp(46px,4.6vw,70px)] leading-none font-black tracking-[-0.06em] text-[#0D0E14]"
-            style={{ WebkitTextStroke: '2px rgba(255,255,255,.5)', fontVariationSettings: "'wdth' 100" }}
+            className="pointer-events-none absolute -left-2.5 bottom-[34px] z-3 font-disp text-[clamp(46px,4.6vw,70px)] leading-none font-bold tracking-[-0.06em] text-transparent"
+            style={{ WebkitTextStroke: '2px rgba(255,255,255,.35)' }}
             aria-hidden="true"
           >
             {rank}
           </span>
         ) : null}
 
-        <Art src={image} alt={title} shape="poster" className="lift shadow-[0_14px_34px_-16px_rgba(0,0,0,.9)]">
+        <Art src={image} alt={name} shape="poster" className="lift">
           {flag ? (
-            <span className={`absolute top-2.5 left-2.5 z-3 mono flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.07em] backdrop-blur-sm ${FLAG_TONE[flag.tone]}`}>
+            <span className={`absolute top-2.5 left-2.5 z-3 flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-semibold tracking-[0.03em] ${FLAG_TONE[flag.tone]}`}>
               {flag.tone === 'live' ? <i className="pulse" /> : null}
               {flag.text}
             </span>
           ) : null}
           {badge ? (
-            <span className="mono absolute right-2.5 bottom-2.5 z-3 rounded-[5px] border border-line bg-ink/70 px-1.5 py-0.5 text-[10.5px] backdrop-blur-sm">
+            <span className="absolute right-2.5 bottom-2.5 z-3 rounded-full bg-black/55 px-2 py-[3px] text-[10.5px] font-semibold backdrop-blur-md">
               {badge}
             </span>
           ) : null}
           {audio ? (
             <span
-              className={`mono absolute bottom-2.5 left-2.5 z-3 rounded-[5px] border px-1.5 py-0.5 text-[9.5px] font-semibold tracking-[0.08em] backdrop-blur-sm ${
-                audio === 'dub' ? 'border-score/45 bg-ink/70 text-score' : 'border-acc/45 bg-ink/70 text-acc'
-              }`}
+              className="absolute bottom-2.5 left-2.5 z-3 rounded-full bg-black/55 px-2 py-[3px] text-[10.5px] font-semibold text-white backdrop-blur-md"
             >
               {t(AUDIO_BADGE[audio])}
             </span>
           ) : null}
         </Art>
 
-        <div className="mt-2.5 truncate text-[13.5px] font-bold">{title}</div>
-        <div className="mono mt-0.5 flex items-center gap-1.5 text-[11px] text-tx3">
-          {rating ? <span className="text-gold">★ {score(rating, t)}</span> : null}
+        <div className="mt-2.5 truncate pl-0.5 text-[clamp(13.5px,0.8vw,16px)] font-medium text-white/85">{name}</div>
+        <div className="mt-0.5 flex items-center gap-1.5 pl-0.5 text-[12.5px] font-medium text-tx3 tabular-nums">
+          {rating ? <span className="text-tx2">★ {score(rating, t)}</span> : null}
           {meta ? <span className="truncate">{meta}</span> : null}
         </div>
       </button>

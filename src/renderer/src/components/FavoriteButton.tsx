@@ -17,10 +17,10 @@ export function FavoriteButton({ active, onToggle, variant = 'card' }: FavoriteB
 
   const chrome =
     variant === 'card'
-      ? `absolute top-2.5 right-2.5 z-4 grid h-8 w-8 place-items-center rounded-full border border-white/18 bg-ink/65 backdrop-blur-[10px] transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100 ${
+      ? `absolute top-2.5 right-2.5 z-4 grid h-8 w-8 place-items-center rounded-full border border-white/18 bg-black/55 backdrop-blur-md transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100 ${
           active ? 'opacity-100' : 'opacity-0'
         }`
-      : 'grid h-11 w-11 place-items-center rounded-[12px] border border-line bg-white/8 hover:border-acc/40'
+      : 'btn-glass btn-round'
 
   return (
     <button
@@ -42,7 +42,7 @@ export function FavoriteButton({ active, onToggle, variant = 'card' }: FavoriteB
         fill={active ? 'currentColor' : 'none'}
         stroke="currentColor"
         strokeWidth="1.9"
-        className={active ? 'text-live' : 'text-tx2'}
+        className={active ? 'text-live' : 'text-tx'}
         aria-hidden="true"
       >
         <path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 1 1 19.4 13Z" strokeLinejoin="round" />

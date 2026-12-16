@@ -14,7 +14,7 @@ interface PlatformCardProps {
 /* A square icon wants all the height; a wide wordmark does not. Scaling by the
  * square root of the ratio gives marks of very different shapes roughly the same
  * optical weight, so a row of them reads as one set. */
-const MARK_HEIGHT = 36
+const MARK_HEIGHT = 40
 const markHeight = (ratio: number): number =>
   Math.round(MARK_HEIGHT * Math.min(1, Math.max(0.52, Math.sqrt(2.9 / ratio))))
 
@@ -36,12 +36,12 @@ export function PlatformCard({ name, count, logo, categories, onClick }: Platfor
   const height = markHeight(mark?.ratio ?? 1)
 
   return (
-    <div className="w-[158px] shrink-0 text-center">
+    <div className="w-[clamp(150px,11.4vw,220px)] shrink-0">
       <button
         type="button"
         onClick={onClick}
         aria-label={t('card.platform', { name, count })}
-        className="spot group grid h-[88px] w-[158px] place-items-center overflow-hidden rounded-[12px] bg-[#101015] px-[18px] shadow-[inset_0_0_0_1px_rgba(255,255,255,.085)] transition-all duration-300 ease-[var(--ease-out2)] hover:-translate-y-[3px] hover:bg-[#16161d] hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,.16)]"
+        className="tile grid aspect-[16/9] w-full place-items-center overflow-hidden px-[18px]"
       >
         {src ? (
           <img
@@ -49,18 +49,17 @@ export function PlatformCard({ name, count, logo, categories, onClick }: Platfor
             alt={name}
             loading="lazy"
             draggable={false}
-            className="max-w-[112px] object-contain"
+            className="max-w-[72%] object-contain"
             style={{ maxHeight: `${height}px` }}
           />
         ) : (
           /* No mark to show, so the name becomes one. */
-          <span className="disp text-[16px] leading-[1.15] font-black tracking-[-0.025em] text-tx">{name}</span>
+          <span className="disp text-[16px] leading-[1.15] font-bold tracking-[-0.02em] text-tx">{name}</span>
         )}
       </button>
 
-      <div className="mt-[9px] text-[12.5px] leading-[1.32] font-semibold">
-        {name}
-        <span className="mono block text-[10.5px] font-normal text-tx3 tabular-nums">{t('common.count.items', { n: count })}</span>
+      <div className="mt-2.5 truncate pl-0.5 text-[14px] font-medium text-white/85">
+        {name} <span className="text-tx3 tabular-nums">· {count}</span>
       </div>
     </div>
   )

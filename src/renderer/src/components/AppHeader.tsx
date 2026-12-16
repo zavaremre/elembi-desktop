@@ -16,12 +16,13 @@ interface AppHeaderProps {
 }
 
 const NAV: { id: Section; key: Key }[] = [
+  /* The TV's order, with Discover (which the TV reaches from its search button) before Favourites. */
   { id: 'home', key: 'nav.home' },
-  { id: 'search', key: 'nav.discover' },
+  { id: 'sports', key: 'nav.sports' },
+  { id: 'live', key: 'nav.live' },
   { id: 'movies', key: 'nav.movies' },
   { id: 'series', key: 'nav.series' },
-  { id: 'live', key: 'nav.live' },
-  { id: 'sports', key: 'nav.sports' },
+  { id: 'search', key: 'nav.discover' },
   { id: 'favorites', key: 'nav.favorites' }
 ]
 
@@ -123,7 +124,7 @@ export function AppHeader({
          out instead of ending on a line. drag only does anything on macOS,
          where this band is the hidden title bar; the room its traffic lights
          need is in --pad, so the logo starts on the page's own column. */
-      className="drag sticky top-0 z-60 flex h-[66px] shrink-0 items-center gap-2 px-[var(--pad)]"
+      className="drag sticky top-0 z-60 flex h-[66px] shrink-0 items-center px-[var(--pad)]"
     >
 
       {/* drag has to be repeated: -webkit-app-region is not inherited, so this
@@ -140,9 +141,9 @@ export function AppHeader({
               type="button"
               onClick={onBack}
               aria-label={t('shell.back')}
-              className="nodrag grid h-9 w-9 flex-none place-items-center rounded-[10px] border border-line bg-white/7 hover:border-acc/40"
+              className="nodrag grid h-10 w-10 flex-none place-items-center rounded-full border border-glass-line bg-glass backdrop-blur-[24px] transition-colors hover:bg-white/20"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="text-tx2" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
                 <path d="m15 6-6 6 6 6" />
               </svg>
             </button>
@@ -153,12 +154,12 @@ export function AppHeader({
         <nav
           ref={navRef}
           aria-label={t('shell.nav')}
-          className="nodrag relative hidden gap-0.5 rounded-full border border-glass-line bg-glass p-1 text-[14px] font-semibold backdrop-blur-[18px] md:flex"
+          className="nodrag relative hidden gap-0.5 rounded-full border border-glass-line bg-glass p-1 text-[14.5px] shadow-[inset_0_1px_0_rgba(255,255,255,.22)] backdrop-blur-[28px] backdrop-saturate-[1.6] md:flex"
           onMouseLeave={release}
         >
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1 bottom-1 z-0 rounded-full border border-glass-line transition-[left,width,background-color] duration-[240ms] ease-[var(--ease-out2)] motion-reduce:transition-none ${
+            className={`pointer-events-none absolute top-1 bottom-1 z-0 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,.3)] transition-[left,width,background-color] duration-[240ms] ease-[var(--ease-out2)] motion-reduce:transition-none ${
               reached ? 'bg-tab-focus' : 'bg-tab-open'
             }`}
             style={{ left: pill.left, width: pill.width, opacity: pill.width ? 1 : 0 }}
@@ -177,7 +178,7 @@ export function AppHeader({
                  button showing, the full padding left the row 17 px wider than
                  the window and the tabs ran under the logo. */
               className={`relative z-1 rounded-full px-3 py-[7px] min-[1240px]:px-4 ${
-                section === item.id || reached === item.id ? 'text-tx' : 'text-tx2'
+                section === item.id ? 'font-semibold text-tx' : reached === item.id ? 'font-medium text-tx' : 'font-medium text-white/78'
               }`}
             >
               {t(item.key)}
@@ -195,7 +196,7 @@ export function AppHeader({
             aria-label={t('shell.search')}
             aria-keyshortcuts="Meta+K Control+K"
             title={t('shell.search')}
-            className="nodrag grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7 text-tx2 hover:text-tx"
+            className="nodrag grid h-10 w-10 place-items-center rounded-full border border-glass-line bg-glass text-tx backdrop-blur-[24px] transition-colors hover:bg-white/20"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -208,7 +209,7 @@ export function AppHeader({
             onClick={onRefresh}
             aria-label={t('shell.refresh')}
             title={t('shell.refresh')}
-            className="nodrag grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7"
+            className="nodrag grid h-10 w-10 place-items-center rounded-full border border-glass-line bg-glass text-tx backdrop-blur-[24px] transition-colors hover:bg-white/20"
           >
             <svg
               width="17"
@@ -218,7 +219,7 @@ export function AppHeader({
               stroke="currentColor"
               strokeWidth="1.8"
               aria-hidden="true"
-              className={refreshing ? 'animate-spin text-acc' : 'text-tx2'}
+              className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''}
             >
               <path d="M21 12a9 9 0 1 1-3-6.7" />
               <path d="M21 4v5h-5" />
@@ -230,9 +231,9 @@ export function AppHeader({
             onClick={() => onSection('settings')}
             aria-label={t('shell.settings')}
             title={t('shell.settings')}
-            className="nodrag relative grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-white/7"
+            className="relative nodrag grid h-10 w-10 place-items-center rounded-full border border-glass-line bg-glass text-tx backdrop-blur-[24px] transition-colors hover:bg-white/20"
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-tx2" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
               <circle cx="12" cy="12" r="3.2" />
               <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15H4.5a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.06-.06A2 2 0 1 1 8.57 5.2l.06.06A1.7 1.7 0 0 0 10.5 5.6V5.5a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 11h.1a2 2 0 1 1 0 4h-.1Z" />
             </svg>

@@ -88,3 +88,26 @@ export function sameTitle(a: ParsedTitle, b: ParsedTitle): boolean {
   const right = new Set(titleKeys(b))
   return left.some((key) => right.has(key))
 }
+
+/*
+ * A year the provider puts at the end of a name, as "(2021)", "[2021]" or "- 2021". A bare trailing number is
+ * left alone: "Blade Runner 2049" and "1917" are titles, not years. Ported from elembi-mobile packages/core
+ * title.ts (splitTitleYear), so every app shows the same name.
+ */
+const TRAILING_YEAR = /\s*(?:\(\s*((?:19|20)\d{2})\s*\)|\[\s*((?:19|20)\d{2})\s*\]|[-–—|]\s*((?:19|20)\d{2}))\s*$/
+
+/**
+ * A provider's name as it is shown, without the year it often carries at the end ("Sprite Fright (2021)"
+ * shows as "Sprite Fright"), and that year for a meta line. A name that is only a year is kept as it is.
+ */
+export function splitTitleYear(name: string): { title: string; year: number | null } {
+  const match = TRAILING_YEAR.exec(name)
+  const title = match ? name.slice(0, match.index).trim() : ''
+  if (!match || !title) return { title: name.trim(), year: null }
+  return { title, year: Number(match[1] ?? match[2] ?? match[3]) }
+}
+
+/** A provider's name without its trailing year, for display (splitTitleYear). */
+export function titleWithoutYear(name: string): string {
+  return splitTitleYear(name).title
+}

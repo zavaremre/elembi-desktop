@@ -35,16 +35,16 @@ export function Row({
   const rail = useRailScroll()
 
   return (
-    <section className="group/row relative mb-7 lg:mb-10">
-      <div className="flex items-center gap-3 px-[var(--pad)] pb-3.5">
-        <h2 className="text-[19px] font-extrabold lg:text-[25px]">{title}</h2>
-        {meta ? <span className="mono pt-1 text-[11px] tracking-[0.08em] text-tx3">{meta}</span> : null}
-        {tagline ? <span className="border-l border-line pl-3 text-[13px] text-tx3">{tagline}</span> : null}
+    <section className="group/row relative mb-9 min-[1800px]:mb-11">
+      <div className="flex items-baseline gap-3 px-[var(--pad)] pb-3.5">
+        <h2 className="section-title">{title}</h2>
+        {meta ? <span className="text-[13px] font-medium text-tx3 tabular-nums">{meta}</span> : null}
+        {tagline ? <span className="hidden text-[13px] font-medium text-tx3 lg:inline">· {tagline}</span> : null}
         {action ? (
           <button
             type="button"
             onClick={onAction}
-            className="ml-auto flex items-center gap-1.5 text-[13px] font-bold text-tx3 hover:text-acc"
+            className="ml-auto flex items-center gap-1 rounded-full px-2 py-1 text-[13.5px] font-medium text-tx2 transition-colors hover:text-tx"
           >
             {action}
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
@@ -61,7 +61,7 @@ export function Row({
           {Array.from({ length: SKELETON_COUNT }, (_, i) => (
             <div
               key={`skeleton-${i}`}
-              className={skeleton === 'poster' ? 'w-[clamp(136px,11.5vw,186px)]' : 'w-[clamp(220px,19vw,268px)]'}
+              className={skeleton === 'poster' ? 'w-[var(--poster-w)]' : 'w-[var(--wide-w)]'}
             >
               <Art src={null} alt="" shape={skeleton} className="opacity-30" />
             </div>
@@ -105,8 +105,8 @@ function RailArrow({
       aria-label={left ? t('rail.prev') : t('rail.next')}
       /* Not gated behind a breakpoint: these are the only way to move a rail
          with a mouse, so a narrow window must not take them away. */
-      className={`absolute top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/18 bg-ink/80 text-tx opacity-0 backdrop-blur-[14px] transition-opacity duration-200 hover:border-acc/50 hover:bg-ink focus-visible:opacity-100 group-hover/row:opacity-100 md:h-11 md:w-11 ${
-        left ? 'left-2' : 'right-2'
+      className={`absolute top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-glass-line bg-[rgba(30,34,40,.72)] text-tx opacity-0 shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_30px_rgba(0,0,0,.5)] backdrop-blur-[24px] transition-[opacity,background-color] duration-200 hover:bg-[rgba(60,64,70,.85)] focus-visible:opacity-100 group-hover/row:opacity-100 ${
+        left ? 'left-[calc(var(--pad)-22px)]' : 'right-[calc(var(--pad)-22px)]'
       }`}
     >
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
