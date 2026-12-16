@@ -11,11 +11,7 @@ interface PersonCardProps {
   onOpen: () => void
 }
 
-/**
- * A face in a circle with its name and a line of context under it, as the TV's cast row. A button rather than a div, because it
- * leads to the rest of their work — and a clickable div is unreachable by
- * keyboard.
- */
+/** The TV's person card (cards/PersonCard.kt): a 2:3 portrait, the name, and what they are known for or play. */
 export function PersonCard({ id, name, profile, note, onOpen }: PersonCardProps): React.JSX.Element {
   const t = useT()
   return (
@@ -23,11 +19,12 @@ export function PersonCard({ id, name, profile, note, onOpen }: PersonCardProps)
       type="button"
       onClick={onOpen}
       aria-label={t('card.personWorks', { name })}
-      className="group flex w-[clamp(110px,8.4vw,150px)] flex-col items-center rounded-[var(--radius-card)] text-center"
+      data-person={id}
+      className="block w-[max(96px,calc(var(--u)*128))] text-left"
     >
-      <Art src={poster(profile, 'w185')} alt={name} shape="box" className="lift-sm aspect-square w-full rounded-full" />
-      <div className="mt-2.5 w-full truncate text-[14px] font-semibold">{name}</div>
-      {note ? <div className="w-full truncate text-[12.5px] font-medium text-tx3">{note}</div> : null}
+      <Art src={poster(profile, 'w185')} alt={name} shape="box" flat className="lift aspect-[2/3] w-full rounded-[calc(var(--u)*14)] shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]" />
+      <div className="mt-[calc(var(--u)*8)] w-full truncate text-[max(12px,calc(var(--u)*15))] font-bold">{name}</div>
+      {note ? <div className="w-full truncate text-[max(11px,calc(var(--u)*15))] text-white/55">{note}</div> : null}
     </button>
   )
 }

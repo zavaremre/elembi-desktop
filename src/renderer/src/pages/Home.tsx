@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useT } from '@/i18n'
-import { ChannelCard } from '@/components/ChannelCard'
+import { RecentChannelCard } from '@/components/RecentChannelCard'
 import { ContinueCard } from '@/components/ContinueCard'
 import { Hero } from '@/components/Hero'
 import { MatchCard } from '@/components/MatchCard'
@@ -15,7 +15,7 @@ import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
 import { titleKey } from '@/lib/genreRails'
-import { buildPlatforms } from '@/lib/platforms'
+import { categorySizes, platformShelves } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import { recentEntries } from '@/lib/recent'
 import type { HomeData } from '@/hooks/useHomeData'
@@ -80,15 +80,15 @@ export function Home({
     [recentChannels, data.channels.data, progress]
   )
   const recentGuide = useRecentGuide(recent.flatMap((entry) => (entry.kind === 'channel' ? [entry.channel.id] : [])))
-  /*
-   * Read from the catalogue rather than from a list of platform names: these are
-   * the provider's own series categories, so one it adds — or renames — appears
-   * without a code change. Largest first, since that is roughly how interesting
-   * they are, and singletons are left out as noise.
-   */
+  /* The TV's platforms row (core platformShelves): one card per service, films and series together. */
   const platforms = useMemo(
-    () => buildPlatforms(data.providerSeries.data ?? [], data.watchProviders.data ?? [], data.channels.data ?? [], t),
-    [data.providerSeries.data, data.watchProviders.data, data.channels.data, t]
+    () =>
+      platformShelves(
+        categorySizes([...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])]),
+        data.watchProviders.data ?? [],
+        data.channels.data ?? []
+      ),
+    [data.vod.data, data.providerSeries.data, data.watchProviders.data, data.channels.data]
   )
 
   /* What the subscription gained lately, films and series in one row. */
@@ -119,13 +119,13 @@ export function Home({
     <>
       <Hero items={data.hero.data ?? []} loading={data.hero.loading} onPlay={onPlayHero} onOpen={onOpenTmdb} />
 
-      <main className="shell relative z-4 pt-2 pb-24">
+      <main className="shell relative z-4 pb-[calc(var(--u)*96)]">
 
         {recent.length > 0 ? (
-          <Row title={t('row.continue')} skeleton="still">
+          <Row title={t('row.continue')}>
             {recent.map((entry) =>
               entry.kind === 'channel' ? (
-                <ChannelCard
+                <RecentChannelCard
                   key={entry.key}
                   channel={entry.channel}
                   guide={recentGuide.get(entry.channel.id) ?? null}
@@ -139,7 +139,7 @@ export function Home({
         ) : null}
 
         {liveMatches.length > 0 ? (
-          <Row title={t('home.liveMatches')} meta={t('sport.liveCount', { n: liveMatches.length })}>
+          <Row title={t('home.liveMatches')}>
             {liveMatches.map((match) => (
               <MatchCard
                 key={`${match.channelId}-${match.start}-${match.home}`}
@@ -169,12 +169,10 @@ export function Home({
 
         <Row
           title={t('row.popularMovies')}
-          meta={data.movies.data ? t('detail.inProvider', { n: data.movies.data.length }) : undefined}
+          meta={t('row.meta.tmdb')}
           loading={data.movies.loading || data.vod.loading}
           error={data.movies.error}
           empty={data.movies.data?.length === 0 ? t('row.empty.movies') : undefined}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('popular-movies')}
         >
           {(data.movies.data ?? []).map((item) => (
             <PosterCard
@@ -190,7 +188,7 @@ export function Home({
         </Row>
 
         {newEpisodes.length >= 4 ? (
-          <Row title={t('home.newEpisodes')} meta={t('home.newEpisodes.meta')}>
+          <Row title={t('home.newEpisodes')}>
             {newEpisodes.map((item) => {
               const image = artworkFor(`series-${item.id}`, item.cover)
               return (
@@ -216,9 +214,6 @@ export function Home({
           <Row
             title={t('fav.title')}
             meta={t('common.count.titles', { n: favorites.rows.length })}
-            tagline={t('fav.tagline')}
-            action={t('common.seeAll')}
-            onAction={() => onSeeAll('favorites')}
           >
             {favorites.rows.slice(0, 18).map((row) => (
               <PosterCard
@@ -236,7 +231,7 @@ export function Home({
         {/* Hidden rather than shown near-empty: a catalogue that gained nothing
             has nothing to say here. */}
         {fresh.length >= 4 ? (
-          <Row title={t('home.fresh')} meta={t('home.fresh.provider')} tagline={t('home.fresh.tagline')}>
+          <Row title={t('home.fresh')} meta={t('home.fresh.provider')}>
             {fresh.map((item) => (
               <PosterCard
                 key={`${item.kind}-${item.id}`}
@@ -248,7 +243,6 @@ export function Home({
                   return label ? t(label.key, { n: label.days }) : null
                 })()}
                 audio={item.audio}
-                flag={item.kind === 'series' ? { text: t('row.badge.series'), tone: 'new' } : undefined}
                 {...favOf(item.kind === 'series' ? 'series' : 'vod', item.id, item.name, artworkFor(`${item.kind === 'series' ? 'series' : 'vod'}-${item.id}`, item.cover))}
                 onOpen={() => onPlayVod(item)}
               />
@@ -258,14 +252,10 @@ export function Home({
 
         <Row
           title={t('row.popularSeries')}
-          meta={data.series.data ? t('detail.inProvider', { n: data.series.data.length }) : undefined}
-          tagline={t('row.tagline.popular')}
-
+          meta={t('row.meta.tmdb')}
           loading={data.series.loading || data.providerSeries.loading}
           error={data.series.error}
           empty={data.series.data?.length === 0 ? t('row.empty.series') : undefined}
-          action={t('common.seeAll')}
-          onAction={() => onSeeAll('popular-series')}
         >
           {(data.series.data ?? []).map((item) => (
             <PosterCard
@@ -283,7 +273,6 @@ export function Home({
         {(data.people.data ?? []).length > 0 ? (
           <Row
             title={t('row.people')}
-            tagline={t('row.tagline.week')}
             loading={data.people.loading}
           >
             {(data.people.data ?? []).map((person) => (
@@ -329,8 +318,7 @@ export function Home({
                          dub-or-subtitle lookup is one panel request per film,
                          and the genre rows hold a few hundred of them. */
                       audio={item.audio}
-                      flag={item.kind === 'series' ? { text: t('row.badge.series'), tone: 'new' } : undefined}
-                      {...favOf(item.kind, item.id, item.name, image)}
+                            {...favOf(item.kind, item.id, item.name, image)}
                       onOpen={() => onPlayVod(item)}
                     />
                   )

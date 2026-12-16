@@ -1,77 +1,143 @@
-import { platformLogo } from './platformLogo'
-import type { Translate } from '@/i18n'
 import type { Channel, VodItem, WatchProvider } from '@shared/types'
 
-/**
- * One card per service, not per category.
- *
- * The catalogue splits a single platform across several categories — Netflix
- * alone arrives as five, including its animation and German-language shelves —
- * and showing each as its own card read as five Netflixes. Grouping by the logo
- * they resolve to puts them back together, and opening the card carries every
- * category it stands for, so the whole platform is there.
+/*
+ * The platforms row as the TVs and phones build it: elembi-mobile packages/core/src/platforms.ts
+ * (platformShelves) and serviceTokens.ts, ported with the same names and rules. A panel splits one
+ * service over several categories, films and series alike ("NETFLIX DİZİLERİ", "NETFLIX FİLMLERİ"), so
+ * there is one card per service; categories that name no service are left out.
  */
-/* Stands in for a category the provider left unnamed, and is filtered back
-   out below — so it has to be the same string the main process put there. */
+
+/* Words that say nothing about which service a category belongs to. */
+const NOISE = new Set(['series', 'serien', 'dizileri', 'diziler', 'yeni', 'animasyon', 'yerli', 'tr', 'de', 'en', 'go', 'hd'])
+
+/** A service or category name as comparable words: "DISNEY+ DİZİLERİ" reads ["disney", "plus"]. */
+export function serviceTokens(value: string): string[] {
+  return value
+    .replace(/[ıİ]/g, 'i')
+    .toLowerCase()
+    .replace(/\+/g, ' plus ')
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 0 && !NOISE.has(token))
+}
+
+/* The services matched by name even without TMDB; `tmdb` is TMDB's name for the logo. First match wins. */
+const SERVICES: readonly { key: string; name: string; pattern: RegExp; tmdb: string }[] = [
+  { key: 'netflix', name: 'Netflix', pattern: /netflix/i, tmdb: 'Netflix' },
+  { key: 'disney', name: 'Disney+', pattern: /disney/i, tmdb: 'Disney Plus' },
+  { key: 'prime', name: 'Prime Video', pattern: /\b(amazon|prime)\b/i, tmdb: 'Amazon Prime Video' },
+  { key: 'apple', name: 'Apple TV+', pattern: /apple\s*tv/i, tmdb: 'Apple TV' },
+  { key: 'tvplus', name: 'TV+', pattern: /(^|[^a-z])tv\s*\+/i, tmdb: 'TV+' },
+  { key: 'max', name: 'Max', pattern: /\b(hbo|max)\b/i, tmdb: 'HBO Max' },
+  { key: 'blutv', name: 'BluTV', pattern: /blu\s*tv/i, tmdb: 'HBO Max' },
+  { key: 'exxen', name: 'Exxen', pattern: /exxen/i, tmdb: 'Exxen' },
+  { key: 'gain', name: 'GAİN', pattern: /\bga[iİı]n\b/i, tmdb: 'GAIN' },
+  { key: 'tabii', name: 'tabii', pattern: /tabii/i, tmdb: 'tabii' },
+  { key: 'puhutv', name: 'puhutv', pattern: /puhu/i, tmdb: 'puhutv' },
+  { key: 'tod', name: 'TOD', pattern: /\btod\b/i, tmdb: 'TOD' },
+  { key: 'mubi', name: 'MUBI', pattern: /mubi/i, tmdb: 'MUBI' },
+  { key: 'paramount', name: 'Paramount+', pattern: /paramount/i, tmdb: 'Paramount Plus' },
+  { key: 'hulu', name: 'Hulu', pattern: /\bhulu\b/i, tmdb: 'Hulu' }
+]
 
 export interface Platform {
-  /** Stable identity: the logo for a service, the name for anything else. */
   key: string
   name: string
   count: number
-  logo: string | null
   /** Every provider category this card stands for. */
   categories: string[]
+  /** TMDB's square app icon, or a broadcaster's own channel logo from the panel. */
+  logo: string | null
 }
 
-/**
- * Shortens a name only where it has to be shortened: a card standing for several
- * categories needs one label for all of them. A card that is its own category
- * keeps the provider's wording, since trimming "DEUTSCHE SERIEN" to "DEUTSCHE"
- * loses the only thing it said.
- */
-function display(group: string): string {
-  const cleaned = group
-    .replace(/\(.*?\)/g, ' ')
-    .replace(/\b(SERIES|SERIEN|DIZILERI|DIZILER)\b/gi, ' ')
-    .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return cleaned || group
+const MIN_ENTRIES = 2
+const MIN_NAME_LETTERS = 3
+const CHANNEL_NOISE = new Set(['tv', 'sd', 'fhd', 'uhd', '4k', 'hevc', 'raw', 'backup'])
+const GENRES = new Set([
+  'belgesel', 'documentary', 'dokumentation', 'doku', 'cocuk', 'kids', 'kinder', 'komedi', 'comedy', 'aksiyon',
+  'action', 'korku', 'horror', 'dram', 'drama', 'western', 'sinema', 'cinema', 'kino', 'film', 'filmler', 'movies',
+  'muzik', 'music', 'spor', 'sport', 'haber', 'news', 'nostalji', 'yesilcam', 'tarih', 'history', 'doga', 'nature',
+  'animation', 'anime'
+])
+const SHELF_SUFFIX = /(?<![\p{L}\d])(DİZİLERİ|DIZILERI|DİZİLER|DIZILER|SERIES|SERIEN)(?![\p{L}\d])/giu
+const TMDB_ICON = 'https://image.tmdb.org/t/p/w185'
+
+type KnownProvider = { name: string; logo: string | null; words: string[] }
+
+const channelWords = (name: string): string[] => serviceTokens(name).filter((word) => !CHANNEL_NOISE.has(word))
+
+function channelsByWords(channels: readonly Channel[]): Map<string, Channel> {
+  const byWords = new Map<string, Channel>()
+  for (const channel of channels) {
+    if (!channel.logo) continue
+    const key = channelWords(channel.name).join('')
+    if (key && !byWords.has(key)) byWords.set(key, channel)
+  }
+  return byWords
 }
 
-export function buildPlatforms(
-  series: VodItem[],
-  providers: WatchProvider[],
-  channels: Channel[],
-  t: Translate
-): Platform[] {
-  const other = t('provider.otherGroup')
+function providerFor(group: string, providers: readonly KnownProvider[]): KnownProvider | null {
+  const words = serviceTokens(group)
+  let best: KnownProvider | null = null
+  for (const provider of providers) {
+    if (provider.words.length > words.length) continue
+    if (!provider.words.every((word, at) => words[at] === word)) continue
+    if (!best || provider.words.length > best.words.length) best = provider
+  }
+  return best
+}
+
+/** The catalogue's categories with their sizes, films and series together, as the TV's categorySizes(). */
+export function categorySizes(items: readonly VodItem[]): { group: string; count: number }[] {
   const counts = new Map<string, number>()
-  for (const item of series) {
+  for (const item of items) {
     const group = item.group?.trim()
-    if (group && group !== other) counts.set(group, (counts.get(group) ?? 0) + 1)
+    if (group) counts.set(group, (counts.get(group) ?? 0) + 1)
   }
+  return [...counts].map(([group, count]) => ({ group, count }))
+}
 
-  const merged = new Map<string, Platform>()
-  for (const [group, count] of counts) {
-    /* A category holding one entry is noise, not a shelf worth a card. */
-    if (count < 2) continue
-    const logo = platformLogo(group, providers, channels)
-    const key = logo ?? group
-    const existing = merged.get(key)
-    if (existing) {
-      existing.count += count
-      existing.categories.push(group)
-      /* The shortest label is the platform's own: "Netflix" over "Netflix Yerli". */
-      const label = display(group)
-      if (label.length < existing.name.length) existing.name = label
-      continue
+/** One shelf per service, biggest first (core platformShelves). */
+export function platformShelves(
+  groups: readonly { group: string; count: number }[],
+  providers: readonly WatchProvider[] = [],
+  channels: readonly Channel[] = []
+): Platform[] {
+  const known: KnownProvider[] = providers
+    .map((provider) => ({ name: provider.name, logo: provider.logo, words: serviceTokens(provider.name) }))
+    .filter((provider) => provider.words.join('').length >= MIN_NAME_LETTERS)
+  const icon = (path: string | null | undefined): string | null => (path ? `${TMDB_ICON}${path}` : null)
+  const logoNamed = (name: string): string | null => {
+    const words = serviceTokens(name).join(' ')
+    return icon(known.find((provider) => provider.words.join(' ') === words)?.logo)
+  }
+  const channelIndex = channelsByWords(channels)
+
+  const identify = (group: string): Pick<Platform, 'key' | 'name' | 'logo'> | null => {
+    const service = SERVICES.find((s) => s.pattern.test(group))
+    if (service) return { key: service.key, name: service.name, logo: logoNamed(service.tmdb) }
+    const words = channelWords(group)
+    const channel = words.length > 0 && !words.every((word) => GENRES.has(word)) ? channelIndex.get(words.join('')) : undefined
+    if (channel?.logo) {
+      const name = group.replace(SHELF_SUFFIX, ' ').replace(/\s+/g, ' ').trim() || group
+      return { key: `channel:${words.join('')}`, name, logo: channel.logo }
     }
-    merged.set(key, { key, name: group, count, logo, categories: [group] })
+    const provider = providerFor(group, known)
+    if (provider) return { key: `tmdb:${provider.words.join('-')}`, name: provider.name, logo: icon(provider.logo) }
+    return null
   }
 
-  return [...merged.values()]
-    .map((card) => (card.categories.length > 1 ? card : { ...card, name: card.categories[0] }))
-    .sort((a, b) => b.count - a.count)
+  const shelves = new Map<string, Platform>()
+  for (const { group, count } of groups) {
+    if (count < MIN_ENTRIES) continue
+    const found = identify(group)
+    if (!found) continue
+    const shelf = shelves.get(found.key)
+    if (shelf) {
+      shelf.count += count
+      shelf.categories.push(group)
+    } else {
+      shelves.set(found.key, { ...found, count, categories: [group] })
+    }
+  }
+  return [...shelves.values()].sort((a, b) => b.count - a.count)
 }

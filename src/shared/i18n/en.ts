@@ -47,12 +47,13 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'home.platforms': 'Platforms',
   'home.platforms.meta': '{n} {n|category|categories}',
   'home.platforms.tagline': 'Whatever the provider carries',
-  'home.fresh': 'Recently added',
+  'home.fresh': 'Recently Added',
   'home.liveMatches': 'Live matches now',
   'home.newEpisodes': 'New episodes',
   'home.newEpisodes.meta': 'Series the provider updated lately',
   'home.fresh.tagline': 'What the catalogue gained in 30 days',
-  'home.fresh.provider': 'At the provider',
+  'row.meta.tmdb': 'TMDB',
+  'home.fresh.provider': 'Provider',
 
   /* ── relative days ─────────────────────────────────────────────── */
   'day.today': 'today',
@@ -82,9 +83,9 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'row.errorTitle': 'This row could not be loaded',
-  'row.popularMovies': 'Popular films',
-  'row.popularSeries': 'Popular series',
-  'row.people': 'People of the week',
+  'row.popularMovies': 'Popular Films',
+  'row.popularSeries': 'Popular Series',
+  'row.people': 'People of the Week',
   'row.continue': 'Recently watched',
   'row.tagline.popular': 'In TMDB popularity order',
   'row.tagline.week': "From this week's standouts",

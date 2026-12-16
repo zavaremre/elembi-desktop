@@ -49,12 +49,13 @@ export const tr = {
   'home.platforms': 'Platformlar',
   'home.platforms.meta': '{n} kategori',
   'home.platforms.tagline': 'Sağlayıcıda ne varsa',
-  'home.fresh': 'Yeni eklenenler',
+  'home.fresh': 'Yeni Eklenenler',
   'home.liveMatches': 'Şu an canlı maçlar',
   'home.newEpisodes': 'Yeni bölümler',
   'home.newEpisodes.meta': 'Sağlayıcının yeni güncellediği diziler',
   'home.fresh.tagline': 'Son 30 günde kataloğa girenler',
-  'home.fresh.provider': 'Sağlayıcıda',
+  'row.meta.tmdb': 'TMDB',
+  'home.fresh.provider': 'Sağlayıcı',
 
   /* ── relative days ─────────────────────────────────────────────── */
   'day.today': 'bugün',
@@ -84,9 +85,9 @@ export const tr = {
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'row.errorTitle': 'Bu satır yüklenemedi',
-  'row.popularMovies': 'Popüler filmler',
-  'row.popularSeries': 'Popüler diziler',
-  'row.people': 'Haftanın oyuncuları',
+  'row.popularMovies': 'Popüler Filmler',
+  'row.popularSeries': 'Popüler Diziler',
+  'row.people': 'Haftanın Oyuncuları',
   'row.continue': 'Son izlediklerin',
   'row.tagline.popular': 'TMDB popülerlik sırasına göre',
   'row.tagline.week': 'Bu hafta öne çıkan yapımlardan',

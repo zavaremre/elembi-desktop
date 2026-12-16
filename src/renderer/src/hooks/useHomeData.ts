@@ -120,12 +120,11 @@ export function useHomeData(): HomeData {
   const [heroItems, setHeroItems] = useState<TmdbItem[]>([])
 
   /**
-   * The hero only shows titles the provider actually carries, so its play button
-   * always works. Trending alone rarely has ten of them, so the popular and
-   * top-rated lists top it up.
+   * The TV's hero (apps/tv-android home/HomeData.kt hero()): TMDB's popular films the provider carries, in
+   * TMDB's order, the first ten, so its play button always works.
    */
   const heroCandidates = useMemo(() => {
-    const pool = [...(trending.data ?? []), ...(movies.data ?? []), ...(series.data ?? []), ...(topRated.data ?? [])]
+    const pool = movies.data ?? []
     const seen = new Set<string>()
     const picked: TmdbItem[] = []
     for (const item of pool) {
@@ -137,7 +136,7 @@ export function useHomeData(): HomeData {
       if (picked.length === HERO_COUNT) break
     }
     return picked
-  }, [trending.data, movies.data, series.data, topRated.data, isPlayable])
+  }, [movies.data, isPlayable])
 
   /* Render what the list endpoints gave us, then fill in logos and runtimes. */
   useEffect(() => {
@@ -154,8 +153,8 @@ export function useHomeData(): HomeData {
 
   const hero: AsyncState<TmdbItem[]> = {
     data: heroItems.length > 0 ? heroItems : null,
-    loading: trending.loading || vod.loading,
-    error: trending.error
+    loading: movies.loading || vod.loading,
+    error: movies.error
   }
 
   const featured = channels.data ? pickFeatured(channels.data, LIVE_RAIL_COUNT) : []

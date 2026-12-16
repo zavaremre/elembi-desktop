@@ -10,20 +10,19 @@ interface ContinueCardProps {
   onPlay: () => void
 }
 
-/** Something left half way, as on the TV: its cover beside the name, what is left and a white bar. */
+/**
+ * Something left half way, as the TV draws it (apps/tv-android cards/ContinueCard.kt): a 16:9 still with a
+ * play disc, the progress under it in the brand red, the title, and what is left.
+ */
 export function ContinueCard({ item, onPlay }: ContinueCardProps): React.JSX.Element {
   const t = useT()
   const [failed, setFailed] = useState(false)
-  const ratio = item.duration > 0 ? item.position / item.duration : 0
-  const kind = item.kind === 'series' ? t('hero.kind.tv') : item.kind === 'vod' ? t('hero.kind.movie') : null
+  const ratio = item.duration > 0 ? Math.min(item.position / item.duration, 1) : 0
+  const title = titleWithoutYear(item.title)
 
   return (
-    <button
-      type="button"
-      onClick={onPlay}
-      className="tile flex aspect-[2/1] w-[var(--wide-w)] gap-[clamp(12px,1vw,18px)] p-[clamp(10px,0.85vw,16px)] text-left"
-    >
-      <span className="h-full flex-none overflow-hidden rounded-[12px] bg-surf2" style={{ aspectRatio: '2 / 3' }}>
+    <button type="button" onClick={onPlay} aria-label={`${title}, ${left(item.position, item.duration, t)}`} className="block w-[max(200px,calc(var(--u)*288))] text-left">
+      <span className="lift relative grid aspect-video w-full place-items-center overflow-hidden rounded-[calc(var(--u)*14)] bg-surf shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]">
         {item.image && !failed ? (
           <img
             src={item.image}
@@ -32,24 +31,20 @@ export function ContinueCard({ item, onPlay }: ContinueCardProps): React.JSX.Ele
             decoding="async"
             draggable={false}
             onError={() => setFailed(true)}
-            className="h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
           />
         ) : null}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col justify-between py-1 pr-1">
-        <span className="truncate text-[12.5px] font-semibold text-tx3">
-          {[kind, item.sub].filter(Boolean).join(' · ') || ' '}
-        </span>
-        <span className="line-clamp-2 text-[clamp(15px,1.15vw,20px)] leading-tight font-semibold">
-          {titleWithoutYear(item.title)}
-        </span>
-        <span className="flex flex-col gap-2 text-[12.5px] font-medium text-tx3">
-          {left(item.position, item.duration, t)}
-          <span className="flex h-[3px] overflow-hidden rounded-full bg-white/14">
-            <span className="rounded-full bg-white" style={{ width: `${Math.round(ratio * 100)}%` }} />
-          </span>
+        <span className="relative grid h-[max(34px,calc(var(--u)*48))] w-[max(34px,calc(var(--u)*48))] place-items-center rounded-full border border-white/30 bg-[rgb(28_32_38/.95)]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4.5v15l12-7.5z" />
+          </svg>
         </span>
       </span>
+      <span className="mt-[calc(var(--u)*8)] flex h-[max(2px,calc(var(--u)*3))] overflow-hidden rounded-full bg-white/14">
+        <span className="rounded-full bg-live" style={{ width: `${Math.round(ratio * 100)}%` }} />
+      </span>
+      <span className="mt-[calc(var(--u)*10)] block truncate text-[max(12.5px,calc(var(--u)*15))] font-bold">{title}</span>
+      <span className="block truncate text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/70">{left(item.position, item.duration, t)}</span>
     </button>
   )
 }

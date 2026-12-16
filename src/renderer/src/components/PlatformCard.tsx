@@ -36,12 +36,14 @@ export function PlatformCard({ name, count, logo, categories, onClick }: Platfor
   const height = markHeight(mark?.ratio ?? 1)
 
   return (
-    <div className="w-[clamp(150px,11.4vw,220px)] shrink-0">
+    /* The TV's platform card (cards/PlatformCard.kt): a 158 x 88 dark tile with the written logo, then the
+       name and the count centred under it. */
+    <div className="w-[max(118px,calc(var(--u)*158))] shrink-0 text-center">
       <button
         type="button"
         onClick={onClick}
         aria-label={t('card.platform', { name, count })}
-        className="tile grid aspect-[16/9] w-full place-items-center overflow-hidden px-[18px]"
+        className="lift grid h-[max(66px,calc(var(--u)*88))] w-full place-items-center overflow-hidden rounded-[calc(var(--u)*12)] bg-ink2 shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]"
       >
         {src ? (
           <img
@@ -49,18 +51,17 @@ export function PlatformCard({ name, count, logo, categories, onClick }: Platfor
             alt={name}
             loading="lazy"
             draggable={false}
-            className="max-w-[72%] object-contain"
-            style={{ maxHeight: `${height}px` }}
+            className="max-w-[calc(var(--u)*112)] object-contain"
+            style={{ maxHeight: `calc(var(--u) * ${Math.round(height * 1.3)})` }}
           />
         ) : (
           /* No mark to show, so the name becomes one. */
-          <span className="disp text-[16px] leading-[1.15] font-bold tracking-[-0.02em] text-tx">{name}</span>
+          <span className="disp px-2 text-[max(13px,calc(var(--u)*16))] leading-[1.15] font-black tracking-[-0.02em] text-tx">{name}</span>
         )}
       </button>
 
-      <div className="mt-2.5 truncate pl-0.5 text-[14px] font-medium text-white/85">
-        {name} <span className="text-tx3 tabular-nums">· {count}</span>
-      </div>
+      <div className="mt-[calc(var(--u)*9)] truncate text-[max(12px,calc(var(--u)*15))] font-semibold">{name}</div>
+      <div className="truncate text-[max(11px,calc(var(--u)*15))] text-white/55 tabular-nums">{t('common.count.items', { n: count })}</div>
     </div>
   )
 }

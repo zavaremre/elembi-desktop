@@ -18,7 +18,7 @@ import tvplus from '@/assets/platforms/tvplus.svg'
  *
  * This is a written-down list, and deliberately so: there is no feed that maps
  * a service to its logo artwork. It changes nothing about how a platform is
- * recognised — that still happens dynamically in platformLogo, against TMDB's
+ * recognised — that still happens dynamically in platformShelves (lib/platforms.ts), against TMDB's
  * list for the region and the provider's own channel icons. A service missing
  * from here simply keeps the TMDB icon, exactly as before.
  */
@@ -48,7 +48,7 @@ const WORDMARKS: Entry[] = [
   { match: ['exxen'], src: exxen, ratio: 2.06 }
 ]
 
-/* The same words platformLogo ignores, for the same reason: they say nothing
+/* The same words serviceTokens (lib/platforms.ts) ignores, for the same reason: they say nothing
  * about which service a category belongs to. */
 const NOISE = new Set(['series', 'serien', 'dizileri', 'diziler', 'yeni', 'animasyon', 'yerli', 'tr', 'de', 'en', 'go', 'hd'])
 
