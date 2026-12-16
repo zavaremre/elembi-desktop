@@ -60,7 +60,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
       {data?.photos[0] ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-[66px] h-[586px] overflow-hidden opacity-35 [mask-image:linear-gradient(to_bottom,black,transparent)]"
+          className="pointer-events-none absolute inset-x-0 -top-[var(--header)] h-[586px] overflow-hidden opacity-35 [mask-image:linear-gradient(to_bottom,black,transparent)]"
         >
           <img src={poster(data.photos[0], 'w185') ?? undefined} alt="" className="h-full w-full scale-110 object-cover blur-[60px]" />
         </div>

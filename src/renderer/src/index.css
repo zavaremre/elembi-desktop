@@ -29,16 +29,16 @@
   --color-tab-open: rgba(255, 255, 255, 0.18);
   --color-tab-focus: rgba(255, 255, 255, 0.3);
 
-  /* One family for headings and text: Roboto, open source (Apache 2.0). */
-  --font-disp: 'Roboto', system-ui, sans-serif;
-  --font-sans: 'Roboto', ui-sans-serif, system-ui, sans-serif;
+  /* The TV's one family for headings and text: Manrope (SIL OFL). The player keeps Roboto (.player-classic). */
+  --font-disp: 'Manrope', system-ui, sans-serif;
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   /* The boards' radii at desktop size: card 24, poster 20, bento 28, panel 34 at 1080p. */
-  --radius-card: 18px;
-  --radius-poster: 14px;
-  --radius-bento: 22px;
-  --radius-panel: 26px;
+  --radius-card: calc(var(--u) * 24);
+  --radius-poster: calc(var(--u) * 20);
+  --radius-bento: calc(var(--u) * 28);
+  --radius-panel: calc(var(--u) * 34);
 
   --ease-spring: cubic-bezier(0.22, 1.4, 0.5, 1);
   --ease-out2: cubic-bezier(0.2, 0.8, 0.25, 1);
@@ -67,11 +67,19 @@
    * never under 32 px, and on a very wide screen as much as keeps the content at 1840 px wide.
    */
   :root {
+    /*
+     * One px of the TV's 1920 x 1080 boards (elembi-mobile apps/tv-android, ui/DesignScale.kt), in this
+     * window: 0.75 at 1440, as the TV's own desktop scale has it, never under 0.6 (a 1100 px window) and
+     * never over 1 (the board itself). Every TV measure below is written as calc(var(--u) * <board px>).
+     */
+    --u: clamp(0.6px, calc(100vw / 1920), 1px);
+    /* The TV header's 112 board px (DesignScale.HEADER). */
+    --header: max(64px, calc(var(--u) * 112));
     --pad: max(32px, 6.25vw, calc((100vw - 1840px) / 2));
     /* Card widths in a row: a poster is the board's 210 of 1680 (an eighth of the container), a wide
        card (channel, match, something half watched) twice that minus the gap. */
-    --poster-w: clamp(138px, 10.6vw, 214px);
-    --wide-w: clamp(256px, 21.2vw, 400px);
+    --poster-w: max(118px, calc(var(--u) * 210));
+    --wide-w: max(200px, calc(var(--u) * 316));
   }
   * {
     box-sizing: border-box;
@@ -264,9 +272,14 @@
   .art.flat::after {
     background: none;
   }
+  /* The TV's poster: 2:3, 20 px corners, a hairline, no scrim over the art. */
   .poster {
     aspect-ratio: 2 / 3;
     border-radius: var(--radius-poster);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+  .art.poster::after {
+    background: none;
   }
   .still {
     aspect-ratio: 16 / 9;
@@ -285,48 +298,93 @@
    */
   .btn-primary,
   .btn-glass {
+    /* The TV's pills (ui/Buttons.kt): 60 tall, a 20 px glyph 10 from a 21 px semibold label. */
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    height: clamp(42px, 2.5vw, 50px);
-    padding: 0 22px;
+    gap: calc(var(--u) * 10);
+    height: max(38px, calc(var(--u) * 60));
+    padding: 0 calc(var(--u) * 28) 0 calc(var(--u) * 24);
     border-radius: 999px;
-    font-size: clamp(14.5px, 0.85vw, 16.5px);
+    font-size: max(14px, calc(var(--u) * 21));
     font-weight: 600;
+    letter-spacing: -0.01em;
     white-space: nowrap;
     transition:
-      background-color 0.2s ease,
-      box-shadow 0.2s ease,
-      transform 0.2s ease;
+      background-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease,
+      transform 0.15s ease;
+  }
+  .btn-primary svg,
+  .btn-glass svg {
+    width: max(14px, calc(var(--u) * 20));
+    height: max(14px, calc(var(--u) * 20));
   }
   .btn-primary {
     background: #fff;
-    color: #0a0a0a;
+    color: var(--color-ink);
   }
-  .btn-primary:hover {
-    box-shadow: 0 0 0 4px rgb(255 255 255 / 0.28);
+  /* A plain label, no glyph: 28 each side. */
+  .btn-primary.is-plain,
+  .btn-glass.is-plain {
+    padding: 0 calc(var(--u) * 28);
+  }
+  /* Focus on the TV, the pointer here: white with ink inside, the 4 px halo, grown a little. */
+  .btn-primary:hover,
+  .btn-glass:hover {
+    background: #fff;
+    color: var(--color-ink);
+    box-shadow: 0 0 0 calc(var(--u) * 4) rgb(255 255 255 / 0.3);
+    transform: scale(1.04);
   }
   .btn-primary:disabled {
     opacity: 0.5;
     box-shadow: none;
+    transform: none;
     cursor: default;
   }
   .btn-glass {
     background: rgb(255 255 255 / 0.12);
-    border: 1px solid rgb(255 255 255 / 0.18);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgb(255 255 255 / 0.3);
     color: var(--color-tx);
-    font-weight: 500;
-  }
-  .btn-glass:hover {
-    background: rgb(255 255 255 / 0.2);
   }
   .btn-round {
-    width: clamp(42px, 2.5vw, 50px);
+    width: max(38px, calc(var(--u) * 60));
     padding: 0;
+  }
+  /* The header's round buttons and the heart beside Play (SPEC: 52 and 64). */
+  .btn-icon {
+    display: grid;
+    place-items: center;
+    width: max(36px, calc(var(--u) * 52));
+    height: max(36px, calc(var(--u) * 52));
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+    border: 1px solid rgb(255 255 255 / 0.3);
+    color: var(--color-tx);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.15s ease;
+  }
+  .btn-icon svg {
+    width: max(16px, calc(var(--u) * 24));
+    height: max(16px, calc(var(--u) * 24));
+  }
+  .btn-icon:hover,
+  .btn-icon[aria-pressed='true'],
+  .btn-icon[aria-current='page'] {
+    background: #fff;
+    border-color: #fff;
+    color: var(--color-ink);
+  }
+  .btn-icon:hover {
+    transform: scale(1.04);
+  }
+  .btn-icon.is-large {
+    width: max(38px, calc(var(--u) * 60));
+    height: max(38px, calc(var(--u) * 60));
   }
   /* A frosted surface for menus, sheets and the header's capsule. */
   .glass {
@@ -358,40 +416,53 @@
       box-shadow: 0 20px 40px -14px rgb(0 0 0 / 0.6);
     }
   }
-  /* Filter and category pills: white when chosen. */
+  /* Filter and category pills (TitleBrowserPage.kt): 46 tall, 18 px medium, white when chosen or pointed at. */
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    height: 36px;
-    padding: 0 15px;
+    gap: calc(var(--u) * 8);
+    height: max(32px, calc(var(--u) * 46));
+    padding: 0 calc(var(--u) * 20);
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.08);
-    color: rgb(255 255 255 / 0.86);
-    font-size: 14px;
+    background: rgb(255 255 255 / 0.1);
+    color: var(--color-tx);
+    font-size: max(13px, calc(var(--u) * 18));
     font-weight: 500;
     white-space: nowrap;
-    transition: background-color 0.2s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
-  .chip:hover {
-    background: rgb(255 255 255 / 0.14);
-  }
+  .chip:hover,
   .chip[aria-pressed='true'],
   .chip[aria-selected='true'],
   .chip[aria-current='true'],
   .chip.is-on {
     background: #fff;
-    color: #0a0a0a;
+    color: var(--color-ink);
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-selected='true'],
+  .chip[aria-current='true'],
+  .chip.is-on {
     font-weight: 600;
   }
-  /* A row's or a section's heading. */
+  /* A row's heading (SPEC: 26 px, 600) and the grey, upper-case count beside it (15 px). */
   .section-title {
-    font-size: clamp(19px, 1.1vw, 24px);
+    font-size: max(17px, calc(var(--u) * 26));
     font-weight: 600;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.01em;
+  }
+  .section-meta {
+    font-size: max(11px, calc(var(--u) * 15));
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.55);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
   }
   .page-title {
-    font-size: clamp(28px, 1.8vw, 36px);
+    font-size: max(26px, calc(var(--u) * 40));
     font-weight: 700;
     letter-spacing: -0.025em;
   }
@@ -424,6 +495,7 @@
    * tokens and the focus ring are the ones it was drawn with.
    */
   .player-classic {
+    font-family: 'Roboto', ui-sans-serif, system-ui, sans-serif;
     --color-ink: #08080c;
     --color-ink2: #0e0f15;
     --color-surf: #15171f;
@@ -439,6 +511,12 @@
     --color-glass: rgba(8, 8, 12, 0.6);
     letter-spacing: normal;
   }
+  .player-classic h1,
+  .player-classic h2,
+  .player-classic h3,
+  .player-classic .disp {
+    font-family: 'Roboto', ui-sans-serif, system-ui, sans-serif;
+  }
   .player-classic :focus-visible {
     outline: 2px solid #00d8ff;
     outline-offset: 3px;
@@ -450,85 +528,6 @@
     overflow: hidden;
   }
 
-  /* ═══ HEADER VEIL ═══ */
-  /*
-   * A blur that fades downward. backdrop-filter takes no gradient, and masking
-   * one blurred layer only fades how much of it shows — the edge stays as hard
-   * as the blur behind it. Stacked backdrop-filters compound instead: each
-   * sibling samples what the one before it already blurred, so four bands cut
-   * to different depths read as one blur weakening towards the bottom.
-   */
-  .veil {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    /* The header's own height, plus the tail the fade needs to finish in. */
-    height: calc(66px + 44px);
-    pointer-events: none;
-    /* Under the header and over the page. */
-    z-index: 59;
-  }
-  /*
-   * The radius goes on the layers, not on this wrapper. Clipping an ancestor of
-   * a backdrop-filter makes it a backdrop root: the children then sample the
-   * wrapper, which is empty, and the blur vanishes. On the layer itself it only
-   * shapes that layer's own backdrop.
-   */
-  .veil > span {
-    position: absolute;
-    inset: 0;
-  }
-  /*
-   * Masked like the rest, and that matters most here: unmasked, the weakest
-   * band ended flat against the veil's own edge and drew the very line the
-   * fade exists to remove. Blur only — a saturate on one band shifts colour
-   * where it stops, which is another edge.
-   */
-  .veil-b1 {
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 100%);
-  }
-  .veil-b2 {
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 88%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 88%);
-  }
-  .veil-b3 {
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 66%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 34%, transparent 66%);
-  }
-  .veil-b4 {
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 14%, transparent 44%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 14%, transparent 44%);
-  }
-  /* The ground fades on the same curve; a flat tint would re-draw the hard edge.
-     The transition used to sit on the header, which no longer carries a colour. */
-  .veil-tint {
-    transition: background 0.3s ease;
-    background: linear-gradient(
-      to bottom,
-      rgb(8 8 12 / 0.46) 0%,
-      rgb(8 8 12 / 0.3) 52%,
-      rgb(8 8 12 / 0) 100%
-    );
-  }
-  .veil.is-scrolled .veil-tint {
-    background: linear-gradient(
-      to bottom,
-      rgb(8 8 12 / 0.92) 0%,
-      rgb(8 8 12 / 0.74) 52%,
-      rgb(8 8 12 / 0) 100%
-    );
-  }
-
   /* ═══ HORIZONTAL RAIL ═══ */
   /*
    * A row as on the TV: its cards start on the container's left edge and fade out over the last part of
@@ -537,16 +536,17 @@
    */
   .scroller {
     display: flex;
-    gap: 16px;
+    /* The TV's rail (ui/Carousel.kt): cards 20 apart, 16 of room above and below for a card's growth. */
+    gap: calc(var(--u) * 20);
     overflow-x: auto;
-    padding: 12px var(--pad) 14px;
-    margin-block: -12px -14px;
+    padding: calc(var(--u) * 16) var(--pad);
     scroll-snap-type: x proximity;
     /* Snap targets land against the padding, not the scroll-port edge, so the
        rail rests at scrollLeft 0 instead of one padding in. */
     scroll-padding-inline: var(--pad);
     scrollbar-width: none;
-    --fade: clamp(64px, 9vw, 220px);
+    /* Fading out from 84 % of the content column to its edge (TV_ROW_FADE_FROM). */
+    --fade: calc((100% - 2 * var(--pad)) * 0.16);
     -webkit-mask: linear-gradient(90deg, transparent calc(var(--pad) - 20px), #000 var(--pad), #000 calc(100% - var(--pad) - var(--fade)), transparent calc(100% - var(--pad)));
     mask: linear-gradient(90deg, transparent calc(var(--pad) - 20px), #000 var(--pad), #000 calc(100% - var(--pad) - var(--fade)), transparent calc(100% - var(--pad)));
   }
@@ -702,11 +702,14 @@
         transform 0.46s var(--ease-spring),
         box-shadow 0.46s ease;
     }
+    /* The TV's focus on a card (browse/PosterCard.kt): lifted 8, grown 3.5 %, the 4 px white ring. */
     .lift:hover,
     :hover > .lift,
     :focus-visible > .lift {
-      transform: scale(1.04);
-      box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.7);
+      transform: translateY(calc(var(--u) * -8)) scale(1.035);
+      box-shadow:
+        0 0 0 calc(var(--u) * 4) #fff,
+        0 20px 40px -12px rgb(0 0 0 / 0.7);
     }
     .lift-sm {
       transition:
@@ -721,6 +724,10 @@
     }
     .fadeup {
       animation: upIn 0.6s ease both;
+    }
+    /* A slide's art and copy fade in over 0.6 s (HomeHero.kt SLIDE_FADE_MS). */
+    .fadein {
+      animation: fadeIn 0.6s ease both;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -753,6 +760,7 @@
 @keyframes angspin { to { --ang: 360deg; } }
 @keyframes chIn { to { opacity: 1; transform: none; filter: blur(0); } }
 @keyframes aliIn { to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes upIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes grain {
   0% { background-position: 0 0; }

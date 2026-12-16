@@ -84,7 +84,6 @@ export function App(): React.JSX.Element {
   /* Titles the provider does not carry are hidden by default. */
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
-  const [refreshing, setRefreshing] = useState(false)
   const [setupOpen, setSetupOpen] = useState(false)
   /* Opened from the refused-password notice: the password alone, nothing else re-entered. */
   const [passwordOnly, setPasswordOnly] = useState(false)
@@ -311,9 +310,7 @@ export function App(): React.JSX.Element {
   }
 
   const refresh = (): void => {
-    setRefreshing(true)
     data.reload(true)
-    window.setTimeout(() => setRefreshing(false), 1200)
   }
 
   /*
@@ -351,14 +348,21 @@ export function App(): React.JSX.Element {
 
   const browser =
     !collection && !providerSeries && !providerMovie && (section === 'movies' || section === 'series')
-      ? section === 'movies'
+      ? providerScope
+        ? /* A platform's page holds its films and series together, as on the TV. */
+          {
+            title: providerScope.name,
+            dataset: { kind: 'vod' as const, items: [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])] },
+            state: { loading: data.vod.loading || data.providerSeries.loading, error: data.vod.error ?? data.providerSeries.error }
+          }
+        : section === 'movies'
         ? { title: t('page.movies'), dataset: { kind: 'vod' as const, items: data.vod.data ?? [] }, state: data.vod }
         : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.providerSeries.data ?? [] }, state: data.providerSeries }
       : null
 
   return (
     <LanguageProvider lang={lang}>
-      <div id="page" className="scroll-y flex-1">
+      <div id="page" className="scroll-y relative flex-1">
         <AppHeader
           section={section}
           onSection={goSection}
@@ -366,10 +370,7 @@ export function App(): React.JSX.Element {
             setPaletteQuery('')
             setPaletteOpen(true)
           }}
-          onRefresh={refresh}
-          refreshing={refreshing}
-          providerOk={Boolean(data.channels.data && data.channels.data.length > 0)}
-          canGoBack={stack.canGoBack}
+          canGoBack={stack.canGoBack && Boolean(detailRef || providerSeries || providerMovie || person || collection || providerScope)}
           onBack={back}
         />
 

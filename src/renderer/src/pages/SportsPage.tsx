@@ -205,7 +205,7 @@ function SportHero({ match, now, onPlay }: { match: Match; now: number; onPlay: 
   const others = match.alternatives ?? []
 
   return (
-    <section aria-label={`${match.home} – ${match.away}`} className="relative -mt-[66px] shrink-0 overflow-hidden">
+    <section aria-label={`${match.home} – ${match.away}`} className="relative -mt-[var(--header)] shrink-0 overflow-hidden">
       {/* The TV's Spor picture. */}
       <img src={sportsHeroArt} alt="" aria-hidden="true" draggable={false} className="absolute inset-y-0 right-0 h-full w-[85%] object-cover" />
       <div

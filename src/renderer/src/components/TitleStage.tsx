@@ -32,7 +32,7 @@ function Skeleton({ className = '' }: { className?: string }): React.JSX.Element
  */
 export function TitleStage({ backdropPath, posterSrc, logoSrc, title, kicker, meta, overview, actions, footer, loading }: TitleStageProps): React.JSX.Element {
   return (
-    <section className="relative -mt-[66px] overflow-hidden">
+    <section className="relative -mt-[var(--header)] overflow-hidden">
       <div className="absolute inset-y-0 right-0 w-[80%]">
         <Backdrop path={backdropPath} alt="" />
       </div>

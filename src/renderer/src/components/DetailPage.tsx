@@ -120,7 +120,7 @@ export function DetailPage({
 
   return (
     <main className="pb-24">
-      <section className="relative -mt-[66px] overflow-hidden">
+      <section className="relative -mt-[var(--header)] overflow-hidden">
         <div className="absolute inset-y-0 right-0 w-[80%]">
           <Backdrop path={detail.backdrop} alt="" />
         </div>

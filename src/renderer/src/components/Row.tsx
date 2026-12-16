@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 interface RowProps {
   title: string
   meta?: string
+  /** No longer shown: the TV has no second line under a row's heading. */
   tagline?: string
   action?: string
   onAction?: () => void
@@ -19,11 +20,15 @@ interface RowProps {
 
 const SKELETON_COUNT = 8
 
-/** Section shell for every horizontal rail: heading, state line and the scroller itself. */
+/**
+ * A row as the TV draws it (apps/tv-android home/RowView.kt): a 26 px heading with its count in grey
+ * capitals beside it, then the rail. A row with more behind it ends in a "See all" card, where the TV puts
+ * it, rather than a link in the heading. The tagline is the desktop's older second line and is no longer
+ * shown.
+ */
 export function Row({
   title,
   meta,
-  tagline,
   action,
   onAction,
   loading,
@@ -36,27 +41,14 @@ export function Row({
   const rail = useRailScroll()
 
   return (
-    <section className="group/row relative mb-9 min-[1800px]:mb-11">
-      <div className="flex items-baseline gap-3 px-[var(--pad)] pb-3.5">
+    <section className="group/row relative pb-[calc(var(--u)*28)]">
+      <div className="flex items-baseline gap-[calc(var(--u)*14)] px-[var(--pad)] pb-[calc(var(--u)*4)]">
         <h2 className="section-title">{title}</h2>
-        {meta ? <span className="text-[13px] font-medium text-tx3 tabular-nums">{meta}</span> : null}
-        {tagline ? <span className="hidden text-[13px] font-medium text-tx3 lg:inline">· {tagline}</span> : null}
-        {action ? (
-          <button
-            type="button"
-            onClick={onAction}
-            className="ml-auto flex items-center gap-1 rounded-full px-2 py-1 text-[13.5px] font-medium text-tx2 transition-colors hover:text-tx"
-          >
-            {action}
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-              <path d="m9 6 6 6-6 6" />
-            </svg>
-          </button>
-        ) : null}
+        {meta ? <span className="section-meta">{meta}</span> : null}
       </div>
 
       {error ? (
-        <div className="max-w-[min(560px,100%)] px-[var(--pad)]">
+        <div className="max-w-[min(560px,100%)] px-[var(--pad)] py-[calc(var(--u)*16)]">
           <NoticeCard icon="alert" title={t('row.errorTitle')} message={error} />
         </div>
       ) : loading ? (
@@ -71,17 +63,36 @@ export function Row({
           ))}
         </div>
       ) : empty ? (
-        <p className="px-[var(--pad)] text-[14px] font-medium text-tx3">{empty}</p>
+        <p className="px-[var(--pad)] py-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18))] font-medium text-tx3">{empty}</p>
       ) : (
         <div className="relative">
           <div ref={rail.ref} className="scroller">
             {children}
+            {action && onAction ? <SeeAllCard label={action} onClick={onAction} /> : null}
           </div>
           <RailArrow side="left" show={rail.canLeft} onClick={() => rail.scroll(-1)} />
           <RailArrow side="right" show={rail.canRight} onClick={() => rail.scroll(1)} />
         </div>
       )}
     </section>
+  )
+}
+
+/** The TV's last card of a row with more behind it (cards/SeeAllCard.kt): a poster-sized tile, an arrow, "See all". */
+function SeeAllCard({ label, onClick }: { label: string; onClick: () => void }): React.JSX.Element {
+  return (
+    <button type="button" onClick={onClick} className="group/see block w-[var(--poster-w)] text-left">
+      <span className="lift grid aspect-[2/3] w-full place-items-center rounded-[calc(var(--u)*14)] border border-white/10 bg-ink2 transition-[transform,box-shadow] duration-150 group-hover/see:scale-[1.035] group-hover/see:shadow-[0_0_0_calc(var(--u)*4)_#fff]">
+        <span className="flex flex-col items-center gap-[calc(var(--u)*14)]">
+          <span className="grid h-[calc(var(--u)*52)] w-[calc(var(--u)*52)] min-h-9 min-w-9 place-items-center rounded-full border border-white/30 bg-white/10">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </span>
+          <span className="text-[max(12px,calc(var(--u)*15))] font-bold">{label}</span>
+        </span>
+      </span>
+    </button>
   )
 }
 

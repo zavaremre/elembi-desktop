@@ -63,7 +63,7 @@ export function PosterCard({
      * focusable.
      */
     <div className={`group relative ${layout === 'rail' ? 'w-[var(--poster-w)]' : 'w-full'}`}>
-      <button type="button" onClick={onOpen} className="relative block w-full rounded-[var(--radius-poster)] text-left">
+      <button type="button" onClick={onOpen} className="relative block w-full text-left">
         {rank ? (
           <span
             className="pointer-events-none absolute -left-2.5 bottom-[34px] z-3 font-disp text-[clamp(46px,4.6vw,70px)] leading-none font-bold tracking-[-0.06em] text-transparent"
@@ -95,9 +95,10 @@ export function PosterCard({
           ) : null}
         </Art>
 
-        <div className="mt-2.5 truncate pl-0.5 text-[clamp(13.5px,0.8vw,16px)] font-medium text-white/85">{name}</div>
-        <div className="mt-0.5 flex items-center gap-1.5 pl-0.5 text-[12.5px] font-medium text-tx3 tabular-nums">
-          {rating ? <span className="text-tx2">★ {score(rating, t)}</span> : null}
+        {/* The TV's two lines (browse/PosterCard.kt): the name at 18, then the rating in gold and a grey note at 15. */}
+        <div className="mt-[calc(var(--u)*10)] truncate text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">{name}</div>
+        <div className="mt-[calc(var(--u)*2)] flex items-center gap-[0.35em] text-[max(11.5px,calc(var(--u)*15))] font-medium text-white/55 tabular-nums">
+          {rating ? <span className="text-gold">★ {score(rating, t)}</span> : null}
           {meta ? <span className="truncate">{meta}</span> : null}
         </div>
       </button>

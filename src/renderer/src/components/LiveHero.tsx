@@ -64,7 +64,7 @@ export function LiveHero({ channel, onPlay }: LiveHeroProps): React.JSX.Element 
       : t('time.leftM', { m: leftMinutes })
 
   return (
-    <section aria-label={channel.name} className="relative -mt-[66px] shrink-0 overflow-hidden">
+    <section aria-label={channel.name} className="relative -mt-[var(--header)] shrink-0 overflow-hidden">
       {/* The TV's Live TV picture: a channel has none of its own. */}
       <img src={liveHeroArt} alt="" aria-hidden="true" draggable={false} className="absolute inset-y-0 right-0 h-full w-[80%] object-cover object-[50%_60%]" />
       <div
