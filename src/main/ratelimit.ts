@@ -114,14 +114,15 @@ function release(): void {
   if (queue.length > 0 && pump === null) pump = setTimeout(drain, waitForToken())
 }
 
-/**
- * Runs one request to the panel once it may be asked again, and holds the
- * panel until the answer has been read, so requests never overlap. Nothing
- * leaves while the line is held (a refused password, a block): retrying is
- * what turns one refusal into a locked address. Every panel call goes through
- * here (see CLAUDE.md).
+/*
+ * A request cut on a kept-alive socket the network had forgotten goes out again on a new connection
+ * rather than being read as a drop (panelFetch.ts). Twice at most: undici can hold a second idle socket.
  */
-export async function withProvider<T>(work: () => Promise<T>, { background = false, checking = false }: ProviderCall = {}): Promise<T> {
+const MAX_STALE_RETRIES = 2
+const STALE = Symbol('stale')
+
+/** One turn at the panel: waits for the gate, runs the request, and tells the line how it went. */
+async function turn<T>(work: () => Promise<T>, background: boolean, checking: boolean, mayRetry: boolean): Promise<T | typeof STALE> {
   if (!checking && !mayAskSavedPanel()) throw heldBackError()
   await acquire(background)
   try {
@@ -132,11 +133,29 @@ export async function withProvider<T>(work: () => Promise<T>, { background = fal
       if (!checking) noteAnswer()
       return result
     } catch (error) {
-      if (!checking && error instanceof ProviderError) noteFailure(error.kind)
+      if (error instanceof ProviderError) {
+        if (mayRetry && error.staleConnection) return STALE
+        if (!checking) noteFailure(error.kind)
+      }
       throw error
     }
   } finally {
     release()
+  }
+}
+
+/**
+ * Runs one request to the panel once it may be asked again, and holds the
+ * panel until the answer has been read, so requests never overlap. Nothing
+ * leaves while the line is held (a refused password, a block): retrying is
+ * what turns one refusal into a locked address. The one exception is a
+ * request cut on a stale kept-alive socket, which the panel never answered: it
+ * waits its turn again (a token, 300 ms) and goes out on a new connection. Every panel call goes through here (see CLAUDE.md).
+ */
+export async function withProvider<T>(work: () => Promise<T>, { background = false, checking = false }: ProviderCall = {}): Promise<T> {
+  for (let retries = 0; ; retries++) {
+    const result = await turn(work, background, checking, retries < MAX_STALE_RETRIES)
+    if (result !== STALE) return result
   }
 }
 

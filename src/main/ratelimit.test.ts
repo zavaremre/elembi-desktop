@@ -118,6 +118,71 @@ describe('withProvider', () => {
     await expect(later).resolves.toBe('answered')
   })
 
+  it('sends a request cut on a stale kept-alive socket once more, through the gate, without noting a drop', async () => {
+    const { withProvider } = await import('./ratelimit')
+    const { ProviderError } = await import('./lineHealth')
+    const { lineHealth } = await import('./line')
+    const starts: number[] = []
+    const call = withProvider(async () => {
+      starts.push(Date.now())
+      if (starts.length === 1) throw new ProviderError('reset', 'connectionReset', true)
+      return 'answered'
+    })
+    await vi.advanceTimersByTimeAsync(2_000)
+    await expect(call).resolves.toBe('answered')
+    expect(starts).toHaveLength(2)
+    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(300)
+    expect(lineHealth()).toEqual({ state: 'ok' })
+  })
+
+  it('gives up on stale sockets after two more tries and reads the last one as a drop', async () => {
+    const { withProvider } = await import('./ratelimit')
+    const { ProviderError } = await import('./lineHealth')
+    const { lineHealth } = await import('./line')
+    const work = vi.fn(async () => Promise.reject(new ProviderError('reset', 'connectionReset', true)))
+    const call = withProvider(work)
+    const outcome = expect(call).rejects.toThrow('reset')
+    await vi.advanceTimersByTimeAsync(2_000)
+    await outcome
+    expect(work).toHaveBeenCalledTimes(3)
+    expect(lineHealth().state).toBe('unreachable')
+  })
+
+  it('pauses briefly on a first reset on a fresh connection, sends nothing more, and holds on a second one', async () => {
+    const { withProvider } = await import('./ratelimit')
+    const { ProviderError, UNREACHABLE_PAUSE_MS, BLOCKED_PAUSE_MS } = await import('./lineHealth')
+    const { lineHealth } = await import('./line')
+    const work = vi.fn(async () => Promise.reject(new ProviderError('reset', 'connectionReset')))
+    await expect(withProvider(work)).rejects.toThrow('reset')
+    expect(work).toHaveBeenCalledTimes(1)
+    expect(lineHealth()).toEqual({ state: 'unreachable', until: Date.now() + UNREACHABLE_PAUSE_MS })
+    await expect(withProvider(work)).rejects.toThrow('line.unreachable:2')
+    expect(work).toHaveBeenCalledTimes(1)
+
+    /* The one later check, after the short pause: a second reset is the block. */
+    await vi.advanceTimersByTimeAsync(UNREACHABLE_PAUSE_MS)
+    const again = withProvider(work)
+    const outcome = expect(again).rejects.toThrow('reset')
+    await vi.advanceTimersByTimeAsync(1_000)
+    await outcome
+    expect(work).toHaveBeenCalledTimes(2)
+    expect(lineHealth()).toEqual({ state: 'blocked', until: Date.now() + BLOCKED_PAUSE_MS - 1_000 })
+  })
+
+  it('holds a 403 or a 429 for the full block pause at once, without a retry', async () => {
+    for (const kind of ['blocked', 'rateLimited'] as const) {
+      vi.resetModules()
+      userData = mkdtempSync(join(tmpdir(), 'elembi-line-'))
+      const { withProvider } = await import('./ratelimit')
+      const { ProviderError, BLOCKED_PAUSE_MS } = await import('./lineHealth')
+      const { lineHealth } = await import('./line')
+      const work = vi.fn(async () => Promise.reject(new ProviderError('refused', kind)))
+      await expect(withProvider(work)).rejects.toThrow('refused')
+      expect(work).toHaveBeenCalledTimes(1)
+      expect(lineHealth()).toEqual({ state: 'blocked', until: Date.now() + BLOCKED_PAUSE_MS })
+    }
+  })
+
   it('knows the panel by its host', async () => {
     const { isProviderUrl } = await import('./ratelimit')
     expect(isProviderUrl('http://panel.example:8080/player_api.php')).toBe(true)

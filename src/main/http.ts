@@ -1,4 +1,5 @@
-import { describeFailure, describeStatus, networkKind, ProviderError, statusKind } from './httperror'
+import { describeFailure, describeStatus, ProviderError, statusKind } from './httperror'
+import { panelFetch } from './panelFetch'
 import { isProviderUrl, withProvider } from './ratelimit'
 
 /** JSON fetcher with an in-memory TTL cache that also de-duplicates concurrent requests. */
@@ -58,12 +59,15 @@ export async function getJson<T>(
       const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15_000)
       try {
         let res: Response
-        try {
-          res = await fetch(url, { headers: opts.headers, signal: ctrl.signal })
-        } catch (error) {
-          /* Nothing came back at all, which reads differently from a refusal. */
-          const message = describeFailure(url, error, provider)
-          throw provider ? new ProviderError(message, networkKind(error)) : new Error(message)
+        if (provider) {
+          /* Nothing coming back at all reads differently from a refusal; panelFetch names which it was. */
+          res = await panelFetch(url, { headers: opts.headers, signal: ctrl.signal })
+        } else {
+          try {
+            res = await fetch(url, { headers: opts.headers, signal: ctrl.signal })
+          } catch (error) {
+            throw new Error(describeFailure(url, error, false))
+          }
         }
         if (!res.ok) {
           const message = describeStatus(url, res.status, provider)
