@@ -4,12 +4,11 @@ import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { FavoriteButton } from './FavoriteButton'
 import { Art } from './Art'
 import { Backdrop } from './Backdrop'
-import { NoiseOverlay } from './fx/NoiseOverlay'
+import { NoticeCard } from './NoticeCard'
 import { PersonCard } from './PersonCard'
 import { PosterCard } from './PosterCard'
 import { SeasonEpisodes } from './SeasonEpisodes'
 import { Row } from './Row'
-import { ShinyText } from './fx/ShinyText'
 import { TrailerModal } from './TrailerModal'
 import { WatchOptionsPanel } from './WatchOptionsPanel'
 import { dur, score } from '@/lib/fmt'
@@ -38,16 +37,20 @@ interface DetailPageProps {
 }
 
 function Fact({ label, value }: { label: string; value: string }): React.JSX.Element {
-  const t = useT()
   return (
     <div>
-      <div className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">{label}</div>
-      <div className="mt-1 text-[13.5px] font-semibold">{value}</div>
+      <div className="text-[12.5px] font-semibold text-tx3">{label}</div>
+      <div className="mt-1 text-[14.5px] font-medium">{value}</div>
     </div>
   )
 }
 
-/** Full detail page: TMDB supplies every field here, including the keywords. */
+/**
+ * A title's page as the TV draws it (boards "07 · Film detay" and "08 · Dizi detay"): the backdrop fading
+ * into the page behind a column with the kind line, the title, score and genre chips, the overview, the
+ * director, and İzle, Fragman and the heart; the poster on the right. TMDB supplies every field; the
+ * facts, keywords, cast, seasons and related titles follow.
+ */
 export function DetailPage({
   detail,
   loading,
@@ -77,8 +80,14 @@ export function DetailPage({
 
   if (loading || !detail) {
     return (
-      <main className="px-[var(--pad)] py-10">
-        {error ? <p className="text-[14px] text-live">{error}</p> : <p className="mono text-[12px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>}
+      <main className="shell px-[var(--pad)] py-10">
+        {error ? (
+          <div className="max-w-[560px]">
+            <NoticeCard icon="alert" title={t('detail.errorTitle')} message={error} />
+          </div>
+        ) : (
+          <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>
+        )}
       </main>
     )
   }
@@ -99,163 +108,158 @@ export function DetailPage({
     detail.status ? { label: t('detail.status'), value: detail.status } : null
   ].filter(Boolean) as { label: string; value: string }[]
 
+  const kindLine = [
+    detail.kind === 'tv' ? t('hero.kind.tv') : t('hero.kind.movie'),
+    detail.kind === 'tv' && detail.seasons ? t('season.seasons', { n: detail.seasons }) : null,
+    detail.year,
+    runtime,
+    detail.certification
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
     <main className="pb-24">
-      <section className="relative h-[clamp(583px,85vh,839px)] -mt-[66px] overflow-hidden">
-        <Backdrop path={detail.backdrop} alt={detail.title} />
-        <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-ink)_2%,rgba(8,8,12,.5)_46%,rgba(8,8,12,.75)_100%)]" />
-        <NoiseOverlay />
-      </section>
-
-      <div className="shell relative z-5 -mt-[150px] flex flex-col gap-7 px-[var(--pad)] lg:flex-row">
-        <div className="w-[190px] shrink-0">
-          <Art
-            src={poster(detail.poster, 'w500')}
-            alt={detail.title}
-            shape="poster"
-            className="shadow-[0_24px_54px_-20px_rgba(0,0,0,.95)]"
-          />
+      <section className="relative -mt-[66px] overflow-hidden">
+        <div className="absolute inset-y-0 right-0 w-[80%]">
+          <Backdrop path={detail.backdrop} alt="" />
         </div>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_24%,rgba(8,9,11,.7)_46%,rgba(8,9,11,.2)_72%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.6)_26%,rgba(8,9,11,0)_55%),linear-gradient(180deg,rgba(8,9,11,.6)_0%,rgba(8,9,11,0)_20%)]"
+        />
 
-        <div className="min-w-0 flex-1">
-          {logo(detail.logo) ? (
-            <img src={logo(detail.logo) ?? ''} alt={detail.title} className="mb-3 max-h-[92px] max-w-[60%] object-contain object-left" />
-          ) : (
-            <h1 className="text-[clamp(30px,4.4vw,56px)] leading-[0.94] font-black tracking-[-0.035em]" style={{ fontVariationSettings: "'wdth' 104" }}>
-              {detail.title}
-            </h1>
-          )}
+        <div className="shell relative flex items-start justify-between gap-10 px-[var(--pad)] pt-[clamp(120px,15vh,170px)] pb-10">
+          <div className="flex max-w-[min(760px,100%)] min-w-0 flex-1 flex-col gap-4">
+            <span className="text-[14px] font-semibold text-white/65">{kindLine}</span>
 
-          <div className="mono mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-tx3">
-            {detail.originalTitle && detail.originalTitle !== detail.title ? (
-              <span>
-                {t('detail.originalName')} <b className="font-medium text-tx2">{detail.originalTitle}</b>
-              </span>
-            ) : null}
-            {detail.originalLanguage ? <span className="uppercase">{detail.originalLanguage}</span> : null}
-            {detail.imdbId ? (
-              <a
-                href={`https://www.imdb.com/title/${detail.imdbId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-acc hover:underline"
-              >
-                IMDb
-              </a>
-            ) : null}
-          </div>
-
-          {detail.tagline ? <p className="mt-3 text-[15px] text-tx2 italic">“{detail.tagline}”</p> : null}
-
-          <div className="mt-4 flex flex-wrap items-center gap-2.5 text-[13.5px] text-tx2">
-            {detail.rating > 0 ? (
-              <span className="flex items-center gap-1.5 font-bold text-gold">
-                ★ {score(detail.rating, t)}
-                <span className="mono text-[11px] font-normal text-tx3">{t('detail.votes', { n: detail.voteCount })}</span>
-              </span>
-            ) : null}
-            {detail.genres.map((g) => (
-              <span key={g} className="rounded-[7px] border border-line bg-white/6 px-2 py-0.5 text-[12px]">
-                {g}
-              </span>
-            ))}
-            <ShinyText className="mono rounded-[5px] border border-acc/40 bg-acc/10 px-1.5 py-0.5 text-[10.5px] tracking-[0.09em] text-acc uppercase">
-              TMDB
-            </ShinyText>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            {match.kind === 'searching' ? (
-              <span className="mono text-[12px] tracking-[0.1em] text-acc uppercase">{t('detail.searching')}</span>
-            ) : match.kind === 'found' ? (
-              <button
-                type="button"
-                onClick={() => onPlay(match.item)}
-                className="spec flex h-[46px] items-center gap-2.5 rounded-[12px] bg-tx px-6 text-[15px] font-bold text-ink"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                {t('common.play')}
-              </button>
-            ) : match.kind === 'unreleased' ? (
-              <span className="rounded-[10px] border border-gold/40 bg-gold/10 px-3.5 py-2.5 text-[12.5px] text-gold">
-                {t('detail.notAired')}{match.status ? ` · ${match.status}` : ''}
-              </span>
+            {logo(detail.logo) ? (
+              <img src={logo(detail.logo) ?? ''} alt={detail.title} className="max-h-[clamp(80px,11vh,130px)] max-w-[min(440px,80%)] self-start object-contain object-left" />
             ) : (
-              <span className="rounded-[10px] border border-line bg-surf px-3.5 py-2.5 text-[12.5px] text-tx2">
-                {t('detail.noMatch')}
-              </span>
+              <h1 className="text-[clamp(34px,3.2vw,60px)] leading-[1.04] font-bold tracking-[-0.03em]">{detail.title}</h1>
             )}
 
-            <FavoriteButton
-              variant="bar"
-              active={favorites.has(favoriteKey(detail.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', detail.id))}
-              onToggle={() =>
-                favorites.toggle({
-                  kind: detail.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie',
-                  id: detail.id,
-                  title: detail.title,
-                  image: poster(detail.poster, 'w500')
-                })
-              }
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {detail.rating > 0 ? (
+                <span className="flex h-8 items-center gap-1.5 rounded-full bg-white/14 px-3 text-[13.5px] font-semibold" title={t('detail.votes', { n: detail.voteCount })}>
+                  ★ {score(detail.rating, t)} <span className="font-medium text-white/60">TMDB</span>
+                </span>
+              ) : null}
+              {detail.genres.map((g) => (
+                <span key={g} className="flex h-8 items-center rounded-full bg-white/8 px-3 text-[13.5px] font-medium">
+                  {g}
+                </span>
+              ))}
+            </div>
 
-            {detail.trailerKey ? (
-              <button
-                type="button"
-                onClick={() => setTrailerOpen(true)}
-                className="flex h-[46px] items-center gap-2 rounded-[12px] border border-line bg-white/10 px-5 text-[14px] font-bold hover:bg-white/17"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                {t('detail.trailer')}
-              </button>
+            {detail.tagline ? <p className="text-[15px] font-medium text-white/70 italic">“{detail.tagline}”</p> : null}
+            {detail.overview ? (
+              <p className="max-w-[68ch] text-[clamp(15px,0.95vw,18px)] leading-[1.55] text-white/82">{detail.overview}</p>
+            ) : null}
+            {detail.directors.length ? (
+              <span className="text-[14.5px] font-medium text-white/60">
+                {detail.directors[0].job === 'Director' ? t('detail.director') : t('detail.producer')}{' '}
+                <span className="text-white/90">{detail.directors.map((d) => d.name).join(', ')}</span>
+              </span>
             ) : null}
 
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              {match.kind === 'searching' ? (
+                <span className="flex h-11 items-center text-[14px] font-medium text-tx3">{t('detail.searching')}</span>
+              ) : match.kind === 'found' ? (
+                <button type="button" onClick={() => onPlay(match.item)} className="btn-primary pr-6 pl-5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
+                  {t('match.watch')}
+                </button>
+              ) : match.kind === 'unreleased' ? (
+                <span className="flex h-11 items-center rounded-full bg-gold/14 px-4 text-[13.5px] font-semibold text-gold">
+                  {t('detail.notAired')}{match.status ? ` · ${match.status}` : ''}
+                </span>
+              ) : (
+                <span className="flex h-11 items-center rounded-full bg-white/8 px-4 text-[13.5px] font-medium text-tx2">{t('detail.noMatch')}</span>
+              )}
+
+              {detail.trailerKey ? (
+                <button type="button" onClick={() => setTrailerOpen(true)} className="btn-glass">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="3" />
+                    <path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" />
+                  </svg>
+                  {t('detail.trailer')}
+                </button>
+              ) : null}
+
+              <FavoriteButton
+                variant="bar"
+                active={favorites.has(favoriteKey(detail.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', detail.id))}
+                onToggle={() =>
+                  favorites.toggle({
+                    kind: detail.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie',
+                    id: detail.id,
+                    title: detail.title,
+                    image: poster(detail.poster, 'w500')
+                  })
+                }
+              />
+            </div>
             {match.kind === 'found' ? (
-              <span className="mono text-[11.5px] text-tx3">{t('detail.providerRecord', { name: match.item.name })}</span>
+              <span className="text-[13px] font-medium text-tx3">{t('detail.providerRecord', { name: match.item.name })}</span>
+            ) : null}
+
+            {match.kind === 'missing' || match.kind === 'unreleased' ? (
+              <WatchOptionsPanel watch={detail.watch} title={detail.title} onManualSearch={() => onManualSearch(detail.title)} />
             ) : null}
           </div>
 
-          {match.kind === 'missing' || match.kind === 'unreleased' ? (
-            <WatchOptionsPanel watch={detail.watch} title={detail.title} onManualSearch={() => onManualSearch(detail.title)} />
-          ) : null}
+          <div className="hidden w-[clamp(200px,17vw,320px)] flex-none lg:block">
+            <Art src={poster(detail.poster, 'w500')} alt={detail.title} shape="poster" className="rounded-[20px] shadow-[0_40px_80px_rgba(0,0,0,.6)]" />
+          </div>
+        </div>
+      </section>
 
-          {detail.overview ? <p className="mt-6 max-w-[72ch] text-[15px] leading-[1.65] text-tx2">{detail.overview}</p> : null}
+      <div className="shell px-[var(--pad)]">
+        {facts.length > 0 ? (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-5 rounded-[var(--radius-card)] bg-surf p-6">
+            {facts.map((fact) => (
+              <Fact key={fact.label} label={fact.label} value={fact.value} />
+            ))}
+          </div>
+        ) : null}
 
-          {facts.length > 0 ? (
-            <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-4 border-t border-line pt-5">
-              {facts.map((fact) => (
-                <Fact key={fact.label} label={fact.label} value={fact.value} />
+        {detail.keywords.length > 0 ? (
+          <div className="mt-6">
+            <div className="text-[13px] font-semibold text-tx3">{t('detail.keywords')}</div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {detail.keywords.map((keyword) => (
+                <button key={keyword.id} type="button" onClick={() => onKeyword(keyword)} className="chip h-8 text-[13px]">
+                  {keyword.name}
+                </button>
               ))}
             </div>
-          ) : null}
+          </div>
+        ) : null}
 
-          {detail.keywords.length > 0 ? (
-            <div className="mt-6 border-t border-line pt-5">
-              <div className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">{t('detail.keywords')}</div>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {detail.keywords.map((keyword) => (
-                  <button
-                    key={keyword.id}
-                    type="button"
-                    onClick={() => onKeyword(keyword)}
-                    className="rounded-full border border-line bg-white/6 px-3 py-1 text-[12.5px] text-tx2 hover:border-acc/45 hover:text-acc"
-                  >
-                    {keyword.name}
-                  </button>
-                ))}
-              </div>
-            </div>
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-tx3">
+          {detail.originalTitle && detail.originalTitle !== detail.title ? (
+            <span>
+              {t('detail.originalName')} <b className="font-medium text-tx2">{detail.originalTitle}</b>
+            </span>
           ) : null}
-
+          {detail.originalLanguage ? <span className="uppercase">{detail.originalLanguage}</span> : null}
+          {detail.imdbId ? (
+            <a href={`https://www.imdb.com/title/${detail.imdbId}`} target="_blank" rel="noreferrer" className="text-tx underline-offset-4 hover:underline">
+              IMDb
+            </a>
+          ) : null}
           {detail.alternativeTitles.length > 0 ? (
-            <div className="mono mt-5 text-[11.5px] text-tx3">
+            <span>
               {t('detail.otherNames')} <span className="text-tx2">{detail.alternativeTitles.slice(0, 5).join(' · ')}</span>
-            </div>
+            </span>
           ) : null}
         </div>
       </div>
 
-      <div className="shell mt-10">
+      <div className="shell mt-12">
         {detail.cast.length > 0 ? (
           <Row title={t('detail.castTitle')} meta={t('detail.cast', { n: detail.cast.length })}>
             {detail.cast.map((person) => (

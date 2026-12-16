@@ -34,7 +34,7 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
 
   return (
     <div className="mt-4 rounded-[14px] border border-line bg-surf/55 p-4">
-      <div className="mono text-[10px] tracking-[0.12em] text-tx3 uppercase">{t('watch.where')}</div>
+      <div className="text-[13px] font-semibold text-tx3">{t('watch.where')}</div>
 
       {groups.length === 0 ? (
         <p className="mt-2 text-[13px] text-tx2">
@@ -44,7 +44,7 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
         <div className="mt-2.5 flex flex-col gap-2.5">
           {groups.map((group) => (
             <div key={group.key} className="flex flex-wrap items-center gap-2">
-              <span className="mono w-[86px] shrink-0 text-[10.5px] text-tx3">{t(group.label)}</span>
+              <span className="w-[96px] shrink-0 text-[13px] font-medium text-tx3">{t(group.label)}</span>
               {watch[group.key].map((provider) => (
                 <Provider key={`${group.key}-${provider.id}`} provider={provider} />
               ))}
@@ -57,7 +57,7 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
         <button
           type="button"
           onClick={onManualSearch}
-          className="flex h-9 items-center gap-2 rounded-[10px] border border-line bg-white/8 px-3.5 text-[12.5px] font-bold hover:border-acc/45"
+          className="flex h-9 items-center gap-2 rounded-full bg-white/8 px-4 text-[13.5px] font-semibold hover:bg-white/14"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
@@ -70,12 +70,12 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
             href={watch.link}
             target="_blank"
             rel="noreferrer"
-            className="flex h-9 items-center rounded-[10px] border border-line bg-white/8 px-3.5 text-[12.5px] font-bold hover:border-acc/45"
+            className="flex h-9 items-center rounded-full bg-white/8 px-4 text-[13.5px] font-semibold hover:bg-white/14"
           >
             {t('watch.tmdbAll')}
           </a>
         ) : null}
-        <span className="mono text-[10.5px] text-tx3">{title}</span>
+        <span className="text-[13px] font-medium text-tx3">{title}</span>
       </div>
     </div>
   )

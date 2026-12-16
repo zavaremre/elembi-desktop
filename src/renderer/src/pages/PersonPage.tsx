@@ -90,7 +90,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
                 <button
                   type="button"
                   onClick={state.retry}
-                  className="rounded-full border border-line px-4 py-2 text-[13px] font-bold hover:border-acc/50"
+                  className="rounded-full border border-line px-4 py-2 text-[13px] font-bold hover:bg-white/10"
                 >
                   {t('common.retry')}
                 </button>

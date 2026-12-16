@@ -39,7 +39,7 @@ export function PersonPhotos({ name, photos, loading }: PersonPhotosProps): Reac
               aria-label={t('person.photo', { n: i + 1 })}
               aria-pressed={path === shown}
               className={`w-11 overflow-hidden rounded-[8px] border-2 transition-opacity ${
-                path === shown ? 'border-acc opacity-100' : 'border-transparent opacity-55 hover:opacity-90'
+                path === shown ? 'border-white opacity-100' : 'border-transparent opacity-55 hover:opacity-90'
               }`}
             >
               <Art src={poster(path, 'w185')} alt="" shape="poster" flat />

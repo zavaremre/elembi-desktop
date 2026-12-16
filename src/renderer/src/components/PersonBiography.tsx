@@ -20,7 +20,7 @@ export function PersonBiography({ text }: { text: string }): React.JSX.Element {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="mt-2 text-[13px] font-bold text-acc hover:underline"
+          className="mt-2 text-[13.5px] font-semibold text-tx underline-offset-4 hover:underline"
         >
           {open ? t('person.less') : t('person.more')}
         </button>
