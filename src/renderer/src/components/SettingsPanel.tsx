@@ -15,12 +15,23 @@ interface SettingsPanelProps {
 
 type Pane = 'provider' | 'language' | 'updates' | 'advanced' | 'about'
 
-const NAV: { id: Pane; label: Key; note: Key }[] = [
-  { id: 'provider', label: 'set.nav.provider', note: 'set.nav.providerNote' },
-  { id: 'language', label: 'set.nav.language', note: 'set.nav.languageNote' },
-  { id: 'updates', label: 'set.nav.updates', note: 'set.nav.updatesNote' },
-  { id: 'advanced', label: 'set.nav.advanced', note: 'set.nav.advancedNote' },
-  { id: 'about', label: 'set.nav.about', note: 'set.nav.aboutNote' }
+/* The TV's rail in its groups (settings/SettingsScreen.kt): connection, the app, and the rest. */
+const NAV: { group: Key; items: { id: Pane; label: Key }[] }[] = [
+  { group: 'set.group.connection', items: [{ id: 'provider', label: 'set.nav.provider' }] },
+  {
+    group: 'set.group.app',
+    items: [
+      { id: 'language', label: 'set.nav.language' },
+      { id: 'updates', label: 'set.nav.updates' }
+    ]
+  },
+  {
+    group: 'set.group.other',
+    items: [
+      { id: 'advanced', label: 'set.nav.advanced' },
+      { id: 'about', label: 'set.nav.about' }
+    ]
+  }
 ]
 
 /*
@@ -54,10 +65,11 @@ function Row({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="mb-2 flex min-h-[60px] items-center gap-5 rounded-[16px] bg-surf px-5 py-3.5 last:mb-0">
+    /* The TV's row (settings/SettingsParts.kt): a card with 20 px corners, 12 apart. */
+    <div className="mb-[calc(var(--u)*12)] flex items-center gap-[calc(var(--u)*20)] rounded-[calc(var(--u)*20)] bg-surf px-[calc(var(--u)*24)] py-[calc(var(--u)*20)] last:mb-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-semibold">{label}</div>
-        {note ? <div className="mt-[3px] text-[13px] leading-snug text-tx3">{note}</div> : null}
+        <div className="text-[max(14.5px,calc(var(--u)*20))] font-semibold">{label}</div>
+        {note ? <div className="mt-[calc(var(--u)*4)] text-[max(12px,calc(var(--u)*15))] leading-snug font-medium text-white/55">{note}</div> : null}
       </div>
       {children}
     </div>
@@ -65,7 +77,7 @@ function Row({
 }
 
 function Value({ children, tone }: { children: React.ReactNode; tone?: 'ok' }): React.JSX.Element {
-  return <span className={`shrink-0 text-right text-[14.5px] font-medium tabular-nums ${tone === 'ok' ? 'text-score' : 'text-white/65'}`}>{children}</span>
+  return <span className={`shrink-0 text-right text-[max(13px,calc(var(--u)*18))] font-medium tabular-nums ${tone === 'ok' ? 'text-score' : 'text-white/70'}`}>{children}</span>
 }
 
 /** A Value that goes somewhere. Same type and alignment, so a column of rows
@@ -80,7 +92,7 @@ function ValueLink({ href, children }: { href: string; children: React.ReactNode
 
 function Group({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="mt-8 mb-3 text-[13.5px] font-semibold text-tx3">{children}</div>
+    <div className="mt-[calc(var(--u)*28)] mb-[calc(var(--u)*12)] text-[max(12px,calc(var(--u)*16))] font-semibold text-white/55 uppercase">{children}</div>
   )
 }
 
@@ -90,7 +102,7 @@ function Button({ onClick, children, disabled }: { onClick?: () => void; childre
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-10 shrink-0 items-center rounded-full border border-white/18 bg-white/12 px-4 text-[14px] font-semibold transition-colors hover:bg-white/20 disabled:opacity-50"
+      className="flex h-[max(34px,calc(var(--u)*46))] shrink-0 items-center rounded-full bg-white/12 px-[calc(var(--u)*22)] text-[max(13px,calc(var(--u)*18))] font-semibold transition-colors hover:bg-white hover:text-ink disabled:opacity-50"
     >
       {children}
     </button>
@@ -121,17 +133,23 @@ function ProviderPane({
 
   return (
     <>
-      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.provider')}</h3>
-      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.provider.lead')}</p>
+      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.provider')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.provider.lead')}</p>
 
-      <div className="mt-6 flex flex-wrap items-center gap-5 rounded-[22px] bg-[linear-gradient(140deg,#1b232c_0%,var(--color-surf)_70%)] p-6">
+      {/* The TV's status card: outlined in green (red when it fails), a tick, the line's state and its date. */}
+      <div
+        className={`mt-[calc(var(--u)*20)] mb-[calc(var(--u)*12)] flex flex-wrap items-center gap-[calc(var(--u)*16)] rounded-[calc(var(--u)*20)] border bg-surf px-[calc(var(--u)*16)] py-[calc(var(--u)*14)] ${
+          ok ? 'border-score/70' : 'border-live/70'
+        }`}
+      >
+        <span className={`grid h-[max(24px,calc(var(--u)*32))] w-[max(24px,calc(var(--u)*32))] flex-none place-items-center rounded-full text-ink ${ok ? 'bg-score' : 'bg-live'}`} aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            {ok ? <path d="m5 12.5 4.5 4.5L19 7.5" /> : <path d="M12 7v6M12 17h.01" />}
+          </svg>
+        </span>
         <div className="min-w-0 flex-1">
-          <span className={`flex items-center gap-2 text-[14px] font-semibold ${ok ? 'text-[#7fd6a4]' : 'text-live'}`}>
-            <i className={`h-2 w-2 rounded-full ${ok ? 'bg-score' : 'bg-live'}`} aria-hidden="true" />
-            {ok ? t('set.provider.connected') : t('set.provider.notConnected')}
-          </span>
-          <div className="mt-1.5 text-[clamp(19px,1.2vw,24px)] font-bold tracking-[-0.02em]">{ok ? t('set.provider.okTitle') : t('set.provider.badTitle')}</div>
-          <div className="mt-1 text-[14px] leading-snug text-white/60">
+          <div className="text-[max(13px,calc(var(--u)*16))] font-bold">{ok ? t('set.provider.okTitle') : t('set.provider.badTitle')}</div>
+          <div className="text-[max(12px,calc(var(--u)*15))] font-medium text-white/70">
             {ok
               ? status?.user?.expires
                 ? t('set.provider.okNote', { date: status.user.expires })
@@ -139,17 +157,15 @@ function ProviderPane({
               : (status?.message ?? t('toast.unreachable'))}
           </div>
         </div>
-        <span className="flex flex-wrap gap-2.5">
-          <button type="button" onClick={onEditProvider} className="btn-primary">
-            {t('set.provider.change')}
-          </button>
+        <span className="flex flex-wrap gap-[calc(var(--u)*10)]">
+          <Button onClick={onEditProvider}>{t('set.provider.change')}</Button>
           <Button onClick={onRefresh}>{ok ? t('set.refreshList') : t('common.retry')}</Button>
         </span>
       </div>
 
-      <div className="mt-3">
+      <div>
         <Row label={t('set.provider.validity')} note={t('set.provider.validityNote')}>
-          <Value>
+          <Value tone="ok">
             {status?.user?.expires ?? t('set.unlimited')}
             {left != null && left > 0 ? ` · ${t('set.daysLeft', { n: left })}` : ''}
           </Value>
@@ -192,8 +208,8 @@ function LanguagePane({
 }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.language')}</h3>
-      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.lang.lead')}</p>
+      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.language')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.lang.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('set.lang.appLang')} note={t('set.lang.reloadNote')}>
@@ -269,8 +285,8 @@ function UpdatesPane({
 
   return (
     <>
-      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.updates')}</h3>
-      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.upd.lead')}</p>
+      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.updates')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.upd.lead')}</p>
 
       <div className="mt-6 flex items-center gap-4 rounded-[22px] bg-surf p-5">
         <NoticeGlyph icon="update" />
@@ -346,8 +362,8 @@ function AdvancedPane({
 
   return (
     <>
-      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.advanced')}</h3>
-      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.adv.lead')}</p>
+      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.advanced')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.adv.lead')}</p>
 
       <Group>{t('set.adv.catalogGroup')}</Group>
       <div>
@@ -382,8 +398,8 @@ function AdvancedPane({
 function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.about')}</h3>
-      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.about.lead')}</p>
+      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.about')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.about.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('set.version')}><Value>{config?.version ?? '—'}</Value></Row>
@@ -434,45 +450,46 @@ export function SettingsPanel({
   const failed = !status.loading && !status.data?.ok
 
   return (
-    <div className="shell px-[var(--pad)] pt-4 pb-24">
-      <div className="flex items-baseline gap-3">
-        <h1 className="page-title">{t('set.title')}</h1>
-        <span className="text-[14px] font-medium text-tx3 tabular-nums">{config.data?.version ?? ''}</span>
-      </div>
-      <div className="mt-7 grid gap-[clamp(28px,3vw,48px)] md:grid-cols-[clamp(240px,23vw,400px)_1fr]">
-        <nav aria-label={t('shell.settings')} className="flex flex-col gap-1 self-start">
-          {NAV.filter((item) => item.id !== 'updates' || !config.data?.store).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setPane(item.id)}
-              aria-current={pane === item.id}
-              className={`flex min-h-[60px] w-full items-center gap-3 rounded-[16px] px-4 py-2.5 text-left transition-colors ${
-                pane === item.id ? 'bg-white text-ink' : 'hover:bg-white/6'
-              }`}
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-[15.5px] font-semibold">{t(item.label)}</span>
-                <span className={`truncate text-[13px] font-medium ${pane === item.id ? 'text-ink/55' : 'text-tx3'}`}>{t(item.note)}</span>
-              </span>
-              {/* The lamp is why the list is worth having: a failure is visible without opening its pane. */}
-              {item.id === 'provider' && !status.loading ? (
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${failed ? 'bg-live' : 'bg-score'}`}
-                  aria-label={failed ? t('shell.providerDown') : t('shell.providerOk')}
-                />
-              ) : null}
-            </button>
+    <div className="shell px-[var(--pad)] pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
+      <h1 className="page-title">{t('shell.settings')}</h1>
+      <div className="mt-[calc(var(--u)*28)] grid gap-[calc(var(--u)*48)] md:grid-cols-[calc(var(--u)*440)_1fr]">
+        <nav aria-label={t('shell.settings')} className="flex flex-col self-start">
+          {NAV.map((section) => (
+            <div key={section.group} className="flex flex-col">
+              <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*18)] pb-[calc(var(--u)*6)] text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55">
+                {t(section.group)}
+              </div>
+              {section.items
+                .filter((item) => item.id !== 'updates' || !config.data?.store)
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setPane(item.id)}
+                    aria-current={pane === item.id}
+                    className={`flex w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-left text-[max(14.5px,calc(var(--u)*20))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink ${
+                      pane === item.id ? 'bg-white/18' : ''
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">{t(item.label)}</span>
+                    {/* The lamp shows a failure without opening the pane. */}
+                    {item.id === 'provider' && !status.loading ? (
+                      <span
+                        className={`h-[max(7px,calc(var(--u)*9))] w-[max(7px,calc(var(--u)*9))] shrink-0 rounded-full ${failed ? 'bg-live' : 'bg-score'}`}
+                        aria-label={failed ? t('shell.providerDown') : t('shell.providerOk')}
+                      />
+                    ) : null}
+                  </button>
+                ))}
+            </div>
           ))}
-
-          <div className="mt-5 mb-1.5 px-4 text-[13px] font-semibold text-tx3">{t('set.group.site')}</div>
           {LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
               target="_blank"
               rel="noreferrer"
-              className="flex min-h-10 w-full items-center justify-between gap-2.5 rounded-[12px] px-4 text-[14.5px] font-medium text-tx2 transition-colors hover:bg-white/6 hover:text-tx"
+              className="flex w-full items-center justify-between gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-[max(14.5px,calc(var(--u)*20))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink"
             >
               {t(link.label)}
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -480,6 +497,9 @@ export function SettingsPanel({
               </svg>
             </a>
           ))}
+          <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*24)] text-[max(11.5px,calc(var(--u)*15))] font-medium text-white/55 tabular-nums">
+            {t('set.version')} {config.data?.version ?? ''}
+          </div>
         </nav>
 
           <div className="min-w-0">
