@@ -29,6 +29,29 @@ export function statusKind(status: number, accountCheck: boolean): FailureKind {
   return 'other'
 }
 
+/**
+ * True for a player_api answer to a catalogue or title action that is the panel refusing the details: a panel
+ * answers a wrong password with HTTP 200 and `{"user_info":{"auth":0}}` whatever was asked. Read as a list,
+ * that answer said nothing about the line, so a refused first launch with no catalogue cached sent three
+ * requests (both channel lists, then the guide's 401) instead of stopping at the first. The bare login call
+ * is left to its callers, which read `auth` themselves (connect, status, checkLine).
+ */
+export function isRefusedAnswer(url: string, body: unknown): boolean {
+  let action: string | null
+  try {
+    const parsed = new URL(url)
+    if (!parsed.pathname.endsWith('/player_api.php')) return false
+    action = parsed.searchParams.get('action')
+  } catch {
+    return false
+  }
+  if (!action || typeof body !== 'object' || body === null || Array.isArray(body)) return false
+  const user = (body as { user_info?: unknown }).user_info
+  if (typeof user !== 'object' || user === null) return false
+  const auth = (user as { auth?: unknown }).auth
+  return auth === 0 || auth === '0'
+}
+
 type NetReason = 'timeout' | 'dns' | 'connectionRefused' | 'noConnection' | 'connectionReset' | 'tls' | 'unknown'
 
 /* Node's fetch says only "fetch failed"; the system's reason is on the cause. */

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { where?: string }) => (vars?.where ? `${key}@${vars.where}` : key) }))
 vi.mock('./ratelimit', () => ({ isProviderUrl: (url: string) => url.startsWith('http://saved-panel') }))
 
-const { describeFailure, describeStatus, networkKind, statusKind } = await import('./httperror')
+const { describeFailure, describeStatus, isRefusedAnswer, networkKind, statusKind } = await import('./httperror')
 
 /* What Node's fetch throws: "fetch failed", with the system's reason on the cause. */
 const fetchFailed = (code: string): Error => {
@@ -56,5 +56,32 @@ describe('failure kinds', () => {
     expect(networkKind(fetchFailed('ECONNREFUSED'))).toBe('connectionRefused')
     expect(networkKind(fetchFailed('ENOTFOUND'))).toBe('dns')
     expect(networkKind(fetchFailed('UND_ERR_CONNECT_TIMEOUT'))).toBe('unreachable')
+  })
+})
+
+describe('isRefusedAnswer', () => {
+  const panel = 'http://saved-panel:8080/player_api.php?username=u&password=p'
+  const refused = { user_info: { auth: 0 } }
+
+  it('reads a catalogue or title action answered with auth 0 as a refused password', () => {
+    for (const action of ['get_live_categories', 'get_live_streams', 'get_vod_streams', 'get_series_info', 'get_vod_info']) {
+      expect(isRefusedAnswer(`${panel}&action=${action}`, refused)).toBe(true)
+    }
+    expect(isRefusedAnswer(`${panel}&action=get_series`, { user_info: { auth: '0' } })).toBe(true)
+  })
+
+  it('leaves the bare login call to the code that reads it', () => {
+    expect(isRefusedAnswer(panel, refused)).toBe(false)
+  })
+
+  it('lets real answers through', () => {
+    const live = `${panel}&action=get_live_streams`
+    expect(isRefusedAnswer(live, [])).toBe(false)
+    expect(isRefusedAnswer(live, [{ stream_id: 1 }])).toBe(false)
+    expect(isRefusedAnswer(live, { user_info: { auth: 1 } })).toBe(false)
+    expect(isRefusedAnswer(live, { info: {}, episodes: {} })).toBe(false)
+    expect(isRefusedAnswer(live, null)).toBe(false)
+    expect(isRefusedAnswer('https://api.themoviedb.org/3/movie/1?action=x', refused)).toBe(false)
+    expect(isRefusedAnswer('not a url', refused)).toBe(false)
   })
 })
