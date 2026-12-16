@@ -34,17 +34,48 @@ let cached: { at: number; info: UpdateInfo | null } | null = null
 let current: UpdateInfo | null = null
 let wired = false
 
-/** Compares two dotted versions numerically, so 0.10.0 beats 0.9.0. Exported to be testable. */
+/** Compares two prerelease tags ("beta.1") identifier by identifier, as semver does. */
+function comparePrerelease(a: string[], b: string[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const left = a[i]
+    const right = b[i]
+    if (left === undefined) return -1
+    if (right === undefined) return 1
+    if (left === right) continue
+    const leftNumber = /^\d+$/.test(left) ? Number(left) : null
+    const rightNumber = /^\d+$/.test(right) ? Number(right) : null
+    if (leftNumber !== null && rightNumber !== null) return leftNumber - rightNumber
+    /* A numeric identifier sorts before a word, as semver has it. */
+    if (leftNumber !== null) return -1
+    if (rightNumber !== null) return 1
+    return left < right ? -1 : 1
+  }
+  return 0
+}
+
+/**
+ * Compares two versions numerically, so 0.10.0 beats 0.9.0, and follows semver for a
+ * prerelease: 0.13.0 beats 0.13.0-beta.1, which beats 0.12.1. Without that a beta copy would
+ * never hear of its own final release. Exported to be testable.
+ */
 export function isNewer(candidate: string, current: string): boolean {
-  const parse = (v: string): number[] => v.replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const parse = (v: string): { core: number[]; pre: string[] } => {
+    const [core = '', pre] = v.trim().replace(/^v/, '').split('+')[0].split(/-(.*)/s)
+    return {
+      core: core.split('.').map((n) => Number.parseInt(n, 10) || 0),
+      pre: pre ? pre.split('.') : []
+    }
+  }
   const a = parse(candidate)
   const b = parse(current)
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const left = a[i] ?? 0
-    const right = b[i] ?? 0
+  for (let i = 0; i < Math.max(a.core.length, b.core.length); i++) {
+    const left = a.core[i] ?? 0
+    const right = b.core[i] ?? 0
     if (left !== right) return left > right
   }
-  return false
+  /* Same core: a release beats any prerelease of it. */
+  if (a.pre.length === 0 || b.pre.length === 0) return a.pre.length === 0 && b.pre.length > 0
+  return comparePrerelease(a.pre, b.pre) > 0
 }
 
 /** Whether this copy can replace itself, rather than only point at the download. */
