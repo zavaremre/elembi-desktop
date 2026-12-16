@@ -280,9 +280,7 @@ export function App(): React.JSX.Element {
           initial={{
             host: appConfig.data?.xtream.host ?? '',
             user: appConfig.data?.xtream.user ?? '',
-            output: appConfig.data?.xtream.output ?? 'hls',
-            hasToken: appConfig.data?.tmdb.hasToken ?? false,
-            builtInToken: appConfig.data?.tmdb.builtIn ?? false
+            output: appConfig.data?.xtream.output ?? 'hls'
           }}
           passwordOnly={passwordOnly}
           onSaved={() => {

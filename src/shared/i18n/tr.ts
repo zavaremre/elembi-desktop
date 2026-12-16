@@ -419,9 +419,6 @@ export const tr = {
   'setup.failed': 'Bağlanamadı',
   'setup.unreachable': 'Bağlanılamadı',
   'setup.unresolved': 'Bağlantı çözümlenemedi.',
-  'setup.newKey': 'Değiştirmek için yeni anahtar',
-  'setup.freeKey': 'Ücretsiz anahtar al',
-  'setup.defined': '· tanımlı',
 
   /* ── home extras ───────────────────────────────────────────────── */
   'row.sportChannels': 'Spor kanalları',
@@ -464,8 +461,6 @@ export const tr = {
   'key.jump': '0–9 atla',
   'player.tracks': '{n} ses',
   'setup.testing': 'Deneniyor…',
-  'setup.required': '· gerekli',
-  'setup.tmdbKey': 'TMDB okuma anahtarı',
 
 
   /* ── main process ───────────────────────────────────────────────── */
@@ -487,7 +482,7 @@ export const tr = {
   'err.http.unpaid': 'Hattın ödemesi görünmüyor',
   'err.http.providerServer': 'Sağlayıcının sunucusunda sorun var, bizden kaynaklanmıyor',
   'err.http.providerRefused': 'Sağlayıcı isteği reddetti',
-  'err.http.tmdbKey': 'TMDB anahtarı geçersiz. Ayarlardan yeniden girin',
+  'err.http.tmdbKey': 'Afişler ve özetler şu an yüklenemedi',
   'err.http.tmdbMissing': 'TMDB bu kaydı bulamadı',
   'err.http.tmdbRate': 'TMDB istek sınırına takıldı, biraz sonra tekrar denenecek',
   'err.http.tmdbServer': 'TMDB tarafında sorun var',
@@ -606,16 +601,6 @@ export const tr = {
   'set.adv.lead': 'Bir şey yolunda gitmediğinde işine yarayacak birkaç araç.',
   'set.adv.playback': 'Oynatma',
   'set.adv.ffmpegNote': 'Bazı filmlerde ileri sarma ve ses çalışmayabilir. Bilgisayarına “ffmpeg” paketini kurman yeterli.',
-  'set.adv.artwork': 'Afiş servisi',
-  'set.adv.artLead':
-    'Afişler, arka planlar, özetler, oyuncu listeleri ve platform logoları TMDB’den (The Movie Database) geliyor; Elembi’nin kendi görsel arşivi yok. Anahtar olmadan katalog yine çalışır, ama her başlık afişsiz ve özetsiz görünür.',
-  'set.adv.keyHow':
-    'Anahtar ücretsiz. themoviedb.org’da hesap açıp Ayarlar → API bölümünden “API Read Access Token” değerini kopyalıyorsun; kurulum ekranına yapıştırman yeterli.',
-  'set.adv.getKey': 'TMDB’de anahtar al',
-  'set.adv.changeKey': 'Anahtarı gir veya değiştir',
-  'set.adv.changeKeyNote': 'Kurulum ekranında, bağlantı adresinin altında',
-  'set.adv.noKeyTitle': 'Afiş servisi bağlı değil',
-  'set.adv.noKeyNote': 'Katalog çalışıyor ama afişler, özetler ve oyuncu bilgisi gelmiyor.',
   'set.adv.ffmpegTitle': 'Video bileşeni bulunamadı',
   'set.adv.catalogGroup': 'Kanal ve film listesi',
   'set.adv.refresh': 'Yenile',
@@ -655,7 +640,6 @@ export const tr = {
   'toast.counts': '{channels} kanal · {movies} film · {series} dizi',
   'setup.expires': 'bitiş {date}',
   'setup.connections': 'bağlantı {active}/{max}',
-  'setup.tmdbNote': 'Afişler, özetler ve platform logoları TMDB\'den geliyor. Anahtar olmadan katalog çalışır ama görseller gelmez.',
   'setup.host': 'Sunucu',
   'setup.hostPlaceholder': 'http://sunucu:8080',
   'setup.linkPlaceholder': 'http://sunucu:8080/get.php?username=…&password=…',

@@ -8,8 +8,7 @@ import type { ProviderStatus } from '@shared/types'
 
 interface SetupPageProps {
   /** Filled in when the panel is being changed rather than entered first time. */
-  /** builtInToken: the build has its own TMDB key, so the field is left out. */
-  initial: { host: string; user: string; output: string; hasToken: boolean; builtInToken: boolean }
+  initial: { host: string; user: string; output: string }
   /**
    * The panel refused the saved password: the server and username stay as
    * they are and only the password is asked for, so a changed password is a
@@ -54,7 +53,6 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
   const [user, setUser] = useState(initial.user)
   const [pass, setPass] = useState('')
   const [showPass, setShowPass] = useState(false)
-  const [token, setToken] = useState('')
   const [probe, setProbe] = useState<Probe>({ state: 'idle' })
   const [linkError, setLinkError] = useState<string | null>(null)
 
@@ -132,7 +130,6 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
     const status = await window.elembi.iptv
       .connect({ host: found.host, user: found.user, pass: found.pass })
       .catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : t('setup.unreachable') }))
-    if (status.ok && token.trim()) await window.elembi.app.setConfig({ TMDB_TOKEN: token.trim() }).catch(() => false)
     setProbe({ state: 'done', status })
   }
 
@@ -321,30 +318,6 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
               </div>
             )}
 
-            {initial.builtInToken || passwordOnly ? null : (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="setup-token">
-                  {t('setup.tmdbKey')} {initial.hasToken ? t('setup.defined') : t('setup.required')}
-                </Label>
-                <input
-                  id="setup-token"
-                  className={INPUT}
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  placeholder={initial.hasToken ? t('setup.newKey') : 'eyJhbGciOiJIUzI1NiJ9…'}
-                  spellCheck={false}
-                  autoComplete="off"
-                />
-                <p className="text-[14px] leading-snug text-tx2">
-                  {t('setup.tmdbNote')}{' '}
-                  {/* An anchor, not a button: the main process already sends outbound
-                      navigation to the system browser, so no new channel is needed. */}
-                  <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-tx underline underline-offset-2">
-                    {t('setup.freeKey')}
-                  </a>
-                </p>
-              </div>
-            )}
           </div>
 
           {probe.state === 'done' && probe.status.ok ? (

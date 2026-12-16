@@ -209,8 +209,7 @@ export interface RecentChannel {
 
 export interface AppConfig {
   xtream: { host: string; user: string; pass: string; output: string }
-  /** builtIn: the build carries its own key, so the viewer is never asked for one. */
-  tmdb: { lang: string; region: string; hasToken: boolean; builtIn: boolean }
+  tmdb: { lang: string; region: string }
   externalPlayer: string
   /** 'tr' | 'en', already resolved against the system when unset. */
   language: string

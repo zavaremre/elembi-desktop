@@ -318,22 +318,17 @@ function UpdatesPane({
 
 function AdvancedPane({
   t,
-  config,
   status,
-  onRefresh,
-  onEditProvider
+  onRefresh
 }: {
   t: Translate
-  config: AppConfig | null
   status: ProviderStatus | null
   onRefresh: () => void
-  onEditProvider: () => void
 }): React.JSX.Element {
   const ffmpeg = useAsync<boolean>(() => window.elembi.media.available(), [])
   const [folderError, setFolderError] = useState(false)
   const nf = new Intl.NumberFormat(t('locale'))
   const titles = (status?.counts?.vod ?? 0) + (status?.counts?.series ?? 0) + (status?.counts?.live ?? 0)
-  const hasKey = Boolean(config?.tmdb.hasToken)
   /* The macOS and Windows packages carry ffmpeg, so this only ever shows on a
      Linux machine without it, which is the one case with something to do. */
   const ffmpegMissing = !ffmpeg.loading && ffmpeg.data === false
@@ -373,40 +368,6 @@ function AdvancedPane({
           </div>
         </>
       ) : null}
-
-      {/* A release build carries its own key; only a build made without one
-          needs the viewer to bring theirs. */}
-      {config?.tmdb.builtIn ? null : (
-        <>
-          <Group>{t('set.adv.artwork')}</Group>
-          <p className="mt-3 max-w-[62ch] text-[13.5px] leading-relaxed text-tx3">{t('set.adv.artLead')}</p>
-
-          {hasKey ? null : (
-            <div className="mt-3.5 flex items-center gap-3.5 rounded-[18px] bg-surf p-4">
-              <NoticeGlyph icon="alert" />
-              <div className="min-w-0">
-                <div className="text-[14px] font-bold">{t('set.adv.noKeyTitle')}</div>
-                <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.noKeyNote')}</div>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-1">
-            <Row label={t('set.adv.changeKey')} note={t('set.adv.changeKeyNote')}>
-              <Button onClick={onEditProvider}>{t('set.open')}</Button>
-            </Row>
-          </div>
-
-          <p className="mt-3.5 max-w-[62ch] text-[13.5px] leading-relaxed text-tx3">
-            {t('set.adv.keyHow')}{' '}
-            {/* An anchor, not a button: the main process already sends outbound
-                navigation to the system browser, so no new channel is needed. */}
-            <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-tx underline underline-offset-2">
-              {t('set.adv.getKey')}
-            </a>
-          </p>
-        </>
-      )}
 
       <Group>{t('set.adv.data')}</Group>
       <div>
@@ -531,13 +492,7 @@ export function SettingsPanel({
             ) : pane === 'updates' ? (
               <UpdatesPane t={t} config={config.data} onUpdateCheck={onUpdateCheck} />
             ) : pane === 'advanced' ? (
-              <AdvancedPane
-                t={t}
-                config={config.data}
-                status={status.data}
-                onRefresh={onRefresh}
-                onEditProvider={onEditProvider}
-              />
+              <AdvancedPane t={t} status={status.data} onRefresh={onRefresh} />
             ) : (
               <AboutPane t={t} config={config.data} />
             )}

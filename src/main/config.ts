@@ -26,17 +26,14 @@ export interface Config {
  * viewer after them, would otherwise meet an app whose artwork, rows and
  * detail pages are empty until they sign up for a developer account. The
  * token is read-only and reaches only public film data; it is still in the
- * package for anyone who looks, which is the trade accepted for this. A token
- * the viewer enters takes precedence over it.
+ * package for anyone who looks, which is the trade accepted for this. The
+ * viewer is never asked for a key of their own (Emre, 2026-12-16).
  */
 declare const __ELEMBI_TMDB_TOKEN__: string | undefined
 const BUILT_IN_TMDB_TOKEN = typeof __ELEMBI_TMDB_TOKEN__ === 'string' ? __ELEMBI_TMDB_TOKEN__ : ''
 
-/** True in a release build, whose viewers never need a key of their own. */
-export const HAS_BUILT_IN_TMDB_TOKEN = BUILT_IN_TMDB_TOKEN !== ''
-
 /** Written to disk only through the system's keychain (see seal). */
-const SECRET_KEYS = ['XTREAM_PASS', 'TMDB_TOKEN', 'TMDB_KEY'] as const
+const SECRET_KEYS = ['XTREAM_PASS'] as const
 const SEALED = 'enc:v1:'
 
 const DEFAULTS: Config = {
@@ -106,11 +103,17 @@ function unseal(value: string): string {
   }
 }
 
+/*
+ * The TMDB key belongs to the build (or a developer's .env), never to the
+ * viewer's settings: older versions let the viewer type one in, and a stale
+ * or mistyped key kept there would override the bundled one and leave every
+ * poster blank. It is dropped when read and never written back.
+ */
+const BUILD_ONLY_KEYS = ['TMDB_TOKEN', 'TMDB_KEY'] as const
+
 function writeUserFile(values: Partial<Config>): void {
   const out: Record<string, string> = { ...values }
-  /* The built-in token belongs to the build, not the viewer: written out, a
-     later build with a new token would go on reading the old one. */
-  if (out.TMDB_TOKEN === BUILT_IN_TMDB_TOKEN) delete out.TMDB_TOKEN
+  for (const key of BUILD_ONLY_KEYS) delete out[key]
   for (const key of SECRET_KEYS) if (out[key]) out[key] = seal(out[key])
   writeFileSync(userFile(), JSON.stringify(out, null, 2))
 }
@@ -123,10 +126,13 @@ function readUserFile(): Partial<Config> {
     const stored = raw[key]
     if (stored) values[key] = unseal(stored)
   }
+  const staleKey = BUILD_ONLY_KEYS.some((key) => raw[key] !== undefined)
+  for (const key of BUILD_ONLY_KEYS) delete values[key]
   /* A file from before sealing is rewritten once, so the password stops
-     sitting on disk in the clear from this launch on. */
+     sitting on disk in the clear from this launch on; one holding a TMDB key
+     from an older version is rewritten without it. */
   const plain = SECRET_KEYS.some((key) => raw[key] && !raw[key]?.startsWith(SEALED))
-  if (plain && safeStorage.isEncryptionAvailable()) writeUserFile(values)
+  if ((plain && safeStorage.isEncryptionAvailable()) || staleKey) writeUserFile(values)
   return values
 }
 
@@ -168,7 +174,9 @@ export function savedAccount(): string {
 }
 
 export function patchConfig(patch: Partial<Config>): Config {
-  const next = { ...config(), ...patch }
+  const allowed: Partial<Config> = { ...patch }
+  for (const key of BUILD_ONLY_KEYS) delete allowed[key]
+  const next = { ...config(), ...allowed }
   cache = next
   writeUserFile(next)
   return next

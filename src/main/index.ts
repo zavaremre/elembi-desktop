@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
-import { config, HAS_BUILT_IN_TMDB_TOKEN, patchConfig } from './config'
+import { config, patchConfig } from './config'
 import { clearCache } from './http'
 import { store } from './store'
 import { tmdb } from './tmdb'
@@ -326,7 +326,7 @@ function registerIpc(): void {
     const c = config()
     return {
       xtream: { host: c.XTREAM_HOST, user: c.XTREAM_USER, pass: c.XTREAM_PASS ? '•'.repeat(8) : '', output: c.XTREAM_OUTPUT },
-      tmdb: { lang: c.TMDB_LANG, region: c.TMDB_REGION, hasToken: Boolean(c.TMDB_TOKEN || c.TMDB_KEY), builtIn: HAS_BUILT_IN_TMDB_TOKEN },
+      tmdb: { lang: c.TMDB_LANG, region: c.TMDB_REGION },
       externalPlayer: c.EXTERNAL_PLAYER,
       /* Resolved here so the renderer never has to know what the system said. */
       language: uiLang(),

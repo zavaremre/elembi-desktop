@@ -417,9 +417,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'setup.failed': 'Could not connect',
   'setup.unreachable': 'Could not be reached',
   'setup.unresolved': 'The address could not be resolved.',
-  'setup.newKey': 'A new key, to replace it',
-  'setup.freeKey': 'Get a free key',
-  'setup.defined': '· set',
 
   /* ── home extras ───────────────────────────────────────────────── */
   'row.sportChannels': 'Sport channels',
@@ -462,8 +459,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'key.jump': '0–9 jump',
   'player.tracks': '{n} audio',
   'setup.testing': 'Testing…',
-  'setup.required': '· required',
-  'setup.tmdbKey': 'TMDB read token',
 
 
   /* ── main process ───────────────────────────────────────────────── */
@@ -485,7 +480,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'err.http.unpaid': 'The line does not look paid up',
   'err.http.providerServer': 'Something is wrong on the provider’s server, not on our side',
   'err.http.providerRefused': 'The provider refused the request',
-  'err.http.tmdbKey': 'The TMDB key is invalid. Enter it again in Settings',
+  'err.http.tmdbKey': 'Artwork and plots could not be loaded right now',
   'err.http.tmdbMissing': 'TMDB has no record of this',
   'err.http.tmdbRate': 'TMDB’s request limit was hit; it will be retried shortly',
   'err.http.tmdbServer': 'Something is wrong on TMDB’s side',
@@ -604,16 +599,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.adv.lead': 'A few tools for when something is not working.',
   'set.adv.playback': 'Playback',
   'set.adv.ffmpegNote': 'Seeking and sound may not work in some films. Installing the “ffmpeg” package on your computer fixes it.',
-  'set.adv.artwork': 'Artwork service',
-  'set.adv.artLead':
-    'Posters, backdrops, overviews, cast lists and platform logos all come from TMDB (The Movie Database); Elembi has no artwork of its own. The catalogue still works without a key, but every title shows up bare.',
-  'set.adv.keyHow':
-    'The key is free. Make an account at themoviedb.org, go to Settings → API and copy the “API Read Access Token”, then paste it into the setup screen.',
-  'set.adv.getKey': 'Get a key at TMDB',
-  'set.adv.changeKey': 'Enter or change the key',
-  'set.adv.changeKeyNote': 'In the setup screen, under the link field',
-  'set.adv.noKeyTitle': 'The artwork service is not connected',
-  'set.adv.noKeyNote': 'The catalogue works, but no posters, overviews or cast information arrive.',
   'set.adv.ffmpegTitle': 'The video component is missing',
   'set.adv.catalogGroup': 'Channel and film list',
   'set.adv.refresh': 'Refresh',
@@ -653,7 +638,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'toast.counts': '{channels} channels · {movies} movies · {series} series',
   'setup.expires': 'expires {date}',
   'setup.connections': 'connections {active}/{max}',
-  'setup.tmdbNote': 'Posters, overviews and platform logos come from TMDB. The catalogue works without a key, but no artwork arrives.',
   'setup.host': 'Server',
   'setup.hostPlaceholder': 'http://server:8080',
   'setup.linkPlaceholder': 'http://server:8080/get.php?username=…&password=…',

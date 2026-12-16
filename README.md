@@ -42,7 +42,6 @@ distribution; see below.
 | | |
 | --- | --- |
 | An Xtream Codes subscription | Any link the provider hands out: `get.php`, `player_api.php`, `xmltv.php`, or a stream address |
-| A TMDB read token | Free. Without it the catalogue still works, but posters and summaries stay empty |
 | **ffmpeg** | Bundled on macOS and Windows. On Linux the `.deb` depends on it; AppImage users install it themselves |
 
 ffmpeg does the work Chromium cannot. Most providers ship films as Matroska, and
@@ -221,7 +220,8 @@ titles you open. The full text is at
 Credentials never reach the renderer bundle: every provider and TMDB request is
 made in the main process and exposed over IPC through `src/preload`. Settings
 live in `<userData>/config.json`, which takes precedence over a `.env` file if
-you prefer to keep one.
+you prefer to keep one. The TMDB token is the build's own (a CI secret, or
+`TMDB_TOKEN` in a developer's `.env`); the app never asks the viewer for one.
 
 Screenshots in this README are captured from the running app by
 `src/main/devshots.ts`, which is inert unless `ELEMBI_SHOTS=1` is set:
