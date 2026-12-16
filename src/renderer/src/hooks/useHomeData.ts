@@ -34,6 +34,8 @@ export interface HomeData {
   providerSeries: AsyncState<VodItem[]>
   /** TMDB's services for the region, for logos on the platform cards. */
   watchProviders: AsyncState<WatchProvider[]>
+  /** TMDB's best rated films and series the provider carries, for the Films and Series bento. */
+  topRated: { movie: TmdbItem[]; tv: TmdbItem[] }
   /** The cast of this week's trending titles. */
   people: AsyncState<TrendingPerson[]>
   genres: AsyncState<Genre[]>
@@ -79,6 +81,8 @@ export function useHomeData(): HomeData {
   }, [nonce])
   const genres = useAsync(() => window.elembi.tmdb.genres(), [nonce])
   const topRated = useAsync(() => window.elembi.tmdb.topRated('movie'), [nonce])
+  /* For the Series page's bento, as the films' list is for the Films page's. TMDB only, never the panel. */
+  const topRatedSeries = useAsync(() => window.elembi.tmdb.topRated('tv'), [nonce])
 
   const channels = useAsync(() => window.elembi.iptv.channels(), [nonce])
   /* Scores and what is live move on while the app stays open; the main process
@@ -188,8 +192,14 @@ export function useHomeData(): HomeData {
       .catch(() => setNonce((n) => n + 1))
   }, [])
 
+  const topRatedAtProvider = useMemo(
+    () => ({ movie: (topRated.data ?? []).filter(isPlayable), tv: (topRatedSeries.data ?? []).filter(isPlayable) }),
+    [topRated.data, topRatedSeries.data, isPlayable]
+  )
+
   return {
     hero,
+    topRated: topRatedAtProvider,
     movies: { ...movies, data: playableMovies },
     series: { ...series, data: playableSeries },
     matches,

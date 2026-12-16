@@ -479,6 +479,18 @@ export function App(): React.JSX.Element {
             onPlayChannel={playback.playChannel}
             onPlayVod={openVod}
             categories={providerScope?.categories}
+            onRetry={refresh}
+            bento={
+              providerScope
+                ? undefined
+                : {
+                    popular: section === 'movies' ? (data.movies.data ?? []) : (data.series.data ?? []),
+                    topRated: section === 'movies' ? data.topRated.movie : data.topRated.tv,
+                    progress: playback.progress,
+                    loading: section === 'movies' ? data.movies.loading : data.series.loading,
+                    onOpenTmdb: openDetail
+                  }
+            }
           />
         ) : section === 'search' && !collection ? (
           <SearchPage
