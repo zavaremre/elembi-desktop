@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import wordmark from '@/assets/brand/elembi-wordmark.svg'
 import { useAsync } from '@/hooks/useAsync'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
+import { NoticeGlyph } from './NoticeCard'
 import type { AppConfig, ProviderStatus, UpdateInfo } from '@shared/types'
 
 interface SettingsPanelProps {
@@ -15,12 +15,12 @@ interface SettingsPanelProps {
 
 type Pane = 'provider' | 'language' | 'updates' | 'advanced' | 'about'
 
-const NAV: { id: Pane; label: Key; icon: string; group: Key }[] = [
-  { id: 'provider', label: 'set.nav.provider', icon: '◉', group: 'set.group.connection' },
-  { id: 'language', label: 'set.nav.language', icon: '◍', group: 'set.group.app' },
-  { id: 'updates', label: 'set.nav.updates', icon: '↻', group: 'set.group.app' },
-  { id: 'advanced', label: 'set.nav.advanced', icon: '⚙', group: 'set.group.other' },
-  { id: 'about', label: 'set.nav.about', icon: '?', group: 'set.group.other' }
+const NAV: { id: Pane; label: Key; note: Key }[] = [
+  { id: 'provider', label: 'set.nav.provider', note: 'set.nav.providerNote' },
+  { id: 'language', label: 'set.nav.language', note: 'set.nav.languageNote' },
+  { id: 'updates', label: 'set.nav.updates', note: 'set.nav.updatesNote' },
+  { id: 'advanced', label: 'set.nav.advanced', note: 'set.nav.advancedNote' },
+  { id: 'about', label: 'set.nav.about', note: 'set.nav.aboutNote' }
 ]
 
 /*
@@ -54,10 +54,10 @@ function Row({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="flex items-center gap-5 border-b border-white/5 py-[15px] last:border-b-0">
+    <div className="mb-2 flex min-h-[60px] items-center gap-5 rounded-[16px] bg-surf px-5 py-3.5 last:mb-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-semibold">{label}</div>
-        {note ? <div className="mt-[3px] text-[12px] leading-snug text-tx3">{note}</div> : null}
+        <div className="text-[15px] font-semibold">{label}</div>
+        {note ? <div className="mt-[3px] text-[13px] leading-snug text-tx3">{note}</div> : null}
       </div>
       {children}
     </div>
@@ -65,14 +65,14 @@ function Row({
 }
 
 function Value({ children, tone }: { children: React.ReactNode; tone?: 'ok' }): React.JSX.Element {
-  return <span className={`mono shrink-0 text-right text-[13px] ${tone === 'ok' ? 'text-score' : 'text-tx2'}`}>{children}</span>
+  return <span className={`shrink-0 text-right text-[14.5px] font-medium tabular-nums ${tone === 'ok' ? 'text-score' : 'text-white/65'}`}>{children}</span>
 }
 
 /** A Value that goes somewhere. Same type and alignment, so a column of rows
     stays a column whether or not a particular value happens to be a link. */
 function ValueLink({ href, children }: { href: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="mono shrink-0 text-right text-[13px] text-tx2 hover:text-acc">
+    <a href={href} target="_blank" rel="noreferrer" className="shrink-0 text-right text-[14.5px] font-medium text-white/65 underline-offset-4 hover:text-tx hover:underline">
       {children}
     </a>
   )
@@ -80,7 +80,7 @@ function ValueLink({ href, children }: { href: string; children: React.ReactNode
 
 function Group({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="mono mt-7 border-t border-line pt-[18px] text-[9.5px] tracking-[0.16em] text-tx3">{children}</div>
+    <div className="mt-8 mb-3 text-[13.5px] font-semibold text-tx3">{children}</div>
   )
 }
 
@@ -90,7 +90,7 @@ function Button({ onClick, children, disabled }: { onClick?: () => void; childre
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="shrink-0 rounded-[9px] border border-line bg-white/6 px-3.5 py-[7px] text-[12.5px] font-bold hover:border-acc/40 disabled:opacity-50"
+      className="flex h-10 shrink-0 items-center rounded-full border border-white/18 bg-white/12 px-4 text-[14px] font-semibold transition-colors hover:bg-white/20 disabled:opacity-50"
     >
       {children}
     </button>
@@ -121,25 +121,17 @@ function ProviderPane({
 
   return (
     <>
-      <h3 className="text-[21px] font-extrabold">{t('set.nav.provider')}</h3>
-      <p className="mt-[7px] max-w-[62ch] text-[13px] leading-relaxed text-tx3">{t('set.provider.lead')}</p>
+      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.provider')}</h3>
+      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.provider.lead')}</p>
 
-      <div
-        className={`mt-5 flex items-center gap-3.5 rounded-[12px] border p-4 ${
-          ok ? 'border-score/30 bg-score/6' : 'border-live/35 bg-live/8'
-        }`}
-      >
-        <span
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[14px] ${
-            ok ? 'bg-score/16 text-score' : 'bg-live/16 text-live'
-          }`}
-          aria-hidden="true"
-        >
-          {ok ? '✓' : '!'}
-        </span>
-        <div className="min-w-0">
-          <div className="text-[14px] font-bold">{ok ? t('set.provider.okTitle') : t('set.provider.badTitle')}</div>
-          <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">
+      <div className="mt-6 flex flex-wrap items-center gap-5 rounded-[22px] bg-[linear-gradient(140deg,#1b232c_0%,var(--color-surf)_70%)] p-6">
+        <div className="min-w-0 flex-1">
+          <span className={`flex items-center gap-2 text-[14px] font-semibold ${ok ? 'text-[#7fd6a4]' : 'text-live'}`}>
+            <i className={`h-2 w-2 rounded-full ${ok ? 'bg-score' : 'bg-live'}`} aria-hidden="true" />
+            {ok ? t('set.provider.connected') : t('set.provider.notConnected')}
+          </span>
+          <div className="mt-1.5 text-[clamp(19px,1.2vw,24px)] font-bold tracking-[-0.02em]">{ok ? t('set.provider.okTitle') : t('set.provider.badTitle')}</div>
+          <div className="mt-1 text-[14px] leading-snug text-white/60">
             {ok
               ? status?.user?.expires
                 ? t('set.provider.okNote', { date: status.user.expires })
@@ -147,12 +139,15 @@ function ProviderPane({
               : (status?.message ?? t('toast.unreachable'))}
           </div>
         </div>
-        <span className="ml-auto">
+        <span className="flex flex-wrap gap-2.5">
+          <button type="button" onClick={onEditProvider} className="btn-primary">
+            {t('set.provider.change')}
+          </button>
           <Button onClick={onRefresh}>{ok ? t('set.refreshList') : t('common.retry')}</Button>
         </span>
       </div>
 
-      <div className="mt-2.5">
+      <div className="mt-3">
         <Row label={t('set.provider.validity')} note={t('set.provider.validityNote')}>
           <Value>
             {status?.user?.expires ?? t('set.unlimited')}
@@ -197,20 +192,20 @@ function LanguagePane({
 }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[21px] font-extrabold">{t('set.nav.language')}</h3>
-      <p className="mt-[7px] max-w-[62ch] text-[13px] leading-relaxed text-tx3">{t('set.lang.lead')}</p>
+      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.language')}</h3>
+      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.lang.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('set.lang.appLang')} note={t('set.lang.reloadNote')}>
-          <div className="flex shrink-0 gap-1.5">
+          <div className="flex shrink-0 gap-0.5 rounded-full bg-white/8 p-1">
             {LANGUAGES.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 onClick={() => onLanguage(option.id)}
                 aria-pressed={lang === option.id}
-                className={`rounded-[9px] border px-3.5 py-[7px] text-[13px] font-bold transition-colors ${
-                  lang === option.id ? 'border-acc/50 bg-acc/12 text-acc' : 'border-line text-tx2 hover:border-acc/40'
+                className={`h-8 rounded-full px-4 text-[14px] transition-colors ${
+                  lang === option.id ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
                 }`}
               >
                 {option.label}
@@ -220,7 +215,7 @@ function LanguagePane({
         </Row>
       </div>
       {/* The cost is measured, so it is said rather than discovered. */}
-      <p className="mt-3.5 max-w-[60ch] text-[12.5px] leading-relaxed text-tx3">{t('set.lang.cost')}</p>
+      <p className="mt-3.5 max-w-[60ch] text-[13.5px] leading-relaxed text-tx3">{t('set.lang.cost')}</p>
 
       <Group>{t('set.lang.artGroup')}</Group>
       <div>
@@ -274,14 +269,14 @@ function UpdatesPane({
 
   return (
     <>
-      <h3 className="text-[21px] font-extrabold">{t('set.nav.updates')}</h3>
-      <p className="mt-[7px] max-w-[62ch] text-[13px] leading-relaxed text-tx3">{t('set.upd.lead')}</p>
+      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.updates')}</h3>
+      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.upd.lead')}</p>
 
-      <div className="mt-5 flex items-center gap-3.5 rounded-[12px] border border-line bg-white/3 p-4">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-acc/14 text-[14px] text-acc" aria-hidden="true">↻</span>
+      <div className="mt-6 flex items-center gap-4 rounded-[22px] bg-surf p-5">
+        <NoticeGlyph icon="update" />
         <div className="min-w-0">
-          <div className="text-[14px] font-bold">{t('set.upd.current', { version })}</div>
-          <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{line}</div>
+          <div className="text-[16px] font-semibold">{t('set.upd.current', { version })}</div>
+          <div className="mt-[3px] text-[13.5px] leading-snug text-tx2">{line}</div>
         </div>
         <span className="ml-auto">
           {found?.state === 'ready' ? (
@@ -291,7 +286,7 @@ function UpdatesPane({
                navigation to the system browser, so no new channel is needed. */
             <a
               href={found.url}
-              className="shrink-0 rounded-[9px] bg-acc px-3.5 py-[7px] text-[12.5px] font-bold text-ink"
+              className="btn-primary h-10 px-4 text-[14px]"
             >
               {t('set.upd.download')}
             </a>
@@ -310,11 +305,11 @@ function UpdatesPane({
             checked={on}
             onChange={(e) => onUpdateCheck(e.target.checked)}
             aria-label={t('update.check')}
-            className="h-4 w-4 shrink-0 accent-[var(--color-acc)]"
+            className="h-4 w-4 shrink-0 accent-white"
           />
         </Row>
       </div>
-      <p className="mt-3.5 max-w-[60ch] text-[12.5px] leading-relaxed text-tx3">
+      <p className="mt-3.5 max-w-[60ch] text-[13.5px] leading-relaxed text-tx3">
         {t('set.upd.privacy', { host: UPDATE_HOST })}
       </p>
     </>
@@ -356,8 +351,8 @@ function AdvancedPane({
 
   return (
     <>
-      <h3 className="text-[21px] font-extrabold">{t('set.nav.advanced')}</h3>
-      <p className="mt-[7px] max-w-[62ch] text-[13px] leading-relaxed text-tx3">{t('set.adv.lead')}</p>
+      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.advanced')}</h3>
+      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.adv.lead')}</p>
 
       <Group>{t('set.adv.catalogGroup')}</Group>
       <div>
@@ -369,8 +364,8 @@ function AdvancedPane({
       {ffmpegMissing ? (
         <>
           <Group>{t('set.adv.playback')}</Group>
-          <div className="mt-3.5 flex items-center gap-3.5 rounded-[12px] border border-gold/35 bg-gold/7 p-4">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/16 text-[14px] text-gold" aria-hidden="true">!</span>
+          <div className="mt-3.5 flex items-center gap-3.5 rounded-[18px] bg-surf p-4">
+            <NoticeGlyph icon="alert" />
             <div className="min-w-0">
               <div className="text-[14px] font-bold">{t('set.adv.ffmpegTitle')}</div>
               <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.ffmpegNote')}</div>
@@ -384,11 +379,11 @@ function AdvancedPane({
       {config?.tmdb.builtIn ? null : (
         <>
           <Group>{t('set.adv.artwork')}</Group>
-          <p className="mt-3 max-w-[62ch] text-[12.5px] leading-relaxed text-tx3">{t('set.adv.artLead')}</p>
+          <p className="mt-3 max-w-[62ch] text-[13.5px] leading-relaxed text-tx3">{t('set.adv.artLead')}</p>
 
           {hasKey ? null : (
-            <div className="mt-3.5 flex items-center gap-3.5 rounded-[12px] border border-gold/35 bg-gold/7 p-4">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold/16 text-[14px] text-gold" aria-hidden="true">!</span>
+            <div className="mt-3.5 flex items-center gap-3.5 rounded-[18px] bg-surf p-4">
+              <NoticeGlyph icon="alert" />
               <div className="min-w-0">
                 <div className="text-[14px] font-bold">{t('set.adv.noKeyTitle')}</div>
                 <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.noKeyNote')}</div>
@@ -402,11 +397,11 @@ function AdvancedPane({
             </Row>
           </div>
 
-          <p className="mt-3.5 max-w-[62ch] text-[12.5px] leading-relaxed text-tx3">
+          <p className="mt-3.5 max-w-[62ch] text-[13.5px] leading-relaxed text-tx3">
             {t('set.adv.keyHow')}{' '}
             {/* An anchor, not a button: the main process already sends outbound
                 navigation to the system browser, so no new channel is needed. */}
-            <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-acc underline-offset-2 hover:underline">
+            <a href="https://www.themoviedb.org/settings/api" className="font-semibold text-tx underline underline-offset-2">
               {t('set.adv.getKey')}
             </a>
           </p>
@@ -426,8 +421,8 @@ function AdvancedPane({
 function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[21px] font-extrabold">{t('set.nav.about')}</h3>
-      <p className="mt-[7px] max-w-[62ch] text-[13px] leading-relaxed text-tx3">{t('set.about.lead')}</p>
+      <h3 className="text-[clamp(22px,1.4vw,28px)] font-bold tracking-[-0.02em]">{t('set.nav.about')}</h3>
+      <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-tx3">{t('set.about.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('set.version')}><Value>{config?.version ?? '—'}</Value></Row>
@@ -451,7 +446,7 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
         </Row>
       </div>
 
-      <p className="mt-[22px] max-w-[64ch] border-t border-white/5 pt-4 text-[12px] leading-relaxed text-tx3">
+      <p className="mt-6 max-w-[64ch] text-[13px] leading-relaxed text-tx3">
         {t('info.about.credit')}
       </p>
     </>
@@ -478,69 +473,57 @@ export function SettingsPanel({
   const failed = !status.loading && !status.data?.ok
 
   return (
-    <div className="shell px-[var(--pad)] py-8">
-      <div className="overflow-hidden rounded-[16px] border border-line bg-ink2">
-        <div className="grid min-h-[520px] md:grid-cols-[232px_1fr]">
-          <nav className="flex flex-col border-b border-line bg-[#0a0b10] p-3 md:border-r md:border-b-0 md:p-5 md:px-3">
-            <div className="hidden items-baseline gap-2.5 px-2.5 pb-[18px] md:flex">
-              <img src={wordmark} alt="Elembi" width={82} height={22} className="h-[22px] w-auto" draggable={false} />
-              <span className="mono text-[10.5px] text-tx3">{config.data?.version ?? ''}</span>
-            </div>
+    <div className="shell px-[var(--pad)] pt-4 pb-24">
+      <div className="flex items-baseline gap-3">
+        <h1 className="page-title">{t('set.title')}</h1>
+        <span className="text-[14px] font-medium text-tx3 tabular-nums">{config.data?.version ?? ''}</span>
+      </div>
+      <div className="mt-7 grid gap-[clamp(28px,3vw,48px)] md:grid-cols-[clamp(240px,23vw,400px)_1fr]">
+        <nav aria-label={t('shell.settings')} className="flex flex-col gap-1 self-start">
+          {NAV.filter((item) => item.id !== 'updates' || !config.data?.store).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setPane(item.id)}
+              aria-current={pane === item.id}
+              className={`flex min-h-[60px] w-full items-center gap-3 rounded-[16px] px-4 py-2.5 text-left transition-colors ${
+                pane === item.id ? 'bg-white text-ink' : 'hover:bg-white/6'
+              }`}
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[15.5px] font-semibold">{t(item.label)}</span>
+                <span className={`truncate text-[13px] font-medium ${pane === item.id ? 'text-ink/55' : 'text-tx3'}`}>{t(item.note)}</span>
+              </span>
+              {/* The lamp is why the list is worth having: a failure is visible without opening its pane. */}
+              {item.id === 'provider' && !status.loading ? (
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${failed ? 'bg-live' : 'bg-score'}`}
+                  aria-label={failed ? t('shell.providerDown') : t('shell.providerOk')}
+                />
+              ) : null}
+            </button>
+          ))}
 
-            <div className="flex flex-wrap gap-1 md:block">
-              {NAV.filter((item) => item.id !== 'updates' || !config.data?.store).map((item, i, shown) => (
-                <div key={item.id} className="contents md:block">
-                  {/* The group heading only when it changes, and only once the
-                      rail is vertical; wrapped it would break the row. */}
-                  {shown[i - 1]?.group !== item.group ? (
-                    <div className="mono hidden px-2.5 pt-3 pb-[7px] text-[9.5px] tracking-[0.16em] text-tx3 md:block">
-                      {t(item.group)}
-                    </div>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setPane(item.id)}
-                    aria-current={pane === item.id}
-                    className={`flex w-auto items-center gap-2.5 rounded-[9px] px-2.5 py-[9px] text-[13.5px] font-semibold md:w-full ${
-                      pane === item.id ? 'bg-acc/11 text-acc' : 'text-tx2 hover:bg-white/5 hover:text-tx'
-                    }`}
-                  >
-                    <span className="w-[17px] shrink-0 text-center text-[13px] opacity-85" aria-hidden="true">{item.icon}</span>
-                    {t(item.label)}
-                    {/* The lamp is why the rail is worth having: a failure is
-                        visible without opening the pane it happened in. */}
-                    {item.id === 'provider' && !status.loading ? (
-                      <span
-                        className={`ml-auto hidden h-[7px] w-[7px] shrink-0 rounded-full md:block ${
-                          failed ? 'bg-live shadow-[0_0_8px_var(--color-live)]' : 'bg-score shadow-[0_0_8px_var(--color-score)]'
-                        }`}
-                      />
-                    ) : null}
-                  </button>
-                </div>
-              ))}
+          <div className="mt-5 mb-1.5 px-4 text-[13px] font-semibold text-tx3">{t('set.group.site')}</div>
+          {LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-10 w-full items-center justify-between gap-2.5 rounded-[12px] px-4 text-[14.5px] font-medium text-tx2 transition-colors hover:bg-white/6 hover:text-tx"
+            >
+              {t(link.label)}
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M7 17 17 7M8 7h9v9" />
+              </svg>
+            </a>
+          ))}
+        </nav>
 
-              <div className="mono hidden px-2.5 pt-3 pb-[7px] text-[9.5px] tracking-[0.16em] text-tx3 md:block">
-                {t('set.group.site')}
-              </div>
-              {LINKS.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex w-auto items-center gap-2.5 rounded-[9px] px-2.5 py-[9px] text-[13.5px] font-semibold text-tx2 hover:bg-white/5 hover:text-tx md:w-full"
-                >
-                  <span className="w-[17px] shrink-0 text-center text-[13px] opacity-85" aria-hidden="true">↗</span>
-                  {t(link.label)}
-                </a>
-              ))}
-            </div>
-          </nav>
-
-          <div className="min-w-0 px-5 py-6 md:px-8 md:py-7">
+          <div className="min-w-0">
             {status.loading && pane === 'provider' ? (
-              <p className="mono text-[12px] text-acc">{t('set.connecting')}</p>
+              <p className="text-[14px] font-medium text-tx3">{t('set.connecting')}</p>
             ) : pane === 'provider' ? (
               <ProviderPane t={t} status={status.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} />
             ) : pane === 'language' ? (
@@ -559,7 +542,6 @@ export function SettingsPanel({
               <AboutPane t={t} config={config.data} />
             )}
           </div>
-        </div>
       </div>
     </div>
   )
