@@ -36,6 +36,8 @@ export interface HomeData {
   watchProviders: AsyncState<WatchProvider[]>
   /** TMDB's best rated films and series the provider carries, for the Films and Series bento. */
   topRated: { movie: TmdbItem[]; tv: TmdbItem[] }
+  /** TMDB's trending films and series the provider carries, for Search's popular searches. */
+  trending: AsyncState<TmdbItem[]>
   /** The cast of this week's trending titles. */
   people: AsyncState<TrendingPerson[]>
   genres: AsyncState<Genre[]>
@@ -196,8 +198,11 @@ export function useHomeData(): HomeData {
     [topRated.data, topRatedSeries.data, isPlayable]
   )
 
+  const trendingAtProvider = useMemo(() => (trending.data ?? []).filter(isPlayable), [trending.data, isPlayable])
+
   return {
     hero,
+    trending: { ...trending, data: trending.data ? trendingAtProvider : null },
     topRated: topRatedAtProvider,
     movies: { ...movies, data: playableMovies },
     series: { ...series, data: playableSeries },

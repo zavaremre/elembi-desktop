@@ -301,8 +301,10 @@ async function discoverBoth(f: DiscoverFilters, one: DiscoverOne): Promise<Disco
 }
 
 export const tmdb = {
+  /** This week's trending films, then series, as the TV's search chart reads them (one page of each). */
   async trending(): Promise<TmdbItem[]> {
-    return list('/trending/all/week', 'movie')
+    const [films, series] = await Promise.all([list('/trending/movie/week', 'movie'), list('/trending/tv/week', 'tv')])
+    return [...films, ...series]
   },
   async popularMovies(page = 1): Promise<TmdbItem[]> {
     return list('/movie/popular', 'movie', { page })

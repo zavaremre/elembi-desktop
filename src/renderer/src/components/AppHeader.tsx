@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useT, type Key } from '@/i18n'
 
-export type Section = 'home' | 'search' | 'movies' | 'series' | 'live' | 'sports' | 'favorites' | 'settings'
+export type Section = 'home' | 'search' | 'find' | 'movies' | 'series' | 'live' | 'sports' | 'favorites' | 'settings'
 
 interface AppHeaderProps {
   /** The open tab; none on a title's or a person's page, as on the TV (TvDetailChrome). */
@@ -136,7 +136,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
               type="button"
               onClick={onSearch}
               aria-label={t('shell.search')}
-              aria-keyshortcuts="Meta+K Control+K"
+              aria-current={section === 'find' ? 'page' : undefined}
               title={t('shell.search')}
               className="nodrag btn-icon"
             >

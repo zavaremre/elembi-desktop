@@ -35,6 +35,7 @@ import { SetupPage } from './pages/SetupPage'
 import { ProviderSeriesPage } from './pages/ProviderSeriesPage'
 import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
+import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
 import type { DiscoverFilters, Favorite, Genre, Keyword, Match, TmdbItem, VodItem } from '@shared/types'
 
@@ -388,10 +389,7 @@ export function App(): React.JSX.Element {
         <AppHeader
           section={detailRef || providerSeries || providerMovie || person ? null : section}
           onSection={goSection}
-          onSearch={() => {
-            setPaletteQuery('')
-            setPaletteOpen(true)
-          }}
+          onSearch={() => goSection('find')}
           canGoBack={stack.canGoBack && Boolean(detailRef || providerSeries || providerMovie || person || collection || providerScope)}
           onBack={back}
         />
@@ -523,6 +521,24 @@ export function App(): React.JSX.Element {
                     onPlay: (item) => (item.kind === 'series' ? openVod(item) : void playback.playVod(item)),
                     onOpenTmdb: openDetail
                   }
+            }
+          />
+        ) : section === 'find' && !collection ? (
+          <FindPage
+            channels={data.channels.data ?? []}
+            vod={data.vod.data ?? []}
+            series={data.providerSeries.data ?? []}
+            trending={data.trending.data ?? []}
+            genres={data.genres.data ?? []}
+            people={data.people.data ?? []}
+            providerIndex={data.providerIndex}
+            onPlayChannel={playback.playChannel}
+            onOpenVod={openVod}
+            onOpenTmdb={openDetail}
+            onOpenGenre={openGenre}
+            onOpenPerson={openPerson}
+            onSeeAll={(query) =>
+              go({ section: 'search', person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, filters: { ...DEFAULT_FILTERS, query } })
             }
           />
         ) : section === 'search' && !collection ? (
