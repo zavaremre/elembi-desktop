@@ -1,20 +1,28 @@
 import { useMemo } from 'react'
 import { useT } from '@/i18n'
+import { useAsync } from '@/hooks/useAsync'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
-import { backdrop, poster } from '@/lib/img'
+import { matchTmdb } from '@/lib/providerTmdb'
+import { backdrop, logo, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
-import { splitTitleYear } from '@shared/title'
+import { titleWithoutYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
-/** How many of the newest titles are looked at for one with artwork to lead the bento. */
-const FRESH_LOOK = 12
-/** How many posters the popular tile fans out and the top-rated tile lines up. */
-const FAN = 3
+/** The fanned posters of "Everyone's watching" (Bento.kt: 120 x 180 from 120 in, 70 apart, -8°, 0°, 8°). */
+const FAN = [-8, 0, 8]
 const RANKED = 4
+/** A provider rating of 10 is noise more often than a masterpiece (TitleBrowserPage.kt NOISY_RATING). */
+const NOISY_RATING = 9.95
+/** The provider's best rated looked at when TMDB cannot vouch for four (TOP_CANDIDATES). */
+const TOP_CANDIDATES = 24
+
+/** A title on the best-rated tile or the pick: TMDB's when it vouches for it, else the provider's own. */
+type Ranked = { key: string; title: string; poster: string | null; backdrop: string | null; rating: number; open: () => void }
 
 interface TitleBentoProps {
   /** The provider's films or series, the page's own list. */
   items: VodItem[]
+  series: boolean
   /** TMDB's popular titles of the kind that the provider carries. */
   popular: TmdbItem[]
   /** TMDB's best rated titles of the kind that the provider carries. */
@@ -23,108 +31,165 @@ interface TitleBentoProps {
   progress: Progress[]
   loading: boolean
   onOpenVod: (item: VodItem) => void
+  /** The big tile's Play: a film plays, a series opens its page. */
+  onPlayVod: (item: VodItem) => void
   onOpenTmdb: (item: TmdbItem) => void
+  /** The best-rated tile sorts the grid below by rating, as on the TV. */
+  onTopRated: () => void
+  /** "For you" with nothing honest to offer opens the whole grid. */
+  onAll: () => void
+}
+
+const LEAD_SCRIMS = {
+  /* Films (P04): the poster dimmed under the page's colour as the ground. */
+  poster: 'linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .6) 50%, rgb(8 9 11 / .1) 100%)',
+  /* Series (P06): TMDB's backdrop full-bleed and sharp. */
+  backdrop:
+    'linear-gradient(to top, rgb(8 9 11 / .6) 0%, rgb(8 9 11 / 0) 40%), linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .6) 45%, rgb(8 9 11 / .1) 75%)'
 }
 
 /**
- * The Films and Series pages' featured tiles, as on the TV (board "04 · Filmler", TvBento): always the
- * board's grid, four columns by two rows, with the newest title large over columns one and two, "Çok
- * konuşulanlar" and the day's pick beside it, and the best rated under those. Each tile comes from a real
- * source and says which; a tile without one keeps its cell empty rather than letting another spread.
+ * The Films and Series pages' "öne çıkanlar", as the TV draws it (apps/tv-android browse/Bento.kt): always
+ * four columns by two rows of 280. The newest title large over columns one and two with its logo, rating,
+ * plot, Play and Details; "Everyone's watching" with three fanned posters and the day's pick beside it; the
+ * best rated under those. A tile with nothing to show keeps its cell as a still block.
  */
-export function TitleBento({ items, popular, topRated, progress, loading, onOpenVod, onOpenTmdb }: TitleBentoProps): React.JSX.Element {
+export function TitleBento({ items, series, popular, topRated, progress, loading, onOpenVod, onPlayVod, onOpenTmdb, onTopRated, onAll }: TitleBentoProps): React.JSX.Element {
   const t = useT()
-  const newest = useMemo(() => [...items].sort((a, b) => b.added - a.added).slice(0, FRESH_LOOK), [items])
-  const posters = useProviderPosters(newest)
-  const keyOf = (item: VodItem): string => `${item.kind}-${item.id}`
-  /* The newest title TMDB has a poster for leads, decided in order so a later one never jumps ahead. */
-  let lead: VodItem | null | undefined = null
-  for (const item of newest) {
-    if (!posters.resolved.has(keyOf(item))) {
-      lead = undefined
-      break
-    }
-    if (posters.paths.has(keyOf(item))) {
-      lead = item
-      break
-    }
-  }
-  if (lead === null) lead = newest.find((item) => item.cover) ?? newest[0] ?? null
-  const leadArt = lead ? (poster(posters.paths.get(keyOf(lead))) ?? lead.cover) : null
+  const lead = useMemo(() => items.reduce<VodItem | null>((best, item) => (!best || item.added > best.added ? item : best), null), [items])
+  const tmdb = useAsync(async () => (lead ? matchTmdb(lead.name, series ? 'tv' : 'movie') : null), [lead?.kind, lead?.id])
+  const detail = tmdb.data ?? null
 
-  const fan = popular.filter((item) => item.poster).slice(0, FAN)
-  const ranked = topRated.filter((item) => item.poster).slice(0, RANKED)
+  const fan = popular.filter((item) => item.poster).slice(0, FAN.length)
   const started = new Set(progress.map((entry) => entry.title.toLocaleLowerCase('tr')))
-  const shown = new Set([...fan, ...ranked].map((item) => item.id))
-  /* The day's pick: well rated on TMDB (its top-rated list counts only titles with plenty of votes), not
-     started here and not on another tile. Its reason is its score, never a history it does not have. */
-  const pick =
-    topRated.find((item) => item.backdrop && !shown.has(item.id) && !started.has(item.title.toLocaleLowerCase('tr'))) ?? null
+  const fresh = (title: string): boolean => !started.has(title.toLocaleLowerCase('tr'))
 
-  const busy = loading || lead === undefined
+  /* Without TMDB's votes for four titles, the catalogue's own best rated stand in, its tens left out. */
+  const providerRated = useMemo(
+    () =>
+      items
+        .filter((item) => item.id !== lead?.id && (item.rating ?? 0) > 0 && (item.rating ?? 0) < NOISY_RATING)
+        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+        .slice(0, TOP_CANDIDATES),
+    [items, lead?.id]
+  )
+  const providerArt = useProviderPosters(providerRated)
+  const tmdbRanked: Ranked[] = topRated
+    .filter((item) => item.poster && item.id !== detail?.id)
+    .map((item) => ({ key: `tmdb-${item.id}`, title: item.title, poster: poster(item.poster), backdrop: backdrop(item.backdrop, 'w780'), rating: item.rating, open: () => onOpenTmdb(item) }))
+  /* A film's copies (4K, dubbed) share one poster: the first stands for them. */
+  const seenArt = new Set<string>()
+  const catalogueRanked: Ranked[] = providerRated.flatMap((item) => {
+    const path = providerArt.paths.get(`${item.kind}-${item.id}`)
+    if (!path || seenArt.has(path)) return []
+    seenArt.add(path)
+    return path
+      ? [{ key: `${item.kind}-${item.id}`, title: titleWithoutYear(item.name), poster: poster(path), backdrop: null, rating: item.rating ?? 0, open: () => onOpenVod(item) }]
+      : []
+  })
+  const byTmdb = tmdbRanked.length >= RANKED
+  const ranked = (byTmdb ? tmdbRanked : catalogueRanked).slice(0, RANKED)
+  const shown = new Set([...fan.map((item) => `tmdb-${item.id}`), ...ranked.map((item) => item.key)])
+  /* The day's pick: well rated, not started here, not on another tile if there is one (Bento.kt forYou). */
+  const pickFrom = (list: Ranked[]): Ranked | null =>
+    list.find((item) => !shown.has(item.key) && fresh(item.title)) ?? list.find((item) => fresh(item.title)) ?? null
+  const pick = pickFrom(tmdbRanked.length ? tmdbRanked : catalogueRanked)
+  const pickByTmdb = Boolean(pick && tmdbRanked.includes(pick))
+
   const cell = 'relative overflow-hidden rounded-[var(--radius-bento)] bg-surf'
+  const tile = `${cell} block text-left transition-[transform,box-shadow] duration-150 hover:scale-[1.015] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]`
+  const label = 'text-[max(12px,calc(var(--u)*16))] font-semibold text-white/70'
+  const tileTitle = 'line-clamp-1 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]'
+  const note = 'text-[max(12px,calc(var(--u)*16))] font-medium'
+
+  const leadPoster = poster(detail?.poster, 'w500') ?? lead?.cover ?? null
+  const leadBackdrop = series ? backdrop(detail?.backdrop, 'w1280') : null
+  const leadLogo = logo(detail?.logo)
+  const leadTitle = detail?.title || (lead ? titleWithoutYear(lead.name) : '')
+  const meta = [
+    detail?.rating ? `★ ${score(detail.rating, t)}` : !detail && lead?.rating ? `★ ${score(lead.rating, t)}` : null,
+    series && detail?.seasons ? t('season.seasons', { n: detail.seasons }) : null,
+    detail?.genres.length ? detail.genres.slice(0, 2).join(', ') : lead?.group || null
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <section
       aria-label={t('bento.featured')}
-      aria-busy={busy}
-      className="grid grid-cols-4 grid-rows-[repeat(2,clamp(190px,14.6vw,280px))] gap-[clamp(14px,1.05vw,20px)] px-[var(--pad)]"
+      aria-busy={loading}
+      className="grid grid-cols-4 grid-rows-[repeat(2,max(190px,calc(var(--u)*280)))] gap-[calc(var(--u)*20)] px-[var(--pad)]"
     >
       {/* 1 · the newest title, over columns one and two. */}
-      {lead && !busy ? (
-        <button
-          type="button"
-          onClick={() => lead && onOpenVod(lead)}
-          className={`${cell} tile col-span-2 row-span-2 text-left hover:scale-[1.015]`}
-        >
-          {leadArt ? (
-            <img src={leadArt} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover blur-[40px] brightness-[.7] saturate-[1.2]" />
-          ) : null}
-          <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,9,11,.92)_0%,rgba(8,9,11,.6)_45%,rgba(8,9,11,.1)_75%),linear-gradient(0deg,rgba(8,9,11,.6)_0%,rgba(8,9,11,0)_40%)]" />
-          {leadArt ? (
-            <img
-              src={leadArt}
-              alt=""
-              className="absolute top-1/2 right-[clamp(20px,2.4vw,48px)] aspect-[2/3] max-h-[78%] w-[36%] -translate-y-1/2 rounded-[16px] object-cover shadow-[0_30px_60px_rgba(0,0,0,.6)]"
-            />
-          ) : null}
-          <span className="absolute bottom-[clamp(20px,2vw,40px)] left-[clamp(20px,2vw,40px)] flex w-[52%] flex-col gap-2.5">
-            <span className="text-[13px] font-semibold text-white/65">{t('bento.new')}</span>
-            <span className="line-clamp-2 text-[clamp(24px,2.2vw,42px)] leading-[1.08] font-bold tracking-[-0.025em]">
-              {splitTitleYear(lead.name).title}
+      {lead && !tmdb.loading ? (
+        <div className={`${cell} col-span-2 row-span-2`}>
+          {leadBackdrop ? (
+            <>
+              <img src={leadBackdrop} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+              <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: LEAD_SCRIMS.backdrop }} />
+            </>
+          ) : (
+            <>
+              {leadPoster ? <img src={leadPoster} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-[1.2] object-cover opacity-45" /> : null}
+              <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: LEAD_SCRIMS.poster }} />
+              <span className="absolute top-1/2 right-[calc(var(--u)*48)] h-[calc(var(--u)*390)] w-[calc(var(--u)*260)] -translate-y-1/2 overflow-hidden rounded-[var(--radius-poster)] bg-surf2 shadow-[0_24px_48px_rgba(0,0,0,.5)]">
+                {leadPoster ? <img src={leadPoster} alt="" className="h-full w-full object-cover" /> : null}
+              </span>
+            </>
+          )}
+          <div className="absolute bottom-[calc(var(--u)*36)] left-[calc(var(--u)*40)] flex w-[min(calc(var(--u)*440),70%)] flex-col gap-[calc(var(--u)*14)]">
+            <span className={label}>{t(series ? 'bento.newSeries' : 'bento.new')}</span>
+            <span className="flex h-[calc(var(--u)*110)] items-end">
+              {leadLogo ? (
+                <img src={leadLogo} alt={leadTitle} className="max-h-full max-w-full object-contain object-left-bottom" />
+              ) : (
+                <span className="line-clamp-2 text-[max(26px,calc(var(--u)*44))] leading-[1.08] font-bold tracking-[-0.025em]">{leadTitle}</span>
+              )}
             </span>
-            <span className="line-clamp-2 text-[14px] font-medium text-white/70">
-              {[lead.rating ? `★ ${score(lead.rating, t)}` : null, splitTitleYear(lead.name).year, lead.group].filter(Boolean).join(' · ')}
+            {meta ? <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">{meta}</span> : null}
+            {detail?.overview ? (
+              <span className="line-clamp-2 text-[max(13px,calc(var(--u)*19))] leading-[1.3] text-white/78">{detail.overview}</span>
+            ) : null}
+            <span className="mt-[calc(var(--u)*8)] flex gap-[calc(var(--u)*12)]">
+              <button type="button" onClick={() => onPlayVod(lead)} className="btn-primary">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4.5v15l12-7.5z" />
+                </svg>
+                {t('common.play')}
+              </button>
+              <button type="button" onClick={() => onOpenVod(lead)} className="btn-glass is-plain">
+                {t('hero.details')}
+              </button>
             </span>
-            <span className="mt-2 inline-flex h-10 items-center gap-2 self-start rounded-full bg-white pr-5 pl-4 text-[14.5px] font-semibold text-ink" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M7 4.5v15l12-7.5z" />
-              </svg>
-              {t('match.watch')}
-            </span>
-          </span>
-        </button>
+          </div>
+        </div>
       ) : (
         <div className={`${cell} col-span-2 row-span-2`} aria-hidden="true" />
       )}
 
       {/* 2 · what TMDB says is popular this week, fanned. */}
-      {fan.length === FAN && !busy ? (
+      {fan.length > 0 && !loading ? (
         <button
           type="button"
           onClick={() => onOpenTmdb(fan[0])}
-          className={`${cell} tile flex flex-col gap-1 bg-[linear-gradient(160deg,#2a1d17_0%,var(--color-surf)_70%)] p-[clamp(16px,1.4vw,28px)] text-left`}
+          aria-label={`${t('bento.popular')}: ${fan[0].title}`}
+          className={`${tile} flex flex-col justify-start bg-[linear-gradient(135deg,#2a1d17_0%,var(--color-surf)_100%)]`}
         >
-          <span className="text-[13px] font-semibold text-white/65">{t('bento.popular')}</span>
-          <span className="line-clamp-2 text-[clamp(17px,1.35vw,26px)] leading-tight font-bold tracking-[-0.02em]">{fan[0].title}</span>
-          <span className="text-[13px] font-medium text-white/55">{t('bento.popularNote')}</span>
+          <span className="relative z-2 flex flex-col gap-[calc(var(--u)*6)] px-[calc(var(--u)*28)] pt-[calc(var(--u)*26)]">
+            <span className={label}>{t('bento.popular')}</span>
+            <span className={tileTitle}>{fan[0].title}</span>
+            <span className={`${note} text-white/55`}>{t('bento.popularNote')}</span>
+          </span>
           {fan.map((item, i) => (
             <img
               key={item.id}
               src={poster(item.poster) ?? ''}
               alt=""
-              className="absolute -bottom-[14%] aspect-[2/3] w-[26%] rounded-[12px] object-cover shadow-[0_16px_32px_rgba(0,0,0,.5)]"
-              style={{ left: `${30 + i * 17}%`, rotate: `${(i - 1) * 8}deg` }}
+              className="absolute bottom-[calc(var(--u)*-40)] h-[calc(var(--u)*180)] w-[calc(var(--u)*120)] rounded-[calc(var(--u)*14)] object-cover shadow-[0_16px_32px_rgba(0,0,0,.5)]"
+              style={{
+                left: `calc(var(--u) * ${120 + (70 * (FAN.length - fan.length)) / 2 + i * 70})`,
+                rotate: `${FAN[i]}deg`
+              }}
             />
           ))}
         </button>
@@ -132,48 +197,46 @@ export function TitleBento({ items, popular, topRated, progress, loading, onOpen
         <div className={cell} aria-hidden="true" />
       )}
 
-      {/* 3 · the day's pick, with its true reason. */}
-      {pick && !busy ? (
-        <button type="button" onClick={() => onOpenTmdb(pick)} className={`${cell} tile text-left`}>
-          <img src={backdrop(pick.backdrop, 'w780') ?? ''} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_30%]" />
-          <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(0deg,rgba(8,9,11,.95)_0%,rgba(8,9,11,.3)_55%,rgba(8,9,11,0)_80%)]" />
-          <span className="absolute inset-x-[clamp(16px,1.4vw,28px)] bottom-[clamp(14px,1.2vw,24px)] flex flex-col gap-1">
-            <span className="text-[13px] font-semibold text-white/65">{t('bento.today')}</span>
-            <span className="line-clamp-2 text-[clamp(17px,1.35vw,26px)] leading-tight font-bold tracking-[-0.02em]">{pick.title}</span>
-            <span className="text-[13px] font-medium text-white/65">{t('bento.tmdbScore', { score: score(pick.rating, t) })}</span>
+      {/* 3 · the day's pick, with its true reason; with none, the whole grid. */}
+      {pick && !loading ? (
+        <button type="button" onClick={pick.open} aria-label={`${t('bento.today')}: ${pick.title}`} className={tile}>
+          <img src={pick.backdrop ?? pick.poster ?? ''} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,rgb(8_9_11/.95)_0%,rgb(8_9_11/.55)_30%,rgb(8_9_11/0)_80%)]" />
+          <span className="absolute inset-x-[calc(var(--u)*28)] bottom-[calc(var(--u)*24)] flex flex-col gap-[calc(var(--u)*6)]">
+            <span className={label}>{t('bento.today')}</span>
+            <span className={tileTitle}>{pick.title}</span>
+            <span className={`${note} text-white/70`}>{t(pickByTmdb ? 'bento.tmdbScore' : 'bento.providerScore', { score: score(pick.rating, t) })}</span>
+          </span>
+        </button>
+      ) : !loading ? (
+        <button type="button" onClick={onAll} className={tile}>
+          <span className="absolute inset-x-[calc(var(--u)*28)] bottom-[calc(var(--u)*24)] flex flex-col gap-[calc(var(--u)*6)]">
+            <span className={label}>{t('bento.forYou')}</span>
+            <span className={tileTitle}>{t(series ? 'browse.allSeries' : 'browse.allMovies')}</span>
+            <span className={`${note} text-white/70`}>{t('bento.browseAll')}</span>
           </span>
         </button>
       ) : (
         <div className={cell} aria-hidden="true" />
       )}
 
-      {/* 4 · the best rated, over columns three and four. */}
-      {ranked.length >= 2 && !busy ? (
-        <div className={`${cell} col-span-2 flex items-center gap-[clamp(16px,1.5vw,28px)] p-[clamp(16px,1.3vw,26px)]`}>
-          <span className="flex w-[clamp(110px,9vw,170px)] flex-none flex-col gap-1">
-            <span className="text-[13px] font-semibold text-white/65">{t('bento.topRated')}</span>
-            <span className="text-[clamp(17px,1.35vw,26px)] font-bold tracking-[-0.02em]">{t('bento.topRatedTitle')}</span>
-            <span className="text-[13px] font-medium text-white/55">{t('bento.topRatedNote')}</span>
+      {/* 4 · the best rated, over columns three and four: the tile sorts the grid by rating. */}
+      {ranked.length > 0 && !loading ? (
+        <button type="button" onClick={onTopRated} aria-label={t('bento.topRated')} className={`${tile} col-span-2 flex items-center gap-[calc(var(--u)*28)] px-[calc(var(--u)*28)] py-[calc(var(--u)*24)]`}>
+          <span className="flex w-[calc(var(--u)*170)] flex-none flex-col gap-[calc(var(--u)*6)]">
+            <span className={label}>{t('bento.topRated')}</span>
+            <span className="line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]">{t(byTmdb ? 'bento.topRatedTitle' : 'bento.inCatalogue')}</span>
+            <span className={`${note} text-white/55`}>{t(byTmdb ? 'bento.topRatedNote' : 'bento.providerScoreNote')}</span>
           </span>
-          <span className="flex h-full min-w-0 flex-1 gap-[clamp(10px,0.85vw,16px)]">
+          <span className="flex min-w-0 flex-1 justify-center gap-[calc(var(--u)*16)]">
             {ranked.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onOpenTmdb(item)}
-                aria-label={`${item.title}, ★ ${score(item.rating, t)}`}
-                className="group flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[12px]"
-              >
-                <img
-                  src={poster(item.poster) ?? ''}
-                  alt=""
-                  className="aspect-[2/3] max-h-[calc(100%-26px)] max-w-full rounded-[12px] object-cover transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none"
-                />
-                <span className="text-[13px] font-semibold text-white/85 tabular-nums">★ {score(item.rating, t)}</span>
-              </button>
+              <span key={item.key} className="flex flex-col gap-[calc(var(--u)*8)]">
+                <img src={item.poster ?? ''} alt={item.title} className="h-[calc(var(--u)*174)] w-[calc(var(--u)*116)] rounded-[calc(var(--u)*14)] object-cover" />
+                <span className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/85 tabular-nums">★ {score(item.rating, t)}</span>
+              </span>
             ))}
           </span>
-        </div>
+        </button>
       ) : (
         <div className={`${cell} col-span-2`} aria-hidden="true" />
       )}

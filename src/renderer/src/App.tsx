@@ -500,6 +500,8 @@ export function App(): React.JSX.Element {
                     topRated: section === 'movies' ? data.topRated.movie : data.topRated.tv,
                     progress: playback.progress,
                     loading: section === 'movies' ? data.movies.loading : data.series.loading,
+                    /* Play on the newest title: a film plays, a series opens its page (Bento.kt). */
+                    onPlay: (item) => (item.kind === 'series' ? openVod(item) : void playback.playVod(item)),
                     onOpenTmdb: openDetail
                   }
             }

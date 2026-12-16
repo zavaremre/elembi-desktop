@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ChannelCard } from '@/components/ChannelCard'
 import { useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
@@ -28,12 +28,9 @@ interface ProviderBrowserProps {
   /** Opens scoped to a platform's categories, as the platform cards do. */
   categories?: string[]
   /** The bento's sources; without them (a platform's page) the page has no bento. */
-  bento?: { popular: TmdbItem[]; topRated: TmdbItem[]; progress: Progress[]; loading: boolean; onOpenTmdb: (item: TmdbItem) => void }
+  bento?: { popular: TmdbItem[]; topRated: TmdbItem[]; progress: Progress[]; loading: boolean; onPlay: (item: VodItem) => void; onOpenTmdb: (item: TmdbItem) => void }
   onRetry: () => void
 }
-
-/** Quick category chips under the heading, as on the TV: the busiest few; the sheet has them all. */
-const QUICK_CATEGORIES = 8
 
 const CHANNEL_SORTS: { value: ProviderSort; key: Key }[] = [
   { value: 'number', key: 'browse.byNumber' },
@@ -89,75 +86,99 @@ export function ProviderBrowser({
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
   const sentinelRef = useInfiniteScroll({ onMore: filter.showMore, enabled: hasMore && !loading })
 
-  const quick = filter.categories.slice(0, QUICK_CATEGORIES)
-  /* The chosen category stays among the chips even when it is not one of the busiest. */
-  const chips = filter.category && !quick.some((facet) => facet.value === filter.category)
-    ? [...quick, { value: filter.category, count: 0 }]
-    : quick
+  /* Every category as a pill in one sideways row, as on the TV. */
+  const chips = filter.categories
   const filtered = Boolean(filter.country || filter.category)
 
+  const [searchOpen, setSearchOpen] = useState(false)
+  const gridTop = useRef<HTMLDivElement>(null)
+  const toGrid = (): void => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    gridTop.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }
+  const countKey = dataset.kind === 'series' ? 'browse.countSeries' : dataset.kind === 'vod' ? (categories ? 'common.count.items' : 'browse.countMovies') : 'live.channelCount'
+
   return (
-    <main className="shell pt-6 pb-24">
-      <div className="flex items-baseline gap-4 px-[var(--pad)]">
+    <main className="shell pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
+      {/* The TV's page top (TitleBrowserPage.kt): the title at 40 and the count beside it. */}
+      <div className="flex items-end gap-[calc(var(--u)*16)] px-[var(--pad)]">
         <h1 className="page-title">{title}</h1>
         {loading ? null : (
-          <span className="text-[14.5px] font-medium text-tx3 tabular-nums">
-            {t(dataset.kind === 'series' ? 'browse.countSeries' : dataset.kind === 'vod' ? 'browse.countMovies' : 'live.channelCount', {
-              n: dataset.items.length.toLocaleString(t('locale'))
-            })}
+          <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">
+            {t(countKey, { n: dataset.items.length.toLocaleString(t('locale')) })}
           </span>
         )}
       </div>
 
       {bento && !isChannels && !error ? (
-        <div className="mt-6">
+        <div className="mt-[calc(var(--u)*26)]">
           <TitleBento
             items={dataset.items.filter(isVod)}
+            series={dataset.kind === 'series'}
             popular={bento.popular}
             topRated={bento.topRated}
             progress={bento.progress}
             loading={loading || bento.loading}
             onOpenVod={onPlayVod}
+            onPlayVod={bento.onPlay}
             onOpenTmdb={bento.onOpenTmdb}
+            onTopRated={() => {
+              filter.setSort('rating')
+              toGrid()
+            }}
+            onAll={toGrid}
           />
         </div>
       ) : null}
 
-      <div className={`flex flex-wrap items-center gap-3 px-[var(--pad)] ${bento ? 'mt-12' : 'mt-6'}`}>
-        {bento && !isChannels ? (
-          <h2 className="section-title mr-auto">{dataset.kind === 'series' ? t('browse.allSeries') : t('browse.allMovies')}</h2>
-        ) : null}
-        <label className={`relative flex h-11 items-center ${bento ? 'w-[min(340px,100%)]' : 'w-[min(420px,100%)] mr-auto'}`}>
-          <span className="sr-only">{isChannels ? t('browse.searchChannel') : t('browse.searchTitle')}</span>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-4 text-tx3" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </svg>
-          <input
-            value={filter.query}
-            onChange={(e) => filter.setQuery(e.target.value)}
-            placeholder={isChannels ? t('browse.searchChannel') : t('browse.searchTitle')}
-            className="h-full w-full rounded-full border border-white/14 bg-white/8 pr-10 pl-11 text-[15px] font-medium text-tx placeholder:text-tx3 focus:border-white/40 focus:outline-none"
-          />
-          {filter.query ? (
-            <button type="button" onClick={() => filter.setQuery('')} aria-label={t('search.clear')} className="absolute right-3 grid h-7 w-7 place-items-center rounded-full text-tx2 hover:bg-white/10 hover:text-tx">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-          ) : null}
-        </label>
-        <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" className="btn-glass relative h-11 pl-4">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 6h16M7 12h10M10 18h4" />
+      <div ref={gridTop} className={`flex scroll-mt-[calc(var(--u)*24)] items-center gap-[calc(var(--u)*12)] px-[var(--pad)] ${bento ? 'mt-[calc(var(--u)*48)]' : 'mt-[calc(var(--u)*28)]'}`}>
+        <h2 className="section-title mr-auto">
+          {t(dataset.kind === 'series' ? 'browse.allSeries' : dataset.kind === 'vod' && !categories ? 'browse.allMovies' : 'browse.allTitles')}
+        </h2>
+        {/* "Search titles" as on the TV; here it opens a field in its place, which searches this page. */}
+        {searchOpen || filter.query ? (
+          <label className="relative flex h-[max(38px,calc(var(--u)*60))] w-[min(calc(var(--u)*460),100%)] items-center">
+            <span className="sr-only">{isChannels ? t('browse.searchChannel') : t('browse.searchTitle')}</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-[calc(var(--u)*22)] text-white/70" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            <input
+              autoFocus
+              value={filter.query}
+              onChange={(e) => filter.setQuery(e.target.value)}
+              onBlur={() => setSearchOpen(false)}
+              placeholder={isChannels ? t('browse.searchChannel') : t('browse.searchTitle')}
+              className="h-full w-full rounded-full border border-white/30 bg-white/12 pr-12 pl-[calc(var(--u)*22+26px)] text-[max(14px,calc(var(--u)*21))] font-medium text-tx placeholder:text-white/55 focus:border-white focus:outline-none"
+            />
+            {filter.query ? (
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => filter.setQuery('')} aria-label={t('search.clear')} className="absolute right-3 grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-tx">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            ) : null}
+          </label>
+        ) : (
+          <button type="button" onClick={() => setSearchOpen(true)} className="btn-glass">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            {t('browse.searchTitle')}
+          </button>
+        )}
+        <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" className="btn-glass relative">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4" />
           </svg>
           {t('browse.filter')}
-          {filtered ? <i className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-live" aria-hidden="true" /> : null}
+          {filtered ? <i className="absolute top-2 right-3 h-2 w-2 rounded-full bg-live" aria-hidden="true" /> : null}
         </button>
       </div>
 
       {chips.length > 1 ? (
-        <div className="mt-4 flex flex-wrap gap-2 px-[var(--pad)]" role="group" aria-label={t('browse.category')}>
+        <div className="scroller mt-[calc(var(--u)*4)] [--fade:0px]" role="group" aria-label={t('browse.category')}>
           <button type="button" className="chip" aria-pressed={!filter.category} onClick={() => filter.setCategory('')}>
             {t('browse.all')}
           </button>
@@ -202,9 +223,10 @@ export function ProviderBrowser({
           <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('browse.none')}</p>
         ) : (
           <>
+            {/* The TV's grid: posters 210 wide, 35 apart, seven across its 1680 column. */}
             <div
-              className={`mt-7 grid gap-x-[clamp(14px,1.05vw,20px)] gap-y-7 ${
-                isChannels ? 'grid-cols-[repeat(auto-fill,minmax(250px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]'
+              className={`mt-[calc(var(--u)*24)] grid gap-x-[calc(var(--u)*35)] gap-y-[calc(var(--u)*32)] ${
+                isChannels ? 'grid-cols-[repeat(auto-fill,minmax(var(--wide-w),1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]'
               }`}
             >
               {dataset.kind === 'channels'
