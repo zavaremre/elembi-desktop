@@ -85,15 +85,15 @@ export function TitleBento({ items, popular, topRated, progress, loading, onOpen
             <img
               src={leadArt}
               alt=""
-              className="absolute top-1/2 right-[clamp(20px,2.4vw,48px)] aspect-[2/3] h-[72%] -translate-y-1/2 rounded-[16px] object-cover shadow-[0_30px_60px_rgba(0,0,0,.6)]"
+              className="absolute top-1/2 right-[clamp(20px,2.4vw,48px)] aspect-[2/3] max-h-[78%] w-[36%] -translate-y-1/2 rounded-[16px] object-cover shadow-[0_30px_60px_rgba(0,0,0,.6)]"
             />
           ) : null}
-          <span className="absolute bottom-[clamp(20px,2vw,40px)] left-[clamp(20px,2vw,40px)] flex w-[48%] flex-col gap-2.5">
+          <span className="absolute bottom-[clamp(20px,2vw,40px)] left-[clamp(20px,2vw,40px)] flex w-[52%] flex-col gap-2.5">
             <span className="text-[13px] font-semibold text-white/65">{t('bento.new')}</span>
             <span className="line-clamp-2 text-[clamp(24px,2.2vw,42px)] leading-[1.08] font-bold tracking-[-0.025em]">
               {splitTitleYear(lead.name).title}
             </span>
-            <span className="text-[14px] font-medium text-white/70">
+            <span className="line-clamp-2 text-[14px] font-medium text-white/70">
               {[lead.rating ? `★ ${score(lead.rating, t)}` : null, splitTitleYear(lead.name).year, lead.group].filter(Boolean).join(' · ')}
             </span>
             <span className="mt-2 inline-flex h-10 items-center gap-2 self-start rounded-full bg-white pr-5 pl-4 text-[14.5px] font-semibold text-ink" aria-hidden="true">

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useT, type Key } from '@/i18n'
 import { MatchCard } from '@/components/MatchCard'
 import { Row } from '@/components/Row'
-import { SPORT_ART } from '@/components/sports/sportArt'
+import sportsHeroArt from '@/assets/heroes/sports-hero.webp'
 import { clock } from '@/lib/fmt'
 import type { SportCategory } from '@/components/SportIcon'
 import { SportCard } from '@/components/sports/SportCard'
@@ -202,14 +202,12 @@ function SportHero({ match, now, onPlay }: { match: Match; now: number; onPlay: 
   const onAir = match.start <= now && match.stop > now
   const minute =
     match.clock === 'halftime' ? t('match.halftime') : match.clock ? `${match.clock.minute}${match.clock.added ? '+' : ''}'` : null
-  const art = SPORT_ART[match.sport]
   const others = match.alternatives ?? []
 
   return (
     <section aria-label={`${match.home} – ${match.away}`} className="relative -mt-[66px] shrink-0 overflow-hidden">
-      {art ? (
-        <img src={art} alt="" aria-hidden="true" className="absolute inset-y-0 right-0 h-full w-[72%] object-cover opacity-70" />
-      ) : null}
+      {/* The TV's Spor picture. */}
+      <img src={sportsHeroArt} alt="" aria-hidden="true" draggable={false} className="absolute inset-y-0 right-0 h-full w-[85%] object-cover" />
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_22%,rgba(8,9,11,.55)_42%,rgba(8,9,11,0)_64%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.7)_22%,rgba(8,9,11,0)_55%),linear-gradient(180deg,rgba(8,9,11,.6)_0%,rgba(8,9,11,0)_22%)]"

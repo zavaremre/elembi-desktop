@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
 import { clock } from '@/lib/fmt'
+import liveHeroArt from '@/assets/heroes/live-hero.webp'
 import { ChannelLogo } from './ChannelLogo'
 import type { Channel, EpgEntry } from '@shared/types'
 
@@ -64,15 +65,11 @@ export function LiveHero({ channel, onPlay }: LiveHeroProps): React.JSX.Element 
 
   return (
     <section aria-label={channel.name} className="relative -mt-[66px] shrink-0 overflow-hidden">
-      {/* The channel's own logo, large and blurred, is the only picture a channel has. */}
-      {channel.logo ? (
-        <div aria-hidden="true" className="absolute inset-y-0 right-0 w-[70%] opacity-25">
-          <img src={channel.logo} alt="" className="h-full w-full scale-125 object-contain blur-[60px] saturate-150" />
-        </div>
-      ) : null}
+      {/* The TV's Live TV picture: a channel has none of its own. */}
+      <img src={liveHeroArt} alt="" aria-hidden="true" draggable={false} className="absolute inset-y-0 right-0 h-full w-[80%] object-cover object-[50%_60%]" />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_20%,rgba(8,9,11,.6)_45%,rgba(8,9,11,0)_75%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,0)_40%)]"
+        className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_20%,rgba(8,9,11,.6)_32%,rgba(8,9,11,0)_50%),linear-gradient(0deg,var(--color-ink)_0%,rgba(8,9,11,.7)_22%,rgba(8,9,11,0)_50%),linear-gradient(180deg,rgba(8,9,11,.7)_0%,rgba(8,9,11,0)_20%)]"
       />
 
       <div className="shell relative flex min-h-[clamp(380px,50vh,520px)] items-end gap-10 px-[var(--pad)] pt-[108px] pb-[clamp(28px,4vh,48px)]">
