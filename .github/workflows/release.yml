@@ -24,8 +24,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
+          # A tag with a suffix (v0.13.0-beta.1) is a pre-release for testers. It is
+          # created as one and never made Latest, so releases/latest/download links
+          # and every stable copy's updater (which reads releases/latest) keep
+          # pointing at the last stable release. electron-builder uploads into
+          # this release as it finds it and never changes its type.
+          kind="--latest"
+          case "$GITHUB_REF_NAME" in *-*) kind="--prerelease --latest=false" ;; esac
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --generate-notes
+            --title "$GITHUB_REF_NAME" --generate-notes $kind
 
   build:
     needs: release
@@ -105,6 +112,9 @@ jobs:
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          # Only matters if the release above is missing: a pre-release tag must
+          # not be created as a full release by the publisher either.
+          EP_PRE_RELEASE: ${{ contains(github.ref_name, '-') && 'true' || '' }}
 
       # electron-builder refuses to upload into a release that was published
       # more than two hours earlier. That is exactly the situation when a failed
@@ -122,12 +132,13 @@ jobs:
           set -eo pipefail
           attached=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --json assets --jq '.assets[].name')
+          # beta*.yml is what a pre-release writes in place of latest*.yml.
           # The artifact name is ascii and carries no spaces, so an unquoted
           # list is safe and keeps this readable under bash 3.2 on the mac
           # runner, where an empty array cannot be expanded.
           missing=
           shopt -s nullglob
-          for file in dist/elembi-* dist/latest*.yml; do
+          for file in dist/elembi-* dist/latest*.yml dist/beta*.yml; do
             [ -f "$file" ] || continue
             printf '%s\n' "$attached" | grep -qxF "${file##*/}" || missing="$missing $file"
           done
