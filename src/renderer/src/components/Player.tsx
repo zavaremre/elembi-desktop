@@ -259,9 +259,10 @@ export function Player({
     void cast.stop()
   }
 
+  /* player-classic keeps the player's own palette: the TV redesign left the player as it was. */
   const chrome = full
-    ? 'win-clip fixed inset-0 z-80 bg-black'
-    : `group/mini fixed z-80 overflow-hidden rounded-[20px] border border-white/15 bg-ink2/70 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[22px] backdrop-saturate-150 ${
+    ? 'player-classic win-clip fixed inset-0 z-80 bg-black'
+    : `player-classic group/mini fixed z-80 overflow-hidden rounded-[20px] border border-white/15 bg-ink2/70 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[22px] backdrop-saturate-150 ${
         mini.dragging ? 'cursor-grabbing select-none' : 'cursor-grab'
       }`
 

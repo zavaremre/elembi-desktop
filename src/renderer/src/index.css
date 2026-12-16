@@ -419,6 +419,32 @@
     overflow: hidden;
   }
 
+  /*
+   * The player kept its look when the rest took the TV design (Emre, 2026-12-16): inside it the colour
+   * tokens and the focus ring are the ones it was drawn with.
+   */
+  .player-classic {
+    --color-ink: #08080c;
+    --color-ink2: #0e0f15;
+    --color-surf: #15171f;
+    --color-surf2: #1c1f29;
+    --color-tx: #f7f8fb;
+    --color-tx2: #a8aebe;
+    --color-tx3: #6e7486;
+    --color-acc: #00d8ff;
+    --color-accd: #0094c9;
+    --color-live: #ff2047;
+    --color-score: #19e57a;
+    --color-rec: #ff6b2c;
+    --color-glass: rgba(8, 8, 12, 0.6);
+    letter-spacing: normal;
+  }
+  .player-classic :focus-visible {
+    outline: 2px solid #00d8ff;
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
   /* Full-bleed overlays escape #root's clip, so they carry their own. */
   .win-clip {
     overflow: hidden;
