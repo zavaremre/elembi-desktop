@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCKED_PAUSE_MS, current, DROP_MEMORY_MS, healthAfter, mayAskPanel, minutesLeft, UNREACHABLE_PAUSE_MS } from './lineHealth'
+import { BLOCKED_PAUSE_MS, current, DROP_MEMORY_MS, healthAfter, LINE_OK, mayAskPanel, minutesLeft, restoredHealth, UNREACHABLE_PAUSE_MS } from './lineHealth'
 
 const NOW = 1_000_000
 
@@ -49,5 +49,38 @@ describe('minutesLeft and current', () => {
     expect(minutesLeft({ state: 'unreachable', until: NOW + 5_000 }, NOW)).toBe(1)
     expect(current({ state: 'blocked', until: NOW }, NOW)).toEqual({ state: 'ok' })
     expect(current({ state: 'badCredentials' }, NOW)).toEqual({ state: 'badCredentials' })
+  })
+})
+
+describe('restoredHealth', () => {
+  it('keeps a refused password across a restart, however long ago', () => {
+    const restored = restoredHealth({ state: 'badCredentials' }, NOW + 7 * 24 * 3600_000)
+    expect(restored).toEqual({ state: 'badCredentials' })
+    expect(mayAskPanel(restored, NOW)).toBe(false)
+  })
+
+  it('keeps a pause to its end, neither shortened nor started again', () => {
+    const until = NOW + BLOCKED_PAUSE_MS
+    expect(restoredHealth({ state: 'blocked', until }, NOW + 60_000)).toEqual({ state: 'blocked', until })
+    expect(restoredHealth({ state: 'blocked', until }, until)).toEqual(LINE_OK)
+    const away = NOW + UNREACHABLE_PAUSE_MS
+    expect(restoredHealth({ state: 'unreachable', until: away }, NOW + 1000)).toEqual({ state: 'unreachable', until: away })
+  })
+
+  it('cuts a pause the clock pushed too far to one pause', () => {
+    expect(restoredHealth({ state: 'blocked', until: NOW + 10 * BLOCKED_PAUSE_MS }, NOW)).toEqual({
+      state: 'blocked',
+      until: NOW + BLOCKED_PAUSE_MS
+    })
+    expect(restoredHealth({ state: 'unreachable', until: NOW + 24 * 3600_000 }, NOW)).toEqual({
+      state: 'unreachable',
+      until: NOW + UNREACHABLE_PAUSE_MS
+    })
+  })
+
+  it('reads a record it does not understand as ok instead of holding the line for good', () => {
+    for (const saved of [null, undefined, 'blocked', {}, { state: 'blocked' }, { state: 'unreachable', until: '1' }, { state: 'paused', until: NOW + 1000 }]) {
+      expect(restoredHealth(saved, NOW)).toEqual(LINE_OK)
+    }
   })
 })

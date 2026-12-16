@@ -102,3 +102,20 @@ export function minutesLeft(health: LineHealth, now: number): number {
 export function current(health: LineHealth, now: number): LineHealth {
   return health.state !== 'ok' && health.state !== 'badCredentials' && now >= health.until ? LINE_OK : health
 }
+
+/**
+ * A health read back from disk after a restart (line.ts), checked as mobile's restoredLineHealth checks its own
+ * (packages/core/src/lineHealth.ts). A refusal stays until new details are entered; a pause keeps its end. A record
+ * of any other shape reads as ok: a "blocked" without an end used to compare as never over, holding the line for
+ * good. An end further off than a pause lasts (the clock was ahead when it was written, then set right) is cut to
+ * one pause, so a corrected clock cannot hold the line, and with it the password renewal, for hours.
+ */
+export function restoredHealth(saved: unknown, now: number): LineHealth {
+  if (typeof saved !== 'object' || saved === null) return LINE_OK
+  const record = saved as Record<string, unknown>
+  if (record.state === 'badCredentials') return { state: 'badCredentials' }
+  if ((record.state !== 'blocked' && record.state !== 'unreachable') || typeof record.until !== 'number') return LINE_OK
+  const longest = record.state === 'blocked' ? BLOCKED_PAUSE_MS : UNREACHABLE_PAUSE_MS
+  const until = Math.min(record.until, now + longest)
+  return until > now ? { state: record.state, until } : LINE_OK
+}

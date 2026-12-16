@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { savedAccount } from './config'
 import { t } from './i18n'
-import { current, healthAfter, isDrop, LINE_OK, mayAskPanel, minutesLeft, type FailureKind } from './lineHealth'
+import { current, healthAfter, isDrop, LINE_OK, mayAskPanel, minutesLeft, restoredHealth, type FailureKind } from './lineHealth'
 import type { LineHealth } from '../shared/types'
 
 /*
@@ -31,8 +31,8 @@ function load(): LineHealth {
   try {
     if (!existsSync(file())) return LINE_OK
     const saved = JSON.parse(readFileSync(file(), 'utf8')) as Partial<Saved>
-    if (saved.account !== savedAccount() || !saved.health || typeof saved.health.state !== 'string') return LINE_OK
-    return saved.health
+    if (saved.account !== savedAccount()) return LINE_OK
+    return restoredHealth(saved.health, Date.now())
   } catch {
     /* An unreadable record is no record: the next request finds out afresh. */
     return LINE_OK
