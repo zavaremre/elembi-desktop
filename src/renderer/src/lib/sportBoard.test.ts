@@ -142,6 +142,8 @@ describe('the order of a kick-off slot', () => {
     expect(competitionRank('AFC Champions League', null)).toBe(3)
     expect(competitionRank('La Liga', null)).toBe(2)
     expect(competitionRank('Premier League', 'gb')).toBe(2)
+    expect(competitionRank('Premier League', 'gb-eng')).toBe(2)
+    expect(competitionRank('Premier League', 'gb-wls')).toBe(3)
     expect(competitionRank('Premier League', null)).toBe(3)
     expect(competitionRank('Premier League', 'kz')).toBe(3)
     expect(competitionRank('FA Cup', 'th')).toBe(3)

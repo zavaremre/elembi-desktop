@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { feedReadAt, parseFeedFixtures, settleStaleFixtures, type FeedFixture } from './fixtureFeed'
+import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, type FeedFixture } from './fixtureFeed'
 
 const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 17, hour, minute)
 const fixture = (id: string, start: number, clock: string | null, more: Partial<FeedFixture> = {}): FeedFixture => ({
@@ -67,5 +67,35 @@ describe('the feed’s answer', () => {
     expect(feedReadAt(body)).toBe(at(9, 51))
     expect(feedReadAt({})).toBeNull()
     expect(parseFeedFixtures(body).map((item) => item.leagueCountry ?? null)).toEqual(['th', 'tr', null])
+  })
+})
+
+describe('when each fixture was read', () => {
+  it('takes the fixture’s own time, else its sport’s, else the list’s', () => {
+    const body = {
+      readAt: at(9, 51),
+      readAts: { football: at(10), basketball: at(10, 40), nonsense: 'x' },
+      fixtures: [
+        { id: 'a', sport: 'basketball', home: ['A'], away: ['B'], start: at(10), state: 'in', clock: 'Q2', readAt: at(10, 44) },
+        { id: 'b', sport: 'basketball', home: ['C'], away: ['D'], start: at(10), state: 'in', clock: 'Q2' },
+        { id: 'c', sport: 'handball', home: ['E'], away: ['F'], start: at(10), state: 'in', clock: "20'" },
+        { id: 'd', sport: 'football', home: ['G'], away: ['H'], start: at(8), state: 'pre', leagueCountry: 'GB', leagueRegion: 'GB-ENG' }
+      ]
+    }
+    const readAts = feedReadAts(body)
+    expect(readAts).toEqual({ football: at(10), basketball: at(10, 40) })
+    const fixtures = parseFeedFixtures(body)
+    expect(fixtures.map((item) => fixtureReadAt(item, readAts, feedReadAt(body)))).toEqual([at(10, 44), at(10, 40), at(9, 51), at(10)])
+    expect(fixtures[3]).toMatchObject({ leagueCountry: 'gb', leagueRegion: 'gb-eng' })
+    // At 10:50 basketball, read 6 and 10 minutes ago, keeps its quarter; handball, read with the list at 09:51, not.
+    const settled = settleStaleFixtures(fixtures, (item) => fixtureReadAt(item, readAts, feedReadAt(body)), at(10, 50))
+    expect(settled.map((item) => item.clock)).toEqual(['Q2', 'Q2', null, null])
+  })
+
+  it('ends a stale football game 135 minutes after kick-off, 170 in extra time', () => {
+    const read = (): number => at(9, 25)
+    const [regular, extra] = settleStaleFixtures([fixture('a', at(7, 30), null), fixture('b', at(7, 30), "105'")], read, at(9, 50))
+    expect(regular?.state).toBe('post')
+    expect(extra?.state).toBe('in')
   })
 })

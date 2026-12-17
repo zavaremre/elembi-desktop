@@ -1,6 +1,6 @@
 import { config, patchConfig } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
-import { feedReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
+import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
@@ -219,9 +219,11 @@ async function feedFixtures(): Promise<FeedDay> {
     const schedule = new Map<string, ScheduleEntry>()
     const readAt = new Map<string, number>()
     for (const day of days) {
-      const read = feedReadAt(day)
+      const listRead = feedReadAt(day)
+      const sportsRead = feedReadAts(day)
       for (const fixture of parseFeedFixtures(day)) {
         fixtures.set(fixture.id, fixture)
+        const read = fixtureReadAt(fixture, sportsRead, listRead)
         if (read !== null) readAt.set(fixture.id, read)
       }
       for (const entry of parseFeedSchedule(day)) schedule.set(`${entry.channel}|${entry.start}|${entry.title}`, entry)
@@ -249,7 +251,7 @@ function toUnplaced({ fixture, broadcasters }: ReturnType<typeof unplacedFixture
     id: fixture.id,
     sport: fixture.sport,
     league: fixture.league,
-    leagueCountry: fixture.leagueCountry ?? null,
+    leagueCountry: fixture.leagueRegion ?? fixture.leagueCountry ?? null,
     home: fixture.home[0] ?? '',
     away: fixture.away[0] ?? '',
     homeLogo: fixture.homeLogo,
@@ -505,7 +507,10 @@ export const xtream = {
     const now = Date.now()
     /* What a list the Worker has not refreshed for a while still calls live is settled first. */
     const settled: FeedDay = { ...feed, fixtures: settleStaleFixtures(feed.fixtures, (fixture) => feed.readAt.get(fixture.id) ?? null, now) }
-    const countries = new Map(settled.fixtures.map((fixture) => [`${fixture.start}|${fixture.home[0] ?? ''}`, fixture.leagueCountry ?? null]))
+    /* A home nation ("gb-eng") says more than its country: England's FA Cup is not Scotland's. */
+    const countries = new Map(
+      settled.fixtures.map((fixture) => [`${fixture.start}|${fixture.home[0] ?? ''}`, fixture.leagueRegion ?? fixture.leagueCountry ?? null])
+    )
     const matches = rankMatches(workOutMatches(channels, programmes, settled), now)
       .slice(0, MATCH_LIMIT)
       .sort((a, b) => a.start - b.start)

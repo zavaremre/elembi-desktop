@@ -283,6 +283,10 @@ export const tr = {
   'sport.playOn': '{channel} kanalında aç',
   'sport.list': 'Günün maçları',
   'sport.noneFilter': 'Bu süzgeçte maç yok.',
+  'region.gbEng': 'İngiltere',
+  'region.gbSct': 'İskoçya',
+  'region.gbWls': 'Galler',
+  'region.gbNir': 'Kuzey İrlanda',
 
   /* ── lists ─────────────────────────────────────────────────────── */
   'list.empty': 'Bu listede gösterilecek bir şey yok.',

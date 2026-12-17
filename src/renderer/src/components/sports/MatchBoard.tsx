@@ -46,6 +46,14 @@ function regionNames(locale: string): Intl.DisplayNames | null {
   }
 }
 
+/** The home nations, which play apart and have no name of their own in Intl.DisplayNames. */
+const HOME_NATIONS: Record<string, Key> = {
+  'gb-eng': 'region.gbEng',
+  'gb-sct': 'region.gbSct',
+  'gb-wls': 'region.gbWls',
+  'gb-nir': 'region.gbNir'
+}
+
 /** A two-letter country code as its name; "uk"/"en" are Britain's, anything else unknown is left out. */
 function regionName(names: Intl.DisplayNames | null, code: string): string | null {
   const region = code === 'uk' || code === 'en' ? 'GB' : code.toUpperCase()
@@ -104,7 +112,9 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
   /* "FA Cup · Tayland": the country where the feed gives it, as a competition's name is often another country's too. */
   const leagueOf = (item: Extract<BoardItem, { kind: 'header' }>): string => {
     const league = item.group.league || t(SPORT_LABEL[item.group.entries[0]?.sport ?? 'other'])
-    const country = item.group.country ? regionName(regions, item.group.country) : null
+    const code = item.group.country
+    const nation = code ? HOME_NATIONS[code] : undefined
+    const country = nation ? t(nation) : code ? regionName(regions, code.slice(0, 2)) : null
     return country ? `${league} · ${country}` : league
   }
 

@@ -113,13 +113,17 @@ const TOP_LEAGUES: { name: RegExp; country: string }[] = [
 const ENGLAND = new Set(['gb', 'en', 'uk'])
 
 /** 0 Turkey, 1 Europe's cups and the world's, 2 the big leagues, 3 the rest; lower comes first. */
-export function competitionRank(league: string, country: string | null): number {
+export function competitionRank(league: string, region: string | null): number {
+  // "gb-eng" is England's: its country decides here.
+  const country = region?.includes('-') ? region.slice(0, 2) : region
   if (country === 'tr' || (country === null && TURKISH.test(league))) return 0
   if (!OTHER_CONTINENT.test(league) && EUROPEAN.test(league) && (country === null || country === 'eu' || country === 'world')) return 1
   const top = TOP_LEAGUES.find((item) => item.name.test(league.trim()))
   if (top) {
     // Without the country a name is believed only for the leagues no other country calls theirs.
-    const own = country === null ? !/premier league|fa cup|serie a/i.test(league) : country === top.country || (top.country === 'gb' && ENGLAND.has(country))
+    // Britain's leagues are England's: Wales's and Scotland's "Premier League" are not the big one.
+    const english = top.country === 'gb' && country !== null && ENGLAND.has(country) && (region === null || region === country || region === 'gb-eng')
+    const own = country === null ? !/premier league|fa cup|serie a/i.test(league) : english || (top.country !== 'gb' && country === top.country)
     if (own) return 2
   }
   return 3

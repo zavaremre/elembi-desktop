@@ -36,6 +36,10 @@ export interface FeedFixture {
    * of several countries (UEFA) and for a feed that sends neither.
    */
   leagueCountry?: string | null
+  /** A home nation that plays apart from its country, ISO 3166-2 lower case ("gb-eng"); none elsewhere. */
+  leagueRegion?: string | null
+  /** When the Worker read this fixture's source; a list from before 2026-12-17 has only the list's. */
+  readAt?: number
 }
 
 type Json = Record<string, unknown>
@@ -101,6 +105,8 @@ export function parseFeedFixtures(body: unknown): FeedFixture[] {
     const homeScore = score ? text(score.home) : null
     const awayScore = score ? text(score.away) : null
     const leagueCountry = countryCode(item.leagueCountry) ?? flagCountry(item.leagueFlag)
+    const leagueRegion = text(item.leagueRegion)
+    const readAt = typeof item.readAt === 'number' && Number.isFinite(item.readAt) ? item.readAt : null
     fixtures.push({
       id,
       sport: sport as Sport,
@@ -113,7 +119,9 @@ export function parseFeedFixtures(body: unknown): FeedFixture[] {
       clock: text(item.clock),
       score: homeScore !== null && awayScore !== null ? { home: homeScore, away: awayScore } : null,
       league: text(item.league),
-      ...(leagueCountry ? { leagueCountry } : {})
+      ...(leagueCountry ? { leagueCountry } : {}),
+      ...(leagueRegion && /^[a-z]{2}-[a-z]{2,3}$/i.test(leagueRegion) ? { leagueRegion: leagueRegion.toLowerCase() } : {}),
+      ...(readAt !== null ? { readAt } : {})
     })
   }
   return fixtures
@@ -125,9 +133,27 @@ const countryCode = (value: unknown): string | null => {
 }
 const flagCountry = (value: unknown): string | null => /\/flags\/([a-z]{2})\.svg$/i.exec(httpsUrl(value) ?? '')?.[1]?.toLowerCase() ?? null
 
-/** When the Worker last read the sources of a day's list; null when it does not say. */
+/** When the Worker last read the sources of a day's list (the oldest of them); null when it does not say. */
 export function feedReadAt(body: unknown): number | null {
   return isObject(body) && typeof body.readAt === 'number' && Number.isFinite(body.readAt) ? body.readAt : null
+}
+
+/** When each sport's source was read ("readAts": { football, basketball, … }); empty from an older Worker. */
+export function feedReadAts(body: unknown): Partial<Record<Sport, number>> {
+  const read: Partial<Record<Sport, number>> = {}
+  if (!isObject(body) || !isObject(body.readAts)) return read
+  for (const [sport, at] of Object.entries(body.readAts)) {
+    if (FEED_SPORTS.has(sport) && typeof at === 'number' && Number.isFinite(at)) read[sport as Sport] = at
+  }
+  return read
+}
+
+/**
+ * When a fixture's own source was read: its own readAt, else its sport's from the list, else the list's
+ * (the oldest source's), so a fresh basketball minute is not taken for a stale football one.
+ */
+export function fixtureReadAt(fixture: FeedFixture, readAts: Partial<Record<Sport, number>>, listReadAt: number | null): number | null {
+  return fixture.readAt ?? readAts[fixture.sport] ?? listReadAt
 }
 
 /** A list older than this no longer tells the minute: the game has moved on since. */
@@ -137,7 +163,7 @@ export const FEED_STALE_MS = 20 * 60_000
  * stale list still calls "in" is over. Tennis and motorsport have no such bound and keep the list's word.
  */
 const LONGEST_MS: Partial<Record<Sport, number>> = {
-  football: 170 * 60_000,
+  football: 135 * 60_000,
   basketball: 170 * 60_000,
   volleyball: 170 * 60_000,
   handball: 120 * 60_000,
@@ -148,6 +174,8 @@ const LONGEST_MS: Partial<Record<Sport, number>> = {
 /** Football's regular end, its stoppage time allowed, and the end of extra time with penalties. */
 const FOOTBALL_REGULAR_END = 100
 const FOOTBALL_EXTRA_END = 135
+/** A football game in extra time may run this long from kick-off, penalties included. */
+const FOOTBALL_EXTRA_LONGEST_MS = 170 * 60_000
 
 /** A football clock read ("73'", "90'+6'", "HT" as 45): the minute with its added time, and whether extra time is on. */
 function footballMinute(clock: string | null): { minute: number; extraTime: boolean } | null {
@@ -171,8 +199,8 @@ export function settleStaleFixtures(fixtures: readonly FeedFixture[], readAt: (f
     const read = readAt(fixture)
     const age = read === null ? 0 : now - read
     if (age <= FEED_STALE_MS) return fixture
-    const longest = LONGEST_MS[fixture.sport]
     const clock = fixture.sport === 'football' ? footballMinute(fixture.clock) : null
+    const longest = clock?.extraTime ? FOOTBALL_EXTRA_LONGEST_MS : LONGEST_MS[fixture.sport]
     const over =
       (longest !== undefined && now - fixture.start > longest) ||
       (clock !== null && clock.minute + age / 60_000 > (clock.extraTime ? FOOTBALL_EXTRA_END : FOOTBALL_REGULAR_END))

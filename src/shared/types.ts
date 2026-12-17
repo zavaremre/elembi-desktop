@@ -126,7 +126,7 @@ export interface UnplacedMatch {
   id: string
   sport: Sport
   league: string | null
-  /** The competition's country as an ISO 3166 code ("th"), when the feed gives one. */
+  /** The competition's country as an ISO 3166 code ("th"), or a home nation's ("gb-eng"), when the feed gives one. */
   leagueCountry: string | null
   home: string
   away: string

@@ -281,6 +281,10 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'sport.playOn': 'Open on {channel}',
   'sport.list': 'Matches of the day',
   'sport.noneFilter': 'No matches with this filter.',
+  'region.gbEng': 'England',
+  'region.gbSct': 'Scotland',
+  'region.gbWls': 'Wales',
+  'region.gbNir': 'Northern Ireland',
 
   /* ── lists ─────────────────────────────────────────────────────── */
   'list.empty': 'Nothing to show in this list.',
