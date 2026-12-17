@@ -23,6 +23,8 @@ const MATCH_REFRESH_MS = 5 * 60_000
 const POPULAR_PAGES = 5
 const RAIL_LIMIT = 40
 const LIVE_RAIL_COUNT = 10
+/* TMDB rows try again by themselves, as the error card promises; the panel's never do (CLAUDE.md, panel requests). */
+const TMDB_RETRY = { retryAfterMs: 30_000 }
 
 export interface HomeData {
   hero: AsyncState<TmdbItem[]>
@@ -68,23 +70,23 @@ function dedupe(items: TmdbItem[]): TmdbItem[] {
 export function useHomeData(): HomeData {
   const [nonce, setNonce] = useState(0)
 
-  const trending = useAsync(() => window.elembi.tmdb.trending(), [nonce])
+  const trending = useAsync(() => window.elembi.tmdb.trending(), [nonce], TMDB_RETRY)
   const movies = useAsync(async () => {
     const pages = await Promise.all(
       Array.from({ length: POPULAR_PAGES }, (_, i) => window.elembi.tmdb.popularMovies(i + 1))
     )
     return dedupe(pages.flat())
-  }, [nonce])
+  }, [nonce], TMDB_RETRY)
   const series = useAsync(async () => {
     const pages = await Promise.all(
       Array.from({ length: POPULAR_PAGES }, (_, i) => window.elembi.tmdb.popularTv(i + 1))
     )
     return dedupe(pages.flat())
-  }, [nonce])
-  const genres = useAsync(() => window.elembi.tmdb.genres(), [nonce])
-  const topRated = useAsync(() => window.elembi.tmdb.topRated('movie'), [nonce])
+  }, [nonce], TMDB_RETRY)
+  const genres = useAsync(() => window.elembi.tmdb.genres(), [nonce], TMDB_RETRY)
+  const topRated = useAsync(() => window.elembi.tmdb.topRated('movie'), [nonce], TMDB_RETRY)
   /* For the Series page's bento, as the films' list is for the Films page's. TMDB only, never the panel. */
-  const topRatedSeries = useAsync(() => window.elembi.tmdb.topRated('tv'), [nonce])
+  const topRatedSeries = useAsync(() => window.elembi.tmdb.topRated('tv'), [nonce], TMDB_RETRY)
 
   const channels = useAsync(() => window.elembi.iptv.channels(), [nonce])
   /* Scores and what is live move on while the app stays open; the main process
@@ -97,8 +99,8 @@ export function useHomeData(): HomeData {
   const matches = useAsync(() => window.elembi.iptv.matches(), [nonce, matchTick])
   const vod = useAsync(() => window.elembi.iptv.vod(), [nonce])
   const providerSeries = useAsync(() => window.elembi.iptv.series(), [nonce])
-  const watchProviders = useAsync(() => window.elembi.tmdb.watchProviders(), [nonce])
-  const people = useAsync(() => window.elembi.tmdb.trendingPeople(), [nonce])
+  const watchProviders = useAsync(() => window.elembi.tmdb.watchProviders(), [nonce], TMDB_RETRY)
+  const people = useAsync(() => window.elembi.tmdb.trendingPeople(), [nonce], TMDB_RETRY)
   const status = useAsync(() => window.elembi.iptv.status(), [nonce])
   const teamBadges = useTeamBadges(matches.data ?? [])
   const genreRails = useGenreRails(genres.data, vod.data, providerSeries.data)
