@@ -708,6 +708,7 @@ export const tr = {
   'locale': 'tr-TR',
   'time.hour': 's',
   'time.minute': 'dk',
+  'time.minutes': 'dk',
 
   /* ── language ──────────────────────────────────────────────────── */
   'lang.label': 'Arayüz dili',

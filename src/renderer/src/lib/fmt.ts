@@ -52,9 +52,9 @@ export function dur(min: number | null | undefined, t: Translate): string | null
   if (!min) return null
   const h = Math.floor(min / 60)
   const m = min % 60
-  const hour = t('time.hour')
-  const minute = t('time.minute')
-  return h ? `${h}${hour} ${String(m).padStart(2, '0')}${minute}` : `${m} ${minute}`
+  /* "1h 05m" packs a unit after each number; minutes alone read as a word ("8 min", "8 dk"). */
+  if (!h) return `${m} ${t('time.minutes')}`
+  return `${h}${t('time.hour')} ${String(m).padStart(2, '0')}${t('time.minute')}`
 }
 
 export function left(position: number, duration: number, t: Translate): string {

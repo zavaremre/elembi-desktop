@@ -706,6 +706,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'locale': 'en-GB',
   'time.hour': 'h',
   'time.minute': 'm',
+  'time.minutes': 'min',
 
   /* ── language ──────────────────────────────────────────────────── */
   'lang.label': 'Interface language',
