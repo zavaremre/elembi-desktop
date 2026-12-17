@@ -559,6 +559,7 @@ export function App(): React.JSX.Element {
         ) : section === 'sports' && !collection ? (
           <SportsPage
             matches={data.matches.data ?? []}
+            unplaced={data.unplaced.data ?? []}
             channels={data.channels.data ?? []}
             onPlayChannel={playback.playChannel}
             /* Only the first load shows the placeholder; the five-minute refresh updates the rows in place. */

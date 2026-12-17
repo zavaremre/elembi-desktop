@@ -272,6 +272,17 @@ export const tr = {
   'sport.moreChannels': '+{n} kanal',
   'sport.noneInSport': 'Rehberde bugün ve yarın için bu sporda karşılaşma yok.',
   'match.openChannel': 'Kanalı aç',
+  'sport.filter.label': 'Maçları süz',
+  'sport.filter.all': 'Tümü',
+  'sport.filter.provider': 'Sağlayıcında olanlar',
+  'sport.filter.live': 'Canlı',
+  'sport.jumpNow': 'Şimdiye git',
+  'sport.notAtProvider': 'Sağlayıcında yok',
+  'sport.broadcasters': 'Yayın: {channels}',
+  'sport.channelsOf': '{home} – {away} kanalları',
+  'sport.playOn': '{channel} kanalında aç',
+  'sport.list': 'Günün maçları',
+  'sport.noneFilter': 'Bu süzgeçte maç yok.',
 
   /* ── lists ─────────────────────────────────────────────────────── */
   'list.empty': 'Bu listede gösterilecek bir şey yok.',

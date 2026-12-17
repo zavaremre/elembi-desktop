@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useT, type Key } from '@/i18n'
-import { MatchCard } from '@/components/MatchCard'
 import { Row } from '@/components/Row'
 import { ChannelLogo } from '@/components/ChannelLogo'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
@@ -11,7 +10,9 @@ import type { SportCategory } from '@/components/SportIcon'
 import { SportCard } from '@/components/sports/SportCard'
 import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
-import type { Channel, Match, NowNext, Sport } from '@shared/types'
+import { MatchBoard } from '@/components/sports/MatchBoard'
+import { boardEntries, type BoardEntry } from '@/lib/sportBoard'
+import type { Channel, Match, NowNext, Sport, UnplacedMatch } from '@shared/types'
 
 /** How often the list moves on: tags change at kick-off and rows leave at the final whistle. */
 const CLOCK_MS = 30_000
@@ -55,6 +56,8 @@ const LABEL: Record<SportCategory, Key> = {
 
 interface SportsPageProps {
   matches: Match[]
+  /** The day's games no channel of the provider carries: listed with their broadcasters, nothing to play. */
+  unplaced: UnplacedMatch[]
   channels: Channel[]
   loading: boolean
   reminders: Reminders
@@ -65,12 +68,11 @@ interface SportsPageProps {
 
 /**
  * The Sports page as on the TV (apps/tv-android sport/SportPage.kt): the main live match as the hero over
- * the TV's sports picture, the sports as picture chips with Today / Tomorrow beside them, then rows of the
- * matches on now, those still to come today, the sport channels and tomorrow's (short cards). Tomorrow's
- * tab shows tomorrow's matches as one row of full cards. A match still to come opens its channel; the
- * desktop keeps its reminders on the card.
+ * the TV's sports picture, the sports as picture chips with Today / Tomorrow beside them, the sport
+ * channels, then every game of the day as one list (decisions 2026-12-17): grouped by kick-off and
+ * competition, those on the provider's channels playable on any of them, the rest with their broadcasters.
  */
-export function SportsPage({ matches: guideMatches, channels, loading, reminders, teamBadges, onPlayMatch, onPlayChannel }: SportsPageProps): React.JSX.Element {
+export function SportsPage({ matches: guideMatches, unplaced, channels, loading, reminders, teamBadges, onPlayMatch, onPlayChannel }: SportsPageProps): React.JSX.Element {
   const t = useT()
   const [tab, setTab] = useState<Day>('today')
   const [picked, setPicked] = useState<Sport | null>(null)
@@ -82,13 +84,15 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
   const today = dayOf(now)
   const tomorrow = dayOf(now + DAY_MS)
 
-  /* The chips count the whole board, today and tomorrow, as on the TV. */
-  const sports = SPORTS.filter((sport) => all.some((match) => match.sport === sport))
+  /* Every game of today and tomorrow, the provider's and the rest; the chips count the whole board, as on the TV. */
+  const board = boardEntries(all, unplaced, now)
+  const sports = SPORTS.filter((sport) => board.some((entry) => entry.sport === sport))
   const sport = picked !== null && sports.includes(picked) ? picked : null
   const inSport = sport ? all.filter((match) => match.sport === sport) : all
+  const onDay = (entry: BoardEntry): boolean =>
+    tab === 'today' ? entry.live || dayOf(entry.start) === today : !entry.live && dayOf(entry.start) === tomorrow
+  const boardShown = board.filter((entry) => (sport === null || entry.sport === sport) && onDay(entry))
 
-  const liveNow = inSport.filter(isLive)
-  const nextToday = inSport.filter((match) => !isLive(match) && dayOf(match.start) === today)
   const ofTomorrow = inSport.filter((match) => dayOf(match.start) === tomorrow)
   const shown = tab === 'today' ? inSport.filter((match) => isLive(match) || dayOf(match.start) === today) : ofTomorrow
   /* The live match the feed vouches for first, then any live one, then the next to come, then the first. */
@@ -103,24 +107,12 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
   const sportChannels = channels.filter((channel) => isRealChannel(channel.name) && isSportChannel(channel))
   const channelGuide = useRecentGuide(sportChannels.slice(0, CHANNEL_ROW).map((channel) => channel.id))
 
-  const card = (match: Match, short = false): React.JSX.Element => (
-    <MatchCard
-      key={`${match.channelId}-${match.start}-${match.home}`}
-      match={match}
-      badges={teamBadges}
-      now={now}
-      short={short}
-      reminded={reminders.has(match)}
-      onRemind={() => reminders.toggle(match)}
-      onPlay={() => onPlayMatch(match)}
-    />
-  )
   const tabs: { id: Day; label: string }[] = [
     { id: 'today', label: t('time.today') },
     { id: 'tomorrow', label: t('time.tomorrow') }
   ]
 
-  if (loading && guideMatches.length === 0) {
+  if (loading && guideMatches.length === 0 && unplaced.length === 0) {
     return (
       <main aria-busy="true" className="shell px-[var(--pad)] pt-8">
         <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>
@@ -130,16 +122,16 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
 
   return (
     <>
-      <SportHero match={hero} now={now} empty={t(all.length ? 'sport.noneInSport' : 'sport.noneDay')} onPlay={(channelId) => hero && onPlayMatch({ ...hero, channelId })} />
+      <SportHero match={hero} now={now} empty={t(board.length ? 'sport.noneInSport' : 'sport.noneDay')} onPlay={(channelId) => hero && onPlayMatch({ ...hero, channelId })} />
 
       <main className="shell relative pb-[calc(var(--u)*80)]">
         <div className="flex items-center gap-[calc(var(--u)*10)] px-[var(--pad)]">
           <div role="tablist" aria-label={t('sport.kinds')} className="flex min-w-0 flex-1 gap-[calc(var(--u)*10)] overflow-hidden">
-            <SportCard sport="all" label={t('live.all')} matches={all.length} live={all.filter(isLive).length} selected={sport === null} onSelect={() => setPicked(null)} />
+            <SportCard sport="all" label={t('live.all')} matches={board.length} live={board.filter((entry) => entry.live).length} selected={sport === null} onSelect={() => setPicked(null)} />
             {sports.map((item) => {
-              const of = all.filter((match) => match.sport === item)
+              const of = board.filter((entry) => entry.sport === item)
               return (
-                <SportCard key={item} sport={item} label={t(LABEL[item])} matches={of.length} live={of.filter(isLive).length} selected={sport === item} onSelect={() => setPicked(item)} />
+                <SportCard key={item} sport={item} label={t(LABEL[item])} matches={of.length} live={of.filter((entry) => entry.live).length} selected={sport === item} onSelect={() => setPicked(item)} />
               )
             })}
           </div>
@@ -161,22 +153,22 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
           </div>
         </div>
 
-        {tab === 'today' ? (
-          <>
-            {liveNow.length > 0 ? <Section title={t('sport.row.live')}>{liveNow.map((match) => card(match))}</Section> : null}
-            {nextToday.length > 0 ? <Section title={t('sport.row.next')}>{nextToday.map((match) => card(match))}</Section> : null}
-            {sportChannels.length > 0 ? (
-              <Section title={t('row.sportChannels')}>
-                {sportChannels.slice(0, CHANNEL_ROW).map((channel) => (
-                  <SportChannelCard key={channel.id} channel={channel} guide={channelGuide.get(channel.id) ?? null} onPlay={() => onPlayChannel(channel)} />
-                ))}
-              </Section>
-            ) : null}
-            {ofTomorrow.length > 0 ? <Section title={t('time.tomorrow')}>{ofTomorrow.map((match) => card(match, true))}</Section> : null}
-          </>
-        ) : ofTomorrow.length > 0 ? (
-          <Section title={t('time.tomorrow')}>{ofTomorrow.map((match) => card(match))}</Section>
+        {tab === 'today' && sportChannels.length > 0 ? (
+          <Section title={t('row.sportChannels')}>
+            {sportChannels.slice(0, CHANNEL_ROW).map((channel) => (
+              <SportChannelCard key={channel.id} channel={channel} guide={channelGuide.get(channel.id) ?? null} onPlay={() => onPlayChannel(channel)} />
+            ))}
+          </Section>
         ) : null}
+
+        <MatchBoard
+          entries={boardShown}
+          now={now}
+          canJump={tab === 'today'}
+          badges={teamBadges}
+          reminders={reminders}
+          onPlay={(match, channelId) => onPlayMatch({ ...match, channelId })}
+        />
       </main>
     </>
   )

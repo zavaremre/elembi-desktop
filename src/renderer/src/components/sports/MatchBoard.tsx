@@ -1,0 +1,155 @@
+import { useRef, useState } from 'react'
+import { useLocale, useT, type Key } from '@/i18n'
+import { clock } from '@/lib/fmt'
+import { filterEntries, flattenGroups, groupEntries, nowItemIndex, type BoardEntry, type BoardFilter, type BoardItem } from '@/lib/sportBoard'
+import { useViewportUnit } from '@/hooks/useViewportUnit'
+import { useWindowedList } from '@/hooks/useWindowedList'
+import type { Reminders } from '@/hooks/useReminders'
+import type { Match, Sport } from '@shared/types'
+import { BoardRow } from './BoardRow'
+import { ChannelsMenu } from './ChannelsMenu'
+
+const FILTERS: { id: BoardFilter; label: Key }[] = [
+  { id: 'all', label: 'sport.filter.all' },
+  { id: 'provider', label: 'sport.filter.provider' },
+  { id: 'live', label: 'sport.filter.live' }
+]
+
+/** A competition's heading and a game's row, in px of the 1920 design (index.css --u), with their floors. */
+const HEADER_U = 76
+const HEADER_MIN = 50
+const ROW_U = 100
+const ROW_MIN = 68
+/** The space under each row, inside its height. */
+const ROW_GAP_U = 10
+
+const SPORT_LABEL: Record<Sport, Key> = {
+  football: 'sport.football',
+  basketball: 'sport.basketball',
+  volleyball: 'sport.volleyball',
+  tennis: 'sport.tennis',
+  handball: 'sport.handball',
+  motorsport: 'sport.motorsport',
+  americanFootball: 'sport.americanFootball',
+  hockey: 'sport.hockey',
+  baseball: 'sport.baseball',
+  combat: 'sport.combat',
+  other: 'sport.other'
+}
+
+interface MatchBoardProps {
+  /** The day's games of the chosen sport, the provider's and the rest. */
+  entries: BoardEntry[]
+  now: number
+  /** Today's list has a "now" to jump to; tomorrow's does not. */
+  canJump: boolean
+  badges: Map<string, string>
+  reminders: Reminders
+  onPlay: (match: Match, channelId: number) => void
+}
+
+/**
+ * Every game of the day as one list (decisions 2026-12-17), grouped by kick-off and competition, with the
+ * chips "All · On your provider · Live" and "Jump to now" in a bar that stays at the top. Hundreds of rows
+ * on a busy day, so only those near the window are drawn.
+ */
+export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }: MatchBoardProps): React.JSX.Element {
+  const t = useT()
+  const locale = useLocale()
+  const unit = useViewportUnit()
+  const [filter, setFilter] = useState<BoardFilter>('all')
+  const [menu, setMenu] = useState<{ match: Match; anchor: HTMLElement } | null>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+
+  const groups = groupEntries(filterEntries(entries, filter, null, () => true), new Intl.Collator(locale))
+  const items = flattenGroups(groups)
+  const headerHeight = Math.max(HEADER_MIN, Math.round(HEADER_U * unit))
+  const rowHeight = Math.max(ROW_MIN, Math.round(ROW_U * unit))
+  const gap = Math.round(ROW_GAP_U * unit)
+  const heights = items.map((item) => (item.kind === 'header' ? headerHeight : rowHeight))
+  const { listRef, offsets, range } = useWindowedList(heights)
+  const nowIndex = canJump ? nowItemIndex(items, now) : -1
+
+  const jumpToNow = (): void => {
+    const page = document.getElementById('page')
+    const list = listRef.current
+    if (!page || !list || nowIndex < 0) return
+    const listTop = list.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    page.scrollTo({ top: listTop + (offsets[nowIndex] ?? 0) - (barRef.current?.offsetHeight ?? 0), behavior: reduce ? 'auto' : 'smooth' })
+  }
+
+  const leagueOf = (item: Extract<BoardItem, { kind: 'header' }>): string =>
+    item.group.league || t(SPORT_LABEL[item.group.entries[0]?.sport ?? 'other'])
+
+  return (
+    <section aria-label={t('sport.list')} className="pt-[calc(var(--u)*28)]">
+      {/* The macOS title-bar strip covers the top 24 px of the window, so the bar sits below it. */}
+      <div ref={barRef} className="sticky top-0 z-30 bg-ink/92 px-[var(--pad)] pt-6 pb-[calc(var(--u)*16)] backdrop-blur-[20px]">
+        <div className="flex items-center gap-[calc(var(--u)*10)]">
+          <div role="group" aria-label={t('sport.filter.label')} className="flex min-w-0 flex-1 flex-wrap gap-[calc(var(--u)*10)]">
+            {FILTERS.map((item) => (
+              <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} className="chip">
+                {item.id === 'live' ? <span aria-hidden="true" className="h-2 w-2 rounded-full bg-live" /> : null}
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
+          {canJump ? (
+            <button type="button" onClick={jumpToNow} disabled={nowIndex < 0} className="chip flex-none disabled:pointer-events-none disabled:opacity-40">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              {t('sport.jumpNow')}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="px-[var(--pad)] pt-[calc(var(--u)*28)] text-[max(14px,calc(var(--u)*20))] font-medium text-white/55">{t('sport.noneFilter')}</p>
+      ) : (
+        <div ref={listRef} role="list" className="relative" style={{ height: offsets.at(-1) ?? 0 }}>
+          {items.slice(range[0], range[1]).map((item, index) => {
+            const at = range[0] + index
+            const top = offsets[at] ?? 0
+            if (item.kind === 'header') {
+              return (
+                <div key={item.key} role="listitem" className="absolute inset-x-0 flex items-end px-[var(--pad)] pb-[calc(var(--u)*12)]" style={{ top, height: headerHeight }}>
+                  <h3 className="flex min-w-0 items-center gap-[calc(var(--u)*14)] text-[max(15px,calc(var(--u)*22))] font-semibold tracking-[-0.01em]">
+                    {item.group.live ? (
+                      <span className="flex-none rounded-full bg-live px-[calc(var(--u)*10)] py-[calc(var(--u)*3)] text-[max(11px,calc(var(--u)*14))] font-bold tracking-[0.04em]">
+                        {t('match.live')}
+                      </span>
+                    ) : null}
+                    <span className="flex-none tabular-nums">{clock(item.group.start)}</span>
+                    <span aria-hidden="true" className="text-white/30">
+                      ·
+                    </span>
+                    <span className="truncate text-white/70">{leagueOf(item)}</span>
+                  </h3>
+                </div>
+              )
+            }
+            const match = item.entry.kind === 'match' ? item.entry.match : null
+            return (
+              <div key={item.key} role="listitem" className="absolute inset-x-0 px-[var(--pad)]" style={{ top, height: rowHeight, paddingBottom: gap }}>
+                <BoardRow
+                  entry={item.entry}
+                  badges={badges}
+                  now={now}
+                  reminded={match ? reminders.has(match) : false}
+                  onRemind={reminders.toggle}
+                  onPlay={onPlay}
+                  onChannels={(chosen, anchor) => setMenu({ match: chosen, anchor })}
+                />
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <ChannelsMenu open={menu} onPlay={onPlay} onClose={() => setMenu(null)} />
+    </section>
+  )
+}
