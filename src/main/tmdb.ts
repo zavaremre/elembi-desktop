@@ -18,6 +18,7 @@ import type {
   WatchProvider
 } from '../shared/types'
 import { t } from './i18n'
+import { overviewFallback, type RawTranslation } from './overview'
 
 const BASE = 'https://api.themoviedb.org/3'
 /** The language panels name their titles in, whatever the interface speaks. */
@@ -167,6 +168,7 @@ function toWatchProviders(list: RawWatchProvider[] | undefined): WatchProvider[]
 }
 
 interface RawFull extends RawItem {
+  translations?: { translations?: RawTranslation[] }
   belongs_to_collection?: { id: number; name: string } | null
   tagline?: string
   status?: string
@@ -497,12 +499,15 @@ export const tmdb = {
         number_of_seasons?: number
         genres?: { id: number; name: string }[]
         images?: { logos?: RawLogo[]; posters?: RawLogo[] }
+        original_language?: string
+        translations?: { translations?: RawTranslation[] }
       }
-    >(`/${kind}/${id}`, { append_to_response: 'images', include_image_language: imageLanguages() }, 6 * 3600_000)
+    >(`/${kind}/${id}`, { append_to_response: 'images,translations', include_image_language: imageLanguages() }, 6 * 3600_000)
 
     const item = toItem(r, kind, map)
     return {
       ...item,
+      overview: overviewFallback(item.overview, r.translations?.translations, r.original_language),
       poster: pickPoster(r.images?.posters) ?? item.poster,
       genres: (r.genres ?? []).map((g) => g.name).slice(0, 3),
       runtime: r.runtime ?? null,
@@ -518,7 +523,7 @@ export const tmdb = {
       `/${kind}/${id}`,
       {
         append_to_response:
-          'credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers',
+          'credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers,translations',
         include_image_language: imageLanguages()
       },
       3 * 3600_000
@@ -549,6 +554,8 @@ export const tmdb = {
 
     return {
       ...base,
+      /* Many films have no Turkish plot on TMDB; one from the same answer beats an empty page. */
+      overview: overviewFallback(base.overview, r.translations?.translations, r.original_language),
       poster: pickPoster(r.images?.posters) ?? base.poster,
       genres: (r.genres ?? []).map((g) => g.name),
       runtime: r.runtime ?? null,
