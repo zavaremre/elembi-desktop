@@ -37,6 +37,27 @@ const SPORT_LABEL: Record<Sport, Key> = {
   other: 'sport.other'
 }
 
+/** The country names in the interface's language, where the runtime has them. */
+function regionNames(locale: string): Intl.DisplayNames | null {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'region' })
+  } catch {
+    return null
+  }
+}
+
+/** A two-letter country code as its name; "uk"/"en" are Britain's, anything else unknown is left out. */
+function regionName(names: Intl.DisplayNames | null, code: string): string | null {
+  const region = code === 'uk' || code === 'en' ? 'GB' : code.toUpperCase()
+  if (!names || !/^[A-Z]{2}$/.test(region)) return null
+  try {
+    const name = names.of(region)
+    return name && name !== region ? name : null
+  } catch {
+    return null
+  }
+}
+
 interface MatchBoardProps {
   /** The day's games of the chosen sport, the provider's and the rest. */
   entries: BoardEntry[]
@@ -79,8 +100,13 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
     page.scrollTo({ top: listTop + (offsets[nowIndex] ?? 0) - (barRef.current?.offsetHeight ?? 0), behavior: reduce ? 'auto' : 'smooth' })
   }
 
-  const leagueOf = (item: Extract<BoardItem, { kind: 'header' }>): string =>
-    item.group.league || t(SPORT_LABEL[item.group.entries[0]?.sport ?? 'other'])
+  const regions = regionNames(locale)
+  /* "FA Cup · Tayland": the country where the feed gives it, as a competition's name is often another country's too. */
+  const leagueOf = (item: Extract<BoardItem, { kind: 'header' }>): string => {
+    const league = item.group.league || t(SPORT_LABEL[item.group.entries[0]?.sport ?? 'other'])
+    const country = item.group.country ? regionName(regions, item.group.country) : null
+    return country ? `${league} · ${country}` : league
+  }
 
   return (
     <section aria-label={t('sport.list')} className="pt-[calc(var(--u)*28)]">

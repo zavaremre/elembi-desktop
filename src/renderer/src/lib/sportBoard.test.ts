@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Match, UnplacedMatch } from '@shared/types'
 import {
   boardEntries,
+  competitionRank,
   filterEntries,
   flattenGroups,
   groupEntries,
@@ -36,6 +37,7 @@ const unplaced = (id: string, home: string, start: number, more: Partial<Unplace
   id,
   sport: 'football',
   league: 'Premier League',
+  leagueCountry: null,
   home,
   away: `${home} Away`,
   homeLogo: null,
@@ -87,7 +89,7 @@ describe('the Sport page board', () => {
     expect(homes(filterEntries(entries, 'all', null, (entry) => entry.start >= at(17)))).toEqual(['Efes', 'Arsenal'])
   })
 
-  it('groups by kick-off and competition, in kick-off order, the playable games first', () => {
+  it('groups by kick-off and competition, in kick-off order, Turkey’s first, the playable games first', () => {
     const entries = boardEntries(
       Array.from({ length: 10 }, (_, index) => match(`Home${index}`, at(index * 2 + 1))).concat(match('Alanya', at(19))),
       [unplaced('a', 'Adana', at(19), { league: 'Süper Lig' }), unplaced('b', 'Arsenal', at(19))],
@@ -96,10 +98,10 @@ describe('the Sport page board', () => {
     const groups = groupEntries(entries, collator)
     expect(groups.map((group) => [group.start, group.league, group.entries.length])).toEqual([
       ...Array.from({ length: 9 }, (_, index) => [at(index * 2 + 1), 'Süper Lig', 1]),
-      [at(19), 'Premier League', 1],
-      [at(19), 'Süper Lig', 3]
+      [at(19), 'Süper Lig', 3],
+      [at(19), 'Premier League', 1]
     ])
-    const last = groups.at(-1)?.entries.map((entry) => `${entry.kind}:${entry.kind === 'match' ? entry.match.home : entry.item.home}`)
+    const last = groups.at(-2)?.entries.map((entry) => `${entry.kind}:${entry.kind === 'match' ? entry.match.home : entry.item.home}`)
     expect(last).toEqual(['match:Alanya', 'match:Home9', 'unplaced:Adana'])
   })
 
@@ -127,5 +129,31 @@ describe('the windowed list', () => {
     expect(visibleRange(offsets, 500, 900)).toEqual([5, 5])
     expect(visibleRange(offsets, -400, -10)).toEqual([0, 0])
     expect(visibleRange(offsetsOf([]), 0, 100)).toEqual([0, 0])
+  })
+})
+
+describe('the order of a kick-off slot', () => {
+  it('puts Turkey first, then Europe’s cups, then the big leagues, then the rest', () => {
+    expect(competitionRank('Süper Lig', null)).toBe(0)
+    expect(competitionRank('Trendyol 1. Lig', null)).toBe(0)
+    expect(competitionRank('Super Lig', 'tr')).toBe(0)
+    expect(competitionRank('UEFA Europa League', null)).toBe(1)
+    expect(competitionRank('Champions League', 'world')).toBe(1)
+    expect(competitionRank('AFC Champions League', null)).toBe(3)
+    expect(competitionRank('La Liga', null)).toBe(2)
+    expect(competitionRank('Premier League', 'gb')).toBe(2)
+    expect(competitionRank('Premier League', null)).toBe(3)
+    expect(competitionRank('Premier League', 'kz')).toBe(3)
+    expect(competitionRank('FA Cup', 'th')).toBe(3)
+    expect(competitionRank('Liga Nusantara', 'id')).toBe(3)
+  })
+
+  it('keeps every game, the slot’s competitions in that order', () => {
+    const entries = boardEntries(
+      [match('Fenerbahçe', at(19)), match('Arsenal', at(19), { league: 'Premier League', leagueCountry: 'gb' })],
+      [unplaced('a', 'Persib', at(19), { league: 'Liga 1', leagueCountry: 'id' }), unplaced('b', 'Roma', at(19), { league: 'UEFA Europa League' })],
+      at(12)
+    )
+    expect(groupEntries(entries, collator).map((group) => group.league)).toEqual(['Süper Lig', 'UEFA Europa League', 'Premier League', 'Liga 1'])
   })
 })

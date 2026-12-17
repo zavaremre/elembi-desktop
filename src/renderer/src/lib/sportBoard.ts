@@ -9,10 +9,27 @@ import type { Match, Sport, UnplacedMatch } from '@shared/types'
 /** The page's chips: every game, only the provider's, only those on now. */
 export type BoardFilter = 'all' | 'provider' | 'live'
 
-type EntryBase = { key: string; start: number; sport: Sport; league: string; live: boolean }
+type EntryBase = {
+  key: string
+  start: number
+  sport: Sport
+  league: string
+  /** The competition's country (ISO 3166, "th"), when the feed gives one. */
+  country: string | null
+  live: boolean
+}
 export type BoardEntry = (EntryBase & { kind: 'match'; match: Match }) | (EntryBase & { kind: 'unplaced'; item: UnplacedMatch })
 
-export type BoardGroup = { key: string; start: number; league: string; live: boolean; entries: BoardEntry[] }
+export type BoardGroup = {
+  key: string
+  start: number
+  league: string
+  country: string | null
+  /** Where the competition comes in its kick-off slot (competitionRank). */
+  rank: number
+  live: boolean
+  entries: BoardEntry[]
+}
 
 export type BoardItem = { kind: 'header'; key: string; group: BoardGroup } | { kind: 'entry'; key: string; entry: BoardEntry }
 
@@ -39,6 +56,7 @@ export function boardEntries(matches: readonly Match[], unplaced: readonly Unpla
       start: match.start,
       sport: match.sport,
       league: match.league,
+      country: match.leagueCountry ?? null,
       live: isMatchLive(match, now),
       match
     })
@@ -50,6 +68,7 @@ export function boardEntries(matches: readonly Match[], unplaced: readonly Unpla
       start: item.start,
       sport: item.sport,
       league: item.league ?? '',
+      country: item.leagueCountry,
       live: isUnplacedLive(item, now),
       item
     })
@@ -72,27 +91,71 @@ export function filterEntries(
   )
 }
 
+/*
+ * Which competitions lead a kick-off slot of hundreds of games: Turkey's, then the European cups, then the
+ * big five leagues (and the NBA), then the rest. A name alone can mislead ("FA Cup" is Thailand's too,
+ * "Premier League" a dozen countries'), so where the feed gives the country it decides.
+ */
+const TURKISH = /s[üu]per lig|(?<!\p{L})1\. lig|t[üu]rkiye|trendyol|tff|(?<!\p{L})(bsl|kbsl|tbl)(?!\p{L})|efeler|sultanlar|ziraat/iu
+const EUROPEAN =
+  /^(uefa|cev|ehf|fiba europe)|champions league|şampiyonlar ligi|europa (conference )?league|avrupa ligi|konferans ligi|conference league|euroleague|eurocup|nations league|uluslar ligi|european championship|world cup|dünya kupası/iu
+/** Continental cups of other confederations, which share the European cups' names. */
+const OTHER_CONTINENT = /^(afc|caf|concacaf|conmebol|ofc|asian|african|arab)|copa libertadores|copa sudamericana/i
+const TOP_LEAGUES: { name: RegExp; country: string }[] = [
+  { name: /^premier league$/i, country: 'gb' },
+  { name: /^fa cup$/i, country: 'gb' },
+  { name: /^(la ?liga|laliga|primera división)$/i, country: 'es' },
+  { name: /^serie a$/i, country: 'it' },
+  { name: /^bundesliga$/i, country: 'de' },
+  { name: /^ligue 1$/i, country: 'fr' },
+  { name: /^nba$/i, country: 'us' }
+]
+const ENGLAND = new Set(['gb', 'en', 'uk'])
+
+/** 0 Turkey, 1 Europe's cups and the world's, 2 the big leagues, 3 the rest; lower comes first. */
+export function competitionRank(league: string, country: string | null): number {
+  if (country === 'tr' || (country === null && TURKISH.test(league))) return 0
+  if (!OTHER_CONTINENT.test(league) && EUROPEAN.test(league) && (country === null || country === 'eu' || country === 'world')) return 1
+  const top = TOP_LEAGUES.find((item) => item.name.test(league.trim()))
+  if (top) {
+    // Without the country a name is believed only for the leagues no other country calls theirs.
+    const own = country === null ? !/premier league|fa cup|serie a/i.test(league) : country === top.country || (top.country === 'gb' && ENGLAND.has(country))
+    if (own) return 2
+  }
+  return 3
+}
+
 const homeOf = (entry: BoardEntry): string => (entry.kind === 'match' ? entry.match.home : entry.item.home)
 
 /**
- * The entries by kick-off and competition, in kick-off order; within a group the playable games first,
+ * The entries by kick-off and competition, in kick-off order, a slot's competitions by competitionRank;
+ * within a group the playable games first,
  * then by home side. A channel's ten games of a day are ten rows.
  */
 export function groupEntries(entries: readonly BoardEntry[], collator: Intl.Collator): BoardGroup[] {
   const groups = new Map<string, BoardGroup>()
   for (const entry of entries) {
-    const key = `${entry.start}|${entry.league.toLocaleLowerCase('tr')}`
+    const key = `${entry.start}|${entry.league.toLocaleLowerCase('tr')}|${entry.country ?? ''}`
     const group = groups.get(key)
     if (group) {
       group.entries.push(entry)
       group.live ||= entry.live
-    } else groups.set(key, { key, start: entry.start, league: entry.league, live: entry.live, entries: [entry] })
+    } else
+      groups.set(key, {
+        key,
+        start: entry.start,
+        league: entry.league,
+        country: entry.country,
+        rank: competitionRank(entry.league, entry.country),
+        live: entry.live,
+        entries: [entry]
+      })
   }
   const playableFirst = (a: BoardEntry, b: BoardEntry): number =>
     (a.kind === 'match' ? 0 : 1) - (b.kind === 'match' ? 0 : 1) || collator.compare(homeOf(a), homeOf(b))
   return [...groups.values()]
     .map((group) => ({ ...group, entries: [...group.entries].sort(playableFirst) }))
-    .sort((a, b) => a.start - b.start || collator.compare(a.league, b.league))
+    .sort((a, b) => a.start - b.start || a.rank - b.rank || collator.compare(a.league, b.league))
 }
 
 /** The groups as one flat list of headers and rows, for the windowed list. */
