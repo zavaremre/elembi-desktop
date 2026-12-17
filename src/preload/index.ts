@@ -14,7 +14,6 @@ import type {
   CastRequest,
   CastStatus,
   Match,
-  UnplacedMatch,
   MediaKind,
   MediaProbe,
   NowNext,
@@ -90,7 +89,6 @@ const api = {
     /** The XMLTV guide only: never a request to the panel, so it can follow the pointer. */
     guide: (id: number, limit?: number) => call<EpgEntry[]>('iptv:guide', id, limit),
     matches: () => call<Match[]>('iptv:matches'),
-    unplacedMatches: () => call<UnplacedMatch[]>('iptv:unplacedMatches'),
     vod: () => call<VodItem[]>('iptv:vod'),
     series: () => call<VodItem[]>('iptv:series'),
     seriesInfo: (id: number) => call<{ seasons: { season: number; episodes: { id: number; num: number; title: string; url: string; still: string | null }[] }[] }>('iptv:seriesInfo', id),

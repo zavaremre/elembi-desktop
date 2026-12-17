@@ -12,7 +12,7 @@ import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
 import { MatchBoard } from '@/components/sports/MatchBoard'
 import { boardEntries, type BoardEntry } from '@/lib/sportBoard'
-import type { Channel, Match, NowNext, Sport, UnplacedMatch } from '@shared/types'
+import type { Channel, Match, NowNext, Sport } from '@shared/types'
 
 /** How often the list moves on: tags change at kick-off and rows leave at the final whistle. */
 const CLOCK_MS = 30_000
@@ -56,8 +56,6 @@ const LABEL: Record<SportCategory, Key> = {
 
 interface SportsPageProps {
   matches: Match[]
-  /** The day's games no channel of the provider carries: listed with their broadcasters, nothing to play. */
-  unplaced: UnplacedMatch[]
   channels: Channel[]
   loading: boolean
   reminders: Reminders
@@ -69,10 +67,10 @@ interface SportsPageProps {
 /**
  * The Sports page as on the TV (apps/tv-android sport/SportPage.kt): the main live match as the hero over
  * the TV's sports picture, the sports as picture chips with Today / Tomorrow beside them, the sport
- * channels, then every game of the day as one list (decisions 2026-12-17): grouped by kick-off and
- * competition, those on the provider's channels playable on any of them, the rest with their broadcasters.
+ * channels, then every game of the day on the provider's channels as one list, grouped by kick-off and
+ * competition, each playable on any of its channels; games the provider does not carry are not shown.
  */
-export function SportsPage({ matches: guideMatches, unplaced, channels, loading, reminders, teamBadges, onPlayMatch, onPlayChannel }: SportsPageProps): React.JSX.Element {
+export function SportsPage({ matches: guideMatches, channels, loading, reminders, teamBadges, onPlayMatch, onPlayChannel }: SportsPageProps): React.JSX.Element {
   const t = useT()
   const [tab, setTab] = useState<Day>('today')
   const [picked, setPicked] = useState<Sport | null>(null)
@@ -84,8 +82,8 @@ export function SportsPage({ matches: guideMatches, unplaced, channels, loading,
   const today = dayOf(now)
   const tomorrow = dayOf(now + DAY_MS)
 
-  /* Every game of today and tomorrow, the provider's and the rest; the chips count the whole board, as on the TV. */
-  const board = boardEntries(all, unplaced, now)
+  /* Every game of today and tomorrow on the provider's channels; the chips count the whole board, as on the TV. */
+  const board = boardEntries(all, now)
   const sports = SPORTS.filter((sport) => board.some((entry) => entry.sport === sport))
   const sport = picked !== null && sports.includes(picked) ? picked : null
   const inSport = sport ? all.filter((match) => match.sport === sport) : all
@@ -112,7 +110,7 @@ export function SportsPage({ matches: guideMatches, unplaced, channels, loading,
     { id: 'tomorrow', label: t('time.tomorrow') }
   ]
 
-  if (loading && guideMatches.length === 0 && unplaced.length === 0) {
+  if (loading && guideMatches.length === 0) {
     return (
       <main aria-busy="true" className="shell px-[var(--pad)] pt-8">
         <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>

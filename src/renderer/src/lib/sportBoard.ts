@@ -1,13 +1,13 @@
-import type { Match, Sport, UnplacedMatch } from '@shared/types'
+import type { Match, Sport } from '@shared/types'
 
 /*
- * The Sport page's list: every game of the day (decisions 2026-12-17), the ones on the provider's channels
- * playable, the rest as information with their broadcasters. Grouped by kick-off and competition, filtered
- * by sport, day and the page's chips, and laid out flat for a windowed list.
+ * The Sport page's list: every game of the day on the provider's channels (decisions 2026-12-17: games the
+ * provider does not carry are not shown), each on all its channels. Grouped by kick-off and competition,
+ * filtered by sport, day and the page's chips, and laid out flat for a windowed list.
  */
 
-/** The page's chips: every game, only the provider's, only those on now. */
-export type BoardFilter = 'all' | 'provider' | 'live'
+/** The page's chips: every game, or only those on now. */
+export type BoardFilter = 'all' | 'live'
 
 type EntryBase = {
   key: string
@@ -18,7 +18,7 @@ type EntryBase = {
   country: string | null
   live: boolean
 }
-export type BoardEntry = (EntryBase & { kind: 'match'; match: Match }) | (EntryBase & { kind: 'unplaced'; item: UnplacedMatch })
+export type BoardEntry = EntryBase & { match: Match }
 
 export type BoardGroup = {
   key: string
@@ -33,47 +33,24 @@ export type BoardGroup = {
 
 export type BoardItem = { kind: 'header'; key: string; group: BoardGroup } | { kind: 'entry'; key: string; entry: BoardEntry }
 
-/** A game the feed has not yet called on, though its kick-off has passed, is taken as on for this long. */
-const LIVE_GUESS_MS = 105 * 60_000
-
 const isRecorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
 
 /** Whether a provider's match is being played now: on air, and not a tape. */
 export const isMatchLive = (match: Match, now: number): boolean => match.start <= now && match.stop > now && !isRecorded(match)
 
-/** Whether a game no channel carries is on now: the feed says so, or its kick-off has just passed. */
-export const isUnplacedLive = (item: UnplacedMatch, now: number): boolean =>
-  item.live || (item.start <= now && now - item.start < LIVE_GUESS_MS)
-
-/** The provider's matches and the games without a channel as one list; what is over is left out. */
-export function boardEntries(matches: readonly Match[], unplaced: readonly UnplacedMatch[], now: number): BoardEntry[] {
-  const entries: BoardEntry[] = []
-  for (const match of matches) {
-    if (match.stop <= now) continue
-    entries.push({
-      kind: 'match',
-      key: `m|${match.channelId}|${match.start}|${match.home}|${match.away}`,
+/** The provider's matches as the list's entries; what is over is left out. */
+export function boardEntries(matches: readonly Match[], now: number): BoardEntry[] {
+  return matches
+    .filter((match) => match.stop > now)
+    .map((match) => ({
+      key: `${match.channelId}|${match.start}|${match.home}|${match.away}`,
       start: match.start,
       sport: match.sport,
       league: match.league,
       country: match.leagueCountry ?? null,
       live: isMatchLive(match, now),
       match
-    })
-  }
-  for (const item of unplaced) {
-    entries.push({
-      kind: 'unplaced',
-      key: `u|${item.id}`,
-      start: item.start,
-      sport: item.sport,
-      league: item.league ?? '',
-      country: item.leagueCountry,
-      live: isUnplacedLive(item, now),
-      item
-    })
-  }
-  return entries
+    }))
 }
 
 /** What the chips and the day leave of the list. */
@@ -87,7 +64,7 @@ export function filterEntries(
     (entry) =>
       (sport === null || entry.sport === sport) &&
       onDay(entry) &&
-      (filter === 'all' || (filter === 'provider' ? entry.kind === 'match' : entry.live))
+      (filter === 'all' || entry.live)
   )
 }
 
@@ -129,12 +106,10 @@ export function competitionRank(league: string, region: string | null): number {
   return 3
 }
 
-const homeOf = (entry: BoardEntry): string => (entry.kind === 'match' ? entry.match.home : entry.item.home)
 
 /**
  * The entries by kick-off and competition, in kick-off order, a slot's competitions by competitionRank;
- * within a group the playable games first,
- * then by home side. A channel's ten games of a day are ten rows.
+ * within a group by home side. A channel's ten games of a day are ten rows.
  */
 export function groupEntries(entries: readonly BoardEntry[], collator: Intl.Collator): BoardGroup[] {
   const groups = new Map<string, BoardGroup>()
@@ -155,10 +130,9 @@ export function groupEntries(entries: readonly BoardEntry[], collator: Intl.Coll
         entries: [entry]
       })
   }
-  const playableFirst = (a: BoardEntry, b: BoardEntry): number =>
-    (a.kind === 'match' ? 0 : 1) - (b.kind === 'match' ? 0 : 1) || collator.compare(homeOf(a), homeOf(b))
+  const byHome = (a: BoardEntry, b: BoardEntry): number => collator.compare(a.match.home, b.match.home)
   return [...groups.values()]
-    .map((group) => ({ ...group, entries: [...group.entries].sort(playableFirst) }))
+    .map((group) => ({ ...group, entries: [...group.entries].sort(byHome) }))
     .sort((a, b) => a.start - b.start || a.rank - b.rank || collator.compare(a.league, b.league))
 }
 

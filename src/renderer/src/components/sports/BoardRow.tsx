@@ -1,7 +1,7 @@
 import { useT, type Translate } from '@/i18n'
 import { clock } from '@/lib/fmt'
 import type { BoardEntry } from '@/lib/sportBoard'
-import type { Match, UnplacedMatch } from '@shared/types'
+import type { Match } from '@shared/types'
 import { TeamCrest } from './TeamCrest'
 
 interface BoardRowProps {
@@ -18,32 +18,20 @@ interface BoardRowProps {
 /** The row's left column: the minute (or LIVE) in red while on, else the kick-off. */
 function timeOf(entry: BoardEntry, t: Translate): string {
   if (!entry.live) return clock(entry.start)
-  if (entry.kind === 'unplaced') return entry.item.clock ?? t('match.live')
   const { match } = entry
   if (match.clock === 'halftime') return t('match.halfTime')
   if (match.clock) return `${match.clock.minute}${match.clock.added ? '+' : ''}'`
   return t('match.live')
 }
 
-const sidesOf = (entry: BoardEntry): Pick<UnplacedMatch, 'home' | 'away' | 'score' | 'homeLogo' | 'awayLogo'> =>
-  entry.kind === 'match'
-    ? {
-        home: entry.match.home,
-        away: entry.match.away,
-        score: entry.match.score ?? null,
-        homeLogo: entry.match.homeLogo ?? null,
-        awayLogo: entry.match.awayLogo ?? null
-      }
-    : entry.item
-
 /**
  * One game of the day as a row of the Sport list: time, the two sides with their crests and the score,
- * and on the right what can be done. A game on the provider's channels opens on its first channel, the
- * others a press away; a game the provider has no channel for names its broadcasters and has no button.
+ * and on the right its first channel to open, the others a press away, and the reminder.
  */
 export function BoardRow({ entry, badges, now, reminded, onRemind, onPlay, onChannels }: BoardRowProps): React.JSX.Element {
   const t = useT()
-  const sides = sidesOf(entry)
+  const { match } = entry
+  const sides = { home: match.home, away: match.away, score: match.score ?? null, homeLogo: match.homeLogo ?? null, awayLogo: match.awayLogo ?? null }
   const time = timeOf(entry, t)
   const spokenSides = `${sides.home} – ${sides.away}`
 
@@ -70,20 +58,7 @@ export function BoardRow({ entry, badges, now, reminded, onRemind, onPlay, onCha
       </span>
 
       <span className="flex w-[clamp(200px,32%,calc(var(--u)*560))] flex-none items-center justify-end gap-[calc(var(--u)*10)]">
-        {entry.kind === 'match' ? (
-          <PlayableActions match={entry.match} spokenSides={spokenSides} upcoming={entry.start > now} reminded={reminded} onRemind={onRemind} onPlay={onPlay} onChannels={onChannels} />
-        ) : (
-          <>
-            {entry.item.broadcasters.length > 0 ? (
-              <span className="min-w-0 truncate text-[max(12px,calc(var(--u)*16))] font-medium text-white/70" title={entry.item.broadcasters.join(' · ')}>
-                {entry.item.broadcasters.join(' · ')}
-              </span>
-            ) : null}
-            <span className="flex-none rounded-full border border-white/14 px-[calc(var(--u)*12)] py-[calc(var(--u)*5)] text-[max(11px,calc(var(--u)*14))] font-semibold text-white/55">
-              {t('sport.notAtProvider')}
-            </span>
-          </>
-        )}
+        <PlayableActions match={match} spokenSides={spokenSides} upcoming={entry.start > now} reminded={reminded} onRemind={onRemind} onPlay={onPlay} onChannels={onChannels} />
       </span>
     </div>
   )

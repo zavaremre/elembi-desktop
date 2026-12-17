@@ -11,7 +11,6 @@ import { ChannelsMenu } from './ChannelsMenu'
 
 const FILTERS: { id: BoardFilter; label: Key }[] = [
   { id: 'all', label: 'sport.filter.all' },
-  { id: 'provider', label: 'sport.filter.provider' },
   { id: 'live', label: 'sport.filter.live' }
 ]
 
@@ -67,7 +66,7 @@ function regionName(names: Intl.DisplayNames | null, code: string): string | nul
 }
 
 interface MatchBoardProps {
-  /** The day's games of the chosen sport, the provider's and the rest. */
+  /** The day's games of the chosen sport on the provider's channels. */
   entries: BoardEntry[]
   now: number
   /** Today's list has a "now" to jump to; tomorrow's does not. */
@@ -78,8 +77,8 @@ interface MatchBoardProps {
 }
 
 /**
- * Every game of the day as one list (decisions 2026-12-17), grouped by kick-off and competition, with the
- * chips "All · On your provider · Live" and "Jump to now" in a bar that stays at the top. Hundreds of rows
+ * Every game of the day on the provider's channels as one list, grouped by kick-off and competition, with the
+ * chips "All · Live" and "Jump to now" in a bar that stays at the top. Hundreds of rows
  * on a busy day, so only those near the window are drawn.
  */
 export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }: MatchBoardProps): React.JSX.Element {
@@ -115,7 +114,9 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
     const code = item.group.country
     const nation = code ? HOME_NATIONS[code] : undefined
     const country = nation ? t(nation) : code ? regionName(regions, code.slice(0, 2)) : null
-    return country ? `${league} · ${country}` : league
+    /* "Suudi Arabistan Pro Lig" already says where it is played. */
+    const said = country !== null && league.toLocaleLowerCase(locale).includes(country.toLocaleLowerCase(locale))
+    return country && !said ? `${league} · ${country}` : league
   }
 
   return (
@@ -168,14 +169,13 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
                 </div>
               )
             }
-            const match = item.entry.kind === 'match' ? item.entry.match : null
             return (
               <div key={item.key} role="listitem" className="absolute inset-x-0 px-[var(--pad)]" style={{ top, height: rowHeight, paddingBottom: gap }}>
                 <BoardRow
                   entry={item.entry}
                   badges={badges}
                   now={now}
-                  reminded={match ? reminders.has(match) : false}
+                  reminded={reminders.has(item.entry.match)}
                   onRemind={reminders.toggle}
                   onPlay={onPlay}
                   onChannels={(chosen, anchor) => setMenu({ match: chosen, anchor })}

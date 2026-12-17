@@ -4,11 +4,10 @@ import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleF
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
-import { unplacedFixtures } from './unplacedFixtures'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
-import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, UnplacedMatch, VodItem } from '../shared/types'
+import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
 import { LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
@@ -242,27 +241,7 @@ async function feedFixtures(): Promise<FeedDay> {
 
 /** How long worked-out matches serve every caller while nothing they come from has changed. */
 const MATCH_RECOMPUTE_MS = 5 * 60_000
-type Board = { matches: Match[]; unplaced: UnplacedMatch[] }
-let matchMemo: { at: number; guide: unknown; feed: unknown; channels: unknown; board: Board } | null = null
-
-/** A fixture no provider channel carries, as the Sport page lists it: information, nothing to play. */
-function toUnplaced({ fixture, broadcasters }: ReturnType<typeof unplacedFixtures>[number]): UnplacedMatch {
-  return {
-    id: fixture.id,
-    sport: fixture.sport,
-    league: fixture.league,
-    leagueCountry: fixture.leagueRegion ?? fixture.leagueCountry ?? null,
-    home: fixture.home[0] ?? '',
-    away: fixture.away[0] ?? '',
-    homeLogo: fixture.homeLogo,
-    awayLogo: fixture.awayLogo,
-    start: fixture.start,
-    live: fixture.state === 'in',
-    clock: fixture.clock,
-    score: fixture.score,
-    broadcasters
-  }
-}
+let matchMemo: { at: number; guide: unknown; feed: unknown; channels: unknown; matches: Match[] } | null = null
 
 /** The day's matches out of the guide, the channels' own listings and the fixture feed; see xtream.matches. */
 function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Match[] {
@@ -478,19 +457,6 @@ export const xtream = {
    * channel whose guide shows them. Without the feed the guide's reading stands.
    */
   async matches(max = MATCH_LIMIT): Promise<Match[]> {
-    return (await this.sportBoard()).matches.slice(0, max)
-  },
-
-  /**
-   * The rest of the day's games from the fixture feed: those no channel of the provider carries, each with
-   * the broadcasters the listings name for it, so the Sport page lists every game of the day.
-   */
-  async unplacedMatches(): Promise<UnplacedMatch[]> {
-    return (await this.sportBoard()).unplaced
-  },
-
-  /** Both lists, worked out together from the same guide, listings and feed; no panel request of its own. */
-  async sportBoard(): Promise<Board> {
     const [channels, programmes, feed] = await Promise.all([this.channels(), guide(), feedFixtures()])
     /* Worked out once and shared by every caller until the guide or the feed's
        scores and states change, or five minutes pass for what is on now. */
@@ -501,7 +467,7 @@ export const xtream = {
       matchMemo.channels === channels &&
       Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS
     ) {
-      return matchMemo.board
+      return matchMemo.matches.slice(0, max)
     }
     /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
     const now = Date.now()
@@ -518,10 +484,8 @@ export const xtream = {
         const leagueCountry = countries.get(`${match.start}|${match.home}`)
         return leagueCountry ? { ...match, leagueCountry } : match
       })
-    const unplaced = unplacedFixtures(settled.fixtures, matches, settled.schedule, now - MATCH_WINDOW_BACK_MS, endOfTomorrow(now)).map(toUnplaced)
-    const board = { matches, unplaced }
-    matchMemo = { at: now, guide: programmes, feed, channels, board }
-    return board
+    matchMemo = { at: now, guide: programmes, feed, channels, matches }
+    return matches.slice(0, max)
   },
 
   async vod(): Promise<VodItem[]> {

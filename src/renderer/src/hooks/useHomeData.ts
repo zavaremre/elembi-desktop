@@ -14,7 +14,6 @@ import type {
   ProviderStatus,
   TmdbItem,
   TrendingPerson,
-  UnplacedMatch,
   VodItem,
   WatchProvider
 } from '@shared/types'
@@ -35,8 +34,6 @@ export interface HomeData {
   movies: AsyncState<TmdbItem[]>
   series: AsyncState<TmdbItem[]>
   matches: AsyncState<Match[]>
-  /** The day's games no channel of the provider carries, listed on Sport as information. */
-  unplaced: AsyncState<UnplacedMatch[]>
   channels: AsyncState<Channel[]>
   vod: AsyncState<VodItem[]>
   providerSeries: AsyncState<VodItem[]>
@@ -103,8 +100,6 @@ export function useHomeData(): HomeData {
     return () => window.clearInterval(timer)
   }, [])
   const matches = useAsync(() => window.elembi.iptv.matches(), [nonce, matchTick])
-  /* Worked out in main with the matches above, from the same memo: no request of its own. */
-  const unplaced = useAsync(() => window.elembi.iptv.unplacedMatches(), [nonce, matchTick])
   const vod = useAsync(() => window.elembi.iptv.vod(), [nonce])
   const providerSeries = useAsync(() => window.elembi.iptv.series(), [nonce])
   const watchProviders = useAsync(() => window.elembi.tmdb.watchProviders(), [nonce], TMDB_RETRY)
@@ -244,7 +239,6 @@ export function useHomeData(): HomeData {
     movies: { ...movies, data: playableMovies },
     series: { ...series, data: playableSeries },
     matches,
-    unplaced,
     channels,
     vod,
     providerSeries,
