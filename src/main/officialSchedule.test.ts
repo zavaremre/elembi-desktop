@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Channel, Match } from '../shared/types'
 import type { FeedFixture } from './fixtureFeed'
 import { checkGuideMatches, matchFixtures, type GuideMatch } from './matchFixtures'
-import { besideOfficial, channelKey, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import { besideOfficial, channelCountry, channelKey, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 
 /* Ported from the mobile app's officialSchedule.test.ts, so both apps list the same games the same way. */
 
@@ -22,7 +22,7 @@ const channel = (id: number, name: string, group = 'Spor', epgId: string | null 
 describe('channelKey', () => {
   it('meets a broadcaster’s and a panel’s spelling of a channel', () => {
     const bein = ['beIN SPORTS 1', 'TR: beIN SPORTS 1 ᴴᴰ', 'BEIN SPORT 1 FHD', 'TR | beIN Sports']
-    expect(new Set(bein.map(channelKey))).toEqual(new Set(['beinspor']))
+    expect(new Set(bein.map((name) => channelKey(name)))).toEqual(new Set(['beinspor']))
     expect(channelKey('beIN SPORTS 2')).not.toBe(channelKey('beIN SPORTS 1'))
     expect(channelKey('TV8,5')).toBe(channelKey('TR: TV 8.5 HD'))
     expect(channelKey('TRT Spor Yildiz')).toBe(channelKey('TRT SPOR YILDIZ ᴴᴰ'))
@@ -45,7 +45,7 @@ describe('channelKey', () => {
       'beIN SPORTS MAX 2',
       'beIN SPORTS HABER'
     ]
-    expect(new Set(all.map(channelKey)).size).toBe(all.length)
+    expect(new Set(all.map((name) => channelKey(name))).size).toBe(all.length)
   })
 
   it('tells S Sport Plus from S Sport, and knows Spor Smart by both its names', () => {
@@ -281,5 +281,146 @@ describe('the games a list names a channel for', () => {
     const stale = [guide('Stade Brestois', 'ESTAC', at(19, 30)), guide('Liverpool', 'Leeds', at(15))]
     const matches = matchesOf(schedule, [], at(12), stale)
     expect(matches.map((match) => `${match.home}|${match.channelId}`)).toEqual(['Liverpool|1', 'Brest|2'])
+  })
+})
+
+describe('channelKey on every Turkish channel that shows matches', () => {
+  const same = (names: string[]) => expect(new Set(names.map((name) => channelKey(name))).size).toBe(1)
+
+  it('meets the panels’ spellings of the national and free sport channels', () => {
+    same(['TRT 1', 'TR: TRT 1 HD', 'TRT1 ᴴᴰ'])
+    same(['ATV', 'TR: ATV HD', 'ATV ᶠᴴᴰ'])
+    same(['A Haber', 'AHABER', 'TR: A HABER HD'])
+    same(['TV8', 'TR: TV 8 HD', 'TV8 FHD'])
+    same(['TV8,5', 'TV8.5', 'TV 8,5', 'TR: TV 8.5 HD'])
+    same(['Kanal D', 'KANAL D HD', 'TR | KANAL D FHD'])
+    same(['Star TV', 'STAR', 'TR: STAR TV ᴴᴰ'])
+    same(['Show TV', 'SHOW', 'TR: SHOW TV HD'])
+    same(['NOW', 'NOW TV', 'TR: NOW HD'])
+    same(['A2', 'TR: A2 HD'])
+    same(['A Spor', 'A SPOR HD', 'TR: ASPOR FHD'])
+    same(['HT Spor', 'HT SPOR HD'])
+    same(['FB TV', 'FBTV', 'TR: FB TV HD'])
+    same(['BJK TV', 'TR: BJK TV HD'])
+    same(['GS TV', 'GSTV HD'])
+    same(['Sports TV', 'SPORTS TV HD'])
+    same(['TRT SPOR YILDIZ', 'TRT Spor Yıldız', 'TR: TRT SPOR YILDIZ ᴴᴰ'])
+    expect(channelKey('ATV')).not.toBe(channelKey('A2'))
+    expect(channelKey('TV8')).not.toBe(channelKey('TV8,5'))
+    expect(channelKey('TRT SPOR')).not.toBe(channelKey('TRT SPOR YILDIZ'))
+  })
+
+  it('meets the pay channels’ numbered copies, a quality word glued to the number too', () => {
+    same(['beIN SPORTS 1', 'BEIN SPORTS 1HD', 'BEIN SPORTS 1 FHD'])
+    same(['beIN SPORTS 2', 'BEIN SPORTS 2HD', 'TR: beIN SPORTS 2 ⁴ᴷ'])
+    same(['beIN SPORTS 5', 'beIN SPORTS 5 HD'])
+    same(['beIN SPORTS MAX 2', 'beIN SPORTS MAX 2 FHD'])
+    same(['tabii Spor', 'TABii SPOR 1', 'Tabii Spor HD'])
+    same(['TABii SPOR 2', 'tabii spor 2 HD'])
+    same(['S Sport 2', 'S SPORT 2 FHD'])
+    same(['TIVIBU SPOR', 'TIVIBU SPOR 1', 'Tivibu Spor HD'])
+    same(['TIVIBU SPOR 4 HD', 'TiViBUSPOR 4'])
+    same(['Spor Smart 2', 'SPOR SMART 2 HD', 'SMART SPOR 2'])
+    same(['Eurosport 1', 'EUROSPORT 1 HD', 'TR: Eurosport'])
+    same(['Eurosport 2', 'EUROSPORT 2 HD'])
+    same(['EXXEN SPORTS 1 (Mac saati Aktif olur)', 'Exxen Spor 1'])
+    expect(channelKey('TABii SPOR 2')).not.toBe(channelKey('TABii SPOR 3'))
+    expect(channelKey('TIVIBU SPOR 2')).not.toBe(channelKey('TIVIBU SPOR'))
+  })
+})
+
+describe('channelKey on channels abroad', () => {
+  it('reads a country however a panel tags it, and keeps it in the key', () => {
+    for (const name of [
+      'UK: Sky Sports Main Event',
+      'UK | Sky Sports Main Event HD',
+      '[UK] Sky Sports Main Event',
+      'ᵁᴷ Sky Sports Main Event ᴴᴰ',
+      'GB: SKY SPORTS MAIN EVENT FHD',
+      'Sky Sports Main Event [UK]'
+    ])
+      expect(channelKey(name)).toBe('uk:skyspormainevent')
+    expect(channelKey('Sky Sports Main Event', 'UK')).toBe('uk:skyspormainevent')
+    expect(channelKey('US: ESPN 2')).toBe(channelKey('USA | ESPN2 HD'))
+    expect(channelKey('DE| Sky Sport Bundesliga 1')).toBe(channelKey('DE: SKY SPORT BUNDESLIGA 1 HD'))
+    expect(channelKey('AR beIN SPORTS MENA 1')).toBe(channelKey('beIN Sports MENA 1 HD', 'AR'))
+    expect(channelCountry('US: ESPN')).toBe('us')
+    expect(channelCountry('TR: beIN SPORTS 1')).toBeNull()
+    expect(channelCountry('A Spor')).toBeNull()
+    expect(channelCountry('Now TV')).toBeNull()
+  })
+
+  it('keeps each country’s channel of one name apart, Turkish ones without a country', () => {
+    expect(channelKey('AR: beIN SPORTS 1')).not.toBe(channelKey('beIN SPORTS 1'))
+    expect(channelKey('FR: beIN SPORTS 1')).not.toBe(channelKey('AR: beIN SPORTS 1'))
+    expect(channelKey('TR: beIN SPORTS 1')).toBe(channelKey('beIN SPORTS 1', 'TR'))
+    expect(channelKey('UK: Sky Sports Premier League')).not.toBe(channelKey('UK: Sky Sports Main Event'))
+  })
+
+  it('puts a listing abroad on that country’s channel, whatever language the viewer reads', () => {
+    const entry: ScheduleEntry = {
+      channel: 'Sky Sports Main Event',
+      country: 'UK',
+      start: at(17),
+      stop: at(19),
+      title: 'Arsenal - Chelsea',
+      description: ''
+    }
+    const channel = (id: number, name: string, country: string | null) => ({
+      id,
+      name,
+      logo: null,
+      group: 'Sports',
+      epgId: null,
+      country
+    })
+    const official = officialGuide(
+      [entry],
+      [
+        channel(1, 'Sky Sports Main Event', 'UK'),
+        channel(2, 'UK: Sky Sports Main Event HD', null),
+        channel(3, 'Sky Sports Main Event', 'DE'),
+        channel(4, 'Sky Sports Main Event', null)
+      ]
+    )
+    expect(official.channels.map((item) => item.id)).toEqual([1, 2])
+    expect(parseFeedSchedule({ schedule: [entry] })).toEqual([entry])
+  })
+})
+
+describe('a match on a national channel', () => {
+  it('lands on TRT 1 though TRT 1 is no sport channel', () => {
+    const schedule: ScheduleEntry[] = [
+      {
+        channel: 'TRT 1',
+        start: at(20),
+        stop: at(22),
+        title: 'Kızılyıldız - Trabzonspor | UEFA Avrupa Konferans Ligi Grup Maçları',
+        description: ''
+      }
+    ]
+    const official = officialGuide(schedule, [
+      { id: 5, name: 'TR: TRT 1 HD', logo: null, group: 'Ulusal', epgId: 'trt1.tr', country: 'TR' }
+    ])
+    const fixture: FeedFixture = {
+      id: 'apisports:football:2',
+      sport: 'football',
+      home: ['FK Crvena Zvezda'],
+      away: ['Trabzonspor'],
+      homeLogo: null,
+      awayLogo: null,
+      start: at(20),
+      state: 'pre',
+      clock: null,
+      score: null,
+      league: null
+    }
+    const [match] = matchFixtures(
+      [fixture],
+      official.channels,
+      (id) => official.programmes.get(id) ?? [],
+      at(18)
+    )
+    expect(match).toMatchObject({ channelId: 5, away: 'Trabzonspor', verified: true })
   })
 })

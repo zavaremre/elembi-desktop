@@ -4,7 +4,7 @@ import { matchClock, qualityRank, type GuideMatch } from './matchFixtures'
 import { foldName, programmeKind } from './teamNames'
 
 /**
- * What the Turkish channels air, from outside the panel (the sports Worker reads it), carried beside the
+ * What the channels air, from outside the panel (the sports Worker reads it), carried beside the
  * day's fixtures: the channels' own listings (beIN SPORTS, S Sport Plus, Digiturk) and a bookmaker's
  * bulletin, which names the channel of each game still to be played. A panel's guide often lacks a match its
  * channel shows; these do not, so a match is put on the panel channel of the name they give, whatever the
@@ -27,6 +27,11 @@ export interface ScheduleEntry {
   home?: string
   away?: string
   sport?: Sport
+  /**
+   * The country of the channel it names ("uk" for Sky Sports Main Event), for a broadcaster abroad; none is a
+   * Turkish channel.
+   */
+  country?: string
 }
 
 type Json = Record<string, unknown>
@@ -58,6 +63,8 @@ export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
     const { start, stop } = item
     if (!channel || !title || typeof start !== 'number' || typeof stop !== 'number' || stop <= start) continue
     const entry: ScheduleEntry = { channel, start, stop, title, description: text(item.description) ?? '' }
+    const country = text(item.country)
+    if (country) entry.country = country
     const home = text(item.home)
     const away = text(item.away)
     // A game is listed with both its sides; without them the entry is a programme like any other.
@@ -77,23 +84,150 @@ export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
  * HD copy "BEIN SPORTS 1 FULL" too.
  */
 const NOT_THE_CHANNEL = new Set(['tr', 'hd', 'fhd', 'uhd', 'sd', 'full', '4k', 'hevc', 'h265', 'raw', 'backup', 'yedek'])
-/** A channel two names go by, as the one the panels use more. */
-const SAME_CHANNEL: Record<string, string> = { smartspor: 'sporsmart' }
+/** A channel two names go by, as the one the panels use more ("SMART SPOR 2" is Spor Smart 2). */
+const SAME_CHANNEL: [RegExp, string][] = [[/^smartspor/, 'sporsmart']]
+
+/** Small capitals and superscripts the panels write tags in ("ᴴᴰ", "ᵁᴷ", "⁴ᴷ"), as plain letters. */
+const SMALL_LETTERS: Record<string, string> = {
+  ᴬ: 'A',
+  ᴮ: 'B',
+  ᴰ: 'D',
+  ᴱ: 'E',
+  ᴳ: 'G',
+  ᴴ: 'H',
+  ᴵ: 'I',
+  ᴶ: 'J',
+  ᴷ: 'K',
+  ᴸ: 'L',
+  ᴹ: 'M',
+  ᴺ: 'N',
+  ᴼ: 'O',
+  ᴾ: 'P',
+  ᴿ: 'R',
+  ᵀ: 'T',
+  ᵁ: 'U',
+  ⱽ: 'V',
+  ᵂ: 'W',
+  ᶠ: 'F',
+  ᵏ: 'K',
+  ᵛ: 'V',
+  '⁰': '0',
+  '¹': '1',
+  '²': '2',
+  '³': '3',
+  '⁴': '4',
+  '⁵': '5',
+  '⁶': '6',
+  '⁷': '7',
+  '⁸': '8',
+  '⁹': '9'
+}
+const SMALL_RUN = /[ᴬᴮᴰᴱᴳᴴᴵᴶᴷᴸᴹᴺᴼᴾᴿᵀᵁⱽᵂᶠᵏᵛ⁰¹²³⁴⁵⁶⁷⁸⁹]+/g
+
+/**
+ * The countries a panel tags its channels with, by the code it writes and the one kept: a panel writes
+ * "UK:" or "GB:", "US" or "USA". Turkish is no country here: a listing names a Turkish channel without one.
+ */
+const COUNTRY_CODES: Record<string, string> = {
+  tr: 'tr',
+  tur: 'tr',
+  uk: 'uk',
+  gb: 'uk',
+  en: 'uk',
+  us: 'us',
+  usa: 'us',
+  de: 'de',
+  ger: 'de',
+  deu: 'de',
+  fr: 'fr',
+  fra: 'fr',
+  it: 'it',
+  ita: 'it',
+  es: 'es',
+  esp: 'es',
+  spa: 'es',
+  pt: 'pt',
+  nl: 'nl',
+  be: 'be',
+  ch: 'ch',
+  at: 'at',
+  pl: 'pl',
+  ro: 'ro',
+  gr: 'gr',
+  bg: 'bg',
+  al: 'al',
+  az: 'az',
+  aze: 'az',
+  ar: 'ar',
+  ae: 'ar',
+  ksa: 'ar',
+  mena: 'ar',
+  ca: 'ca',
+  mx: 'mx',
+  br: 'br',
+  au: 'au',
+  ie: 'ie',
+  se: 'se',
+  dk: 'dk',
+  no: 'no',
+  ru: 'ru',
+  ua: 'ua',
+  cz: 'cz',
+  hu: 'hu',
+  yu: 'yu',
+  exyu: 'yu',
+  il: 'il',
+  in: 'in',
+  za: 'za'
+}
+const countryOf = (code: unknown): string | null =>
+  typeof code === 'string' ? (COUNTRY_CODES[code.toLowerCase().replace(/[^a-z]/g, '')] ?? null) : null
+
+/** A country tag at the start ("UK:", "DE|", "[UK]", "(US)", "AR ") or in brackets anywhere ("… [UK]"). */
+const LEADING_TAG = /^\s*[[(|]?\s*([A-Za-z]{2,4}(?:-[A-Za-z]{2})?)\s*(?:[\]):|.]\s*|\s+(?=\S))/
+const BRACKET_TAG = /[[(]\s*([A-Za-z]{2,4})\s*[\])]/
+
+/** The country a channel's name is tagged with, as kept (null for Turkish or none). */
+export function channelCountry(name: string): string | null {
+  const plain = name.replace(SMALL_RUN, (run) => ` ${[...run].map((c) => SMALL_LETTERS[c] ?? '').join('')} `)
+  const lead = LEADING_TAG.exec(plain)
+  // A bare code before a space counts only when written in capitals ("AR beIN"), not "A Spor" or "Now TV".
+  const leading =
+    lead && (/[:|.\])]/.test(lead[0]) || lead[1] === lead[1]?.toUpperCase()) ? countryOf(lead[1]) : null
+  const code = leading ?? countryOf(BRACKET_TAG.exec(plain)?.[1])
+  return code === 'tr' ? null : code
+}
 
 /**
  * A channel's name reduced to what tells it apart, so a broadcaster's and a panel's spelling meet: "TR:
- * beIN SPORTS 1 ᴴᴰ", "BEIN SPORT 1 FHD" and "beIN SPORTS 1" are all "beinspor"; "TV 8.5" and "TV8,5"
- * both "tv85"; "S SPORT+" is "S Sport Plus", not S Sport. A first channel's 1 goes, as panels call beIN
- * SPORTS 1 "beIN SPORTS" too.
+ * beIN SPORTS 1 ᴴᴰ", "BEIN SPORT 1 FHD", "BEIN SPORTS 1HD" and "beIN SPORTS 1" are all "beinspor"; "TV 8.5"
+ * and "TV8,5" both "tv85"; "STAR TV" and "STAR" one; "S SPORT+" is "S Sport Plus", not S Sport. A first
+ * channel's 1 goes, as panels call beIN SPORTS 1 "beIN SPORTS" too. Another country's channel keeps its
+ * country in front ("UK: Sky Sports Main Event" is "uk:skyspormainevent", "ᵁᴷ Sky Sports Main Event HD"
+ * too), so a Turkish listing never lands on the Arabic beIN; [country] says it for a name that has lost its
+ * tag (the catalogue keeps "AR: beIN SPORTS 1" as "beIN SPORTS 1" with its country beside it).
  */
-export function channelKey(name: string): string {
-  const key = foldName(name.replace(/[ᴴᴰᵁᶠᴾᴷᴬᵂᴿᴸᵛᴹᴱ⁴⁺ᵏ]/g, ' ').replace(/\+/g, ' plus '))
+export function channelKey(name: string, country?: string | null): string {
+  let text = name.replace(SMALL_RUN, (run) => ` ${[...run].map((c) => SMALL_LETTERS[c] ?? '').join('')} `)
+  const tagged = channelCountry(text)
+  const lead = LEADING_TAG.exec(text)
+  if (lead && countryOf(lead[1]) && (/[:|.\])]/.test(lead[0]) || lead[1] === lead[1]?.toUpperCase()))
+    text = text.slice(lead[0].length)
+  text = text.replace(BRACKET_TAG, (whole, code: string) => (countryOf(code) ? ' ' : whole))
+  const own = tagged ?? (countryOf(country) === 'tr' ? null : countryOf(country))
+  const folded = foldName(text.replace(/\([^)]*\)/g, ' ').replace(/\+/g, ' plus '))
+    // A quality word written onto the number: "1HD", "2FHD".
+    .replace(/(\d)(hd|fhd|uhd|sd|4k)(?![\p{L}\p{N}])/gu, '$1 $2')
+  const key = folded
     .split(' ')
     .filter((word) => word && !NOT_THE_CHANNEL.has(word))
     .join('')
     .replace(/sports?/g, 'spor')
     .replace(/spor1$/, 'spor')
-  return SAME_CHANNEL[key] ?? key
+    // "STAR TV" is "STAR", "BJK TV" "BJK"; not "ATV".
+    .replace(/^(.{2,})tv$/, '$1')
+  const channel = SAME_CHANNEL.reduce((name, [said, kept]) => name.replace(said, kept), key)
+  return own ? `${own}:${channel}` : channel
 }
 
 type PanelChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'group' | 'epgId' | 'country'>
@@ -105,12 +239,10 @@ type PanelChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'group' | 'epgId' | '
 const NOT_A_CHANNEL = /bilgi ekran|info ?screen|^test|^#|^-{2,}|dummy/i
 
 /**
- * The listings are Turkish channels'. The catalogue drops the "AR:" of "AR: beIN SPORTS 1" from its name,
- * so another country's channel of the same name is told apart by its country; a panel that tags none is
- * taken at its word.
+ * Whether a panel channel can carry a listing: any real channel, Turkish or not. Its country keeps it apart
+ * from another country's channel of the same name (channelKey).
  */
-const mayCarry = (channel: PanelChannel): boolean =>
-  !NOT_A_CHANNEL.test(channel.name) && (channel.country === null || channel.country === 'TR')
+const mayCarry = (channel: PanelChannel): boolean => !NOT_A_CHANNEL.test(channel.name)
 
 /** The guide id a panel channel's official listing goes under, apart from the panel's own guide ids. */
 const OFFICIAL = 'official:'
@@ -151,7 +283,7 @@ export type OfficialGuide<C extends PanelChannel = PanelChannel> = {
 export function officialGuide<C extends PanelChannel>(schedule: readonly ScheduleEntry[], channels: readonly C[]): OfficialGuide<C> {
   const byKey = new Map<string, ScheduleEntry[]>()
   for (const entry of schedule) {
-    const key = channelKey(entry.channel)
+    const key = channelKey(entry.channel, entry.country)
     const list = byKey.get(key)
     if (list) list.push(entry)
     else byKey.set(key, [entry])
@@ -160,8 +292,10 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
   const programmes = new Map<string, EpgEntry[]>()
   const games = new Map<ScheduleEntry, ListedGame<C>>()
   for (const channel of channels) {
+    // Every channel the provider has, Turkish or not, in one list: its country keeps it apart from
+    // another country's channel of the same name.
     if (!mayCarry(channel)) continue
-    const entries = byKey.get(channelKey(channel.name))
+    const entries = byKey.get(channelKey(channel.name, channel.country))
     if (!entries) continue
     const epgId = `${OFFICIAL}${channel.id}`
     const own = { ...channel, epgId }
@@ -241,7 +375,7 @@ export function besideOfficial(guide: readonly GuideMatch[], official: readonly 
   const slots = new Map<string, GuideMatch['match'][]>()
   for (const { match } of official) {
     const names = [match.channelName, ...(match.alternatives ?? []).map((other) => other.channelName)]
-    for (const key of new Set(names.map(channelKey))) {
+    for (const key of new Set(names.map((name) => channelKey(name)))) {
       const list = slots.get(key)
       if (list) list.push(match)
       else slots.set(key, [match])
