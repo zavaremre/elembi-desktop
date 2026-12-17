@@ -246,6 +246,7 @@ function registerIpc(): void {
   on('iptv:epg', (id: number, limit?: number) => xtream.epg(id, limit))
   on('iptv:guide', (id: number, limit?: number) => xtream.epg(id, limit, false))
   on('iptv:matches', () => xtream.matches())
+  on('iptv:unplacedMatches', () => xtream.unplacedMatches())
   on('iptv:vod', () => xtream.vod())
   on('iptv:series', () => xtream.series())
   on('iptv:seriesInfo', (id: number) => xtream.seriesInfo(id))

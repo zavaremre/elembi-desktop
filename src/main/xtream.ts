@@ -3,11 +3,12 @@ import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFrom
 import { parseFeedFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
-import { besideOfficial, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import { unplacedFixtures } from './unplacedFixtures'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
-import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
+import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, UnplacedMatch, VodItem } from '../shared/types'
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
 import { LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
@@ -102,9 +103,9 @@ export function seriesUrl(episodeId: number, ext = 'mp4'): string {
 }
 
 /* ── fixtures ─────────────────────────────────── */
-/* Today's and tomorrow's matches, as on the phone; a busy weekend of a full
-   sports bouquet stays under it. */
-const MATCH_LIMIT = 200
+/* Today's and tomorrow's matches on the provider's channels, every one of them (decisions 2026-12-17: a
+   channel's whole day is listed); the cap only guards against a guide gone wrong. */
+const MATCH_LIMIT = 1000
 const TAG_ORDER: Record<FixtureTag, number> = { live: 0, scheduled: 1, replay: 2, highlights: 3 }
 
 /** The end of tomorrow on this computer's clock: a rolling day and a quarter left tomorrow evening's matches out until the afternoon. */
@@ -139,7 +140,8 @@ async function loadChannels(): Promise<Channel[]> {
       logo: s.stream_icon || null,
       group: category?.name ?? t('provider.otherGroup'),
       epgId: s.epg_channel_id || null,
-      country: category?.country ?? countryFromName(s.name),
+      /* "ᵁᴷ Sky Sports" or "[UK] Sky Sports" say their country too; the sports listings tell channels apart by it. */
+      country: category?.country ?? countryFromName(s.name) ?? channelCountry(s.name)?.toUpperCase() ?? null,
       url: liveUrl(s.stream_id),
       archive: Boolean(s.tv_archive)
     }
@@ -233,7 +235,26 @@ async function feedFixtures(): Promise<FeedDay> {
 
 /** How long worked-out matches serve every caller while nothing they come from has changed. */
 const MATCH_RECOMPUTE_MS = 5 * 60_000
-let matchMemo: { at: number; guide: unknown; feed: unknown; matches: Match[] } | null = null
+type Board = { matches: Match[]; unplaced: UnplacedMatch[] }
+let matchMemo: { at: number; guide: unknown; feed: unknown; channels: unknown; board: Board } | null = null
+
+/** A fixture no provider channel carries, as the Sport page lists it: information, nothing to play. */
+function toUnplaced({ fixture, broadcasters }: ReturnType<typeof unplacedFixtures>[number]): UnplacedMatch {
+  return {
+    id: fixture.id,
+    sport: fixture.sport,
+    league: fixture.league,
+    home: fixture.home[0] ?? '',
+    away: fixture.away[0] ?? '',
+    homeLogo: fixture.homeLogo,
+    awayLogo: fixture.awayLogo,
+    start: fixture.start,
+    live: fixture.state === 'in',
+    clock: fixture.clock,
+    score: fixture.score,
+    broadcasters
+  }
+}
 
 /** The day's matches out of the guide, the channels' own listings and the fixture feed; see xtream.matches. */
 function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Match[] {
@@ -449,19 +470,40 @@ export const xtream = {
    * channel whose guide shows them. Without the feed the guide's reading stands.
    */
   async matches(max = MATCH_LIMIT): Promise<Match[]> {
+    return (await this.sportBoard()).matches.slice(0, max)
+  },
+
+  /**
+   * The rest of the day's games from the fixture feed: those no channel of the provider carries, each with
+   * the broadcasters the listings name for it, so the Sport page lists every game of the day.
+   */
+  async unplacedMatches(): Promise<UnplacedMatch[]> {
+    return (await this.sportBoard()).unplaced
+  },
+
+  /** Both lists, worked out together from the same guide, listings and feed; no panel request of its own. */
+  async sportBoard(): Promise<Board> {
     const [channels, programmes, feed] = await Promise.all([this.channels(), guide(), feedFixtures()])
     /* Worked out once and shared by every caller until the guide or the feed's
        scores and states change, or five minutes pass for what is on now. */
-    if (matchMemo && matchMemo.guide === programmes && matchMemo.feed === feed && Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS) {
-      return matchMemo.matches.slice(0, max)
+    if (
+      matchMemo &&
+      matchMemo.guide === programmes &&
+      matchMemo.feed === feed &&
+      matchMemo.channels === channels &&
+      Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS
+    ) {
+      return matchMemo.board
     }
     /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
     const now = Date.now()
     const matches = rankMatches(workOutMatches(channels, programmes, feed), now)
       .slice(0, MATCH_LIMIT)
       .sort((a, b) => a.start - b.start)
-    matchMemo = { at: now, guide: programmes, feed, matches }
-    return matches.slice(0, max)
+    const unplaced = unplacedFixtures(feed.fixtures, matches, feed.schedule, now - MATCH_WINDOW_BACK_MS, endOfTomorrow(now)).map(toUnplaced)
+    const board = { matches, unplaced }
+    matchMemo = { at: now, guide: programmes, feed, channels, board }
+    return board
   },
 
   async vod(): Promise<VodItem[]> {

@@ -115,6 +115,29 @@ export interface Match {
   alternatives?: { channelId: number; channelName: string }[]
 }
 
+/**
+ * A game of the day from the fixture feed that no channel of the viewer's provider carries: listed on the
+ * Sport page as information with the broadcasters the listings name, never with a play button.
+ */
+export interface UnplacedMatch {
+  /** The feed's id, stable for a fixture. */
+  id: string
+  sport: Sport
+  league: string | null
+  home: string
+  away: string
+  homeLogo: string | null
+  awayLogo: string | null
+  start: number
+  /** The feed says it is being played now. */
+  live: boolean
+  /** The feed's minute or period while live ("67'", "HT"). */
+  clock: string | null
+  score: { home: string; away: string } | null
+  /** The channels the listings name for it ("TRT 1", "Sky Sports Main Event"); empty when nobody says. */
+  broadcasters: string[]
+}
+
 /** A match's clock: the minute played (with "+" once past ninety), half-time, or null when unknown. */
 export type MatchClock = { minute: number; added: boolean } | 'halftime' | null
 
