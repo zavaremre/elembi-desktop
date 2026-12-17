@@ -60,9 +60,14 @@ function readDisk(): Cached | null {
   try {
     if (!existsSync(diskPath())) return null
     const raw = JSON.parse(readFileSync(diskPath(), 'utf8')) as { at: number; account?: string; channels: [string, EpgEntry[]][] }
-    /* A guide kept for another subscription, or from before the cache said whose it was, is not this one's. */
-    if (raw.account !== savedAccount()) return null
-    return { at: raw.at, guide: new Map(raw.channels), account: raw.account }
+    if (typeof raw?.at !== 'number' || !Array.isArray(raw.channels)) return null
+    /* A guide kept for another subscription is not this one's. */
+    if (raw.account !== undefined && raw.account !== savedAccount()) return null
+    const cached: Cached = { at: raw.at, guide: new Map(raw.channels), account: savedAccount() }
+    /* One from before the cache said whose it was (before 0.12.0) is adopted and stamped, keeping its age, as
+       catalog.ts does: read as no guide, every launch downloaded it again while the panel refused. */
+    if (raw.account === undefined) writeDisk(cached)
+    return cached
   } catch {
     return null
   }

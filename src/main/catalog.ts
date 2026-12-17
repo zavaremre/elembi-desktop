@@ -51,13 +51,30 @@ function read<T>(name: CatalogName): Row<T> | null {
     const path = file(name)
     if (!existsSync(path)) return null
     const row = JSON.parse(readFileSync(path, 'utf8')) as Row<T>
-    /* Another subscription's copy, or one from before copies said whose they were, is no copy of this one. */
-    if (row?.account !== savedAccount()) return null
-    return typeof row.at === 'number' && row.data !== undefined ? row : null
+    if (!row || typeof row.at !== 'number' || row.data === undefined) return null
+    /*
+     * A copy from before copies said whose they were (written before 0.12.0) is the saved subscription's: it was
+     * the only one then. It is adopted and stamped once, keeping its age, so it is refreshed on the usual schedule
+     * and still answers when the panel cannot be reached. Read as no copy, it made every launch download the
+     * whole catalogue again for as long as those downloads failed.
+     */
+    if (row.account === undefined) return adopt(name, row)
+    /* Another subscription's copy is no copy of this one. */
+    return row.account === savedAccount() ? row : null
   } catch {
     /* A corrupt cache is simply no cache. */
     return null
   }
+}
+
+function adopt<T>(name: CatalogName, row: Row<T>): Row<T> {
+  const owned = { ...row, account: savedAccount() }
+  try {
+    writeFileSync(file(name), JSON.stringify(owned))
+  } catch {
+    /* Adopted for this launch; the next read adopts it again. */
+  }
+  return owned
 }
 
 /** Fresh copy wins; a refresh that throws falls back to the stale copy. */

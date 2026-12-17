@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -97,6 +97,42 @@ describe('asking the panel for a list', () => {
   it("does not hold a new subscription back for the old one's failure", async () => {
     const load = failing()
     await expect(catalog('channels', HOUR, load)).rejects.toThrow('cut')
+    account = 'http://two.example:8080|other'
+    expect(await catalog('channels', HOUR, async () => ['two'])).toEqual(['two'])
+  })
+})
+
+describe('a copy saved before copies said whose they were', () => {
+  beforeEach(() => {
+    account = 'http://one.example:8080|demo'
+    clearCatalog()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const path = (name: string): string => join(userData, `catalog-${name}.json`)
+  const writeOld = (name: string, at: number, data: unknown): void => writeFileSync(path(name), JSON.stringify({ at, data }))
+
+  it('is served to the saved subscription while fresh, without asking the panel', async () => {
+    writeOld('vod', Date.now() - 60_000, ['old film'])
+    const load = vi.fn(async () => ['new film'])
+    expect(await catalog('vod', HOUR, load)).toEqual(['old film'])
+    expect(load).not.toHaveBeenCalled()
+    expect(JSON.parse(readFileSync(path('vod'), 'utf8')).account).toBe(account)
+  })
+
+  it('keeps its age, so an old one is refreshed once and still answers when the panel fails', async () => {
+    writeOld('series', Date.now() - 11 * 24 * HOUR, ['old series'])
+    const load = vi.fn(async (): Promise<string[]> => {
+      throw new Error('reset')
+    })
+    expect(await catalog('series', HOUR, load)).toEqual(['old series'])
+    expect(await catalog('series', HOUR, load)).toEqual(['old series'])
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('belongs to the subscription it was adopted by, not to the next one', async () => {
+    writeOld('channels', Date.now(), ['old channel'])
+    expect(await catalog('channels', HOUR, async () => ['x'])).toEqual(['old channel'])
     account = 'http://two.example:8080|other'
     expect(await catalog('channels', HOUR, async () => ['two'])).toEqual(['two'])
   })
