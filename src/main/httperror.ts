@@ -101,9 +101,22 @@ function tmdbReason(status: number): string {
   return t('err.http.tmdbRefused')
 }
 
+/*
+ * Only TMDB's own hosts are TMDB. Any other service (the sports feed, a future one) failing used to be worded as
+ * TMDB's, so a 401 from it told viewers the TMDB key was wrong. It is named as a server, not as TMDB or the panel.
+ */
+function isTmdbUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname
+    return host === 'themoviedb.org' || host.endsWith('.themoviedb.org') || host === 'tmdb.org' || host.endsWith('.tmdb.org')
+  } catch {
+    return false
+  }
+}
+
 /** A readable explanation for a response that came back with a failing status. */
 export function describeStatus(url: string, status: number, provider = isProviderUrl(url)): string {
-  const reason = provider ? providerReason(status) : tmdbReason(status)
+  const reason = provider ? providerReason(status) : isTmdbUrl(url) ? tmdbReason(status) : t('err.http.serviceRefused')
   return `${reason} (HTTP ${status})`
 }
 
@@ -113,7 +126,7 @@ export function describeStatus(url: string, status: number, provider = isProvide
  */
 export function describeFailure(url: string, error: unknown, provider = isProviderUrl(url)): string {
   /* A panel being checked before it is saved is still the panel, though its host is not the saved one yet. */
-  const where = t(provider ? 'err.where.provider' : 'err.where.tmdb')
+  const where = t(provider ? 'err.where.provider' : isTmdbUrl(url) ? 'err.where.tmdb' : 'err.where.service')
   const reason = netReason(error)
   if (reason === 'timeout') return t('err.net.timeout', { where })
   if (reason === 'dns') return t('err.net.dns', { where })

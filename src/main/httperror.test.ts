@@ -37,6 +37,15 @@ describe('describeStatus', () => {
     expect(describeStatus('http://new-panel/player_api.php', 401, true)).toBe('err.http.auth (HTTP 401)')
   })
 
+  it('calls only TMDB’s own refusal a TMDB problem', () => {
+    expect(describeStatus('https://api.themoviedb.org/3/movie/1', 401)).toBe('err.http.tmdbKey (HTTP 401)')
+    expect(describeStatus('https://sports-feed.example.workers.dev/day/2026-12-17', 401)).toBe('err.http.serviceRefused (HTTP 401)')
+    expect(describeFailure('https://sports-feed.example.workers.dev/x', fetchFailed('ECONNREFUSED'))).toBe(
+      'err.net.refused@err.where.service'
+    )
+    expect(describeStatus('https://notthemoviedb.org/3/x', 401)).toBe('err.http.serviceRefused (HTTP 401)')
+  })
+
   it('names a 403 as the firewall’s block, not a wrong password', () => {
     expect(describeStatus('http://saved-panel/player_api.php', 403)).toBe('err.http.blocked (HTTP 403)')
   })
