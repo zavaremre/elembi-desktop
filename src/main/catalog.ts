@@ -36,6 +36,16 @@ let servedStale = false
  */
 const expired = new Set<CatalogName>()
 
+/*
+ * A load under way is shared, and a failed one is remembered for a while, as the guide's is (xmltv.ts). Home, the
+ * page on screen and the status line all ask for the same lists at launch; when the first load failed, each of them
+ * used to send the multi-megabyte list again within the same second, and again on every page change after.
+ */
+const loading = new Map<CatalogName, { account: string; data: Promise<unknown> }>()
+const failures = new Map<CatalogName, { account: string; at: number; error: unknown }>()
+/** As long as the line's own short pause (lineHealth.ts UNREACHABLE_PAUSE_MS). */
+export const CATALOG_RETRY_AFTER_MS = 2 * 60_000
+
 function read<T>(name: CatalogName): Row<T> | null {
   try {
     const path = file(name)
@@ -56,21 +66,48 @@ export async function catalog<T>(name: CatalogName, ttlMs: number, load: () => P
   const fresh = row && Date.now() - row.at < ttlMs && !expired.has(name)
   if (fresh) return row.data
 
-  try {
-    const data = await load()
-    try {
-      writeFileSync(file(name), JSON.stringify({ at: Date.now(), data, account: savedAccount() } satisfies Row<T>))
-    } catch {
-      /* A cache that cannot be written is still a successful fetch. */
-    }
-    expired.delete(name)
-    servedStale = false
-    return data
-  } catch (error) {
-    if (!row) throw error
+  const account = savedAccount()
+  const running = loading.get(name)
+  if (running?.account === account) return running.data as Promise<T>
+
+  /* A recent failure: the saved copy if there is one, else the same error, without asking the panel again. */
+  const failed = failures.get(name)
+  if (failed?.account === account && Date.now() - failed.at < CATALOG_RETRY_AFTER_MS) {
+    if (!row) throw failed.error
     servedStale = true
     return row.data
   }
+
+  const data = (async (): Promise<T> => {
+    try {
+      const fetched = await load()
+      /* Kept only while it is still the saved subscription's catalogue. */
+      if (account !== savedAccount()) return fetched
+      try {
+        writeFileSync(file(name), JSON.stringify({ at: Date.now(), data: fetched, account } satisfies Row<T>))
+      } catch {
+        /* A cache that cannot be written is still a successful fetch. */
+      }
+      expired.delete(name)
+      failures.delete(name)
+      servedStale = false
+      return fetched
+    } catch (error) {
+      if (account === savedAccount()) failures.set(name, { account, at: Date.now(), error })
+      if (!row) throw error
+      servedStale = true
+      return row.data
+    }
+  })().finally(() => {
+    if (loading.get(name)?.data === data) loading.delete(name)
+  })
+  loading.set(name, { account, data })
+  return data
+}
+
+/** Lets the next read ask the panel at once: a refresh, or details the panel may now accept. */
+export function forgetCatalogFailures(): void {
+  failures.clear()
 }
 
 export function catalogIsStale(): boolean {
@@ -89,12 +126,14 @@ export function catalogSavedAt(): number | null {
  */
 export function expireCatalog(): void {
   for (const name of NAMES) expired.add(name)
+  failures.clear()
 }
 
 /** Drops the saved copies for good. Only for forgetting a subscription. */
 export function clearCatalog(): void {
   servedStale = false
   expired.clear()
+  failures.clear()
   for (const name of NAMES) {
     try {
       rmSync(file(name), { force: true })

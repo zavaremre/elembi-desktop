@@ -4,7 +4,7 @@ import { parseFeedFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFe
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { besideOfficial, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
-import { catalog, catalogIsStale, catalogSavedAt, expireCatalog } from './catalog'
+import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
 import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
@@ -319,8 +319,9 @@ export const xtream = {
     setLineHealth(LINE_OK)
     lastLineCheck = Date.now()
     if (sameAccount) {
-      /* Only what the refused password left behind: the guide's failure and the matches built without it. */
+      /* Only what the refused password left behind: the guide's and the catalogue's failures and the matches built without them. */
       resetGuide()
+      forgetCatalogFailures()
       matchMemo = null
     } else {
       this.resetGuideCache()
