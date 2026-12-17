@@ -58,3 +58,20 @@ export async function panelFetch(url: string | URL, init: RequestInit = {}): Pro
     throw new ProviderError(describeFailure(href, error, true), kind, kind === 'connectionReset' && reused)
   }
 }
+
+/**
+ * Reads an answer's body, naming a body the panel cut off or that did not arrive in time as the drop or timeout it
+ * is. fetch resolves once the headers are in; a firewall that cuts the multi-megabyte lists after that point used
+ * to surface as a bare "terminated", which the gate did not count. The line then stayed open, and every page and
+ * every caller waiting on the same list sent it again, each on a new connection: eleven requests at launch instead
+ * of eight, and the full lists again on every page change, against a panel that was already cutting us off.
+ * A body that arrived whole but is not JSON says nothing about the line and is passed on as it is.
+ */
+export async function readPanelBody<T>(url: string | URL, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read()
+  } catch (error) {
+    if (error instanceof SyntaxError) throw error
+    throw new ProviderError(describeFailure(url.toString(), error, true), networkKind(error))
+  }
+}

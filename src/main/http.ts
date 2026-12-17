@@ -1,5 +1,5 @@
 import { describeFailure, describeStatus, isRefusedAnswer, ProviderError, statusKind } from './httperror'
-import { panelFetch } from './panelFetch'
+import { panelFetch, readPanelBody } from './panelFetch'
 import { isProviderUrl, withProvider } from './ratelimit'
 
 /** JSON fetcher with an in-memory TTL cache that also de-duplicates concurrent requests. */
@@ -73,7 +73,7 @@ export async function getJson<T>(
           const message = describeStatus(url, res.status, provider)
           throw provider ? new ProviderError(message, statusKind(res.status, isAccountCheck(url))) : new Error(message)
         }
-        const body: unknown = await res.json()
+        const body: unknown = provider ? await readPanelBody(url, () => res.json()) : await res.json()
         /* A refusal dressed as an answer stops the line at once, as a 401 does. */
         if (provider && isRefusedAnswer(url, body)) throw new ProviderError(describeStatus(url, 401, true), 'auth')
         return body as T

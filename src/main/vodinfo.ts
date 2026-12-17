@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { config, savedAccount } from './config'
 import { withProvider } from './ratelimit'
 import { describeStatus, ProviderError, statusKind } from './httperror'
-import { panelHeaders } from './userAgent'
+import { panelFetch, readPanelBody } from './panelFetch'
 import type { AudioVariant } from '../shared/types'
 
 /*
@@ -90,12 +90,13 @@ async function lookup(id: number): Promise<AudioInfo> {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
       try {
-        const res = await fetch(url, { headers: panelHeaders(), signal: controller.signal })
+        /* Through panelFetch, so a reset or a cut answer holds the line instead of the next lookup knocking again. */
+        const res = await panelFetch(url, { signal: controller.signal })
         /* A refused password or a block holds the whole line, so the gate must hear of it; a missing title does not. */
         const kind = res.ok ? 'other' : statusKind(res.status, false)
         if (kind !== 'other') throw new ProviderError(describeStatus(url.toString(), res.status, true), kind)
         if (!res.ok) return { language: null, variant: null }
-        const body = (await res.json()) as { info?: { audio?: { tags?: { language?: string } } } }
+        const body = (await readPanelBody(url, () => res.json())) as { info?: { audio?: { tags?: { language?: string } } } }
         const language = body.info?.audio?.tags?.language ?? null
         return { language, variant: toVariant(language) }
       } finally {

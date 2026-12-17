@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./i18n', () => ({ t: (key: string) => key }))
 vi.mock('./ratelimit', () => ({ isProviderUrl: () => true }))
 
-const { panelFetch } = await import('./panelFetch')
+const { panelFetch, readPanelBody } = await import('./panelFetch')
 const { ProviderError } = await import('./lineHealth')
 const { PANEL_USER_AGENT } = await import('./userAgent')
 
@@ -83,5 +83,46 @@ describe('panelFetch', () => {
     const error = await failure(`${origin}/player_api.php`)
     expect(error.kind).toBe('connectionRefused')
     expect(error.staleConnection).toBe(false)
+  })
+})
+
+/* A panel that sends the headers and the start of a long list, then cuts the connection, as a firewall does. */
+function cuttingPanel(): Promise<string> {
+  server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json', 'content-length': '100000' })
+    response.write('[{"stream_id":1,')
+    setTimeout(() => response.socket?.destroy(), 20)
+  })
+  return new Promise((resolve) => server?.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server?.address() as AddressInfo).port}`)))
+}
+
+describe('readPanelBody', () => {
+  it('names an answer cut off after its headers as a drop, not a bare "terminated"', async () => {
+    const url = `${await cuttingPanel()}/player_api.php?action=get_vod_streams`
+    const response = await panelFetch(url)
+    const error = await readPanelBody(url, () => response.json()).then(
+      () => null,
+      (caught: unknown) => caught
+    )
+    expect(error).toBeInstanceOf(ProviderError)
+    expect((error as InstanceType<typeof ProviderError>).kind).toBe('connectionReset')
+    /* The answer had begun on that connection, so it is no forgotten idle socket worth one more try. */
+    expect((error as InstanceType<typeof ProviderError>).staleConnection).toBe(false)
+    expect((error as Error).message).toBe('err.net.reset')
+  })
+
+  it('names a body that did not arrive in time as a timeout', async () => {
+    const url = `${await cuttingPanel()}/player_api.php`
+    const controller = new AbortController()
+    const response = await panelFetch(url, { signal: controller.signal })
+    const reading = readPanelBody(url, () => response.text())
+    controller.abort()
+    await expect(reading).rejects.toMatchObject({ kind: 'timeout' })
+  })
+
+  it('passes a whole answer that is not JSON on as it is: it says nothing about the line', async () => {
+    const origin = await panel({})
+    const malformed = readPanelBody(origin, async () => JSON.parse('{"user_info":'))
+    await expect(malformed).rejects.toBeInstanceOf(SyntaxError)
   })
 })
