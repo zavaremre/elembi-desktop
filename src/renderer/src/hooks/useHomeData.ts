@@ -4,6 +4,8 @@ import { useGenreRails, type GenreRails } from './useGenreRails'
 import { useTeamBadges } from './useTeamBadges'
 import { pickFeatured } from '@/lib/channels'
 import { buildProviderIndex, type ProviderIndex } from '@/lib/providerIndex'
+import { newestWithArt, providerSlide, type HeroSlide } from '@/lib/heroSlides'
+import { matchTmdb } from '@/lib/providerTmdb'
 import type {
   Channel,
   Genre,
@@ -27,7 +29,8 @@ const LIVE_RAIL_COUNT = 10
 const TMDB_RETRY = { retryAfterMs: 30_000 }
 
 export interface HomeData {
-  hero: AsyncState<TmdbItem[]>
+  /** Empty data once loaded means there is nothing to show: the home draws no hero then. */
+  hero: AsyncState<HeroSlide[]>
   movies: AsyncState<TmdbItem[]>
   series: AsyncState<TmdbItem[]>
   matches: AsyncState<Match[]>
@@ -155,11 +158,38 @@ export function useHomeData(): HomeData {
     }
   }, [heroCandidates])
 
-  const hero: AsyncState<TmdbItem[]> = {
-    data: heroItems.length > 0 ? heroItems : null,
-    loading: movies.loading || vod.loading,
-    error: movies.error
-  }
+  /*
+   * None of TMDB's popular films is at the provider (a small catalogue, the demo panel, TMDB unreachable): the
+   * provider's newest films with a picture stand in, dressed by TMDB where it knows them. TMDB only; the
+   * films' list is the one already loaded, so the panel is never asked for this.
+   */
+  const [fallback, setFallback] = useState<{ pool: VodItem[]; slides: HeroSlide[] } | null>(null)
+  /* A fallback already on screen stays while TMDB's rows try again by themselves, so the hero does not flicker. */
+  const needsFallback = !vod.loading && heroCandidates.length === 0 && (!movies.loading || fallback !== null)
+  const fallbackPool = useMemo(
+    () => (needsFallback ? newestWithArt(vod.data ?? [], HERO_COUNT) : []),
+    [needsFallback, vod.data]
+  )
+  useEffect(() => {
+    if (fallbackPool.length === 0) return
+    let alive = true
+    Promise.all(fallbackPool.map((item) => matchTmdb(item.name, 'movie').catch(() => null))).then((matches) => {
+      if (!alive) return
+      const slides = fallbackPool.flatMap((item, i) => providerSlide(item, matches[i] ?? null) ?? [])
+      setFallback({ pool: fallbackPool, slides })
+    })
+    return () => {
+      alive = false
+    }
+  }, [fallbackPool])
+
+  /* Until the detail lookup answers, the list entries themselves are shown, so the hero never blinks out. */
+  const popularSlides: HeroSlide[] = heroItems.length > 0 && heroCandidates.length > 0 ? heroItems : heroCandidates
+  let heroData: HeroSlide[] | null = null
+  if (popularSlides.length > 0) heroData = popularSlides
+  else if (fallback && fallback.pool === fallbackPool) heroData = fallback.slides
+  else if (needsFallback && fallbackPool.length === 0) heroData = []
+  const hero: AsyncState<HeroSlide[]> = { data: heroData, loading: heroData === null, error: movies.error }
 
   const featured = channels.data ? pickFeatured(channels.data, LIVE_RAIL_COUNT) : []
 

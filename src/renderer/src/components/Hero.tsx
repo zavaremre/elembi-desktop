@@ -3,14 +3,14 @@ import { useT } from '@/i18n'
 import { Art } from './Art'
 import { dur, score } from '@/lib/fmt'
 import { backdrop, logo } from '@/lib/img'
-import type { TmdbItem } from '@shared/types'
+import type { HeroSlide } from '@/lib/heroSlides'
 
 interface HeroProps {
-  items: TmdbItem[]
+  items: HeroSlide[]
   loading: boolean
   /** Plays the title the provider carries: a film starts, a series opens its episodes. */
-  onPlay: (item: TmdbItem) => void
-  onOpen: (item: TmdbItem) => void
+  onPlay: (item: HeroSlide) => void
+  onOpen: (item: HeroSlide) => void
 }
 
 /** The TV's slide time (home/HomeHero.kt ROTATE_MS). */
@@ -101,7 +101,7 @@ export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.E
       {/* The art and its scrims reach 170 under the hero, under the first row, and fade out there. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(var(--u)*-170)] overflow-hidden">
         <div key={item.id} className="fadein absolute inset-0">
-          <Art src={backdrop(item.backdrop, 'w1280')} alt="" shape="fill" flat />
+          <Art src={item.cover ?? backdrop(item.backdrop, 'w1280')} alt="" shape="fill" flat />
         </div>
         <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
       </div>

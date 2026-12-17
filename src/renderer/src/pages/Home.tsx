@@ -19,6 +19,7 @@ import { categorySizes, platformShelves } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import { recentEntries } from '@/lib/recent'
 import type { HomeData } from '@/hooks/useHomeData'
+import type { HeroSlide } from '@/lib/heroSlides'
 import type { Channel, Favorite, Genre, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
@@ -31,7 +32,7 @@ interface HomeProps {
   recentChannels: RecentChannel[]
   onOpenTmdb: (item: TmdbItem) => void
   /** The hero's "İzle": a film plays, a series opens its episodes. */
-  onPlayHero: (item: TmdbItem) => void
+  onPlayHero: (item: HeroSlide) => void
   onPlayMatch: (match: Match) => void
   onPlayVod: (item: VodItem) => void
   onPlayProgress: (item: Progress) => void
@@ -117,7 +118,16 @@ export function Home({
 
   return (
     <>
-      <Hero items={data.hero.data ?? []} loading={data.hero.loading} onPlay={onPlayHero} onOpen={onOpenTmdb} />
+      {/* Loaded with nothing to show (no popular film at the provider and no film with a picture): no hero at all. */}
+      {data.hero.loading || (data.hero.data?.length ?? 0) > 0 ? (
+        <Hero
+          items={data.hero.data ?? []}
+          loading={data.hero.loading}
+          onPlay={onPlayHero}
+          /* A slide TMDB does not know opens the provider's page, as its card would. */
+          onOpen={(slide) => (slide.cover && slide.vod ? onPlayVod(slide.vod) : onOpenTmdb(slide))}
+        />
+      ) : null}
 
       <main className="shell relative z-4 pb-[calc(var(--u)*96)]">
 

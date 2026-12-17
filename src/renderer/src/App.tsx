@@ -576,6 +576,8 @@ export function App(): React.JSX.Element {
             recentChannels={playback.recentChannels}
             onOpenTmdb={openDetail}
             onPlayHero={(item) => {
+              /* A slide taken from the provider's own list plays that entry. */
+              if (item.vod) return void playback.playVod(item.vod)
               /* The hero only carries titles the provider has; one it no longer finds opens its page. */
               const found = data.providerIndex.find(
                 [item.title, item.originalTitle],
