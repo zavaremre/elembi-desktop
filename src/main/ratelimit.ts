@@ -39,7 +39,14 @@ let lastGrant = 0
 /* One request in flight at a time: the next waits for the last one's answer, not only for its start. */
 let busy = false
 
-const gapLeft = (): number => Math.max(0, lastGrant + MIN_GAP_MS - Date.now())
+/*
+ * When the last answer was read. The gap also runs from there: counted from the grant alone, a first request that
+ * still had to open its connection reached the panel 272 ms before the next one (measured through a logging proxy),
+ * under the 300 ms promised. Counted from the answer, the panel never sees two requests closer than that.
+ */
+let lastRelease = 0
+
+const gapLeft = (): number => Math.max(0, Math.max(lastGrant, lastRelease) + MIN_GAP_MS - Date.now())
 /** Resolvers waiting for a token, interactive ones first. */
 const queue: { background: boolean; resolve: () => void }[] = []
 let pump: ReturnType<typeof setTimeout> | null = null
@@ -111,6 +118,7 @@ export interface ProviderCall {
 
 function release(): void {
   busy = false
+  lastRelease = Date.now()
   if (queue.length > 0 && pump === null) pump = setTimeout(drain, waitForToken())
 }
 

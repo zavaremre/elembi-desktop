@@ -46,6 +46,16 @@ describe('withProvider', () => {
     for (let i = 1; i < log.length; i++) expect(log[i].start).toBeGreaterThanOrEqual(log[i - 1].end)
   })
 
+  it('leaves 300 ms after the last answer, not only after the last request left', async () => {
+    const { withProvider } = await import('./ratelimit')
+    const log: { start: number; end: number }[] = []
+    const all = [withProvider(request(log, 250)), withProvider(request(log, 5)), withProvider(request(log, 1_000)), withProvider(request(log, 5))]
+    await vi.advanceTimersByTimeAsync(10_000)
+    await Promise.all(all)
+    expect(log).toHaveLength(4)
+    for (let i = 1; i < log.length; i++) expect(log[i].start - log[i - 1].end).toBeGreaterThanOrEqual(300)
+  })
+
   it('frees the panel when a request fails', async () => {
     const { withProvider } = await import('./ratelimit')
     const failed = withProvider(async () => {
