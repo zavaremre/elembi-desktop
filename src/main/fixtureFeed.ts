@@ -30,6 +30,12 @@ export interface FeedFixture {
   score: { home: string; away: string } | null
   /** The competition, when the feed names it. */
   league: string | null
+  /**
+   * The competition's country as an ISO 3166 code ("th" for Thailand's FA Cup), when the feed gives one: a
+   * `leagueCountry` code or API-Sports' flag address (`leagueFlag`, ".../flags/th.svg"). None for a cup
+   * of several countries (UEFA) and for a feed that sends neither.
+   */
+  leagueCountry?: string | null
 }
 
 type Json = Record<string, unknown>
@@ -94,6 +100,7 @@ export function parseFeedFixtures(body: unknown): FeedFixture[] {
     const score = isObject(item.score) ? item.score : null
     const homeScore = score ? text(score.home) : null
     const awayScore = score ? text(score.away) : null
+    const leagueCountry = countryCode(item.leagueCountry) ?? flagCountry(item.leagueFlag)
     fixtures.push({
       id,
       sport: sport as Sport,
@@ -105,10 +112,72 @@ export function parseFeedFixtures(body: unknown): FeedFixture[] {
       state: state as FeedFixture['state'],
       clock: text(item.clock),
       score: homeScore !== null && awayScore !== null ? { home: homeScore, away: awayScore } : null,
-      league: text(item.league)
+      league: text(item.league),
+      ...(leagueCountry ? { leagueCountry } : {})
     })
   }
   return fixtures
+}
+
+const countryCode = (value: unknown): string | null => {
+  const code = text(value)
+  return code && /^[a-z]{2}$/i.test(code) ? code.toLowerCase() : null
+}
+const flagCountry = (value: unknown): string | null => /\/flags\/([a-z]{2})\.svg$/i.exec(httpsUrl(value) ?? '')?.[1]?.toLowerCase() ?? null
+
+/** When the Worker last read the sources of a day's list; null when it does not say. */
+export function feedReadAt(body: unknown): number | null {
+  return isObject(body) && typeof body.readAt === 'number' && Number.isFinite(body.readAt) ? body.readAt : null
+}
+
+/** A list older than this no longer tells the minute: the game has moved on since. */
+export const FEED_STALE_MS = 20 * 60_000
+/**
+ * How long a game of each sport can last from kick-off, breaks and overtime included; past it a game the
+ * stale list still calls "in" is over. Tennis and motorsport have no such bound and keep the list's word.
+ */
+const LONGEST_MS: Partial<Record<Sport, number>> = {
+  football: 170 * 60_000,
+  basketball: 170 * 60_000,
+  volleyball: 170 * 60_000,
+  handball: 120 * 60_000,
+  hockey: 200 * 60_000,
+  americanFootball: 260 * 60_000,
+  baseball: 260 * 60_000
+}
+/** Football's regular end, its stoppage time allowed, and the end of extra time with penalties. */
+const FOOTBALL_REGULAR_END = 100
+const FOOTBALL_EXTRA_END = 135
+
+/** A football clock read ("73'", "90'+6'", "HT" as 45): the minute with its added time, and whether extra time is on. */
+function footballMinute(clock: string | null): { minute: number; extraTime: boolean } | null {
+  if (!clock) return null
+  if (/^\s*(HT|İY|IY)\s*$/i.test(clock)) return { minute: 45, extraTime: false }
+  const read = /^(\d{1,3})'?(?:\s*\+\s*(\d{1,2}))?/.exec(clock.trim())
+  if (!read) return null
+  const base = Number(read[1])
+  return { minute: base + Number(read[2] ?? 0), extraTime: base > 90 }
+}
+
+/**
+ * The fixtures as they stand now, from a list read at readAt: the Worker can fall behind (a source that
+ * failed or ran out of its quota), and its "in" with "90'+6'" then stays for hours. In a list older than
+ * FEED_STALE_MS a game on keeps no minute (it would be a wrong one), and is over once its minute, moved on by
+ * the list's age, is past the end of play, or its sport's longest game has passed since kick-off.
+ */
+export function settleStaleFixtures(fixtures: readonly FeedFixture[], readAt: (fixture: FeedFixture) => number | null, now: number): FeedFixture[] {
+  return fixtures.map((fixture) => {
+    if (fixture.state !== 'in') return fixture
+    const read = readAt(fixture)
+    const age = read === null ? 0 : now - read
+    if (age <= FEED_STALE_MS) return fixture
+    const longest = LONGEST_MS[fixture.sport]
+    const clock = fixture.sport === 'football' ? footballMinute(fixture.clock) : null
+    const over =
+      (longest !== undefined && now - fixture.start > longest) ||
+      (clock !== null && clock.minute + age / 60_000 > (clock.extraTime ? FOOTBALL_EXTRA_END : FOOTBALL_REGULAR_END))
+    return over ? { ...fixture, state: 'post', clock: null } : { ...fixture, clock: null }
+  })
 }
 
 /* A logo goes straight into an <img>, so only an https address is taken from the feed. */

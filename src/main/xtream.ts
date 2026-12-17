@@ -1,6 +1,6 @@
 import { config, patchConfig } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
-import { parseFeedFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
+import { feedReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
@@ -197,8 +197,8 @@ const FEED_TTL_MS = 3 * 60_000
 const FEED_TIMEOUT_MS = 8_000
 
 /** A round's answer: the days' fixtures and the channels' own listings (officialSchedule.ts). */
-type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[] }
-const NO_FEED: FeedDay = { fixtures: [], schedule: [] }
+type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[]; readAt: Map<string, number> }
+const NO_FEED: FeedDay = { fixtures: [], schedule: [], readAt: new Map() }
 
 /** The last round in which every day answered; one the same object while nothing new came, so its reading is kept. */
 let lastFeed: { key: string; feed: FeedDay } | null = null
@@ -217,11 +217,16 @@ async function feedFixtures(): Promise<FeedDay> {
     )
     const fixtures = new Map<string, FeedFixture>()
     const schedule = new Map<string, ScheduleEntry>()
+    const readAt = new Map<string, number>()
     for (const day of days) {
-      for (const fixture of parseFeedFixtures(day)) fixtures.set(fixture.id, fixture)
+      const read = feedReadAt(day)
+      for (const fixture of parseFeedFixtures(day)) {
+        fixtures.set(fixture.id, fixture)
+        if (read !== null) readAt.set(fixture.id, read)
+      }
       for (const entry of parseFeedSchedule(day)) schedule.set(`${entry.channel}|${entry.start}|${entry.title}`, entry)
     }
-    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()] }
+    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()], readAt }
     const key = [
       ...feed.fixtures.map((f) => `${f.id}:${f.state}:${f.clock ?? ''}:${f.score?.home ?? ''}-${f.score?.away ?? ''}`),
       ...schedule.keys()
@@ -244,6 +249,7 @@ function toUnplaced({ fixture, broadcasters }: ReturnType<typeof unplacedFixture
     id: fixture.id,
     sport: fixture.sport,
     league: fixture.league,
+    leagueCountry: fixture.leagueCountry ?? null,
     home: fixture.home[0] ?? '',
     away: fixture.away[0] ?? '',
     homeLogo: fixture.homeLogo,
@@ -497,10 +503,17 @@ export const xtream = {
     }
     /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
     const now = Date.now()
-    const matches = rankMatches(workOutMatches(channels, programmes, feed), now)
+    /* What a list the Worker has not refreshed for a while still calls live is settled first. */
+    const settled: FeedDay = { ...feed, fixtures: settleStaleFixtures(feed.fixtures, (fixture) => feed.readAt.get(fixture.id) ?? null, now) }
+    const countries = new Map(settled.fixtures.map((fixture) => [`${fixture.start}|${fixture.home[0] ?? ''}`, fixture.leagueCountry ?? null]))
+    const matches = rankMatches(workOutMatches(channels, programmes, settled), now)
       .slice(0, MATCH_LIMIT)
       .sort((a, b) => a.start - b.start)
-    const unplaced = unplacedFixtures(feed.fixtures, matches, feed.schedule, now - MATCH_WINDOW_BACK_MS, endOfTomorrow(now)).map(toUnplaced)
+      .map((match) => {
+        const leagueCountry = countries.get(`${match.start}|${match.home}`)
+        return leagueCountry ? { ...match, leagueCountry } : match
+      })
+    const unplaced = unplacedFixtures(settled.fixtures, matches, settled.schedule, now - MATCH_WINDOW_BACK_MS, endOfTomorrow(now)).map(toUnplaced)
     const board = { matches, unplaced }
     matchMemo = { at: now, guide: programmes, feed, channels, board }
     return board

@@ -93,6 +93,8 @@ export interface Match {
   channelName: string
   channelLogo: string | null
   league: string
+  /** The competition's country as an ISO 3166 code ("th" for Thailand's FA Cup), when the fixture feed gives one. */
+  leagueCountry?: string | null
   home: string
   away: string
   start: number
@@ -124,6 +126,8 @@ export interface UnplacedMatch {
   id: string
   sport: Sport
   league: string | null
+  /** The competition's country as an ISO 3166 code ("th"), when the feed gives one. */
+  leagueCountry: string | null
   home: string
   away: string
   homeLogo: string | null
