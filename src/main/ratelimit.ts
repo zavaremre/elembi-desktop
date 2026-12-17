@@ -135,7 +135,7 @@ async function turn<T>(work: () => Promise<T>, background: boolean, checking: bo
     } catch (error) {
       if (error instanceof ProviderError) {
         if (mayRetry && error.staleConnection) return STALE
-        if (!checking) noteFailure(error.kind)
+        if (!checking) noteFailure(error.kind, error.message)
       }
       throw error
     }

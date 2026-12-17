@@ -14,6 +14,12 @@ import type { LineHealth } from '../shared/types'
 interface Saved {
   account: string
   health: LineHealth
+  /**
+   * What the panel did to put the line in this state: the failure's kind, its readable reason (an HTTP status or a
+   * network error, never a URL or a password) and when. Read by nobody in the app; it is there so a held line can be
+   * explained afterwards from the profile, which on 2026-12-17 it could not.
+   */
+  cause?: { kind: FailureKind; reason: string; at: string }
 }
 
 const file = (): string => join(app.getPath('userData'), 'line-health.json')
@@ -39,9 +45,9 @@ function load(): LineHealth {
   }
 }
 
-function save(next: LineHealth): void {
+function save(next: LineHealth, cause?: Saved['cause']): void {
   try {
-    writeFileSync(file(), JSON.stringify({ account: savedAccount(), health: next } satisfies Saved))
+    writeFileSync(file(), JSON.stringify({ account: savedAccount(), health: next, cause } satisfies Saved))
   } catch {
     /* Kept in memory for this run; only a restart forgets it. */
   }
@@ -56,21 +62,23 @@ export function lineHealth(): LineHealth {
   return current(health, Date.now())
 }
 
-export function setLineHealth(next: LineHealth): void {
+export function setLineHealth(next: LineHealth, cause?: Saved['cause']): void {
   const before = lineHealth()
   health = next
   healthAccount = savedAccount()
   if (JSON.stringify(before) === JSON.stringify(next)) return
-  save(next)
+  save(next, cause)
   for (const listener of listeners) listener(next)
 }
 
 /** Records how a request to the saved panel failed; failures that say nothing about the line change nothing. */
-export function noteFailure(kind: FailureKind): void {
+export function noteFailure(kind: FailureKind, reason = ''): void {
   const now = Date.now()
   const next = healthAfter(kind, now, lastDropAt)
   if (isDrop(kind)) lastDropAt = now
-  if (next) setLineHealth(next)
+  if (!next) return
+  if (next.state !== lineHealth().state) console.warn(`[line] ${next.state} after ${kind}: ${reason}`)
+  setLineHealth(next, { kind, reason, at: new Date(now).toISOString() })
 }
 
 export function noteAnswer(): void {

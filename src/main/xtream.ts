@@ -310,7 +310,7 @@ export const xtream = {
       })
       accepted = Boolean(info.user_info && info.user_info.auth !== 0)
     } catch (e) {
-      if (sameAccount && e instanceof ProviderError && ADDRESS_KINDS.has(e.kind)) noteFailure(e.kind)
+      if (sameAccount && e instanceof ProviderError && ADDRESS_KINDS.has(e.kind)) noteFailure(e.kind, e.message)
       return { ok: false, message: e instanceof Error ? e.message : t('status.unreachable') }
     }
     if (!accepted) return { ok: false, message: t('status.authFailed') }
