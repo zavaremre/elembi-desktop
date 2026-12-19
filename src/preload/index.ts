@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppConfig,
   ArtworkRequest,
-  AudioVariant,
   Channel,
   DiscoverFilters,
   DiscoverResult,
@@ -92,7 +91,6 @@ const api = {
     vod: () => call<VodItem[]>('iptv:vod'),
     series: () => call<VodItem[]>('iptv:series'),
     seriesInfo: (id: number) => call<{ seasons: { season: number; episodes: { id: number; num: number; title: string; url: string; still: string | null }[] }[] }>('iptv:seriesInfo', id),
-    audioInfo: (ids: number[]) => call<Record<number, { language: string | null; variant: AudioVariant }>>('iptv:audioInfo', ids),
     liveUrl: (id: number) => call<string>('iptv:liveUrl', id),
     vodUrl: (id: number, ext?: string) => call<string>('iptv:vodUrl', id, ext),
     seriesUrl: (id: number, ext?: string) => call<string>('iptv:seriesUrl', id, ext)

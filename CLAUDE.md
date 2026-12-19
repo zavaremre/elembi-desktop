@@ -31,8 +31,12 @@ the user's home IP. The mobile apps follow the same rules (elembi-mobile CLAUDE.
   6 h, films and series 12 h) and the guide every 3 hours (`src/main/xmltv.ts`); a failed guide is
   retried after 30 minutes, not sooner. Finishing setup reloads from that cache, never with a refresh.
 - **Background work is rare and spread out.** No refresh on every launch, window focus or page change;
-  the refresh button and an expired cache are the only reasons to read the catalogue again. Badge
-  lookups (`src/main/vodinfo.ts`) are background work and yield to anything the viewer is waiting on.
+  the refresh button and an expired cache are the only reasons to read the catalogue again.
+- **Browsing sends nothing.** Moving between pages, scrolling, hovering and reading cards ask the panel nothing
+  after the catalogue is loaded: badges come from the catalogue (`audioVariant` on the name and category), never
+  one `get_vod_info` per card (removed 2026-12-19: 116 lookups in 4 minutes of browsing, about one a second, is
+  what a panel's firewall cuts). A series page asks `get_series_info` once and keeps it on disk; the live rail's
+  now/next comes from the XMLTV guide only.
 - **One copy per panel.** `npm run dev` uses its own profile (`Elembi IPTV (dev)`; `ELEMBI_SHARED_PROFILE=1` or
   `--user-data-dir` says otherwise), and every copy, dev, direct download or App Store (sandboxed, so its profile
   sits in its container), holds a loopback lock keyed on the panel account (`src/main/instanceLock.ts`): a second

@@ -16,7 +16,6 @@ import { resolveProviderLink } from './resolve'
 import { isProviderUrl } from './ratelimit'
 import { PANEL_USER_AGENT } from './userAgent'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
-import { audioInfo } from './vodinfo'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
 import { controlCast, findDevices, onCastStatus, readCastRequest, seekCast, startCast, stopCast } from './cast/session'
 import { stopCastStream } from './cast/stream'
@@ -250,7 +249,6 @@ function registerIpc(): void {
   on('iptv:vod', () => xtream.vod())
   on('iptv:series', () => xtream.series())
   on('iptv:seriesInfo', (id: number) => xtream.seriesInfo(id))
-  on('iptv:audioInfo', (ids: number[]) => audioInfo(ids))
   /* A stream carries the same password: while the line is held, it is not handed out to be refused again. */
   const streamUrl = (url: () => string): string => {
     if (!mayAskSavedPanel()) throw heldBackError()

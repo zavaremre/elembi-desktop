@@ -29,7 +29,7 @@ function noteConnect(message: unknown): void {
   if (typeof host === 'string') attempts.set(host, (attempts.get(host) ?? 0) + 1)
 }
 
-/* Any answer leaves its socket in the pool, the badge lookups' included, so all are counted here. */
+/* Any answer leaves its socket in the pool, so all are counted here. */
 function noteHeaders(message: unknown): void {
   const origin = (message as { request?: { origin?: unknown } } | null)?.request?.origin
   if (typeof origin !== 'string') return

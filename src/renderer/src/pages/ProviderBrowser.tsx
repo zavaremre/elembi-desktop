@@ -5,7 +5,6 @@ import { PosterCard } from '@/components/PosterCard'
 import { NoticeCard } from '@/components/NoticeCard'
 import { ProviderFilterSheet } from '@/components/ProviderFilterSheet'
 import { TitleBento } from '@/components/TitleBento'
-import { useAudioVariants } from '@/hooks/useAudioVariants'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderFilter, type ProviderSort } from '@/hooks/useProviderFilter'
@@ -79,7 +78,6 @@ export function ProviderBrowser({
   const hasMore = filter.visible.length < filter.total
   /* After every name match, so what the panel itself calls the title still comes first. */
   const visibleVod = [...filter.visible.filter(isVod), ...(hasMore ? [] : viaTmdb.items)]
-  const audioVariants = useAudioVariants(visibleVod)
   const tmdbPosters = useProviderPosters(visibleVod)
   /* Nothing until the lookup answers, so the card never swaps artwork. */
   const artworkFor = (key: string, cover: string | null): string | null =>
@@ -248,7 +246,7 @@ export function ProviderBrowser({
                       image={artworkFor(`${item.kind}-${item.id}`, item.cover)}
                       rating={item.rating}
                       meta={item.group}
-                      audio={item.audio ?? audioVariants.get(item.id) ?? null}
+                      audio={item.audio}
                       layout="grid"
                       onOpen={() => onPlayVod(item)}
                     />

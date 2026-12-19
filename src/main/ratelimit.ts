@@ -6,10 +6,9 @@ import { ProviderError } from './lineHealth'
  * One gate in front of every request to the provider's panel.
  *
  * The subscription has no request quota, but the panel locks an address out when
- * it sees too many requests in a minute. The dub/subtitle badge is the reason the
- * volume gets high at all: only 23 of the 8947 films name their audio, so the
- * rest each need their own lookup. The answer is not to drop the badge but to
- * spend a fixed budget per minute on it.
+ * it sees too many requests in a minute, or a steady stream of them: a lookup
+ * per film card (the old dub/subtitle badge) at one a second was enough for a
+ * firewall to start cutting connections, so browsing no longer asks anything.
  *
  * A token bucket rather than a fixed delay: a small burst keeps opening a film or
  * a channel guide feeling immediate, while the refill rate holds the long-run
