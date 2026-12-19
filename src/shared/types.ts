@@ -55,6 +55,8 @@ export interface Channel {
   country: string | null
   url: string
   archive: boolean
+  /** Adult content (shared/adultContent.ts): kept, but shown only after the viewer says they are over 18. */
+  adult?: boolean
 }
 
 export interface EpgEntry {
@@ -137,6 +139,8 @@ export interface VodItem {
   added: number
   url?: string
   containerExt?: string
+  /** Adult content (shared/adultContent.ts): kept, but shown only after the viewer says they are over 18. */
+  adult?: boolean
 }
 
 /** What a favourite has to carry to be drawn without asking anyone again. */

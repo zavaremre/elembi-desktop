@@ -7,6 +7,8 @@ import { eventChannelMatches, withEventMatches } from './eventChannels'
 import { checkGuideMatches, matchFixtures, readGuideTexts } from './matchFixtures'
 import { markReruns } from './sportDay'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import { isAdultCategory, isAdultChannelName, isAdultFlag } from '../shared/adultContent'
+import { withAdultMarks } from './adultMarks'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
@@ -66,6 +68,7 @@ interface RawLive {
   epg_channel_id: string | null
   category_id: string
   tv_archive?: number
+  is_adult?: number | string | boolean
 }
 interface RawCategory {
   category_id: string
@@ -79,6 +82,7 @@ interface RawVod {
   category_id: string
   added: string
   container_extension?: string
+  is_adult?: number | string | boolean
 }
 interface RawSeries {
   series_id: number
@@ -87,6 +91,7 @@ interface RawSeries {
   rating: string
   category_id: string
   last_modified: string
+  is_adult?: number | string | boolean
 }
 interface RawShortEpg {
   title: string
@@ -133,13 +138,20 @@ function rankMatches(matches: readonly Match[], now: number): Match[] {
 /* ── public API ───────────────────────────────── */
 /* ── catalogue loaders ─────────────────────────── */
 
+/* The adult check reads the panel's own name, before cleaning drops anything from it. */
+const readCategory = (c: RawCategory): { name: string; country: string | null; adult: boolean } => ({
+  name: cleanGroupName(c.category_name),
+  country: countryFromGroup(c.category_name),
+  adult: isAdultCategory(c.category_name)
+})
+
 async function loadChannels(): Promise<Channel[]> {
   const [categories, streams] = await Promise.all([
     getJson<RawCategory[]>(api('get_live_categories'), { ttl: 6 * 3600_000 }),
     getJson<RawLive[]>(api('get_live_streams'), { ttl: 30 * 60_000, timeout: 30_000 })
   ])
   const byCategory = new Map(
-    categories.map((c) => [c.category_id, { name: cleanGroupName(c.category_name), country: countryFromGroup(c.category_name) }])
+    categories.map((c) => [c.category_id, readCategory(c)])
   )
   return streams.map((s) => {
     const category = byCategory.get(s.category_id)
@@ -153,7 +165,8 @@ async function loadChannels(): Promise<Channel[]> {
       /* "ᵁᴷ Sky Sports" or "[UK] Sky Sports" say their country too; the sports listings tell channels apart by it. */
       country: category?.country ?? countryFromName(s.name) ?? channelCountry(s.name)?.toUpperCase() ?? null,
       url: liveUrl(s.stream_id),
-      archive: Boolean(s.tv_archive)
+      archive: Boolean(s.tv_archive),
+      adult: Boolean(category?.adult) || isAdultFlag(s.is_adult) || isAdultChannelName(s.name)
     }
   })
 }
@@ -164,7 +177,7 @@ async function loadVod(): Promise<VodItem[]> {
     getJson<RawVod[]>(api('get_vod_streams'), { ttl: 30 * 60_000, timeout: 45_000 })
   ])
   const byCategory = new Map(
-    categories.map((c) => [c.category_id, { name: cleanGroupName(c.category_name), country: countryFromGroup(c.category_name) }])
+    categories.map((c) => [c.category_id, readCategory(c)])
   )
   return streams.map((s) => ({
     id: s.stream_id,
@@ -177,7 +190,8 @@ async function loadVod(): Promise<VodItem[]> {
     audio: audioVariant(s.name, byCategory.get(s.category_id)?.name ?? ''),
     added: Number(s.added) * 1000 || 0,
     containerExt: s.container_extension ?? 'mp4',
-    url: vodUrl(s.stream_id, s.container_extension ?? 'mp4')
+    url: vodUrl(s.stream_id, s.container_extension ?? 'mp4'),
+    adult: Boolean(byCategory.get(s.category_id)?.adult) || isAdultFlag(s.is_adult)
   }))
 }
 
@@ -187,7 +201,7 @@ async function loadSeries(): Promise<VodItem[]> {
     getJson<RawSeries[]>(api('get_series'), { ttl: 30 * 60_000, timeout: 45_000 })
   ])
   const byCategory = new Map(
-    categories.map((c) => [c.category_id, { name: cleanGroupName(c.category_name), country: countryFromGroup(c.category_name) }])
+    categories.map((c) => [c.category_id, readCategory(c)])
   )
   return list.map((s) => ({
     id: s.series_id,
@@ -198,7 +212,8 @@ async function loadSeries(): Promise<VodItem[]> {
     group: byCategory.get(s.category_id)?.name ?? t('provider.otherGroup'),
     country: byCategory.get(s.category_id)?.country ?? countryFromName(s.name),
     audio: audioVariant(s.name, byCategory.get(s.category_id)?.name ?? ''),
-    added: Number(s.last_modified) * 1000 || 0
+    added: Number(s.last_modified) * 1000 || 0,
+    adult: Boolean(byCategory.get(s.category_id)?.adult) || isAdultFlag(s.is_adult)
   }))
 }
 
@@ -483,7 +498,7 @@ export const xtream = {
   },
 
   async channels(): Promise<Channel[]> {
-    return catalog('channels', 6 * 3600_000, async () => fillCountries(await loadChannels()))
+    return withAdultMarks(await catalog('channels', 6 * 3600_000, async () => fillCountries(await loadChannels())), true)
   },
 
   /**
@@ -546,11 +561,11 @@ export const xtream = {
   },
 
   async vod(): Promise<VodItem[]> {
-    return catalog('vod', 12 * 3600_000, async () => fillCountries(await loadVod()))
+    return withAdultMarks(await catalog('vod', 12 * 3600_000, async () => fillCountries(await loadVod())), false)
   },
 
   async series(): Promise<VodItem[]> {
-    return catalog('series', 12 * 3600_000, async () => fillCountries(await loadSeries()))
+    return withAdultMarks(await catalog('series', 12 * 3600_000, async () => fillCountries(await loadSeries())), false)
   },
 
   /**
