@@ -59,9 +59,9 @@ const LEGAL_LINKS: { href: string; label: Key }[] = [
 function rateUrl(config: AppConfig | null): string {
   if (config?.store === 'mas') return `macappstore://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`
   if (config?.store === 'msstore') return `ms-windows-store://review/?ProductId=${MS_STORE_ID}`
-  const platform = config?.platform.toLowerCase() ?? ''
-  if (platform.includes('mac')) return `https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`
-  if (platform.includes('windows')) return `https://apps.microsoft.com/detail/${MS_STORE_ID}`
+  /* process.platform, as main reports it. */
+  if (config?.platform === 'darwin') return `https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`
+  if (config?.platform === 'win32') return `https://apps.microsoft.com/detail/${MS_STORE_ID}`
   return 'https://github.com/zavaremre/elembi-desktop'
 }
 
