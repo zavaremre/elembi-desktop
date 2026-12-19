@@ -35,6 +35,8 @@ export interface PlaybackTarget {
   imdbId?: string | null
   season?: number | null
   episode?: number | null
+  /** From an adult entry: the player waits for the over-18 answer, and its progress stays out of mixed rows. */
+  adult?: boolean
 }
 
 interface PlayerProps {

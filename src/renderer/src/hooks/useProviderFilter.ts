@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { norm } from '@/lib/match'
 import { isNoticeGroup } from '@/lib/channels'
+import { adultGroups } from '@/lib/adult'
 
 export type ProviderSort = 'number' | 'name' | 'newest' | 'rating'
 
@@ -11,6 +12,7 @@ export interface ProviderEntry {
   num?: number
   added?: number
   rating?: number | null
+  adult?: boolean
 }
 
 export interface Facet {
@@ -32,6 +34,10 @@ export interface ProviderFilter<T> {
   pool: T[]
   /** Every entry the typed search matched by name, beyond the page shown. */
   matched: T[]
+  /** Categories whose every entry is adult: their chip stays, and choosing it asks the over-18 question first. */
+  adultCategories: Set<string>
+  /** The page's entries as its bento may show them: without adult ones while they are hidden. */
+  shown: T[]
   setCountry: (value: string) => void
   setCategory: (value: string) => void
   setQuery: (value: string) => void
@@ -64,7 +70,9 @@ export function useProviderFilter<T extends ProviderEntry>(
    * Categories the page was opened for, from a platform card. They scope what
    * the page can show at all; the category control still narrows within them.
    */
-  scope: string[] = []
+  scope: string[] = [],
+  /** Until the viewer says they are over 18: adult entries leave the grid, adult categories keep their chip. */
+  hideAdult = false
 ): ProviderFilter<T> {
   const [country, setCountryState] = useState('')
   const [category, setCategoryState] = useState('')
@@ -79,17 +87,28 @@ export function useProviderFilter<T extends ProviderEntry>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, scope.join('|')])
 
-  const countries = useMemo(() => countFacets(scoped.map((i) => i.country)), [scoped])
+  const adultCategories = useMemo(() => adultGroups(scoped), [scoped])
+  /* What shows while adult entries are hidden; an adult category is counted whole for its chip. */
+  const shown = useMemo(() => (hideAdult ? scoped.filter((item) => !item.adult) : scoped), [scoped, hideAdult])
+  const faceted = useMemo(
+    () => (hideAdult ? scoped.filter((item) => !item.adult || adultCategories.has(item.group)) : scoped),
+    [scoped, hideAdult, adultCategories]
+  )
+
+  const countries = useMemo(() => countFacets(shown.map((i) => i.country)), [shown])
 
   const inCountry = useMemo(
-    () => (country ? scoped.filter((i) => i.country === country) : scoped),
-    [scoped, country]
+    () => (country ? shown.filter((i) => i.country === country) : shown),
+    [shown, country]
   )
 
   /* The provider's notice group ("info": its account details) is no category to browse. */
   const categories = useMemo(
-    () => countFacets(inCountry.map((i) => i.group).filter((group) => !isNoticeGroup(group))),
-    [inCountry]
+    () =>
+      countFacets(
+        (country ? faceted.filter((i) => i.country === country) : faceted).map((i) => i.group).filter((group) => !isNoticeGroup(group))
+      ),
+    [faceted, country]
   )
 
   const pool = useMemo(() => (category ? inCountry.filter((item) => item.group === category) : inCountry), [inCountry, category])
@@ -118,6 +137,8 @@ export function useProviderFilter<T extends ProviderEntry>(
     limit,
     pool,
     matched: filtered,
+    adultCategories,
+    shown,
     setCountry: (value) => {
       setCountryState(value)
       setCategoryState('')

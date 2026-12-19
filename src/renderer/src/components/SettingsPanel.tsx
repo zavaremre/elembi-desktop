@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAsync } from '@/hooks/useAsync'
+import { useAdultGate } from '@/hooks/useAdultGate'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
 import { NoticeGlyph } from './NoticeCard'
 import { useToast } from './toast/ToastContext'
@@ -386,6 +387,7 @@ function AdvancedPane({
   onRefresh: () => void
 }): React.JSX.Element {
   const ffmpeg = useAsync<boolean>(() => window.elembi.media.available(), [])
+  const adult = useAdultGate()
   const [folderError, setFolderError] = useState(false)
   const nf = new Intl.NumberFormat(t('locale'))
   const titles = (status?.counts?.vod ?? 0) + (status?.counts?.series ?? 0) + (status?.counts?.live ?? 0)
@@ -428,6 +430,15 @@ function AdvancedPane({
           </div>
         </>
       ) : null}
+
+      {/* The over-18 answer (decision 2026-12-19), as the phones' Uygulama and the TVs' Görünüm list it. */}
+      <Group>{t('set.adv.contentGroup')}</Group>
+      <div>
+        <Row label={t('settings.adult')} note={t('settings.adultNote')}>
+          <Value tone={adult.confirmed ? 'ok' : undefined}>{adult.confirmed ? t('settings.adultConfirmed') : t('settings.adultHidden')}</Value>
+          {adult.confirmed ? <Button onClick={adult.revoke}>{t('settings.adultRevoke')}</Button> : null}
+        </Row>
+      </div>
 
       <Group>{t('set.adv.data')}</Group>
       <div>

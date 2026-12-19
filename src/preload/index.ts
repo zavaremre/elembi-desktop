@@ -151,6 +151,8 @@ const api = {
         link
       ),
     setConfig: (patch: Record<string, string>) => call<boolean>('app:setConfig', patch),
+    /** The over-18 answer, kept in the settings; sends the panel nothing. */
+    setAdultConfirmed: (confirmed: boolean) => call<boolean>('app:setAdultConfirmed', confirmed),
     refresh: () => call<boolean>('app:refresh'),
     openInPlayer: (url: string) => call<boolean>('app:openInPlayer', url),
     /** null when there is nothing newer, or the check is off, or it failed. */

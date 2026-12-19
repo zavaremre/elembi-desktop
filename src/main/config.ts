@@ -18,6 +18,8 @@ export interface Config {
   UI_LANG: string
   /** '0' switches off the release check, and with it the only call to GitHub. */
   UPDATE_CHECK: string
+  /** '1' once the viewer said they are over 18 (decision 2026-12-19); '' until then and after "Onayı kaldır". */
+  ADULT_CONFIRMED: string
 }
 
 /*
@@ -60,7 +62,8 @@ const DEFAULTS: Config = {
    * day to api.github.com, which the privacy page names. Turning it off stops
    * the request being made at all rather than hiding the result.
    */
-  UPDATE_CHECK: '1'
+  UPDATE_CHECK: '1',
+  ADULT_CONFIRMED: ''
 }
 
 function parseEnv(text: string): Partial<Config> {

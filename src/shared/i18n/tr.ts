@@ -791,5 +791,17 @@ export const tr = {
   'cast.err.connect': 'TV’ye bağlanılamadı. Açık ve aynı ağda olduğundan emin ol.',
   'cast.err.load': 'TV yayını açamadı.',
   'cast.err.stream': 'Yayın kesildi. Sağlayıcı bu yayını vermiyor olabilir.',
-  'cast.err.lost': 'TV ile bağlantı koptu.'
+  'cast.err.lost': 'TV ile bağlantı koptu.',
+  /* ── adult content (decision 2026-12-19; same words as the phones and TVs) ── */
+  'adult.title': 'Yetişkin içerik',
+  'adult.body': 'Bu bölüm yalnızca 18 yaşından büyükler içindir. 18 yaşından büyük müsünüz?',
+  'adult.confirm': 'Evet, 18 yaşından büyüğüm',
+  'adult.decline': 'Hayır',
+  'adult.show': '18+ · Göster',
+  'settings.adult': 'Yetişkin içerik',
+  'set.adv.contentGroup': 'İçerik',
+  'settings.adultNote': 'Sağlayıcının yetişkin bölümleri 18 yaş onayından sonra gösterilir.',
+  'settings.adultConfirmed': 'Onaylandı',
+  'settings.adultHidden': 'Gizli',
+  'settings.adultRevoke': 'Onayı kaldır'
 } as const

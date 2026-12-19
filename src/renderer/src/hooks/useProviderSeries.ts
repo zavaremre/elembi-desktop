@@ -31,7 +31,8 @@ export function useProviderSeries(item: VodItem | null): AsyncState<ProviderSeri
     if (!item) return null
     const [info, tmdb] = await Promise.all([
       window.elembi.iptv.seriesInfo(item.id),
-      matchTmdb(item.name, 'tv')
+      /* An adult title is never sent to TMDB (mobile 851e2df). */
+      item.adult ? null : matchTmdb(item.name, 'tv')
     ])
 
     return {

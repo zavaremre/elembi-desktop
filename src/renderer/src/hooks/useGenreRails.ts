@@ -26,8 +26,9 @@ export function useGenreRails(genres: Genre[] | null, vod: VodItem[] | null, ser
   const [facts, setFacts] = useState<ReadonlyMap<string, TitleFacts>>(new Map())
   const [answered, setAnswered] = useState(false)
 
+  /* Adult titles never: they are never sent to TMDB, whose genres file the rows (mobile 851e2df). */
   const ranked = useMemo(
-    () => [...(vod ?? []), ...(series ?? [])].sort(byRating).slice(0, CANDIDATES),
+    () => [...(vod ?? []), ...(series ?? [])].filter((item) => !item.adult).sort(byRating).slice(0, CANDIDATES),
     [vod, series]
   )
 

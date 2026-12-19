@@ -91,7 +91,8 @@ export function usePlayback(): Playback {
       url: channel.url,
       title: channel.name,
       sub: channel.group,
-      image: channel.logo
+      image: channel.logo,
+      adult: channel.adult
     })
     setMode('full')
     /* Losing the recent row is no reason to hold up playback. */
@@ -105,7 +106,7 @@ export function usePlayback(): Playback {
         if (item.kind === 'vod') {
           const url = item.url ?? (await window.elembi.iptv.vodUrl(item.id, item.containerExt))
           const key = `vod:${item.id}`
-          setTarget({ key, kind: 'vod', id: item.id, url, title: item.name, sub: item.group, image: item.cover, resumeAt: resumeFor(key) })
+          setTarget({ key, kind: 'vod', id: item.id, url, title: item.name, sub: item.group, image: item.cover, resumeAt: resumeFor(key), adult: item.adult })
         } else {
           const info = await window.elembi.iptv.seriesInfo(item.id)
           const episode = info.seasons[0]?.episodes[0]
@@ -122,7 +123,8 @@ export function usePlayback(): Playback {
             title: item.name,
             sub: t('episode.seasonEpisode', { season: info.seasons[0].season, episode: episode.num }),
             image: episode.still ?? item.cover,
-            resumeAt: resumeFor(key)
+            resumeAt: resumeFor(key),
+            adult: item.adult
           })
         }
         setMode('full')
@@ -147,7 +149,8 @@ export function usePlayback(): Playback {
         resumeAt: resumeFor(key),
         season: episode.season ?? null,
         episode: episode.episode ?? null,
-        imdbId: episode.imdbId ?? null
+        imdbId: episode.imdbId ?? null,
+        adult: episode.adult
       }
     },
     [resumeFor]
@@ -214,7 +217,8 @@ export function usePlayback(): Playback {
       title: item.title,
       sub: item.sub,
       image: item.image,
-      resumeAt: item.position
+      resumeAt: item.position,
+      adult: item.adult
     })
     setMode('full')
   }, [resetQueue])
@@ -232,7 +236,8 @@ export function usePlayback(): Playback {
           sub: target.sub,
           image: target.image ?? null,
           position: seconds,
-          duration
+          duration,
+          ...(target.adult ? { adult: true } : {})
         })
         .then(setProgress)
         .catch(() => undefined)

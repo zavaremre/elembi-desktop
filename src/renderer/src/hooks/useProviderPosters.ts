@@ -27,7 +27,8 @@ export function useProviderPosters(items: VodItem[]): ProviderPosters {
     }
   }, [])
 
-  const pending = items.filter((item) => !requested.current.has(keyOf(item)))
+  /* An adult title is never sent to TMDB (mobile 851e2df): its card keeps the provider's own cover. */
+  const pending = items.filter((item) => !item.adult && !requested.current.has(keyOf(item)))
   const signature = pending.map(keyOf).join(',')
 
   useEffect(() => {
@@ -65,5 +66,8 @@ export function useProviderPosters(items: VodItem[]): ProviderPosters {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature])
 
-  return posters
+  /* Answered at once with no TMDB poster, so the card draws the provider's cover instead of waiting for one. */
+  const adult = items.filter((item) => item.adult)
+  if (adult.length === 0) return posters
+  return { paths: posters.paths, resolved: new Set([...posters.resolved, ...adult.map(keyOf)]) }
 }

@@ -789,5 +789,16 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'cast.err.connect': 'Could not connect to the TV. Make sure it is on and on the same network.',
   'cast.err.load': 'The TV could not open the stream.',
   'cast.err.stream': 'The stream stopped. The provider may not be serving it.',
-  'cast.err.lost': 'The connection to the TV was lost.'
+  'cast.err.lost': 'The connection to the TV was lost.',
+  'adult.title': 'Adult content',
+  'adult.body': 'This section is only for people over 18. Are you over 18?',
+  'adult.confirm': "Yes, I'm over 18",
+  'adult.decline': 'No',
+  'adult.show': '18+ · Show',
+  'settings.adult': 'Adult content',
+  'set.adv.contentGroup': 'Content',
+  'settings.adultNote': "Your provider's adult sections show only after you confirm you are over 18.",
+  'settings.adultConfirmed': 'Confirmed',
+  'settings.adultHidden': 'Hidden',
+  'settings.adultRevoke': 'Remove confirmation'
 }

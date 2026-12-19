@@ -168,6 +168,8 @@ export interface Progress {
   position: number
   duration: number
   updated: number
+  /** Played from an adult entry: left out of Continue Watching until the viewer says they are over 18. */
+  adult?: boolean
 }
 
 export type CastProtocol = 'chromecast' | 'dlna'
@@ -238,6 +240,8 @@ export interface AppConfig {
    * store copy is updated by its store and runs under its rules.
    */
   store: 'mas' | 'msstore' | null
+  /** The viewer said they are over 18 (decision 2026-12-19); kept until "Onayı kaldır" in Settings. */
+  adultConfirmed: boolean
 }
 
 /** A release newer than the running build, and how far this copy is with it. */

@@ -4,6 +4,9 @@ import { ChannelCard } from '@/components/ChannelCard'
 import { LiveHero } from '@/components/LiveHero'
 import { NoticeCard } from '@/components/NoticeCard'
 import { Row } from '@/components/Row'
+import { AdultLockedCard } from '@/components/AdultLockedCard'
+import { useAdultGate } from '@/hooks/useAdultGate'
+import { adultGroups } from '@/lib/adult'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
@@ -23,6 +26,8 @@ interface Section {
   key: string
   title: string
   channels: Channel[]
+  /** An adult group before the over-18 answer: one asking card in place of its channels. */
+  locked?: boolean
 }
 
 interface LiveTvPageProps {
@@ -43,6 +48,8 @@ interface LiveTvPageProps {
  */
 export function LiveTvPage({ channels, recentChannels, favorites, loading, error, onRetry, onPlay }: LiveTvPageProps): React.JSX.Element {
   const t = useT()
+  const adult = useAdultGate()
+  const hideAdult = !adult.confirmed
   const [group, setGroup] = useState<string | null>(null)
   const [heroId, setHeroId] = useState<number | null>(null)
   const [shown, setShown] = useState(PAGE_SIZE)
@@ -52,30 +59,40 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, error
 
   const sections = useMemo((): Section[] => {
     const real = channels.filter((channel) => isRealChannel(channel.name))
-    const sport = real.filter(isSportChannel)
+    /* Until the over-18 answer an adult channel is in no mixed row; a group of nothing else keeps its row, locked. */
+    const lockedGroups = hideAdult ? adultGroups(real) : new Set<string>()
+    const shown = hideAdult ? real.filter((channel) => !channel.adult) : real
+    const sport = shown.filter(isSportChannel)
     const sportIds = new Set(sport.map((channel) => channel.id))
     const starred = new Set(favorites.rows.filter((row) => row.kind === 'live').map((row) => row.id))
     const byGroup = new Map<string, Channel[]>()
     for (const channel of real) {
       if (sportIds.has(channel.id) || isNoticeGroup(channel.group)) continue
+      if (hideAdult && channel.adult && !lockedGroups.has(channel.group)) continue
       const list = byGroup.get(channel.group)
       if (list) list.push(channel)
       else byGroup.set(channel.group, [channel])
     }
-    const favourite = real.filter((channel) => starred.has(channel.id))
+    const favourite = shown.filter((channel) => starred.has(channel.id))
     return [
       ...(favourite.length ? [{ key: '\u0000favourites', title: t('live.favouriteChannels'), channels: favourite }] : []),
       ...(sport.length ? [{ key: '\u0000sport', title: t('row.sportChannels'), channels: sport }] : []),
-      ...[...byGroup].map(([name, list]) => ({ key: name, title: name || t('live.channels'), channels: list }))
+      ...[...byGroup].map(([name, list]) => ({ key: name, title: name || t('live.channels'), channels: list, locked: lockedGroups.has(name) }))
     ]
-  }, [channels, favorites.rows, t])
+  }, [channels, favorites.rows, t, hideAdult])
 
   const last = useMemo(() => {
     const byId = new Map(channels.map((channel) => [channel.id, channel]))
-    return recentChannels.flatMap((entry) => byId.get(entry.id) ?? []).find((channel) => isRealChannel(channel.name)) ?? null
-  }, [channels, recentChannels])
+    return (
+      recentChannels
+        .flatMap((entry) => byId.get(entry.id) ?? [])
+        .find((channel) => isRealChannel(channel.name) && !(hideAdult && channel.adult)) ?? null
+    )
+  }, [channels, recentChannels, hideAdult])
 
-  const hero = channels.find((channel) => channel.id === heroId) ?? last ?? sections[0]?.channels[0] ?? null
+  const hovered = channels.find((channel) => channel.id === heroId)
+  const hero =
+    (hovered && !(hideAdult && hovered.adult) ? hovered : null) ?? last ?? sections.find((section) => !section.locked)?.channels[0] ?? null
   const heroFavorite = hero ? favorites.has(favoriteKey('live', hero.id)) : false
 
   const followWith = (channel: Channel): void => {
@@ -83,7 +100,10 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, error
     follow.current = window.setTimeout(() => setHeroId(channel.id), HERO_FOLLOW_MS)
   }
 
-  const listed = useMemo(() => sections.find((section) => section.key === group)?.channels ?? [], [sections, group])
+  const listed = useMemo(
+    () => sections.find((section) => section.key === group && !section.locked)?.channels ?? [],
+    [sections, group]
+  )
   const hasMore = group !== null && shown < listed.length
   const sentinelRef = useInfiniteScroll({ onMore: () => setShown((n) => n + PAGE_SIZE), enabled: hasMore })
 
@@ -132,7 +152,14 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, error
             <ChannelGrid channels={listed.slice(0, shown)} onPlay={onPlay} onHover={followWith} />
           </>
         ) : (
-          sections.map((section, index) => (
+          sections.map((section, index) =>
+            section.locked ? (
+              <div key={section.key} className="pt-[calc(var(--u)*12)]">
+                <Row title={section.title} skeleton="still">
+                  <AdultLockedCard count={section.channels.length} onAsk={() => adult.request(() => undefined)} />
+                </Row>
+              </div>
+            ) : (
             <ChannelRow
               key={section.key}
               title={section.title}
@@ -149,7 +176,8 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, error
               onPlay={onPlay}
               onHover={followWith}
             />
-          ))
+            )
+          )
         )}
         <div ref={sentinelRef} className="h-px" aria-hidden="true" />
       </main>

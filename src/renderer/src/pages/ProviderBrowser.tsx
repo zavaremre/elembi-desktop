@@ -6,6 +6,7 @@ import { NoticeCard } from '@/components/NoticeCard'
 import { ProviderFilterSheet } from '@/components/ProviderFilterSheet'
 import { TitleBento } from '@/components/TitleBento'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { useAdultGate } from '@/hooks/useAdultGate'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderFilter, type ProviderSort } from '@/hooks/useProviderFilter'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
@@ -65,7 +66,13 @@ export function ProviderBrowser({
   const t = useT()
   const [sheetOpen, setSheetOpen] = useState(false)
   const isChannels = dataset.kind === 'channels'
-  const filter = useProviderFilter<Channel | VodItem>(dataset.items, isChannels ? 'number' : 'newest', categories ?? EMPTY_SCOPE)
+  const adult = useAdultGate()
+  const filter = useProviderFilter<Channel | VodItem>(dataset.items, isChannels ? 'number' : 'newest', categories ?? EMPTY_SCOPE, !adult.confirmed)
+  /* An adult category is opened only after the over-18 question; "Hayır" leaves the chips as they were. */
+  const chooseCategory = (value: string): void => {
+    if (value && filter.adultCategories.has(value)) adult.request(() => filter.setCategory(value))
+    else filter.setCategory(value)
+  }
   /*
    * A typed title is also looked up on TMDB, by every name it knows the title
    * by, within what the page and its filters allow: "room" finds the panel's
@@ -103,7 +110,7 @@ export function ProviderBrowser({
         <h1 className="page-title">{title}</h1>
         {loading ? null : (
           <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">
-            {t(countKey, { n: dataset.items.length.toLocaleString(t('locale')) })}
+            {t(countKey, { n: filter.shown.length.toLocaleString(t('locale')) })}
           </span>
         )}
       </div>
@@ -111,7 +118,7 @@ export function ProviderBrowser({
       {bento && !isChannels && !error ? (
         <div className="mt-[calc(var(--u)*26)]">
           <TitleBento
-            items={dataset.items.filter(isVod)}
+            items={filter.shown.filter(isVod)}
             series={dataset.kind === 'series'}
             popular={bento.popular}
             topRated={bento.topRated}
@@ -186,7 +193,7 @@ export function ProviderBrowser({
               type="button"
               className="chip"
               aria-pressed={facet.value === filter.category}
-              onClick={() => filter.setCategory(facet.value === filter.category ? '' : facet.value)}
+              onClick={() => chooseCategory(facet.value === filter.category ? '' : facet.value)}
             >
               {facet.value}
             </button>
@@ -205,7 +212,7 @@ export function ProviderBrowser({
         total={filter.total}
         onSort={filter.setSort}
         onCountry={filter.setCountry}
-        onCategory={filter.setCategory}
+        onCategory={chooseCategory}
         onReset={filter.reset}
         onClose={() => setSheetOpen(false)}
       />

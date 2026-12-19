@@ -57,7 +57,8 @@ const LEAD_SCRIMS = {
 export function TitleBento({ items, series, popular, topRated, progress, loading, onOpenVod, onPlayVod, onOpenTmdb, onTopRated, onAll }: TitleBentoProps): React.JSX.Element {
   const t = useT()
   const lead = useMemo(() => items.reduce<VodItem | null>((best, item) => (!best || item.added > best.added ? item : best), null), [items])
-  const tmdb = useAsync(async () => (lead ? matchTmdb(lead.name, series ? 'tv' : 'movie') : null), [lead?.kind, lead?.id])
+  /* An adult title is never sent to TMDB (mobile 851e2df). */
+  const tmdb = useAsync(async () => (lead && !lead.adult ? matchTmdb(lead.name, series ? 'tv' : 'movie') : null), [lead?.kind, lead?.id])
   const detail = tmdb.data ?? null
 
   const fan = popular.filter((item) => item.poster).slice(0, FAN.length)

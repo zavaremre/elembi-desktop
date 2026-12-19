@@ -6,6 +6,7 @@ import { pickFeatured } from '@/lib/channels'
 import { buildProviderIndex, type ProviderIndex } from '@/lib/providerIndex'
 import { newestWithArt, providerSlide, type HeroSlide } from '@/lib/heroSlides'
 import { matchTmdb } from '@/lib/providerTmdb'
+import { withoutAdult } from '@/lib/adult'
 import type {
   Channel,
   Genre,
@@ -34,9 +35,14 @@ export interface HomeData {
   movies: AsyncState<TmdbItem[]>
   series: AsyncState<TmdbItem[]>
   matches: AsyncState<Match[]>
+  /** What mixed places may show: without adult entries until the viewer says they are over 18. */
   channels: AsyncState<Channel[]>
   vod: AsyncState<VodItem[]>
   providerSeries: AsyncState<VodItem[]>
+  /** The whole catalogue, adult categories included, for Films, Series and Live TV, which keep them behind the question. */
+  allChannels: AsyncState<Channel[]>
+  allVod: AsyncState<VodItem[]>
+  allSeries: AsyncState<VodItem[]>
   /** TMDB's services for the region, for logos on the platform cards. */
   watchProviders: AsyncState<WatchProvider[]>
   /** TMDB's best rated films and series the provider carries, for the Films and Series bento. */
@@ -70,7 +76,7 @@ function dedupe(items: TmdbItem[]): TmdbItem[] {
 }
 
 /** Loads every rail on the home screen; each request fails on its own without blanking the page. */
-export function useHomeData(): HomeData {
+export function useHomeData(adultConfirmed: boolean): HomeData {
   const [nonce, setNonce] = useState(0)
 
   const trending = useAsync(() => window.elembi.tmdb.trending(), [nonce], TMDB_RETRY)
@@ -91,7 +97,7 @@ export function useHomeData(): HomeData {
   /* For the Series page's bento, as the films' list is for the Films page's. TMDB only, never the panel. */
   const topRatedSeries = useAsync(() => window.elembi.tmdb.topRated('tv'), [nonce], TMDB_RETRY)
 
-  const channels = useAsync(() => window.elembi.iptv.channels(), [nonce])
+  const allChannels = useAsync(() => window.elembi.iptv.channels(), [nonce])
   /* Scores and what is live move on while the app stays open; the main process
      works them out at most every five minutes, so asking as often costs nothing. */
   const [matchTick, setMatchTick] = useState(0)
@@ -118,8 +124,12 @@ export function useHomeData(): HomeData {
     }
   }, [])
   const matches = useAsync(() => window.elembi.iptv.matches(), [nonce, matchTick])
-  const vod = useAsync(() => window.elembi.iptv.vod(), [nonce])
-  const providerSeries = useAsync(() => window.elembi.iptv.series(), [nonce])
+  const allVod = useAsync(() => window.elembi.iptv.vod(), [nonce])
+  const allSeries = useAsync(() => window.elembi.iptv.series(), [nonce])
+  /* Filtered once per list and answer, so every row below reads the same arrays. */
+  const channels = useShown(allChannels, adultConfirmed)
+  const vod = useShown(allVod, adultConfirmed)
+  const providerSeries = useShown(allSeries, adultConfirmed)
   const watchProviders = useAsync(() => window.elembi.tmdb.watchProviders(), [nonce], TMDB_RETRY)
   const people = useAsync(() => window.elembi.tmdb.trendingPeople(), [nonce], TMDB_RETRY)
   const status = useAsync(() => window.elembi.iptv.status(), [nonce])
@@ -191,7 +201,8 @@ export function useHomeData(): HomeData {
   useEffect(() => {
     if (fallbackPool.length === 0) return
     let alive = true
-    Promise.all(fallbackPool.map((item) => matchTmdb(item.name, 'movie').catch(() => null))).then((matches) => {
+    /* An adult title is never sent to TMDB (mobile 851e2df): it keeps the provider's own cover and name. */
+    Promise.all(fallbackPool.map((item) => (item.adult ? null : matchTmdb(item.name, 'movie').catch(() => null)))).then((matches) => {
       if (!alive) return
       const slides = fallbackPool.flatMap((item, i) => providerSlide(item, matches[i] ?? null) ?? [])
       setFallback({ pool: fallbackPool, slides })
@@ -260,6 +271,9 @@ export function useHomeData(): HomeData {
     channels,
     vod,
     providerSeries,
+    allChannels,
+    allVod,
+    allSeries,
     watchProviders,
     people,
     genres,
@@ -272,4 +286,10 @@ export function useHomeData(): HomeData {
     isPlayable,
     reload
   }
+}
+
+/** The list as mixed places show it, the same object while neither the answer nor the confirmation changed. */
+function useShown<T extends { adult?: boolean }>(state: AsyncState<T[]>, confirmed: boolean): AsyncState<T[]> {
+  const data = useMemo(() => (state.data ? withoutAdult(state.data, confirmed) : state.data), [state.data, confirmed])
+  return data === state.data ? state : { ...state, data }
 }

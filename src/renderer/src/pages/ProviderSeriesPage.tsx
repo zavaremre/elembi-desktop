@@ -86,7 +86,8 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
       image: episode.still ?? item.cover,
       episodeId: episode.id,
       season: seasonNumber,
-      episode: episode.num
+      episode: episode.num,
+      adult: item.adult
     }))
 
   /** Everything is already loaded, so season switching inside the player is local. */

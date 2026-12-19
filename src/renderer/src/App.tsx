@@ -15,6 +15,9 @@ import { useUpdate } from './hooks/useUpdate'
 import { ReminderToast } from './components/ReminderToast'
 import { SearchPalette } from './components/SearchPalette'
 import { SettingsPanel } from './components/SettingsPanel'
+import { AdultConsentModal } from './components/AdultConsentModal'
+import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
+import { adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent } from './lib/adult'
 import { useAsync } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
 import { useHomeData } from './hooks/useHomeData'
@@ -37,7 +40,7 @@ import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
 import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
-import type { DiscoverFilters, Favorite, Genre, Keyword, Match, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, DiscoverFilters, Favorite, Genre, Keyword, Match, Progress, TmdbItem, VodItem } from '@shared/types'
 
 /* Keys, not text: this table is built once, outside any language. */
 const COLLECTION_TITLES: Record<CollectionId, Key> = {
@@ -84,7 +87,28 @@ function filmVersions(film: VodItem, all: VodItem[]): VodItem[] {
 export function App(): React.JSX.Element {
   usePointerFx()
 
-  const data = useHomeData()
+  /* Bumped after saving, so the config is re-read rather than trusted. */
+  const [setupNonce, setSetupNonce] = useState(0)
+  const appConfig = useAsync(() => window.elembi.app.config(), [setupNonce])
+
+  /*
+   * The over-18 answer (decision 2026-12-19): what this session said, else what the settings kept. Until it is
+   * yes, mixed places leave adult entries out and opening one asks first.
+   */
+  const [adultAnswer, setAdultAnswer] = useState<boolean | null>(null)
+  const adultConfirmed = adultAnswer ?? appConfig.data?.adultConfirmed ?? false
+  const [adultAsk, setAdultAsk] = useState<{ onConfirmed: () => void; onDeclined?: () => void } | null>(null)
+  const saveAdultAnswer = (confirmed: boolean): void => {
+    setAdultAnswer(confirmed)
+    window.elembi.app.setAdultConfirmed(confirmed).catch((error: unknown) => console.warn('[adult] answer not kept:', error))
+  }
+  const adultGate: AdultGate = {
+    confirmed: adultConfirmed,
+    request: (onConfirmed, onDeclined) => (adultConfirmed ? onConfirmed() : setAdultAsk({ onConfirmed, onDeclined })),
+    revoke: () => saveAdultAnswer(false)
+  }
+
+  const data = useHomeData(adultConfirmed)
   const playback = usePlayback()
   const reminders = useReminders(data.matches.data ?? [])
 
@@ -105,10 +129,6 @@ export function App(): React.JSX.Element {
   /* Opened from the refused-password notice: the password alone, nothing else re-entered. */
   const [passwordOnly, setPasswordOnly] = useState(false)
   const line = useLineHealth()
-  /* Bumped after saving, so the config is re-read rather than trusted. */
-  const [setupNonce, setSetupNonce] = useState(0)
-
-  const appConfig = useAsync(() => window.elembi.app.config(), [setupNonce])
   /* The main process resolves this against the system when nothing is stored. */
   const lang: Lang = appConfig.data?.language === 'en' ? 'en' : 'tr'
   /* makeT, not useT: this component renders the provider, so it is outside it. */
@@ -182,15 +202,15 @@ export function App(): React.JSX.Element {
    */
   const openFavorite = (row: Favorite): void => {
     if (row.kind === 'live') {
-      const channel = data.channels.data?.find((c) => c.id === row.id)
-      if (channel) playback.playChannel(channel)
+      const channel = data.allChannels.data?.find((c) => c.id === row.id)
+      if (channel) playChannel(channel)
       return
     }
     if (row.kind === 'tmdb-movie' || row.kind === 'tmdb-tv') {
       go({ detailRef: { kind: row.kind === 'tmdb-tv' ? 'tv' : 'movie', id: row.id }, providerSeries: null, providerMovie: null, providerScope: null })
       return
     }
-    const item = (row.kind === 'series' ? data.providerSeries.data : data.vod.data)?.find((x) => x.id === row.id)
+    const item = (row.kind === 'series' ? data.allSeries.data : data.allVod.data)?.find((x) => x.id === row.id)
     if (item) openVod(item)
   }
 
@@ -210,6 +230,19 @@ export function App(): React.JSX.Element {
     [stackReplace]
   )
 
+  /* The adult entries' ids and names, for rows kept by id or name: progress, favourites, recent channels. */
+  const adult = useMemo(
+    () => adultIndex({ channels: data.allChannels.data ?? [], vod: data.allVod.data ?? [], series: data.allSeries.data ?? [] }),
+    [data.allChannels.data, data.allVod.data, data.allSeries.data]
+  )
+  const shownProgress = adultConfirmed ? playback.progress : playback.progress.filter((item) => !isAdultProgress(item, adult))
+  const shownRecentChannels = adultConfirmed
+    ? playback.recentChannels
+    : playback.recentChannels.filter((entry) => !isAdultRecent(entry, adult))
+  const shownFavorites: Favorites = adultConfirmed
+    ? favorites
+    : { ...favorites, rows: favorites.rows.filter((row) => !isAdultFavorite(row, adult)) }
+
   /* One array for the Discover search, rebuilt only when the panel's lists change. */
   const catalogue = useMemo(
     () => [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])],
@@ -221,8 +254,26 @@ export function App(): React.JSX.Element {
    * film its own page, so there is one way in wherever it was clicked from.
    */
   const openVod = (item: VodItem): void => {
-    if (item.kind === 'series') go({ providerSeries: item, providerMovie: null, detailRef: null })
-    else go({ providerMovie: item, providerSeries: null, detailRef: null })
+    const open = (): void => {
+      if (item.kind === 'series') go({ providerSeries: item, providerMovie: null, detailRef: null })
+      else go({ providerMovie: item, providerSeries: null, detailRef: null })
+    }
+    if (item.adult) adultGate.request(open)
+    else open()
+  }
+
+  /* Every way into the player asks first for an adult entry; "Hayır" leaves the viewer where they were. */
+  const playChannel = (channel: Channel): void => {
+    if (channel.adult) adultGate.request(() => playback.playChannel(channel))
+    else playback.playChannel(channel)
+  }
+  const playVod = (item: VodItem): void => {
+    if (item.adult) adultGate.request(() => void playback.playVod(item))
+    else void playback.playVod(item)
+  }
+  const playProgress = (item: Progress): void => {
+    if (isAdultProgress(item, adult)) adultGate.request(() => playback.playProgress(item))
+    else playback.playProgress(item)
   }
 
   const goSection = (next: Section): void => {
@@ -279,8 +330,8 @@ export function App(): React.JSX.Element {
   }
 
   const playMatch = (match: Match): void => {
-    const channel = data.channels.data?.find((c) => c.id === match.channelId)
-    if (channel) playback.playChannel(channel)
+    const channel = data.allChannels.data?.find((c) => c.id === match.channelId)
+    if (channel) playChannel(channel)
   }
 
   /*
@@ -378,13 +429,36 @@ export function App(): React.JSX.Element {
             dataset: { kind: 'vod' as const, items: [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])] },
             state: { loading: data.vod.loading || data.providerSeries.loading, error: data.vod.error ?? data.providerSeries.error }
           }
-        : section === 'movies'
-        ? { title: t('page.movies'), dataset: { kind: 'vod' as const, items: data.vod.data ?? [] }, state: data.vod }
-        : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.providerSeries.data ?? [] }, state: data.providerSeries }
+        : /* Films and Series keep the adult categories, behind the question; their All grid leaves them out. */
+        section === 'movies'
+        ? { title: t('page.movies'), dataset: { kind: 'vod' as const, items: data.allVod.data ?? [] }, state: data.allVod }
+        : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.allSeries.data ?? [] }, state: data.allSeries }
       : null
+
+  /*
+   * Belt and braces for every way in the gated actions above do not see: Back to an adult page after "Onayı kaldır",
+   * a player target from an older entry. The page or player stays out until the question is answered.
+   */
+  const adultPage = !adultConfirmed && Boolean(providerMovie?.adult || providerSeries?.adult)
+  const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
+  const answerAdult = (confirmed: boolean): void => {
+    if (adultAsk) {
+      setAdultAsk(null)
+      if (confirmed) {
+        saveAdultAnswer(true)
+        adultAsk.onConfirmed()
+      } else adultAsk.onDeclined?.()
+      return
+    }
+    if (confirmed) return saveAdultAnswer(true)
+    if (adultPlayer) return playback.close()
+    if (stack.canGoBack) back()
+    else goSection('home')
+  }
 
   return (
     <LanguageProvider lang={lang}>
+      <AdultGateContext.Provider value={adultGate}>
       <div id="page" className="scroll-y relative flex-1">
         <AppHeader
           section={detailRef || providerSeries || providerMovie || person ? null : section}
@@ -412,7 +486,7 @@ export function App(): React.JSX.Element {
                 openVod(match)
                 return
               }
-              void playback.playVod(match)
+              playVod(match)
             }}
             onOpenItem={openDetail}
             onKeyword={openKeyword}
@@ -430,10 +504,10 @@ export function App(): React.JSX.Element {
           /* Opening a provider favourite fills providerMovie but leaves the
              section alone, and this branch used to swallow it. */
           <FavoritesPage
-            favorites={favorites}
+            favorites={shownFavorites}
             channels={data.channels.data ?? []}
             onOpen={openFavorite}
-            onPlayChannel={playback.playChannel}
+            onPlayChannel={playChannel}
             isAvailable={favoriteAvailable}
           />
         ) : section === 'settings' ? (
@@ -468,6 +542,8 @@ export function App(): React.JSX.Element {
             onRefresh={refresh}
             onEditProvider={() => setSetupOpen(true)}
           />
+        ) : adultPage ? (
+          <main className="shell min-h-[60vh]" aria-hidden="true" />
         ) : providerSeries ? (
           <ProviderSeriesPage
             favorites={favorites}
@@ -483,20 +559,20 @@ export function App(): React.JSX.Element {
             favorites={favorites}
             item={providerMovie}
             progress={playback.progress}
-            onPlay={() => void playback.playVod(providerMovie)}
+            onPlay={() => playVod(providerMovie)}
             onResolved={handoverToTmdb}
           />
         ) : person ? (
           <PersonPage key={person.id} person={person} isPlayable={data.isPlayable} onOpenTmdb={openDetail} />
         ) : section === 'live' && !collection ? (
           <LiveTvPage
-            channels={data.channels.data ?? []}
-            favorites={favorites}
-            recentChannels={playback.recentChannels}
-            loading={data.channels.loading}
-            error={data.channels.error}
+            channels={data.allChannels.data ?? []}
+            favorites={shownFavorites}
+            recentChannels={shownRecentChannels}
+            loading={data.allChannels.loading}
+            error={data.allChannels.error}
             onRetry={refresh}
-            onPlay={playback.playChannel}
+            onPlay={playChannel}
           />
         ) : browser ? (
           <ProviderBrowser
@@ -505,7 +581,7 @@ export function App(): React.JSX.Element {
             loading={browser.state.loading}
             error={browser.state.error}
             guide={data.guide}
-            onPlayChannel={playback.playChannel}
+            onPlayChannel={playChannel}
             onPlayVod={openVod}
             categories={providerScope?.categories}
             onRetry={refresh}
@@ -518,7 +594,7 @@ export function App(): React.JSX.Element {
                     progress: playback.progress,
                     loading: section === 'movies' ? data.movies.loading : data.series.loading,
                     /* Play on the newest title: a film plays, a series opens its page (Bento.kt). */
-                    onPlay: (item) => (item.kind === 'series' ? openVod(item) : void playback.playVod(item)),
+                    onPlay: (item) => (item.kind === 'series' ? openVod(item) : playVod(item)),
                     onOpenTmdb: openDetail
                   }
             }
@@ -533,7 +609,7 @@ export function App(): React.JSX.Element {
             genres={data.genres.data ?? []}
             people={data.people.data ?? []}
             providerIndex={data.providerIndex}
-            onPlayChannel={playback.playChannel}
+            onPlayChannel={playChannel}
             onOpenVod={openVod}
             onOpenTmdb={openDetail}
             onOpenGenre={openGenre}
@@ -561,7 +637,7 @@ export function App(): React.JSX.Element {
           <SportsPage
             matches={data.matches.data ?? []}
             channels={data.channels.data ?? []}
-            onPlayChannel={playback.playChannel}
+            onPlayChannel={playChannel}
             /* Only the first load shows the placeholder; the five-minute refresh updates the rows in place. */
             loading={data.matches.loading && !data.matches.data}
             reminders={reminders}
@@ -571,14 +647,14 @@ export function App(): React.JSX.Element {
         ) : (
           <Home
             onOpenFavorite={openFavorite}
-            favorites={favorites}
+            favorites={shownFavorites}
             data={data}
-            progress={playback.progress}
-            recentChannels={playback.recentChannels}
+            progress={shownProgress}
+            recentChannels={shownRecentChannels}
             onOpenTmdb={openDetail}
             onPlayHero={(item) => {
               /* A slide taken from the provider's own list plays that entry. */
-              if (item.vod) return void playback.playVod(item.vod)
+              if (item.vod) return playVod(item.vod)
               /* The hero only carries titles the provider has; one it no longer finds opens its page. */
               const found = data.providerIndex.find(
                 [item.title, item.originalTitle],
@@ -587,15 +663,15 @@ export function App(): React.JSX.Element {
               )
               if (!found) openDetail(item)
               else if (found.kind === 'series') openVod(found)
-              else void playback.playVod(found)
+              else playVod(found)
             }}
             onPlayMatch={playMatch}
             onPlayVod={openVod}
-            onPlayProgress={playback.playProgress}
+            onPlayProgress={playProgress}
             onForgetProgress={playback.forgetProgress}
             onMarkWatched={playback.markWatched}
             onForgetRecentChannel={playback.forgetRecentChannel}
-            onPlayChannel={playback.playChannel}
+            onPlayChannel={playChannel}
             onOpenGenre={openGenre}
             onSeeAll={seeAll}
             onOpenPerson={openPerson}
@@ -621,7 +697,7 @@ export function App(): React.JSX.Element {
         />
       ) : null}
 
-      {playback.target ? (
+      {playback.target && !adultPlayer ? (
         <Player
           target={playback.target}
           line={line}
@@ -648,9 +724,9 @@ export function App(): React.JSX.Element {
             loading={data.channels.loading || data.vod.loading || data.providerSeries.loading}
             error={data.channels.error ?? data.vod.error ?? data.providerSeries.error}
             counts={{
-              channels: data.channels.data?.length ?? 0,
-              movies: data.vod.data?.length ?? 0,
-              series: data.providerSeries.data?.length ?? 0
+              channels: data.allChannels.data?.length ?? 0,
+              movies: data.allVod.data?.length ?? 0,
+              series: data.allSeries.data?.length ?? 0
             }}
             onRetry={refresh}
             onOpenSettings={() => goSection('settings')}
@@ -682,7 +758,7 @@ export function App(): React.JSX.Element {
         vod={data.vod.data ?? []}
         providerIndex={data.providerIndex}
         series={data.providerSeries.data ?? []}
-        onPlayChannel={playback.playChannel}
+        onPlayChannel={playChannel}
         onPlayVod={openVod}
         onOpenPerson={openPerson}
         onSeeAll={(query) =>
@@ -700,6 +776,11 @@ export function App(): React.JSX.Element {
           />
         </div>
       ) : null}
+
+      {adultAsk || adultPage || adultPlayer ? (
+        <AdultConsentModal onConfirm={() => answerAdult(true)} onDecline={() => answerAdult(false)} />
+      ) : null}
+      </AdultGateContext.Provider>
     </LanguageProvider>
   )
 }

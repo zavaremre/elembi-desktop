@@ -346,8 +346,17 @@ function registerIpc(): void {
       version: app.getVersion(),
       dataDir: app.getPath('userData'),
       platform: process.platform,
-      store: process.mas ? 'mas' : process.windowsStore ? 'msstore' : null
+      store: process.mas ? 'mas' : process.windowsStore ? 'msstore' : null,
+      adultConfirmed: c.ADULT_CONFIRMED === '1'
     }
+  })
+  /*
+   * Its own call, not app:setConfig: that one drops the caches and expires the catalogue, and answering the
+   * over-18 question must not send the panel a single request.
+   */
+  on('app:setAdultConfirmed', (confirmed: unknown) => {
+    patchConfig({ ADULT_CONFIRMED: confirmed === true ? '1' : '' })
+    return confirmed === true
   })
   on('app:setConfig', (patch: Record<string, string>) => {
     patchConfig(patch)
