@@ -359,7 +359,8 @@ export const xtream = {
     if (since < (streamFailed ? STREAM_CHECK_MIN_MS : LINE_CHECK_EVERY_MS)) return lineHealth()
     lastLineCheck = Date.now()
     try {
-      const info = await getJson<AccountAnswer>(api(), { ttl: 60_000, timeout: 12_000 })
+      /* The one place that wants the panel's word now, not the answer Settings or Home kept. */
+      const info = await getJson<AccountAnswer>(api(), { ttl: LINE_CHECK_EVERY_MS, timeout: 12_000, fresh: true })
       if (!info.user_info || info.user_info.auth === 0) setLineHealth({ state: 'badCredentials' })
     } catch {
       /* The gate has already recorded what the failure means for the line. */
@@ -370,8 +371,12 @@ export const xtream = {
   async status(): Promise<ProviderStatus> {
     if (!this.configured()) return { ok: false, message: t('status.noCredentials') }
     try {
+      /*
+       * Home and every opening of Settings ask for this; the account answer is kept as long as the line check's
+       * own interval, so moving between them does not log in again. checkLine asks afresh when it is due.
+       */
       lastLineCheck = Date.now()
-      const info = await getJson<AccountAnswer>(api(), { ttl: 60_000, timeout: 12_000 })
+      const info = await getJson<AccountAnswer>(api(), { ttl: LINE_CHECK_EVERY_MS, timeout: 12_000 })
       const user = info.user_info
       /* The panel answered but refused: nothing more is asked until the viewer re-enters the password. */
       if (!user || user.auth === 0) {

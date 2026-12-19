@@ -37,11 +37,13 @@ export async function getJson<T>(
      * before its host is saved, and kept apart from the saved line's state.
      */
     provider?: boolean
+    /** Ask again even when an answer is still cached (the answer replaces it). */
+    fresh?: boolean
   } = {}
 ): Promise<T> {
   const ttl = opts.ttl ?? 10 * 60_000
   const hit = cache.get(url)
-  if (hit && Date.now() - hit.at < hit.ttl) return hit.data as T
+  if (!opts.fresh && hit && Date.now() - hit.at < hit.ttl) return hit.data as T
 
   const running = inflight.get(url)
   if (running) return running as Promise<T>
