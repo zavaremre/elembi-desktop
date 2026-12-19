@@ -29,6 +29,12 @@ const OWN_FILES = [
 const OWN_DIRS = ['subtitles']
 
 export function migrateUserData(): void {
+  /*
+   * Only the installed app inherits the old folders. A development build has a profile of its own
+   * (devProfilePath) and must start empty: copying the old folder in gave a test build the real
+   * subscription, and it logged in to the real panel (2026-12-19).
+   */
+  if (!app.isPackaged) return
   const dir = app.getPath('userData')
   /* A config already here means this folder has been used; leave it alone. */
   if (existsSync(join(dir, 'config.json'))) return
