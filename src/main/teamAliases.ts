@@ -77,25 +77,37 @@ export function nearIndex(words: Iterable<string>): NearIndex {
 /** Whether [a] and [b] are at most [most] edits apart (insert, delete, change, or swap two neighbours). */
 function within(a: string, b: string, most: number): boolean {
   if (Math.abs(a.length - b.length) > most) return false
-  let previous: number[] = []
-  let row = Array.from({ length: b.length + 1 }, (_, index) => index)
+  const width = b.length + 1
+  // Three rows of the edit table, reused from call to call: a guide asks this hundreds of thousands of times
+  // per reading, and an array per row was most of the Sport page's wait (it held the main process).
+  if (rows.length < width * 3) rows = new Int32Array(width * 6)
+  let previous = 0
+  let row = width
+  let next = width * 2
+  for (let j = 0; j < width; j++) rows[row + j] = j
   for (let i = 1; i <= a.length; i++) {
-    const next = [i]
+    rows[next] = i
     let best = i
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      let value = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
-        value = Math.min(value, (previous[j - 2] ?? 0) + 1)
-      next.push(value)
-      best = Math.min(best, value)
+    const letter = a.charCodeAt(i - 1)
+    const before = i > 1 ? a.charCodeAt(i - 2) : -1
+    for (let j = 1; j < width; j++) {
+      const other = b.charCodeAt(j - 1)
+      const cost = letter === other ? 0 : 1
+      let value = Math.min((rows[row + j] ?? 0) + 1, (rows[next + j - 1] ?? 0) + 1, (rows[row + j - 1] ?? 0) + cost)
+      if (i > 1 && j > 1 && letter === b.charCodeAt(j - 2) && before === other)
+        value = Math.min(value, (rows[previous + j - 2] ?? 0) + 1)
+      rows[next + j] = value
+      if (value < best) best = value
     }
     if (best > most) return false
+    const free = previous
     previous = row
     row = next
+    next = free
   }
-  return (row[b.length] ?? most + 1) <= most
+  return (rows[row + b.length] ?? most + 1) <= most
 }
+let rows = new Int32Array(64 * 3)
 
 /**
  * The feed word a guide's word is a spelling of ("olympiakos", "fejenoord", "moenchengladbach"), or null:
@@ -105,10 +117,38 @@ function within(a: string, b: string, most: number): boolean {
 export function nearWord(word: string, index: NearIndex): string | null {
   if (word.length < FUZZY_MIN || /\d/.test(word)) return null
   const most = word.length >= FUZZY_TWO ? 2 : 1
-  const close = (index.get(word.slice(0, PREFIX)) ?? []).filter(
-    (candidate) => candidate !== word && within(word, candidate, most)
-  )
-  return close.length === 1 ? (close[0] ?? null) : null
+  const mask = letterMask(word)
+  let found: string | null = null
+  for (const candidate of index.get(word.slice(0, PREFIX)) ?? []) {
+    if (candidate === word || Math.abs(candidate.length - word.length) > most) continue
+    // One edit changes at most two of the letter bits, so a word further off by its letters is skipped
+    // before the edit table: nearly every candidate is.
+    if (bitCount(mask ^ letterMask(candidate)) > 2 * most) continue
+    if (!within(word, candidate, most)) continue
+    if (found !== null) return null
+    found = candidate
+  }
+  return found
+}
+
+const masks = new Map<string, number>()
+/** Which letters a word has, each as one of 32 bits. */
+function letterMask(word: string): number {
+  let mask = masks.get(word)
+  if (mask !== undefined) return mask
+  mask = 0
+  for (let i = 0; i < word.length; i++) mask |= 1 << (word.charCodeAt(i) & 31)
+  if (masks.size > MASKS_KEPT) masks.clear()
+  masks.set(word, mask)
+  return mask
+}
+/** Words' letter bits kept between readings; a guide and a feed have a few tens of thousands. */
+const MASKS_KEPT = 100_000
+
+function bitCount(value: number): number {
+  let bits = value - ((value >>> 1) & 0x55555555)
+  bits = (bits & 0x33333333) + ((bits >>> 2) & 0x33333333)
+  return (((bits + (bits >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24
 }
 
 /**

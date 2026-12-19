@@ -148,7 +148,12 @@ type Feed = {
   words: Set<string>
   /** The feed word each guide word is a near spelling of, as found. */
   seen: Map<string, string | null>
+  /** Each guide text's words (guideWords), as read for an earlier answer with the same words. */
+  texts: Map<string, TextReading>
 }
+
+/** A guide text's words, and those of their forms that name a side in the feed. */
+type TextReading = { all: Set<string>; forms: string[]; reading?: Reading }
 
 const file = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
   const list = map.get(key)
@@ -156,12 +161,43 @@ const file = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
   else map.set(key, [value])
 }
 
+/** A side's words by its names, kept between feed answers: the same few thousand teams come every time. */
+let sides = new Map<string, Side>()
+let sidesBefore = new Map<string, Side>()
+function sideOf(names: readonly string[]): Side {
+  const key = names.join('\n')
+  let side = sides.get(key)
+  if (!side) {
+    side = sidesBefore.get(key) ?? withAliases(teamWords(names), names)
+    sides.set(key, side)
+  }
+  return side
+}
+
+let kinds = new Map<string, TeamKind>()
+let kindsBefore = new Map<string, TeamKind>()
+function kindOf(fixture: FeedFixture): TeamKind {
+  const names = [...fixture.home, ...fixture.away]
+  const key = names.join('\n')
+  let kind = kinds.get(key)
+  if (!kind) {
+    kind = kindsBefore.get(key) ?? fixtureKind(names)
+    kinds.set(key, kind)
+  }
+  return kind
+}
+
 function readFeed(fixtures: readonly FeedFixture[]): Feed {
+  // Only the sides of this answer are kept for the next, so the store follows the feed.
+  sidesBefore = sides
+  sides = new Map()
+  kindsBefore = kinds
+  kinds = new Map()
   const teams = fixtures.map((fixture) => ({
     fixture,
-    home: withAliases(teamWords(fixture.home), fixture.home),
-    away: withAliases(teamWords(fixture.away), fixture.away),
-    kind: fixtureKind([...fixture.home, ...fixture.away])
+    home: sideOf(fixture.home),
+    away: sideOf(fixture.away),
+    kind: kindOf(fixture)
   }))
   const known = new Set<string>()
   const byWord = new Map<string, Team[]>()
@@ -174,7 +210,20 @@ function readFeed(fixtures: readonly FeedFixture[]): Feed {
     for (const name of new Set([...team.fixture.home, ...team.fixture.away].map(teamIdentity))) file(byName, name, team)
   }
   const shared = sharedWords(teams.flatMap((team) => [team.home, team.away]))
-  return { teams, shared, known, byWord, byName, near: nearIndex(byWord.keys()), words: new Set(byWord.keys()), seen: new Map() }
+  const words = new Set(byWord.keys())
+  return { teams, shared, known, byWord, byName, ...spellingsOf(words), words }
+}
+
+/**
+ * The near-spelling index and the guide words already looked up in it, kept from one feed answer to the next
+ * while the feed's words stay the same: each answer (every few minutes) is a new array of fixtures, and
+ * looking every guide word up again was most of the Sport page's wait.
+ */
+let spellings: { key: string; near: NearIndex; seen: Map<string, string | null>; texts: Map<string, TextReading> } | null = null
+function spellingsOf(words: ReadonlySet<string>): Pick<Feed, 'near' | 'seen' | 'texts'> {
+  const key = [...words].sort().join(' ')
+  if (spellings?.key !== key) spellings = { key, near: nearIndex(words), seen: new Map(), texts: new Map() }
+  return { near: spellings.near, seen: spellings.seen, texts: spellings.texts }
 }
 
 /**
@@ -240,13 +289,20 @@ type Reading = {
 }
 
 /** A programme on its channel, with its words; the rest of its reading waits for a fixture that asks. */
-type Entry = { channel: SportChannel; programme: Programme; all: Set<string>; feed: Feed; reading?: Reading }
+type Entry = { channel: SportChannel; programme: Programme; all: Set<string>; feed: Feed; text: TextReading }
 
 /**
  * A guide text's words as the feed's: each word, two neighbours as one ("Kızıl Yıldız", "Man Utd"), and the
  * feed's spelling of a word one letter off it (teamAliases.ts).
  */
 const guideWords = (text: string, feed: Feed): Set<string> => withNearWords(pairedWords(text), feed.words, feed.near, feed.seen)
+
+function readText(text: string, feed: Feed): TextReading {
+  const all = guideWords(text, feed)
+  const named: string[] = []
+  for (const word of all) for (const form of forms(word)) if (feed.byWord.has(form)) named.push(form)
+  return { all, forms: named }
+}
 
 /** A guide match's side as teamWords reads it, with its joined neighbours and the feed's near spellings. */
 function sideWords(name: string, feed: Feed): Set<string> {
@@ -257,14 +313,15 @@ function sideWords(name: string, feed: Feed): Set<string> {
 
 function readingOf(entry: Entry): Reading {
   const { programme } = entry
-  entry.reading ??= {
+  // Kept with the text, so a programme the guide repeats (copies, re-runs) and the next reading reuse it.
+  entry.text.reading ??= {
     title: guideWords(programme.title, entry.feed),
     all: entry.all,
     sport: detectSport(programme.title, programme.description),
     parsed: parseFixture(programme.title),
     kind: programmeKind(programme.title, programme.description)
   }
-  return entry.reading
+  return entry.text.reading
 }
 
 /**
@@ -325,6 +382,50 @@ const ONE_SIDE_RANK = 20
 /** A replay or highlights slot of the same game at the same hour is not the broadcast to open. */
 const NOT_LIVE_RANK = 10
 
+/** A programme's key among the guide's texts: title and description apart, as the reading tells them apart. */
+const textKey = (programme: Programme): string => `${programme.title}\u0001${programme.description}`
+
+/**
+ * Reads the guide's texts for matchFixtures ahead of it, for [budgetMs] at most, and says whether every one is
+ * read. The first reading of a big guide (tens of thousands of programmes, each folded and its words looked up
+ * among the feed's spellings) took over a second of the main process; called again and again with a pause
+ * between, it leaves the main process free to answer the window, and matchFixtures then finds every text read.
+ */
+export function readGuideTexts(
+  fixtures: readonly FeedFixture[],
+  channels: readonly SportChannel[],
+  programmesOf: (epgId: string) => readonly Programme[],
+  budgetMs: number,
+  clock: () => number = performance.now.bind(performance)
+): boolean {
+  const started = clock()
+  let read = 0
+  // A new answer's sides are folded first, a slice at a time too: readFeed then finds them folded. Only a
+  // fixture not folded yet counts towards the slice, so the next call goes on where this one stopped.
+  if (!feeds.has(fixtures))
+    for (const fixture of fixtures) {
+      if (sides.has(fixture.home.join('\n')) && sides.has(fixture.away.join('\n')) && kinds.has([...fixture.home, ...fixture.away].join('\n')))
+        continue
+      sideOf(fixture.home)
+      sideOf(fixture.away)
+      kindOf(fixture)
+      if (++read % TEXTS_PER_CLOCK === 0 && clock() - started >= budgetMs) return false
+    }
+  const feed = feedOf(fixtures)
+  for (const channel of channels) {
+    if (!channel.epgId) continue
+    for (const programme of programmesOf(channel.epgId)) {
+      const key = textKey(programme)
+      if (feed.texts.has(key)) continue
+      feed.texts.set(key, readText(`${programme.title} ${programme.description}`, feed))
+      // The clock is read every few texts: reading it costs about as much as a short text.
+      if (++read % TEXTS_PER_CLOCK === 0 && clock() - started >= budgetMs) return false
+    }
+  }
+  return true
+}
+const TEXTS_PER_CLOCK = 16
+
 /**
  * The feed's fixtures on the channels whose guide shows them, each with the other channels that do as
  * alternatives. A fixture no channel's guide names is left out: there is nothing to play. A programme
@@ -337,9 +438,10 @@ export function matchFixtures(
   now: number
 ): Match[] {
   const feed = feedOf(fixtures)
-  const { teams, shared, known, byWord } = feed
+  const { teams, shared, known } = feed
   // A guide repeats its texts (copies of a channel, a match aired again): each is read into words once.
-  const wordsOf = new Map<string, Set<string>>()
+  // Kept for the next reading only as far as this guide still has the text, so the store follows the guide.
+  const wordsOf = new Map<string, TextReading>()
   // The programmes by each team word they carry: a fixture then looks only at those that name a side of
   // it, on any channel (a big match is as often on a general channel as on a sport one), and the
   // thousands of fixtures no guide names cost nothing.
@@ -347,16 +449,20 @@ export function matchFixtures(
   for (const channel of channels) {
     if (!channel.epgId) continue
     for (const programme of programmesOf(channel.epgId)) {
-      const entry: Entry = {
-        channel,
-        programme,
-        all: wordsOf.get(`${programme.title} ${programme.description}`) ?? guideWords(`${programme.title} ${programme.description}`, feed),
-        feed
+      // Title and description apart in the key: the reading tells the title's words from the description's.
+      const key = textKey(programme)
+      let read = wordsOf.get(key)
+      if (!read) {
+        read = feed.texts.get(key) ?? readText(`${programme.title} ${programme.description}`, feed)
+        wordsOf.set(key, read)
       }
-      wordsOf.set(`${programme.title} ${programme.description}`, entry.all)
-      for (const word of entry.all) for (const form of forms(word)) if (byWord.has(form)) file(naming, form, entry)
+      const entry: Entry = { channel, programme, all: read.all, feed, text: read }
+      for (const form of read.forms) file(naming, form, entry)
     }
   }
+
+  feed.texts.clear()
+  for (const [text, words] of wordsOf) feed.texts.set(text, words)
 
   const placed: { team: Team; showings: Showing[] }[] = []
   for (const team of teams) {
