@@ -4,7 +4,7 @@ import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleF
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { trustedGuides, withChannelCopies } from './channelGuides'
 import { eventChannelMatches, withEventMatches } from './eventChannels'
-import { checkGuideMatches, matchFixtures } from './matchFixtures'
+import { checkGuideMatches, matchFixtures, readGuideTexts } from './matchFixtures'
 import { markReruns } from './sportDay'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
@@ -253,9 +253,23 @@ async function feedFixtures(): Promise<FeedDay> {
 /** How long worked-out matches serve every caller while nothing they come from has changed. */
 const MATCH_RECOMPUTE_MS = 5 * 60_000
 let matchMemo: { at: number; guide: unknown; feed: unknown; channels: unknown; matches: Match[] } | null = null
+/** The working out under way, which a second caller waits for instead of starting another. */
+let working: Promise<Match[]> | null = null
+
+/**
+ * How long one slice of reading the guide's texts may hold the main process. The first reading of a big guide
+ * with long descriptions takes about a second; in slices with a pause between, the window's calls (IPC),
+ * playback and the cast relay go on while it runs.
+ */
+const MATCH_SLICE_MS = 12
+/*
+ * A timer, not setImmediate: an immediate queued from an IPC handler runs in the same turn of the event loop,
+ * before its timers and the window's next message, so the pause would not be one.
+ */
+const nextTurn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** The day's matches out of the guide, the channels' own listings and the fixture feed; see xtream.matches. */
-function workOutMatches(provided: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Match[] {
+async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Promise<Match[]> {
   const now = Date.now()
   // A guide id that is another of the provider's channels' is dropped, and lent to that channel (channelGuides.ts).
   const channels = trustedGuides(provided, (epgId) => (programmes.get(epgId)?.length ?? 0) > 0)
@@ -290,13 +304,47 @@ function workOutMatches(provided: Channel[], programmes: Map<string, EpgEntry[]>
       )
     ).sort((a, b) => a.start - b.start)
 
-  const placed = matchFixtures(
-    fixtures,
-    [...channels, ...official.channels],
-    (epgId) => programmes.get(epgId) ?? official.programmes.get(epgId) ?? [],
-    now
-  ).filter((match) => match.stop > now && match.start >= from && match.start <= to)
+  const placing = [...channels, ...official.channels]
+  const programmesOf = (epgId: string): EpgEntry[] => programmes.get(epgId) ?? official.programmes.get(epgId) ?? []
+  // The guide's texts are read ahead in slices; matchFixtures then finds them read and only places.
+  await nextTurn()
+  while (!readGuideTexts(fixtures, placing, programmesOf, MATCH_SLICE_MS)) await nextTurn()
+  await nextTurn()
+  const placed = matchFixtures(fixtures, placing, programmesOf, now).filter((match) => match.stop > now && match.start >= from && match.start <= to)
   return markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels))
+}
+
+/** The day's matches for xtream.matches, worked out again only when what they come from changed. */
+async function workOutDay(): Promise<Match[]> {
+  const [channels, programmes, feed] = await Promise.all([xtream.channels(), guide(), feedFixtures()])
+  /* Worked out once and shared by every caller until the guide or the feed's
+     scores and states change, or five minutes pass for what is on now. */
+  if (
+    matchMemo &&
+    matchMemo.guide === programmes &&
+    matchMemo.feed === feed &&
+    matchMemo.channels === channels &&
+    Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS
+  ) {
+    return matchMemo.matches
+  }
+  /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
+  const now = Date.now()
+  /* What a list the Worker has not refreshed for a while still calls live is settled first. */
+  const settled: FeedDay = { ...feed, fixtures: settleStaleFixtures(feed.fixtures, (fixture) => feed.readAt.get(fixture.id) ?? null, now) }
+  /* A home nation ("gb-eng") says more than its country: England's FA Cup is not Scotland's. */
+  const countries = new Map(
+    settled.fixtures.map((fixture) => [`${fixture.start}|${fixture.home[0] ?? ''}`, fixture.leagueRegion ?? fixture.leagueCountry ?? null])
+  )
+  const matches = rankMatches(await workOutMatches(channels, programmes, settled), now)
+    .slice(0, MATCH_LIMIT)
+    .sort((a, b) => a.start - b.start)
+    .map((match) => {
+      const leagueCountry = countries.get(`${match.start}|${match.home}`)
+      return leagueCountry ? { ...match, leagueCountry } : match
+    })
+  matchMemo = { at: now, guide: programmes, feed, channels, matches }
+  return matches
 }
 
 /* ── api ──────────────────────────────────────── */
@@ -490,35 +538,11 @@ export const xtream = {
    * channel whose guide shows them. Without the feed the guide's reading stands.
    */
   async matches(max = MATCH_LIMIT): Promise<Match[]> {
-    const [channels, programmes, feed] = await Promise.all([this.channels(), guide(), feedFixtures()])
-    /* Worked out once and shared by every caller until the guide or the feed's
-       scores and states change, or five minutes pass for what is on now. */
-    if (
-      matchMemo &&
-      matchMemo.guide === programmes &&
-      matchMemo.feed === feed &&
-      matchMemo.channels === channels &&
-      Date.now() - matchMemo.at < MATCH_RECOMPUTE_MS
-    ) {
-      return matchMemo.matches.slice(0, max)
-    }
-    /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
-    const now = Date.now()
-    /* What a list the Worker has not refreshed for a while still calls live is settled first. */
-    const settled: FeedDay = { ...feed, fixtures: settleStaleFixtures(feed.fixtures, (fixture) => feed.readAt.get(fixture.id) ?? null, now) }
-    /* A home nation ("gb-eng") says more than its country: England's FA Cup is not Scotland's. */
-    const countries = new Map(
-      settled.fixtures.map((fixture) => [`${fixture.start}|${fixture.home[0] ?? ''}`, fixture.leagueRegion ?? fixture.leagueCountry ?? null])
-    )
-    const matches = rankMatches(workOutMatches(channels, programmes, settled), now)
-      .slice(0, MATCH_LIMIT)
-      .sort((a, b) => a.start - b.start)
-      .map((match) => {
-        const leagueCountry = countries.get(`${match.start}|${match.home}`)
-        return leagueCountry ? { ...match, leagueCountry } : match
-      })
-    matchMemo = { at: now, guide: programmes, feed, channels, matches }
-    return matches.slice(0, max)
+    /* The pages ask together (Home, Sport, the badge); one working out serves them all. */
+    working ??= workOutDay().finally(() => {
+      working = null
+    })
+    return (await working).slice(0, max)
   },
 
   async vod(): Promise<VodItem[]> {
