@@ -1,3 +1,4 @@
+import { preferBroadcasts } from './broadcastOrder'
 import { config, patchConfig } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
 import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
@@ -308,15 +309,19 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
   // The games the provider names in a channel's own name ("UK: EPL 01: Arsenal vs Chelsea 20:00").
   const events = eventChannelMatches(channels, fixtures, now, to)
   // The guide's unmarked re-runs (a game another channel aired earlier) go to the Replays view (markReruns).
+  // beIN SPORTS first, then the other Turkish channels, then another country's (broadcastOrder.ts).
   if (!fixtures.length)
-    return markReruns(
-      withChannelCopies(
-        withEventMatches(
-          found.map((entry) => entry.match),
-          events
-        ),
-        channels
-      )
+    return preferBroadcasts(
+      markReruns(
+        withChannelCopies(
+          withEventMatches(
+            found.map((entry) => entry.match),
+            events
+          ),
+          channels
+        )
+      ),
+      channels
     ).sort((a, b) => a.start - b.start)
 
   const placing = [...channels, ...official.channels]
@@ -326,7 +331,10 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
   while (!readGuideTexts(fixtures, placing, programmesOf, MATCH_SLICE_MS)) await nextTurn()
   await nextTurn()
   const placed = matchFixtures(fixtures, placing, programmesOf, now).filter((match) => match.stop > now && match.start >= from && match.start <= to)
-  return markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels))
+  return preferBroadcasts(
+    markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)),
+    channels
+  )
 }
 
 /** The day's matches for xtream.matches, worked out again only when what they come from changed. */
