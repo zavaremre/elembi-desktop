@@ -18,7 +18,7 @@ export function UpdateToast({ update, onDismiss, onInstall }: UpdateToastProps):
   const ready = update.state === 'ready'
 
   return (
-    <div className="pointer-events-auto w-[min(480px,100%)]">
+    <div className="pointer-events-auto w-full">
       <NoticeCard
         icon="update"
         title={ready ? t('update.ready', { version: update.version }) : t('update.title', { version: update.version })}

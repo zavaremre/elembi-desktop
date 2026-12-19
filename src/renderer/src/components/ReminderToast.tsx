@@ -13,7 +13,7 @@ interface ReminderToastProps {
 export function ReminderToast({ match, onPlay, onDismiss }: ReminderToastProps): React.JSX.Element {
   const t = useT()
   return (
-    <div className="pointer-events-auto w-[min(480px,100%)]">
+    <div className="pointer-events-auto w-full">
       <NoticeCard
         icon="reminder"
         caption={`${match.league} · ${clock(match.start)}`}

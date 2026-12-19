@@ -303,7 +303,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── provider toast ────────────────────────────────────────────── */
   'toast.connecting': 'Connecting to the provider',
-  'toast.connected': 'Provider connected',
+  'toast.restored': 'Connection restored',
   'toast.failed': 'Could not reach the provider',
   'toast.fetching': 'fetching channels and catalogue',
   'toast.unreachable': 'unreachable',

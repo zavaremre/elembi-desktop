@@ -6,12 +6,14 @@ import { ToastStateContext } from './ToastContext'
 const SHOW_MS = 5000
 
 /**
- * The phones' toast on the desktop: one column at the top centre, about 480 px wide, holding the app's
- * standing notices (connection, update, reminder) and under them the toast just shown. A toast goes after
+ * The phones' toast on the desktop: one column in the bottom-right corner, about 400 px wide, holding the app's
+ * standing notices (connection, update, reminder) and under them the toast just shown. At the top centre it sat
+ * under the menu, over the page's own header; the corner is clear of the window's controls and the menu, and while
+ * something plays (`raised`) the column sits above the player's controls. A toast goes after
  * five seconds (held while the pointer or the keyboard is on it), on a click on it outside its button, or
  * on Esc. The column is a polite live region, so a screen reader hears it without losing its place.
  */
-export function ToastStack({ children }: { children?: ReactNode }): React.JSX.Element {
+export function ToastStack({ children, raised = false }: { children?: ReactNode; raised?: boolean }): React.JSX.Element {
   const { toast, dismiss } = useContext(ToastStateContext)
   const [held, setHeld] = useState(false)
 
@@ -34,12 +36,18 @@ export function ToastStack({ children }: { children?: ReactNode }): React.JSX.El
   }, [toast, dismiss])
 
   return (
-    <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 top-[74px] z-[96] flex flex-col items-center gap-2 px-4">
+    <div
+      aria-live="polite"
+      role="status"
+      className={`pointer-events-none fixed right-6 z-[96] flex w-[min(400px,calc(100%-3rem))] flex-col items-stretch gap-2 ${
+        raised ? 'bottom-[168px]' : 'bottom-6'
+      }`}
+    >
       {children}
       {toast ? (
         <div
           key={toast.id}
-          className="fadeup pointer-events-auto w-[min(480px,100%)] cursor-pointer"
+          className="fadeup pointer-events-auto w-full cursor-pointer"
           onClick={(event) => {
             /* A click on the card sends it away; its own button does its job first. */
             if ((event.target as HTMLElement).closest('button')) return

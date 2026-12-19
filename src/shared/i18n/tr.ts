@@ -305,7 +305,7 @@ export const tr = {
 
   /* ── provider toast ────────────────────────────────────────────── */
   'toast.connecting': 'Sağlayıcıya bağlanılıyor',
-  'toast.connected': 'Sağlayıcı bağlı',
+  'toast.restored': 'Bağlantı yeniden sağlandı',
   'toast.failed': 'Sağlayıcıya bağlanılamadı',
   'toast.fetching': 'kanal ve katalog alınıyor',
   'toast.unreachable': 'ulaşılamadı',

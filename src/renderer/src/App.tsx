@@ -3,6 +3,7 @@ import { useFavorites, type Favorites } from './hooks/useFavorites'
 import { NoticeCard } from './components/NoticeCard'
 import { ToastStack } from './components/toast/ToastStack'
 import { useToast } from './components/toast/ToastContext'
+import { useConnectionRestored } from './hooks/useConnectionRestored'
 import { LanguageProvider, makeT, type Key, type Lang } from './i18n'
 import { AppHeader, type Section } from './components/AppHeader'
 import { DetailPage } from './components/DetailPage'
@@ -178,6 +179,20 @@ export function App(): React.JSX.Element {
   }
 
   const toast = useToast()
+  /*
+   * "Bağlantı yeniden sağlandı" once when a failed or held line works again; never on launch, a page change, a list
+   * reload or a line check (connectionRestore.ts).
+   */
+  const providerFailed =
+    Boolean(data.channels.error ?? data.vod.error ?? data.providerSeries.error) || data.status.data?.ok === false
+  const catalogueLoading = data.channels.loading || providerLoading
+  useConnectionRestored(
+    {
+      bad: line.state !== 'ok' || providerFailed,
+      good: line.state === 'ok' && !providerFailed && !catalogueLoading && (data.allChannels.data?.length ?? 0) > 0
+    },
+    () => toast(t('toast.restored'), { icon: 'done' })
+  )
   const storedFavorites = useFavorites()
   /*
    * Every heart says what it did, as on the phones: the title's poster and name, and "Geri al" to put it
@@ -719,7 +734,7 @@ export function App(): React.JSX.Element {
         />
       ) : null}
 
-      <ToastStack>
+      <ToastStack raised={Boolean(playback.target)}>
         {line.state === 'ok' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
           <ProviderToast
             status={data.status.data}
