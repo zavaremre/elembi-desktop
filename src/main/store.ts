@@ -68,6 +68,24 @@ export const store = {
     write()
     return this.progress()
   },
+  /** Takes a title out of "Son izlediklerin"; it starts from the beginning next time. */
+  forgetProgress(key: string): Progress[] {
+    const s = read()
+    s.progress = s.progress.filter((row) => row.key !== key)
+    write()
+    return this.progress()
+  },
+  /** Counts a title as seen to the end: it leaves the row and episode lists mark it watched. */
+  markWatched(key: string): Progress[] {
+    const s = read()
+    const row = s.progress.find((x) => x.key === key)
+    if (row && row.duration > 0) {
+      row.position = row.duration
+      row.updated = Date.now()
+      write()
+    }
+    return this.progress()
+  },
   subtitleSync(key: string): SubtitleSync {
     return read().subtitleSync[key] ?? { delay: 0 }
   },
@@ -88,6 +106,12 @@ export const store = {
     const s = read()
     const rows = [{ id, at: Date.now() }, ...this.recentChannels().filter((row) => row.id !== id)]
     s.recentChannels = { account: savedAccount(), rows: rows.slice(0, RECENT_CHANNEL_LIMIT) }
+    write()
+    return this.recentChannels()
+  },
+  forgetRecentChannel(id: number): RecentChannel[] {
+    const s = read()
+    s.recentChannels = { account: savedAccount(), rows: this.recentChannels().filter((row) => row.id !== id) }
     write()
     return this.recentChannels()
   },

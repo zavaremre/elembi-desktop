@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
+import { menuHandlers } from './CardMenu'
 import { left } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
 
@@ -8,20 +9,29 @@ import type { Progress } from '@shared/types'
 interface ContinueCardProps {
   item: Progress
   onPlay: () => void
+  /** Right click, Shift+F10 or the menu key: the card's own menu, where it should open. */
+  onMenu?: (at: { x: number; y: number }, origin: HTMLElement) => void
 }
 
 /**
  * Something left half way, as the TV draws it (apps/tv-android cards/ContinueCard.kt): a 16:9 still with a
  * play disc, the progress under it in the brand red, the title, and what is left.
  */
-export function ContinueCard({ item, onPlay }: ContinueCardProps): React.JSX.Element {
+export function ContinueCard({ item, onPlay, onMenu }: ContinueCardProps): React.JSX.Element {
   const t = useT()
   const [failed, setFailed] = useState(false)
   const ratio = item.duration > 0 ? Math.min(item.position / item.duration, 1) : 0
   const title = titleWithoutYear(item.title)
 
   return (
-    <button type="button" onClick={onPlay} aria-label={`${title}, ${left(item.position, item.duration, t)}`} className="block w-[max(200px,calc(var(--u)*288))] text-left">
+    <button
+      type="button"
+      onClick={onPlay}
+      {...menuHandlers(onMenu)}
+      aria-label={`${title}, ${left(item.position, item.duration, t)}`}
+      aria-haspopup={onMenu ? 'menu' : undefined}
+      className="block w-[max(200px,calc(var(--u)*288))] text-left"
+    >
       <span className="lift relative grid aspect-video w-full place-items-center overflow-hidden rounded-[calc(var(--u)*14)] bg-surf shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]">
         {item.image && !failed ? (
           <img

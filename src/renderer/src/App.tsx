@@ -592,6 +592,9 @@ export function App(): React.JSX.Element {
             onPlayMatch={playMatch}
             onPlayVod={openVod}
             onPlayProgress={playback.playProgress}
+            onForgetProgress={playback.forgetProgress}
+            onMarkWatched={playback.markWatched}
+            onForgetRecentChannel={playback.forgetRecentChannel}
             onPlayChannel={playback.playChannel}
             onOpenGenre={openGenre}
             onSeeAll={seeAll}

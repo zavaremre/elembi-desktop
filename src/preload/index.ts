@@ -135,7 +135,10 @@ const api = {
   store: {
     progress: () => call<Progress[]>('store:progress'),
     saveProgress: (p: Omit<Progress, 'updated'>) => call<Progress[]>('store:saveProgress', p),
+    forgetProgress: (key: string) => call<Progress[]>('store:forgetProgress', key),
+    markWatched: (key: string) => call<Progress[]>('store:markWatched', key),
     recentChannels: () => call<RecentChannel[]>('store:recentChannels'),
+    forgetRecentChannel: (id: number) => call<RecentChannel[]>('store:forgetRecentChannel', id),
     saveRecentChannel: (id: number) => call<RecentChannel[]>('store:saveRecentChannel', id),
     favorites: () => call<Favorite[]>('store:favorites'),
     toggleFavorite: (row: Omit<Favorite, 'added'>) => call<Favorite[]>('store:toggleFavorite', row)

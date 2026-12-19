@@ -1,5 +1,6 @@
 import { ChannelLogo } from './ChannelLogo'
 import { useT } from '@/i18n'
+import { menuHandlers } from './CardMenu'
 import { clock } from '@/lib/fmt'
 
 import type { Channel, NowNext } from '@shared/types'
@@ -8,6 +9,8 @@ interface RecentChannelCardProps {
   channel: Channel
   guide: NowNext | null
   onPlay: () => void
+  /** Right click, Shift+F10 or the menu key: the card's own menu, where it should open. */
+  onMenu?: (at: { x: number; y: number }, origin: HTMLElement) => void
 }
 
 /**
@@ -16,13 +19,20 @@ interface RecentChannelCardProps {
  * with the LIVE chip in a solid 16:9 frame, how far the programme on now has run, the channel's name, and
  * what it airs with its hours.
  */
-export function RecentChannelCard({ channel, guide, onPlay }: RecentChannelCardProps): React.JSX.Element {
+export function RecentChannelCard({ channel, guide, onPlay, onMenu }: RecentChannelCardProps): React.JSX.Element {
   const t = useT()
   const now = guide?.now ?? null
   const airing = now ? `${now.title} · ${clock(now.start)} – ${clock(now.stop)}` : t('card.noGuide')
 
   return (
-    <button type="button" onClick={onPlay} aria-label={`${channel.name}, ${airing}`} className="block w-[max(200px,calc(var(--u)*288))] text-left">
+    <button
+      type="button"
+      onClick={onPlay}
+      {...menuHandlers(onMenu)}
+      aria-label={`${channel.name}, ${airing}`}
+      aria-haspopup={onMenu ? 'menu' : undefined}
+      className="block w-[max(200px,calc(var(--u)*288))] text-left"
+    >
       <span className="lift relative grid aspect-video w-full place-items-center overflow-hidden rounded-[calc(var(--u)*14)] bg-surf shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]">
         <span className="plate h-[max(60px,calc(var(--u)*90))] w-[max(106px,calc(var(--u)*160))] rounded-[calc(var(--u)*12)]">
           <ChannelLogo name={channel.name} logo={channel.logo} size={14} />

@@ -44,6 +44,10 @@ export interface Playback {
   browseSeason: (season: number) => void
   playFromBrowser: (index: number) => void
   playProgress: (item: Progress) => void
+  /** The continue row's menu: out of the row, or counted as seen. */
+  forgetProgress: (key: string) => void
+  markWatched: (key: string) => void
+  forgetRecentChannel: (id: number) => void
   saveProgress: (target: PlaybackTarget, seconds: number, duration: number) => void
   clearError: () => void
 }
@@ -259,6 +263,15 @@ export function usePlayback(): Playback {
     browseSeason: browse,
     playFromBrowser,
     playProgress,
+    forgetProgress: (key) => {
+      window.elembi.store.forgetProgress(key).then(setProgress).catch((error: unknown) => console.warn('[progress] not removed:', error))
+    },
+    markWatched: (key) => {
+      window.elembi.store.markWatched(key).then(setProgress).catch((error: unknown) => console.warn('[progress] not marked:', error))
+    },
+    forgetRecentChannel: (id) => {
+      window.elembi.store.forgetRecentChannel(id).then(setRecentChannels).catch((error: unknown) => console.warn('[recent] not removed:', error))
+    },
     saveProgress,
     clearError: () => setError(null)
   }

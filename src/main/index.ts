@@ -310,7 +310,19 @@ function registerIpc(): void {
   /* local state */
   on('store:progress', () => store.progress())
   on('store:saveProgress', (p: Parameters<typeof store.saveProgress>[0]) => store.saveProgress(p))
+  on('store:forgetProgress', (key: unknown) => {
+    if (typeof key !== 'string') throw new Error('Invalid progress key')
+    return store.forgetProgress(key)
+  })
+  on('store:markWatched', (key: unknown) => {
+    if (typeof key !== 'string') throw new Error('Invalid progress key')
+    return store.markWatched(key)
+  })
   on('store:recentChannels', () => store.recentChannels())
+  on('store:forgetRecentChannel', (id: unknown) => {
+    if (!Number.isInteger(id)) throw new Error('Invalid channel id')
+    return store.forgetRecentChannel(id as number)
+  })
   on('store:saveRecentChannel', (id: unknown) => {
     if (!Number.isInteger(id)) throw new Error('Invalid channel id')
     return store.saveRecentChannel(id as number)

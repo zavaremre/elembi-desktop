@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useT } from '@/i18n'
 import { RecentChannelCard } from '@/components/RecentChannelCard'
+import { CardMenu, type CardMenuItem } from '@/components/CardMenu'
 import { ContinueCard } from '@/components/ContinueCard'
 import { Hero } from '@/components/Hero'
 import { MatchCard } from '@/components/MatchCard'
@@ -18,6 +19,7 @@ import { titleKey } from '@/lib/genreRails'
 import { categorySizes, platformShelves } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import { recentEntries } from '@/lib/recent'
+import { titleWithoutYear } from '@shared/title'
 import type { HomeData } from '@/hooks/useHomeData'
 import type { HeroSlide } from '@/lib/heroSlides'
 import type { Channel, Favorite, Genre, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
@@ -42,6 +44,17 @@ interface HomeProps {
   onOpenPerson: (person: { id: number; name: string }) => void
   onOpenFavorite: (row: Favorite) => void
   onSeeAll: (target: SeeAllTarget) => void
+  /** The continue row's menu (the phones' long press): out of the row, or counted as seen. */
+  onForgetProgress: (key: string) => void
+  onMarkWatched: (key: string) => void
+  onForgetRecentChannel: (id: number) => void
+}
+
+interface OpenMenu {
+  label: string
+  items: CardMenuItem[]
+  at: { x: number; y: number }
+  origin: HTMLElement
 }
 
 /** Skeleton rows held for the genres while TMDB's first answers are on their way. */
@@ -72,9 +85,57 @@ export function Home({
   onOpenPlatform,
   onOpenPerson,
   onOpenFavorite,
-  onSeeAll
+  onSeeAll,
+  onForgetProgress,
+  onMarkWatched,
+  onForgetRecentChannel
 }: HomeProps): React.JSX.Element {
   const t = useT()
+  const [menu, setMenu] = useState<OpenMenu | null>(null)
+  const closeMenu = useCallback(() => {
+    setMenu((open) => {
+      /* Back to the card it came from, as a menu does; after this render, so the card is still there. */
+      if (open) window.requestAnimationFrame(() => open.origin.isConnected && open.origin.focus())
+      return null
+    })
+  }, [])
+
+  /* The provider's own page for a title in the row: a film by its id, a series by its name (progress keeps the episode). */
+  const pageFor = (item: Progress): VodItem | null =>
+    item.kind === 'vod'
+      ? (data.vod.data ?? []).find((vod) => vod.id === item.id) ?? null
+      : (data.providerSeries.data ?? []).find((series) => series.name === item.title) ?? null
+
+  /** The phones' set (useCardActions.ts): play, details, favourite, and out of the row; plus counting it as seen. */
+  const progressMenu = (item: Progress, at: OpenMenu['at'], origin: HTMLElement): void => {
+    const page = pageFor(item)
+    const title = titleWithoutYear(item.title)
+    const items: CardMenuItem[] = [{ key: 'play', label: t('common.resume'), run: () => onPlayProgress(item) }]
+    if (page) {
+      items.push({ key: 'details', label: t('hero.details'), run: () => onPlayVod(page) })
+      const fav = favOf(page.kind === 'series' ? 'series' : 'vod', page.id, page.name, page.cover)
+      items.push({ key: 'favorite', label: t(fav.favorite ? 'fav.remove' : 'fav.add'), run: fav.onToggleFavorite })
+    }
+    items.push(
+      { key: 'watched', label: t('menu.markWatched'), run: () => onMarkWatched(item.key) },
+      { key: 'forget', label: t('menu.removeRecent'), danger: true, run: () => onForgetProgress(item.key) }
+    )
+    setMenu({ label: t('menu.cardOptions', { name: title }), items, at, origin })
+  }
+
+  const channelMenu = (channel: Channel, at: OpenMenu['at'], origin: HTMLElement): void => {
+    const fav = favOf('live', channel.id, channel.name, channel.logo)
+    setMenu({
+      label: t('menu.cardOptions', { name: channel.name }),
+      items: [
+        { key: 'play', label: t('common.play'), run: () => onPlayChannel(channel) },
+        { key: 'favorite', label: t(fav.favorite ? 'fav.remove' : 'fav.add'), run: fav.onToggleFavorite },
+        { key: 'forget', label: t('menu.removeRecent'), danger: true, run: () => onForgetRecentChannel(channel.id) }
+      ],
+      at,
+      origin
+    })
+  }
   /* Kept memoised: matching ids walks the whole channel list, thousands long, on every render otherwise. */
   const recent = useMemo(
     () => recentEntries(recentChannels, data.channels.data ?? [], progress).slice(0, CONTINUE_LIMIT),
@@ -140,13 +201,20 @@ export function Home({
                   channel={entry.channel}
                   guide={recentGuide.get(entry.channel.id) ?? null}
                   onPlay={() => onPlayChannel(entry.channel)}
+                  onMenu={(at, origin) => channelMenu(entry.channel, at, origin)}
                 />
               ) : (
-                <ContinueCard key={entry.key} item={entry.progress} onPlay={() => onPlayProgress(entry.progress)} />
+                <ContinueCard
+                  key={entry.key}
+                  item={entry.progress}
+                  onPlay={() => onPlayProgress(entry.progress)}
+                  onMenu={(at, origin) => progressMenu(entry.progress, at, origin)}
+                />
               )
             )}
           </Row>
         ) : null}
+        {menu ? <CardMenu label={menu.label} items={menu.items} at={menu.at} onClose={closeMenu} /> : null}
 
         {liveMatches.length > 0 ? (
           <Row title={t('home.liveMatches')}>
