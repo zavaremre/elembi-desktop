@@ -4,6 +4,9 @@ import { FilterSidebar } from '@/components/FilterSidebar'
 import { NoticeCard } from '@/components/NoticeCard'
 import { SideSheet } from '@/components/SideSheet'
 import { PosterCard } from '@/components/PosterCard'
+import { PeopleResults } from '@/components/PeopleResults'
+import { SearchScopeChips, type SearchScope } from '@/components/SearchScopeChips'
+import { useAsync } from '@/hooks/useAsync'
 import { useDiscover } from '@/hooks/useDiscover'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useSearchSuggestions } from '@/hooks/useSearchSuggestions'
@@ -24,13 +27,8 @@ const SORTS: { value: SortOption; key: Key }[] = [
   { value: 'title.asc', key: 'filter.sort.title' }
 ]
 
-/* The Discover grid has no local name matches of its own to keep apart. */
-/** Films, series or both, as chips under the search field: the choice made most often. */
-const KIND_CHIPS: { kind: DiscoverFilters['kind']; key: Key }[] = [
-  { kind: 'all', key: 'filter.kind.all' },
-  { kind: 'movie', key: 'filter.kind.movie' },
-  { kind: 'tv', key: 'filter.kind.tv' }
-]
+/** People offered beside a title search ("Oyuncu olarak ara"); the "Oyuncu" view lists every hit. */
+const PERSON_SUGGESTIONS = 4
 
 const NOTHING_LISTED: ReadonlySet<string> = new Set()
 
@@ -73,7 +71,13 @@ export function SearchPage({
   const [sheetOpen, setSheetOpen] = useState(false)
   const [text, setText] = useState(filters.query)
   const suggestions = useSearchSuggestions(text)
-  const discover = useDiscover(filters)
+  const peopleScope = filters.people === true
+  const scope: SearchScope = peopleScope ? 'person' : filters.kind
+  /* The chip is the page's own: TMDB's discover never sees it (useDiscover keys on the filters' text). */
+  const { people: _people, ...discoverFilters } = filters
+  const discover = useDiscover(discoverFilters)
+  /* The week's faces for the "Oyuncu" view before a name is typed; the Home row has asked for them already. */
+  const trendingPeople = useAsync(async () => (peopleScope ? window.elembi.tmdb.trendingPeople() : []), [peopleScope])
   /*
    * Pages fetched in a row that added nothing to the grid. With "provider only"
    * a page of TMDB results can hold nothing the panel carries, so the grid stays
@@ -232,23 +236,16 @@ export function SearchPage({
           </button>
         </div>
 
-        {!searching ? (
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t('filter.content')}>
-            {KIND_CHIPS.map((option) => (
-              <button
-                key={option.kind}
-                type="button"
-                className="chip"
-                aria-pressed={filters.kind === option.kind}
-                onClick={() => onChange({ kind: option.kind, genreIds: [] })}
-              >
-                {t(option.key)}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        <SearchScopeChips
+          scope={scope}
+          onPick={(next) =>
+            next === 'person'
+              ? onChange({ people: true })
+              : onChange({ kind: next, genreIds: next === filters.kind ? filters.genreIds : [], people: false })
+          }
+        />
 
-        {suggestions.keywords.length > 0 ? (
+        {peopleScope ? null : suggestions.keywords.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-semibold text-tx3">{t('search.byKeyword')}</span>
             {suggestions.keywords.map((keyword) => (
@@ -264,10 +261,10 @@ export function SearchPage({
           </div>
         ) : null}
 
-        {suggestions.people.length > 0 && !filters.person ? (
+        {suggestions.people.length > 0 && !filters.person && !peopleScope ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-semibold text-tx3">{t('search.byPerson')}</span>
-            {suggestions.people.map((person) => (
+            {suggestions.people.slice(0, PERSON_SUGGESTIONS).map((person) => (
               <button
                 key={person.id}
                 type="button"
@@ -329,7 +326,14 @@ export function SearchPage({
           </div>
         ) : null}
 
-        {searching ? (
+        {peopleScope ? (
+          <PeopleResults
+            searching={searching}
+            hits={suggestions.people}
+            trending={trendingPeople}
+            onOpenPerson={onOpenPerson}
+          />
+        ) : searching ? (
           <>
             <p className="mt-7 text-[14px] font-medium text-tx3">{t('filter.resultCount', { n: found.length })}</p>
             {found.length === 0 ? (

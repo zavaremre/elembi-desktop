@@ -437,6 +437,11 @@ export interface DiscoverFilters {
   language: string | null
   sort: SortOption
   page: number
+  /**
+   * The search page's "Oyuncu" chip: people rather than titles. Kept with the page's view so Back returns to
+   * it; never sent to TMDB's discover.
+   */
+  people?: boolean
 }
 
 export interface DiscoverResult {

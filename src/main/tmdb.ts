@@ -66,6 +66,8 @@ async function genres(): Promise<{ map: Map<string, string>; list: Genre[] }> {
 /* ── mapping ──────────────────────────────────── */
 /** Two rows of thumbnails under the portrait; more would push the credits off the first screen. */
 const PERSON_PHOTOS = 10
+/** People a search answers with: the "Oyuncu" view lists them all, the title view offers the first few. */
+const PEOPLE_HITS_MAX = 12
 
 interface RawPersonDetail {
   id: number
@@ -524,7 +526,7 @@ export const tmdb = {
        */
       .filter((r) => r.media_type === 'person' && r.name && r.profile_path && (r.known_for ?? []).length > 0)
       .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
-      .slice(0, 4)
+      .slice(0, PEOPLE_HITS_MAX)
       .map((r) => ({
         id: r.id,
         name: r.name as string,
