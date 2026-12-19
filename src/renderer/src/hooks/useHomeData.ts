@@ -95,9 +95,27 @@ export function useHomeData(): HomeData {
   /* Scores and what is live move on while the app stays open; the main process
      works them out at most every five minutes, so asking as often costs nothing. */
   const [matchTick, setMatchTick] = useState(0)
+  /*
+   * Only while the viewer has the window: an expired guide or channel list is read again by the next tick, and the
+   * panel must not hear from an app left behind other windows (a forgotten idle socket is what a router resets).
+   */
   useEffect(() => {
-    const timer = window.setInterval(() => setMatchTick((n) => n + 1), MATCH_REFRESH_MS)
-    return () => window.clearInterval(timer)
+    let missed = false
+    const tick = (): void => {
+      if (document.hasFocus()) setMatchTick((n) => n + 1)
+      else missed = true
+    }
+    const handleFocus = (): void => {
+      if (!missed) return
+      missed = false
+      setMatchTick((n) => n + 1)
+    }
+    const timer = window.setInterval(tick, MATCH_REFRESH_MS)
+    window.addEventListener('focus', handleFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', handleFocus)
+    }
   }, [])
   const matches = useAsync(() => window.elembi.iptv.matches(), [nonce, matchTick])
   const vod = useAsync(() => window.elembi.iptv.vod(), [nonce])
