@@ -626,7 +626,9 @@ export function checkGuideMatches(
         home: again.home[0] ?? match.home,
         away: again.away[0] ?? match.away,
         homeLogo: again.homeLogo,
-        awayLogo: again.awayLogo
+        awayLogo: again.awayLogo,
+        // Played before this showing: the Replays view says when it aired.
+        ...(again.start < match.start ? { airedAt: again.start } : {})
       })
       continue
     }

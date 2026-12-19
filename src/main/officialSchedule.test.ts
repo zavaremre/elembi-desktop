@@ -257,6 +257,24 @@ describe('the games a list names a channel for', () => {
     expect(matches[0]).toMatchObject({ channelId: 5, home: 'Sivasspor', away: 'Rizespor', sport: 'football' })
   })
 
+  it('reads a listing the sports feed marks as a replay as one, saying when its game aired', () => {
+    // 2026-12-19: beIN SPORTS 3 showed Amedspor - Göztepe again at 09:46, the game was the evening before.
+    const body = {
+      schedule: [
+        { channel: 'beIN SPORTS 3', start: at(6, 46), stop: at(8, 30), title: 'Amedspor - Göztepe', description: '', replay: true },
+        // A live game is never a replay, whatever the field says.
+        { ...game('beIN SPORTS 3', 'Galatasaray', 'Alanyaspor', at(16)), replay: true }
+      ]
+    }
+    const schedule = parseFeedSchedule(body)
+    expect(schedule[0]?.replay).toBe(true)
+    expect(schedule[1]?.replay).toBeUndefined()
+    const played = { ...fixture('9', 'Amed', 'Göztepe', at(17) - 24 * 3600_000), state: 'post' as const }
+    const matches = matchesOf([schedule[0] as ScheduleEntry], [played], at(7))
+    expect(matches).toHaveLength(1)
+    expect(matches[0]).toMatchObject({ tag: 'replay', live: false, airedAt: played.start })
+  })
+
   it('leaves the panel guide’s row out where a listing has the channel’s slot', () => {
     const guide = (home: string, away: string, start: number): GuideMatch => ({
       known: true,

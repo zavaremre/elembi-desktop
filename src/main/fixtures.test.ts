@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { detectSport, parseFixture } from './fixtures'
+import { asReplayTitle, detectSport, parseFixture } from './fixtures'
 
 /* Ported from the mobile app's sport.test.ts and fixtures.test.ts, so both apps read a guide the same way. */
 
@@ -60,6 +60,19 @@ describe('detectSport', () => {
 })
 
 describe('parseFixture', () => {
+  it('reads "(T)", "Repetición" and "Re-run" as replay markers, not part of a side', () => {
+    expect(parseFixture('Galatasaray - Fenerbahçe (T)')).toMatchObject({ away: 'Fenerbahçe', tag: 'replay' })
+    expect(parseFixture('Betis - Sevilla Repetición')).toMatchObject({ away: 'Sevilla', tag: 'replay' })
+    expect(parseFixture('Arsenal - Chelsea Re-run')).toMatchObject({ away: 'Chelsea', tag: 'replay' })
+  })
+
+  it('writes a listing the sports feed found to be a replay as a guide does, its live word gone', () => {
+    expect(asReplayTitle('Amedspor - Göztepe')).toBe('Amedspor - Göztepe / Tekrar')
+    expect(asReplayTitle('SUPER LIG CORUM FK - AMEDSPOR - CANLI')).toBe('SUPER LIG CORUM FK - AMEDSPOR / Tekrar')
+    expect(asReplayTitle('Arsenal - Chelsea / Bant')).toBe('Arsenal - Chelsea / Bant')
+    expect(parseFixture(asReplayTitle('Kasımpaşa - Fenerbahçe CANLI'))).toMatchObject({ home: 'Kasımpaşa', away: 'Fenerbahçe', tag: 'replay' })
+  })
+
   it('does not take motorsport sessions or a sport name for teams', () => {
     expect(parseFixture('Moto GP - Moto 3')).toBeNull()
     expect(parseFixture('Fußball Live - The Icon League')).toBeNull()

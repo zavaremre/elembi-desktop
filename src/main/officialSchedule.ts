@@ -1,4 +1,5 @@
 import type { Channel, EpgEntry, Sport } from '../shared/types'
+import { asReplayTitle } from './fixtures'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { matchClock, qualityRank, type GuideMatch } from './matchFixtures'
 import { foldName, programmeKind } from './teamNames'
@@ -32,6 +33,11 @@ export interface ScheduleEntry {
    * Turkish channel.
    */
   country?: string
+  /**
+   * The game shown again (the sports Worker's markReplays): its title says so, the feed's game of its sides was
+   * played before it, or another listing aired it earlier. Never on a live game.
+   */
+  replay?: boolean
 }
 
 type Json = Record<string, unknown>
@@ -73,7 +79,7 @@ export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
       entry.home = home
       entry.away = away
       if (isSport(item.sport)) entry.sport = item.sport
-    }
+    } else if (item.replay === true) entry.replay = true
     entries.push(entry)
   }
   return entries
@@ -305,7 +311,8 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
       entries.map((entry) => ({
         start: entry.start,
         stop: entry.stop,
-        title: entry.title,
+        // A replay the Worker found is marked the way a guide writes one, so the title reads as one (fixtures.ts).
+        title: entry.replay ? asReplayTitle(entry.title) : entry.title,
         description: (entry.live && entry.sport && SPORT_SAID[entry.sport]) || entry.description
       }))
     )
@@ -353,7 +360,8 @@ export function officialMatches<C extends PanelChannel>(official: OfficialGuide<
         live: onAir,
         clock: onAir && football ? matchClock(Math.floor((now - entry.start) / 60_000)) : null,
         tag: onAir ? 'live' : 'scheduled',
-        alternatives: others.map((other) => ({ channelId: other.id, channelName: other.name }))
+        alternatives: others.map((other) => ({ channelId: other.id, channelName: other.name })),
+        listed: true
       }
     })
   }

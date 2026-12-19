@@ -115,6 +115,10 @@ export interface Match {
   description?: string | null
   /** Other channels whose guide shows the same match, the sharpest first. */
   alternatives?: { channelId: number; channelName: string }[]
+  /** A list of the games to be played names its channel for it (main/officialSchedule.ts): the game itself. */
+  listed?: boolean
+  /** For a replay: when the game itself kicked off, where the feed or an earlier showing tells (the Replays view). */
+  airedAt?: number
 }
 
 /** A match's clock: the minute played (with "+" once past ninety), half-time, or null when unknown. */

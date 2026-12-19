@@ -5,6 +5,7 @@ import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { trustedGuides, withChannelCopies } from './channelGuides'
 import { eventChannelMatches, withEventMatches } from './eventChannels'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
+import { markReruns } from './sportDay'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
@@ -277,13 +278,16 @@ function workOutMatches(provided: Channel[], programmes: Map<string, EpgEntry[]>
      sort by tag, which used to put tomorrow's fixtures above a tape on now. */
   // The games the provider names in a channel's own name ("UK: EPL 01: Arsenal vs Chelsea 20:00").
   const events = eventChannelMatches(channels, fixtures, now, to)
+  // The guide's unmarked re-runs (a game another channel aired earlier) go to the Replays view (markReruns).
   if (!fixtures.length)
-    return withChannelCopies(
-      withEventMatches(
-        found.map((entry) => entry.match),
-        events
-      ),
-      channels
+    return markReruns(
+      withChannelCopies(
+        withEventMatches(
+          found.map((entry) => entry.match),
+          events
+        ),
+        channels
+      )
     ).sort((a, b) => a.start - b.start)
 
   const placed = matchFixtures(
@@ -292,7 +296,7 @@ function workOutMatches(provided: Channel[], programmes: Map<string, EpgEntry[]>
     (epgId) => programmes.get(epgId) ?? official.programmes.get(epgId) ?? [],
     now
   ).filter((match) => match.stop > now && match.start >= from && match.start <= to)
-  return withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)
+  return markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels))
 }
 
 /* ── api ──────────────────────────────────────── */

@@ -26,7 +26,7 @@ export function decodeXmlText(value: string): string {
 const LIVE_MARKER = /(?<!\p{L})(CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO)(?!\p{L})/iu
 const MARKERS: { re: RegExp; tag: FixtureTag }[] = [
   { re: LIVE_MARKER, tag: 'live' },
-  { re: /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RERUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA)(?!\p{L})/iu, tag: 'replay' },
+  { re: /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RE-?RUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA|REPETICI[OÓ]N|\(T\))(?!\p{L})/iu, tag: 'replay' },
   { re: /(?<!\p{L})(GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS)(?!\p{L})/iu, tag: 'highlights' }
 ]
 
@@ -46,7 +46,7 @@ const SEPARATOR = /\s+(?:-|–|—|vs\.?|v\.?|x|@)\s+/i
 /** "UEFA Avrupa Ligi: Hoffenheim - Anderlecht": the competition before a colon, when the two sides follow it. */
 const COLON_PREFIX = /^([^:]{3,44}):\s+(?=\S)/u
 const NOISE =
-  /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RERUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA|CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
+  /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RE-?RUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA|REPETICI[OÓ]N|\(T\)|CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
 /** Sides that name a session rather than a competitor. */
 const NOT_A_TEAM =
   /^(yarış|race|tur|seans|antrenman|sıralama|qualifying|free practice|fp\d|heat|etap|stage|und |campeonato|clausura|apertura|serie [a-d]|bundesliga|premier|gulf cup|eredivisie)/iu
@@ -70,6 +70,18 @@ const MAGAZINE = /(?<!\p{L})(magazin|magazine|dergi|talk ?show|show|belgesel|doc
 const GLUED_HEADING = /^.*?(?:kar[şs][ıi]la[şs]mas[ıi]|m[üu]sabakas[ıi])\s*[:\-]?\s*(?=\p{L})/iu
 /** Marks a panel or a guide writes for "live" that are no word: "ᴸᶦᵛᵉ", "(L)", "[LIVE]", a red dot. */
 const LIVE_MARK = /ᴸᶦᵛᵉ|ᴸᴵⱽᴱ|🔴|\((?:L|LIVE)\)|\[(?:L|LIVE)\]/giu
+const LIVE_WORDS = new RegExp(LIVE_MARKER.source, 'giu')
+const REPLAY_WORDS = MARKERS[1]?.re ?? /(?!)/u
+
+/**
+ * A title as a guide writes a game shown again ("Arsenal - Chelsea / Tekrar"), for a listing the sports feed
+ * found to be a replay under its plain title: a live word it carries goes, as the replay mark must win.
+ */
+export function asReplayTitle(title: string): string {
+  if (REPLAY_WORDS.test(title)) return title
+  const plain = title.replace(LIVE_WORDS, ' ').replace(LIVE_MARK, ' ').replace(/[\s/–-]+$/u, '')
+  return `${plain.replace(/\s+/g, ' ').trim()} / Tekrar`
+}
 /** A kick-off hour a title or a channel's name ends with: "… 20:00", "(21.45)", "@ 8:30 PM", "18:30 Uhr". */
 const TRAILING_HOUR = /\s*[-@|(\[]?\s*\b\d{1,2}[:.]\d{2}\s*(?:am|pm|uhr|cet|gmt|bst|tsi|et)?\s*[)\]]?\s*$/iu
 /** What a title is divided into by upright bars: "LASK - Fenerbahçe | UEFA Şampiyonlar Ligi Grup Maçları". */
