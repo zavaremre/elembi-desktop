@@ -451,8 +451,9 @@ export const xtream = {
       .sort((a, b) => a.start - b.start)
   },
 
+  /* The guide only: Home asks this for each channel on its live rail, and a panel request per channel is a burst. */
   async nowNext(streamId: number): Promise<NowNext> {
-    const list = await this.epg(streamId, 6)
+    const list = await this.epg(streamId, 6, false)
     const now = Date.now()
     const current = list.find((e) => e.start <= now && e.stop > now) ?? null
     const next = list.find((e) => e.start > now) ?? null
