@@ -1,6 +1,7 @@
 import type { Channel, EpgEntry, Match, MatchClock, Sport } from '../shared/types'
 import type { FeedFixture } from './fixtureFeed'
 import { detectSport, parseFixture } from './fixtures'
+import { type NearIndex, nearIndex, pairedWords, withAliases, withNearWords } from './teamAliases'
 import {
   fixtureKind,
   isAlone,
@@ -10,7 +11,6 @@ import {
   sharedWords,
   teamIdentity,
   teamWords,
-  textWords,
   type TeamKind
 } from './teamNames'
 
@@ -105,7 +105,7 @@ function inOvertime(fixture: FeedFixture): boolean {
  * never updates yesterday's): once both its usual length and its channel's slot have run out, it is over,
  * unless the feed last saw it in extra time, which a slot planned for ninety minutes does not cover.
  */
-const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
+export const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
   fixture.state === 'post' ||
   now >= Math.max(slotStop, fixture.start + usualLength(fixture.sport) + (inOvertime(fixture) ? OVERTIME_MS : 0))
 
@@ -113,7 +113,7 @@ const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boole
  * Whether the feed's game is on now: kicked off and not over. Not the feed's own state, which runs up to an
  * hour behind: a game it last saw before kick-off is on from its kick-off all the same.
  */
-const fixtureOn = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
+export const fixtureOn = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
   now >= fixture.start && !fixtureOver(fixture, slotStop, now)
 
 /** The minute worked out from kick-off, as for the guide's own matches: the feed's is up to half an hour old. */
@@ -142,6 +142,12 @@ type Feed = {
   known: Set<string>
   byWord: Map<string, Team[]>
   byName: Map<string, Team[]>
+  /** The feed's words by their first letters, for a guide's spelling one letter off. */
+  near: NearIndex
+  /** Every word of the feed's sides. */
+  words: Set<string>
+  /** The feed word each guide word is a near spelling of, as found. */
+  seen: Map<string, string | null>
 }
 
 const file = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
@@ -153,8 +159,8 @@ const file = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
 function readFeed(fixtures: readonly FeedFixture[]): Feed {
   const teams = fixtures.map((fixture) => ({
     fixture,
-    home: teamWords(fixture.home),
-    away: teamWords(fixture.away),
+    home: withAliases(teamWords(fixture.home), fixture.home),
+    away: withAliases(teamWords(fixture.away), fixture.away),
     kind: fixtureKind([...fixture.home, ...fixture.away])
   }))
   const known = new Set<string>()
@@ -168,7 +174,7 @@ function readFeed(fixtures: readonly FeedFixture[]): Feed {
     for (const name of new Set([...team.fixture.home, ...team.fixture.away].map(teamIdentity))) file(byName, name, team)
   }
   const shared = sharedWords(teams.flatMap((team) => [team.home, team.away]))
-  return { teams, shared, known, byWord, byName }
+  return { teams, shared, known, byWord, byName, near: nearIndex(byWord.keys()), words: new Set(byWord.keys()), seen: new Map() }
 }
 
 /**
@@ -234,12 +240,25 @@ type Reading = {
 }
 
 /** A programme on its channel, with its words; the rest of its reading waits for a fixture that asks. */
-type Entry = { channel: SportChannel; programme: Programme; all: Set<string>; reading?: Reading }
+type Entry = { channel: SportChannel; programme: Programme; all: Set<string>; feed: Feed; reading?: Reading }
+
+/**
+ * A guide text's words as the feed's: each word, two neighbours as one ("Kızıl Yıldız", "Man Utd"), and the
+ * feed's spelling of a word one letter off it (teamAliases.ts).
+ */
+const guideWords = (text: string, feed: Feed): Set<string> => withNearWords(pairedWords(text), feed.words, feed.near, feed.seen)
+
+/** A guide match's side as teamWords reads it, with its joined neighbours and the feed's near spellings. */
+function sideWords(name: string, feed: Feed): Set<string> {
+  const words = teamWords([name])
+  for (const word of pairedWords(name)) if (word.length >= 5 && feed.words.has(word)) words.add(word)
+  return withNearWords(words, feed.words, feed.near, feed.seen)
+}
 
 function readingOf(entry: Entry): Reading {
   const { programme } = entry
   entry.reading ??= {
-    title: textWords(programme.title),
+    title: guideWords(programme.title, entry.feed),
     all: entry.all,
     sport: detectSport(programme.title, programme.description),
     parsed: parseFixture(programme.title),
@@ -317,7 +336,10 @@ export function matchFixtures(
   programmesOf: (epgId: string) => readonly Programme[],
   now: number
 ): Match[] {
-  const { teams, shared, known, byWord } = feedOf(fixtures)
+  const feed = feedOf(fixtures)
+  const { teams, shared, known, byWord } = feed
+  // A guide repeats its texts (copies of a channel, a match aired again): each is read into words once.
+  const wordsOf = new Map<string, Set<string>>()
   // The programmes by each team word they carry: a fixture then looks only at those that name a side of
   // it, on any channel (a big match is as often on a general channel as on a sport one), and the
   // thousands of fixtures no guide names cost nothing.
@@ -328,8 +350,10 @@ export function matchFixtures(
       const entry: Entry = {
         channel,
         programme,
-        all: textWords(`${programme.title} ${programme.description}`)
+        all: wordsOf.get(`${programme.title} ${programme.description}`) ?? guideWords(`${programme.title} ${programme.description}`, feed),
+        feed
       }
+      wordsOf.set(`${programme.title} ${programme.description}`, entry.all)
       for (const word of entry.all) for (const form of forms(word)) if (byWord.has(form)) file(naming, form, entry)
     }
   }
@@ -499,7 +523,8 @@ export function checkGuideMatches(
   feedMatches: readonly Match[],
   now: number
 ): Match[] {
-  const { shared, known, byWord, byName } = feedOf(fixtures)
+  const feed = feedOf(fixtures)
+  const { shared, known, byWord, byName } = feed
   const placed = new Set(feedMatches.map((feed) => `${feed.start}|${feed.home}`))
   const footballRead = fixtures.some((fixture) => fixture.sport === 'football')
   const complete = new Set(fixtures.filter((fixture) => fixture.id.startsWith(COMPLETE_FEED)).map((fixture) => fixture.sport))
@@ -508,8 +533,8 @@ export function checkGuideMatches(
     /* The mobile reading of a guide match: a sport it does not name is null. */
     const match = { ...listed, sport: sportNamed ? listed.sport : null, kind, marked }
     const said = match.kind ?? PLAIN
-    const home = teamWords([match.home])
-    const away = teamWords([match.away])
+    const home = sideWords(match.home, feed)
+    const away = sideWords(match.away, feed)
     // Only the fixtures that carry a word of either side can be its game.
     const teams = [...new Set([...home, ...away].flatMap((word) => forms(word).flatMap((form) => byWord.get(form) ?? [])))]
     // Both sides named is the game whatever sport the guide's words suggest ("THY Avrupa Ligi" reads as
