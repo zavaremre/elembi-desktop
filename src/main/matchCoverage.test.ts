@@ -98,6 +98,15 @@ describe('team names the feed writes another way', () => {
   })
 })
 
+describe('one side named', () => {
+  it('keeps a heading’s context and puts no club alone on another sport', () => {
+    expect(parseFixture('U18 Premier League - South: Fulham U18 - Arsenal U18')?.league).toBe('U18 Premier League - South')
+    const match = { channelId: 4, channelName: 'TIVIBU SPOR 1', channelLogo: null, league: 'Spor', sport: 'other', home: 'LASK', away: 'Austia Wien', start: at(17, 15), stop: at(19), live: false, clock: null, tag: 'scheduled' } as Match
+    const feed = [{ ...fixture(['Gussing Blackbirds'], ['BK Rapid Wien'], at(17)), sport: 'basketball' as const }]
+    expect(checkGuideMatches([{ match, known: false, kind: plain, marked: true }], feed, [], now).map((m) => m.home)).toEqual(['LASK'])
+  })
+})
+
 describe('guide ids and channel copies', () => {
   it('drops a guide that names another channel and lends it to that channel', () => {
     const channels = [

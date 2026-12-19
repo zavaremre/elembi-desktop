@@ -171,7 +171,13 @@ export function parseFixture(rawTitle: string, description = ''): ParsedFixture 
     const part = parts[headed] ?? ''
     const cut = part.lastIndexOf(': ')
     const heading = tidy(part.slice(0, cut))
-    league ??= HEADING_ONLY.test(heading) ? (headed > 0 ? tidy(parts[0] ?? '') : null) : heading
+    const before = parts.slice(0, headed).map(tidy).filter(Boolean)
+    /* "3. Liga: …" names the competition alone; "U18 Premier League - South: …" with what comes before it. */
+    league ??= HEADING_ONLY.test(heading)
+      ? before.join(' - ') || null
+      : detectSport(heading) !== null || !before.length
+        ? heading
+        : [...before, heading].join(' - ')
     parts = [part.slice(cut + 2), ...parts.slice(headed + 1)]
   } else if (parts.length >= 3 && detectSport(parts[0] ?? '') !== null && !league) {
     /* "Bundesliga - Bayern - Dortmund": a competition first, then the two sides. */

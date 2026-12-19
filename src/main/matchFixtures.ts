@@ -541,6 +541,9 @@ export function checkGuideMatches(
     // football's); only a sport it names outright is another game. One side alone is its own sport's only.
     const pairSport = ({ fixture }: Team): boolean => !match.sport || match.sport === 'football' || match.sport === fixture.sport
     const oneSport = ({ fixture }: Team): boolean => !match.sport || match.sport === fixture.sport
+    // A club's name alone is its football team's, unless the guide says the sport: "LASK - Austria Wien" is not
+    // the basketball game of BK Rapid Wien at the same hour.
+    const aloneSport = ({ fixture }: Team): boolean => (match.sport ? match.sport === fixture.sport : fixture.sport === 'football')
     const pairs = (team: Team): boolean =>
       pairSport(team) && namesPair(home, away, team) && kindFits(team.kind, said, true, !match.sport || match.sport === team.fixture.sport)
     const game =
@@ -548,7 +551,7 @@ export function checkGuideMatches(
       teams.find(
         (team) =>
           Math.abs(team.fixture.start - match.start) <= KICKOFF_SLACK_MS &&
-          oneSport(team) &&
+          aloneSport(team) &&
           sameKind(team.kind, said) &&
           namesOne(home, away, team, shared, known)
       ) ??
