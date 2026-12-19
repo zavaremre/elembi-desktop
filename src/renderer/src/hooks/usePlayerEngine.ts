@@ -75,6 +75,23 @@ export interface PlayerEngine {
   /** Language of the audio track playing, so subtitles can default sensibly. */
   audioLanguage: string | null
   retry: () => void
+  /** Set when the stream failed and the account answer says other devices hold every connection. */
+  lineFull: LineFull | null
+}
+
+export interface LineFull {
+  others: number
+  max: number
+}
+
+/**
+ * After a stream failed: whether the account answer the main process keeps (the follow-up check's, when it
+ * ran) says the line is taken. An IPC read, never a panel request.
+ */
+async function fullLine(): Promise<LineFull | null> {
+  const usage = await window.elembi.iptv.lineUsage('afterFailure').catch(() => null)
+  if (usage?.verdict !== 'full' || usage.others === null || usage.max === null) return null
+  return { others: usage.others, max: usage.max }
 }
 
 const STATS_INTERVAL_MS = 1000
@@ -128,6 +145,7 @@ export function usePlayerEngine(
   const lang = useLang()
   const [stats, setStats] = useState<EngineStats>({ level: t('quality.auto'), bitrate: 0, dropped: 0, buffer: 0 })
   const [error, setError] = useState<string | null>(null)
+  const [lineFull, setLineFull] = useState<LineFull | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [embedded, setEmbedded] = useState<SubtitleTrackInfo[]>([])
@@ -237,7 +255,10 @@ export function usePlayerEngine(
         if (!superseded() && !isCancelledError(e)) {
           const fallback = e instanceof Error ? e.message : t('err.localStart')
           const health = await window.elembi.iptv.checkLine().catch(() => null)
-          if (!superseded()) setError(lineFailure(health, t, fallback))
+          const full = lineFailure(health, t, '') ? null : await fullLine()
+          if (superseded()) return
+          setLineFull(full)
+          setError(full ? t('lineFull.body', { active: full.others, max: full.max }) : lineFailure(health, t, fallback))
         }
       } finally {
         if (!superseded()) setPreparing(false)
@@ -252,6 +273,7 @@ export function usePlayerEngine(
 
     sourceRef.current = url
     setError(null)
+    setLineFull(null)
     setNotice(null)
     setLevels([])
     setAudioTracks([])
@@ -284,6 +306,19 @@ export function usePlayerEngine(
 
     let cancelled = false
     const isHls = /\.m3u8(\?|$)/i.test(url)
+
+    /* Our own connection on the line, from the first picture until the title closes, so the panel's count is read fairly. */
+    let counted = false
+    const handlePlaying = (): void => {
+      if (counted) return
+      counted = true
+      void window.elembi.iptv.ownStream(true).catch(() => undefined)
+    }
+    video.addEventListener('playing', handlePlaying)
+    const releaseLine = (): void => {
+      video.removeEventListener('playing', handlePlaying)
+      if (counted) void window.elembi.iptv.ownStream(false).catch(() => undefined)
+    }
 
     if (isHls && Hls.isSupported()) {
       setMode('hls')
@@ -324,8 +359,11 @@ export function usePlayerEngine(
         void window.elembi.iptv
           .checkLine()
           .catch(() => null)
-          .then((health) => {
-            if (!cancelled) setError(lineFailure(health, t, t('err.streamFailed')))
+          .then(async (health) => {
+            const full = lineFailure(health, t, '') ? null : await fullLine()
+            if (cancelled) return
+            setLineFull(full)
+            setError(full ? t('lineFull.body', { active: full.others, max: full.max }) : lineFailure(health, t, t('err.streamFailed')))
           })
       }
       let networkRetries = 0
@@ -346,6 +384,7 @@ export function usePlayerEngine(
 
       return () => {
         cancelled = true
+        releaseLine()
         hls.destroy()
         hlsRef.current = null
       }
@@ -371,8 +410,25 @@ export function usePlayerEngine(
         return
       }
 
-      const info = await window.elembi.media.probe(url).catch(() => null)
+      let probeFailed = false
+      const info = await window.elembi.media.probe(url).catch(() => {
+        probeFailed = true
+        return null
+      })
       if (cancelled) return
+      /*
+       * A probe refused by a full line (HTTP 602) leaves no other trace: the element would sit on it. The kept
+       * account answer, not a new request, says whether that is why.
+       */
+      if (probeFailed) {
+        const full = await fullLine()
+        if (cancelled) return
+        if (full) {
+          setLineFull(full)
+          setError(t('lineFull.body', { active: full.others, max: full.max }))
+          return
+        }
+      }
       setAudioInfo(info?.audio ?? [])
       /*
        * The interface language by default when the file carries it and the audio
@@ -411,6 +467,7 @@ export function usePlayerEngine(
     void start()
     return () => {
       cancelled = true
+      releaseLine()
       void window.elembi.media.stop().catch(() => undefined)
       video.removeAttribute('src')
       video.load()
@@ -523,6 +580,7 @@ export function usePlayerEngine(
     setEmbeddedTrack,
     embeddedCues,
     audioLanguage: audioInfo.find((track) => track.order === audioTrack)?.language ?? null,
-    retry: () => setAttempt((n) => n + 1)
+    retry: () => setAttempt((n) => n + 1),
+    lineFull
   }
 }

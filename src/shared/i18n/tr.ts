@@ -809,5 +809,17 @@ export const tr = {
   'settings.adultNote': 'Sağlayıcının yetişkin bölümleri 18 yaş onayından sonra gösterilir.',
   'settings.adultConfirmed': 'Onaylandı',
   'settings.adultHidden': 'Gizli',
-  'settings.adultRevoke': 'Onayı kaldır'
+  'settings.adultRevoke': 'Onayı kaldır',
+  /* ── line usage (from the account answer already kept; same words as the phones and TVs) ── */
+  'lineFull.title': 'Hat kullanımda',
+  'lineFull.body': 'Hattın şu an başka bir cihazda açık ({active}/{max}). Orada kapatınca burada izleyebilirsin.',
+  'lineFull.tryAnyway': 'Yine de dene',
+  'lineFull.ok': 'Tamam',
+  'set.line': 'Hat',
+  'set.line.connections': '{n} bağlantı',
+  'set.line.open': 'şu an {n} açık',
+  'set.line.expires': 'bitiş {date}',
+  'set.line.status.expired': 'Süresi dolmuş',
+  'set.line.status.banned': 'Engellenmiş',
+  'set.line.status.disabled': 'Devre dışı'
 } as const

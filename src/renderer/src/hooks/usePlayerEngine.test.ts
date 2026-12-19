@@ -40,15 +40,22 @@ const media = {
   stop: vi.fn(async () => true)
 }
 
+const iptv = {
+  checkLine: vi.fn(async () => ({ state: 'ok' })),
+  lineUsage: vi.fn(async () => ({ verdict: 'unknown', others: null, max: null })),
+  ownStream: vi.fn(async () => true)
+}
+
 function setup(resumeAt?: number, forceRemux = false) {
   const video = document.createElement('video')
   /* jsdom's track list is not an event target; the engine listens on it for embedded subtitles. */
   Object.defineProperty(video, 'textTracks', { value: Object.assign(new EventTarget(), { length: 0 }) })
   const ref = { current: video }
-  return renderHook(
+  const hook = renderHook(
     ({ force, resume }: { force: boolean; resume?: number }) => usePlayerEngine(ref, 'http://panel/movie/u/p/1.mkv', force, resume),
     { initialProps: { force: forceRemux, resume: resumeAt } }
   )
+  return Object.assign(hook, { video })
 }
 
 beforeEach(() => {
@@ -56,7 +63,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined)
-  Object.assign(window, { elembi: { media } })
+  Object.assign(window, { elembi: { media, iptv } })
 })
 
 afterEach(() => {
@@ -100,5 +107,46 @@ describe('usePlayerEngine with a remuxed file', () => {
     await waitFor(() => expect(media.startHls).toHaveBeenCalledTimes(2))
     await act(async () => failFirst(new Error('Oturum iptal edildi')))
     expect(hook.result.current.error).toBeNull()
+  })
+})
+
+describe('usePlayerEngine on a full line', () => {
+  it('says the line is taken when the stream is refused and the kept answer agrees', async () => {
+    media.probe.mockRejectedValueOnce(new Error('Server returned 602'))
+    iptv.lineUsage.mockResolvedValueOnce({ verdict: 'full', others: 1, max: 1 } as never)
+    const hook = setup()
+    await waitFor(() => expect(hook.result.current.lineFull).toEqual({ others: 1, max: 1 }))
+    expect(hook.result.current.error).toBe('lineFull.body')
+    expect(iptv.lineUsage).toHaveBeenCalledWith('afterFailure')
+    expect(media.startHls).not.toHaveBeenCalled()
+  })
+
+  it('keeps the old fallback when the kept answer does not say full', async () => {
+    media.probe.mockRejectedValueOnce(new Error('Server returned 602'))
+    const hook = setup()
+    await waitFor(() => expect(iptv.lineUsage).toHaveBeenCalled())
+    await act(async () => undefined)
+    expect(hook.result.current.lineFull).toBeNull()
+  })
+
+  it('names our own stream open once the picture shows and closed when the title goes', async () => {
+    const hook = setup()
+    await waitFor(() => expect(media.startHls).toHaveBeenCalled())
+    expect(iptv.ownStream).not.toHaveBeenCalled()
+    hook.video.dispatchEvent(new Event('playing'))
+    /* Playing again after a pause or a seek is the same connection. */
+    hook.video.dispatchEvent(new Event('playing'))
+    expect(iptv.ownStream).toHaveBeenCalledTimes(1)
+    expect(iptv.ownStream).toHaveBeenLastCalledWith(true)
+    hook.unmount()
+    expect(iptv.ownStream).toHaveBeenCalledTimes(2)
+    expect(iptv.ownStream).toHaveBeenLastCalledWith(false)
+  })
+
+  it('names nothing closed for a title that never showed a picture', async () => {
+    const hook = setup()
+    await waitFor(() => expect(media.startHls).toHaveBeenCalled())
+    hook.unmount()
+    expect(iptv.ownStream).not.toHaveBeenCalled()
   })
 })

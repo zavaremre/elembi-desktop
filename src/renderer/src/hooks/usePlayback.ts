@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isCancelledError } from '@shared/cancelled'
 import { useT } from '@/i18n'
 import type { PlaybackTarget } from '@/components/Player'
@@ -51,6 +51,18 @@ export interface Playback {
   forgetRecentChannel: (id: number) => void
   saveProgress: (target: PlaybackTarget, seconds: number, duration: number) => void
   clearError: () => void
+  /** Set when the kept account answer says other devices hold every connection; the title waits here. */
+  lineFull: { others: number; max: number } | null
+  /** Opens the waiting title all the same. */
+  tryAnyway: () => void
+  /** Leaves the waiting title unopened. */
+  dismissLineFull: () => void
+}
+
+interface HeldTarget {
+  target: PlaybackTarget
+  others: number
+  max: number
 }
 
 /** Owns the single playback target and keeps resume positions in the main process. */
@@ -66,7 +78,28 @@ export function usePlayback(): Playback {
   const [progress, setProgress] = useState<Progress[]>([])
   const [recentChannels, setRecentChannels] = useState<RecentChannel[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [held, setHeld] = useState<HeldTarget | null>(null)
+  /* Each start takes a number; a check answered after a newer start says nothing. */
+  const startCall = useRef(0)
   const t = useT()
+
+  /**
+   * Every title opens through here: when the account answer the main process already holds says other devices
+   * hold every connection, the title waits behind a notice instead of being refused by the panel (HTTP 602).
+   * The check is an IPC read of that answer, never a panel request.
+   */
+  const start = useCallback(async (next: PlaybackTarget): Promise<void> => {
+    const call = ++startCall.current
+    const usage = await window.elembi.iptv.lineUsage('beforePlay').catch(() => null)
+    if (call !== startCall.current) return
+    if (usage?.verdict === 'full' && usage.others !== null && usage.max !== null) {
+      setHeld({ target: next, others: usage.others, max: usage.max })
+      return
+    }
+    setHeld(null)
+    setTarget(next)
+    setMode('full')
+  }, [])
 
   useEffect(() => {
     window.elembi.store.progress().then(setProgress).catch(() => setProgress([]))
@@ -85,7 +118,7 @@ export function usePlayback(): Playback {
 
   const playChannel = useCallback((channel: Channel): void => {
     resetQueue()
-    setTarget({
+    void start({
       key: `live:${channel.id}`,
       kind: 'live',
       id: channel.id,
@@ -95,10 +128,9 @@ export function usePlayback(): Playback {
       image: channel.logo,
       adult: channel.adult
     })
-    setMode('full')
     /* Losing the recent row is no reason to hold up playback. */
     window.elembi.store.saveRecentChannel(channel.id).then(setRecentChannels).catch(() => undefined)
-  }, [])
+  }, [resetQueue, start])
 
   const playVod = useCallback(
     async (item: VodItem): Promise<void> => {
@@ -107,7 +139,7 @@ export function usePlayback(): Playback {
         if (item.kind === 'vod') {
           const url = item.url ?? (await window.elembi.iptv.vodUrl(item.id, item.containerExt))
           const key = `vod:${item.id}`
-          setTarget({ key, kind: 'vod', id: item.id, url, title: item.name, sub: item.group, image: item.cover, resumeAt: resumeFor(key), adult: item.adult })
+          await start({ key, kind: 'vod', id: item.id, url, title: item.name, sub: item.group, image: item.cover, resumeAt: resumeFor(key), adult: item.adult })
         } else {
           const info = await window.elembi.iptv.seriesInfo(item.id)
           const episode = info.seasons[0]?.episodes[0]
@@ -116,7 +148,7 @@ export function usePlayback(): Playback {
             return
           }
           const key = `series:${episode.id}`
-          setTarget({
+          await start({
             key,
             kind: 'series',
             id: episode.id,
@@ -128,13 +160,12 @@ export function usePlayback(): Playback {
             adult: item.adult
           })
         }
-        setMode('full')
       } catch (e) {
         /* Called off by the viewer moving on, not a title that failed to open (shared/cancelled.ts). */
         if (!isCancelledError(e)) setError(e instanceof Error ? e.message : t('err.playback'))
       }
     },
-    [resumeFor, t]
+    [resumeFor, start, t]
   )
 
   const toTarget = useCallback(
@@ -166,10 +197,9 @@ export function usePlayback(): Playback {
       setSource(episodeSource ?? null)
       setBrowseSeason(episodeSource?.activeSeason ?? episodes[index].season ?? null)
       setBrowseList(episodes)
-      setTarget(toTarget(episodes[index]))
-      setMode('full')
+      void start(toTarget(episodes[index]))
     },
-    [toTarget]
+    [start, toTarget]
   )
 
   const browse = useCallback(
@@ -192,10 +222,9 @@ export function usePlayback(): Playback {
       if (index < 0 || index >= browseList.length) return
       setQueue(browseList)
       setQueueIndex(index)
-      setTarget(toTarget(browseList[index]))
-      setMode('full')
+      void start(toTarget(browseList[index]))
     },
-    [browseList, toTarget]
+    [browseList, start, toTarget]
   )
 
   const playEpisode = useCallback((episode: EpisodeTarget): void => playEpisodeList([episode], 0), [playEpisodeList])
@@ -204,14 +233,13 @@ export function usePlayback(): Playback {
     const next = queueIndex + 1
     if (queueIndex < 0 || next >= queue.length) return
     setQueueIndex(next)
-    setTarget(toTarget(queue[next]))
-    setMode('full')
-  }, [queue, queueIndex, toTarget])
+    void start(toTarget(queue[next]))
+  }, [queue, queueIndex, start, toTarget])
 
   const playProgress = useCallback((item: Progress): void => {
     /* A film from the shelf must not inherit a series queue still behind the mini player. */
     resetQueue()
-    setTarget({
+    void start({
       key: item.key,
       kind: item.kind,
       id: item.id,
@@ -222,8 +250,7 @@ export function usePlayback(): Playback {
       resumeAt: item.position,
       adult: item.adult
     })
-    setMode('full')
-  }, [resetQueue])
+  }, [resetQueue, start])
 
   const saveProgress = useCallback(
     (target: PlaybackTarget, seconds: number, duration: number): void => {
@@ -258,6 +285,7 @@ export function usePlayback(): Playback {
     next,
     setMode,
     close: () => {
+      startCall.current++
       setTarget(null)
       resetQueue()
     },
@@ -280,6 +308,18 @@ export function usePlayback(): Playback {
       window.elembi.store.forgetRecentChannel(id).then(setRecentChannels).catch((error: unknown) => console.warn('[recent] not removed:', error))
     },
     saveProgress,
-    clearError: () => setError(null)
+    clearError: () => setError(null),
+    lineFull: held ? { others: held.others, max: held.max } : null,
+    tryAnyway: () => {
+      if (!held) return
+      setHeld(null)
+      setTarget(held.target)
+      setMode('full')
+    },
+    dismissLineFull: () => {
+      setHeld(null)
+      /* A season queued for the title that never opened would ride along with the next one. */
+      if (!target) resetQueue()
+    }
   }
 }

@@ -16,6 +16,7 @@ import { ReminderToast } from './components/ReminderToast'
 import { SearchPalette } from './components/SearchPalette'
 import { SettingsPanel } from './components/SettingsPanel'
 import { AdultConsentModal } from './components/AdultConsentModal'
+import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
 import { adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent } from './lib/adult'
 import { useAsync } from './hooks/useAsync'
@@ -781,6 +782,15 @@ export function App(): React.JSX.Element {
 
       {adultAsk || adultPage || adultPlayer ? (
         <AdultConsentModal onConfirm={() => answerAdult(true)} onDecline={() => answerAdult(false)} />
+      ) : null}
+
+      {playback.lineFull ? (
+        <LineFullModal
+          others={playback.lineFull.others}
+          max={playback.lineFull.max}
+          onTryAnyway={playback.tryAnyway}
+          onDismiss={playback.dismissLineFull}
+        />
       ) : null}
       </AdultGateContext.Provider>
     </LanguageProvider>

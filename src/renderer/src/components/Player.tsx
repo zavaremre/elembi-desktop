@@ -356,14 +356,22 @@ export function Player({
           <NoticeCard
             layout="stacked"
             icon="alert"
-            title={t('player.failed')}
+            title={engine.lineFull ? t('lineFull.title') : t('player.failed')}
             message={engine.error}
-            actions={[
-              line.state === 'badCredentials'
-                ? { label: t('line.update'), onClick: onUpdateDetails }
-                : { label: t('player.retry'), onClick: engine.retry },
-              { label: t('win.close'), onClick: onClose }
-            ]}
+            actions={
+              /* The panel refused because other devices hold the line: the same words and choices as before play. */
+              engine.lineFull
+                ? [
+                    { label: t('lineFull.tryAnyway'), onClick: engine.retry },
+                    { label: t('lineFull.ok'), onClick: onClose }
+                  ]
+                : [
+                    line.state === 'badCredentials'
+                      ? { label: t('line.update'), onClick: onUpdateDetails }
+                      : { label: t('player.retry'), onClick: engine.retry },
+                    { label: t('win.close'), onClick: onClose }
+                  ]
+            }
           />
         </div>
       ) : null}

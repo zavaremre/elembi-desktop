@@ -806,5 +806,17 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'settings.adultNote': "Your provider's adult sections show only after you confirm you are over 18.",
   'settings.adultConfirmed': 'Confirmed',
   'settings.adultHidden': 'Hidden',
-  'settings.adultRevoke': 'Remove confirmation'
+  'settings.adultRevoke': 'Remove confirmation',
+  /* ── line usage ── */
+  'lineFull.title': 'Line in use',
+  'lineFull.body': 'Your line is open on another device right now ({active}/{max}). Close it there to watch here.',
+  'lineFull.tryAnyway': 'Try anyway',
+  'lineFull.ok': 'OK',
+  'set.line': 'Line',
+  'set.line.connections': '{n} {n|connection|connections}',
+  'set.line.open': '{n} open now',
+  'set.line.expires': 'expires {date}',
+  'set.line.status.expired': 'Expired',
+  'set.line.status.banned': 'Banned',
+  'set.line.status.disabled': 'Disabled'
 }
