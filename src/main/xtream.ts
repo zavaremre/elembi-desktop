@@ -8,6 +8,7 @@ import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFa
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
 import { holdAccount } from './instanceLock'
+import { cachedSeriesInfo, forgetSeriesInfo, saveSeriesInfo } from './seriesInfoCache'
 import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
@@ -17,6 +18,12 @@ import type { XtreamCredentials } from '../shared/xtreamUrl'
 /* ── helpers ──────────────────────────────────── */
 
 /** The panel's API address; for the saved subscription unless one being checked is given. */
+/** A season as kept on disk: everything but the stream address, which carries the password. */
+interface StoredSeason {
+  season: number
+  episodes: { id: number; num: number; title: string; ext: string; still: string | null }[]
+}
+
 function api(action?: string, params: Record<string, string | number> = {}, account?: XtreamCredentials): string {
   const { XTREAM_HOST, XTREAM_USER, XTREAM_PASS } = config()
   const u = new URL('/player_api.php', account?.host ?? XTREAM_HOST)
@@ -499,34 +506,49 @@ export const xtream = {
     return catalog('series', 12 * 3600_000, async () => fillCountries(await loadSeries()))
   },
 
+  /**
+   * A series' seasons and episodes. Asked when a series page opens or the player looks for the next episode, once:
+   * the answer is kept on disk (seriesInfoCache.ts) without its stream addresses, which carry the password and are
+   * built again on every read.
+   */
   async seriesInfo(seriesId: number): Promise<{
     seasons: { season: number; episodes: { id: number; num: number; title: string; url: string; still: string | null }[] }[]
   }> {
-    const res = await getJson<{
-      episodes?: Record<
-        string,
-        { id: string; episode_num: number; title: string; container_extension: string; info?: { movie_image?: string } }[]
-      >
-    }>(api('get_series_info', { series_id: seriesId }), { ttl: 3600_000, timeout: 20_000 })
+    let seasons = cachedSeriesInfo<StoredSeason[]>(seriesId)
+    if (!seasons) {
+      const res = await getJson<{
+        episodes?: Record<
+          string,
+          { id: string; episode_num: number; title: string; container_extension: string; info?: { movie_image?: string } }[]
+        >
+      }>(api('get_series_info', { series_id: seriesId }), { ttl: 3600_000, timeout: 20_000 })
 
-    const seasons = Object.entries(res.episodes ?? {}).map(([season, episodes]) => ({
-      season: Number(season),
-      episodes: episodes.map((e) => ({
-        id: Number(e.id),
-        num: e.episode_num,
-        title: e.title,
-        url: seriesUrl(Number(e.id), e.container_extension || 'mp4'),
-        still: e.info?.movie_image || null
+      seasons = Object.entries(res.episodes ?? {}).map(([season, episodes]) => ({
+        season: Number(season),
+        episodes: episodes.map((e) => ({
+          id: Number(e.id),
+          num: e.episode_num,
+          title: e.title,
+          ext: e.container_extension || 'mp4',
+          still: e.info?.movie_image || null
+        }))
       }))
-    }))
-    seasons.sort((a, b) => a.season - b.season)
-    return { seasons }
+      seasons.sort((a, b) => a.season - b.season)
+      saveSeriesInfo(seriesId, seasons)
+    }
+    return {
+      seasons: seasons.map(({ season, episodes }) => ({
+        season,
+        episodes: episodes.map(({ ext, ...episode }) => ({ ...episode, url: seriesUrl(episode.id, ext) }))
+      }))
+    }
   },
 
   resetGuideCache(): void {
     /* Marked, not deleted: a refresh that cannot reach the panel must still
        leave the viewer with the catalogue they had. */
     expireCatalog()
+    forgetSeriesInfo()
     resetGuide()
     matchMemo = null
   }
