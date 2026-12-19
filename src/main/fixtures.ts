@@ -23,10 +23,10 @@ export function decodeXmlText(value: string): string {
  * The boundaries are letter-class lookarounds, not \b: Turkish "Canlı" ends in
  * a dotless i, which ASCII word boundaries and case folding both get wrong.
  */
-const LIVE_MARKER = /(?<!\p{L})(CANL[Iı]|LIVE)(?!\p{L})/iu
+const LIVE_MARKER = /(?<!\p{L})(CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO)(?!\p{L})/iu
 const MARKERS: { re: RegExp; tag: FixtureTag }[] = [
   { re: LIVE_MARKER, tag: 'live' },
-  { re: /(?<!\p{L})(BANT|TEKRA?R|TKR)(?!\p{L})/iu, tag: 'replay' },
+  { re: /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RERUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA)(?!\p{L})/iu, tag: 'replay' },
   { re: /(?<!\p{L})(GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS)(?!\p{L})/iu, tag: 'highlights' }
 ]
 
@@ -41,10 +41,12 @@ export function marksLive(rawTitle: string): boolean {
 
 /** "SUPER LIG (26-27) 3. HAFTA" style prefixes carry the competition name. */
 const LEAGUE_PREFIX = /^(.{3,44}?)\s*\((?:\d{2}-\d{2}|\d{4})\)\s*(?:\d+\s*\.?\s*(?:HAFTA|TUR|HFT|HAFTASI)\s*)?/iu
-const SEPARATOR = /\s+(?:-|–|—|vs\.?)\s+/i
+/** Between the two sides: a dash, "vs", the British "v", the Brazilian "x" and the American "@" (away at home). */
+const SEPARATOR = /\s+(?:-|–|—|vs\.?|v\.?|x|@)\s+/i
 /** "UEFA Avrupa Ligi: Hoffenheim - Anderlecht": the competition before a colon, when the two sides follow it. */
 const COLON_PREFIX = /^([^:]{3,44}):\s+(?=\S)/u
-const NOISE = /(?<!\p{L})(BANT|TEKRA?R|TKR|CANL[Iı]|LIVE|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
+const NOISE =
+  /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RERUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA|CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
 /** Sides that name a session rather than a competitor. */
 const NOT_A_TEAM =
   /^(yarış|race|tur|seans|antrenman|sıralama|qualifying|free practice|fp\d|heat|etap|stage|und |campeonato|clausura|apertura|serie [a-d]|bundesliga|premier|gulf cup|eredivisie)/iu
@@ -63,7 +65,27 @@ const SENTENCE_WORD = /(?<!\p{L})(?!(?:and|del|los|las|van)(?!\p{L}))\p{Ll}\p{L}
 /** Shows sport channels fill their day with, titled like a match: "4x4 - Das Allrad Magazin". */
 const MAGAZINE = /(?<!\p{L})(magazin|magazine|dergi|talk ?show|show|belgesel|documentary|dokumentation)(?!\p{L})/iu
 /** A generic heading glued to the home side: "Futbol KarşılaşmasıInter - Genoa". */
-const GLUED_HEADING = /^.*?(?:karşılaşması|karsilasmasi|müsabakası|musabakasi)\s*[:\-]?\s*(?=\p{L})/iu
+// Written in either case: "UEFA ŞAMPİYONLAR LİGİ FUTBOL KARŞILAŞMASI ROMA - SPORTING CP" (the dotless and dotted
+// i do not fold into each other, so both are spelled out).
+const GLUED_HEADING = /^.*?(?:kar[şs][ıi]la[şs]mas[ıi]|m[üu]sabakas[ıi])\s*[:\-]?\s*(?=\p{L})/iu
+/** Marks a panel or a guide writes for "live" that are no word: "ᴸᶦᵛᵉ", "(L)", "[LIVE]", a red dot. */
+const LIVE_MARK = /ᴸᶦᵛᵉ|ᴸᴵⱽᴱ|🔴|\((?:L|LIVE)\)|\[(?:L|LIVE)\]/giu
+/** A kick-off hour a title or a channel's name ends with: "… 20:00", "(21.45)", "@ 8:30 PM", "18:30 Uhr". */
+const TRAILING_HOUR = /\s*[-@|(\[]?\s*\b\d{1,2}[:.]\d{2}\s*(?:am|pm|uhr|cet|gmt|bst|tsi|et)?\s*[)\]]?\s*$/iu
+/** What a title is divided into by upright bars: "LASK - Fenerbahçe | UEFA Şampiyonlar Ligi Grup Maçları". */
+const BAR = /\s+\|\s+/
+/** A heading before a colon that is no competition: "Topspiel: Hannover 96", "Konferenz: …". */
+const HEADING_ONLY = /^(topspiel|top ?match|live|canl[ıi]|ma[çc]|match|spiel|partido|konferenz|einzelspiel)$/iu
+/** Sides that are an event or a show, not a competitor: "Darts - World Championship", "EPL Moments - Martin Keown". */
+const NOT_A_SIDE =
+  /(?<!\p{L})(championship|weltmeisterschaft|world cup|classics?|moments|countdown|preview|review|tuning|darts|snooker|golf|poker|wrestling|wwe)(?!\p{L})/iu
+/** "Dover Athletic-Leicester City": two capitalised sides with a bare hyphen, as some guides write a match. */
+const TIGHT_SIDES = /^(\p{Lu}[\p{L}\d.' ]{2,24}[\p{L}\d])-(\p{Lu}[\p{L}\d.' ]{3,25})$/u
+/** Hyphenated names that are one side: "Saint-Étienne", "Al-Hilal", "Rot-Weiss Essen", "Paris Saint-Germain". */
+const HYPHEN_NAME_START = /(?:^|\s)(saint|st|al|el|rot|blau|schwarz|gr[uü]n|wei(?:ss|ß)|bnei|stade)$/iu
+const HYPHEN_NAME_END = /^(germain|wei(?:ss|ß)|[eé]tienne|gallen|pauli)(?:\s|$)/iu
+/** What a description says when its programme is a game: needed to read a bare hyphen as two sides. */
+const SAYS_MATCH = /ma[çc][ıi]|kar[şs][ıi]la[şs]|match|spiel|partido|partita/iu
 /** "90in30": a whole game cut to half an hour, shown after it was played. */
 const CONDENSED = /^\s*90\s*in\s*30\s*:\s*/i
 const TEAM_MAX = 26
@@ -101,8 +123,13 @@ const trimSide = (side: string): string => {
  * Pulls a fixture out of an EPG title. Returns null when the programme is not a
  * match, so news and studio shows never leak into the sports rail.
  */
-export function parseFixture(rawTitle: string): ParsedFixture | null {
-  const title = decodeXmlText(rawTitle)
+export function parseFixture(rawTitle: string, description = ''): ParsedFixture | null {
+  const whole = decodeXmlText(rawTitle).replace(LIVE_MARK, ' LIVE ')
+  /* The part between upright bars that holds the two sides; another part is the competition. */
+  const bars = whole.split(BAR)
+  const sided = bars.find((part) => SEPARATOR.test(part))
+  const title = bars.length > 1 && sided ? sided : whole
+  const beside = bars.length > 1 && sided ? (bars.find((part) => part !== sided) ?? null) : null
   if (!title || /haber|bülten|bulten|gündem|gundem|basın|program rehberi/i.test(title)) return null
   if (MAGAZINE.test(title)) return null
 
@@ -117,7 +144,7 @@ export function parseFixture(rawTitle: string): ParsedFixture | null {
 
   const leagueMatch = LEAGUE_PREFIX.exec(title)
   let league = leagueMatch ? tidy(leagueMatch[1]) : null
-  let body = (leagueMatch ? title.slice(leagueMatch[0].length) : title).replace(CONDENSED, '')
+  let body = (leagueMatch ? title.slice(leagueMatch[0].length) : title).replace(CONDENSED, '').replace(TRAILING_HOUR, '')
   /* Left in a side, the competition became part of the team's name ("Ligi: Hoffenheim"). */
   const colon = leagueMatch ? null : COLON_PREFIX.exec(body)
   if (colon && !SEPARATOR.test(colon[1]) && SEPARATOR.test(body.slice(colon[0].length))) {
@@ -134,7 +161,36 @@ export function parseFixture(rawTitle: string): ParsedFixture | null {
       .split(SEPARATOR)
       .filter(Boolean)
   }
-  if (parts.length < 2) return null
+  /*
+   * "2. Bundesliga Live - Topspiel: Hannover 96 - Hertha BSC", "Sportclub live - 3. Liga: SV Meppen - RW Essen":
+   * the sides follow the last heading, which (or what leads the title) names the competition.
+   */
+  let headed = -1
+  for (let index = 0; index < parts.length - 1; index++) if (/:\s+\S/.test(parts[index] ?? '')) headed = index
+  if (headed >= 0 && parts.length >= 3 - (headed === 0 ? 1 : 0)) {
+    const part = parts[headed] ?? ''
+    const cut = part.lastIndexOf(': ')
+    const heading = tidy(part.slice(0, cut))
+    const before = parts.slice(0, headed).map(tidy).filter(Boolean)
+    /* "3. Liga: …" names the competition alone; "U18 Premier League - South: …" with what comes before it. */
+    league ??= HEADING_ONLY.test(heading)
+      ? before.join(' - ') || null
+      : detectSport(heading) !== null || !before.length
+        ? heading
+        : [...before, heading].join(' - ')
+    parts = [part.slice(cut + 2), ...parts.slice(headed + 1)]
+  } else if (parts.length >= 3 && detectSport(parts[0] ?? '') !== null && !league) {
+    /* "Bundesliga - Bayern - Dortmund": a competition first, then the two sides. */
+    league = tidy(parts[0] ?? '')
+    parts = parts.slice(1)
+  }
+  if (parts.length < 2) {
+    /* A bare hyphen is two sides only where the description says a game is played. */
+    const tight = SAYS_MATCH.test(description) || detectSport(description) !== null ? TIGHT_SIDES.exec(tidy(body)) : null
+    if (!tight || HYPHEN_NAME_START.test(tight[1] ?? '') || HYPHEN_NAME_END.test(tight[2] ?? '')) return null
+    parts = [tight[1] ?? '', tight[2] ?? '']
+  }
+  league ??= beside && beside.length <= 44 ? tidy(beside) || null : null
 
   const home = capitalise(trimSide(parts[0].replace(GLUED_MATCHDAY, '').replace(GLUED_HEADING, '')))
   const away = trimSide(parts[1])
@@ -144,6 +200,7 @@ export function parseFixture(rawTitle: string): ParsedFixture | null {
   if (/^\d+$/.test(home) || /^\d+$/.test(away)) return null
   if (NOT_A_TEAM.test(home) || NOT_A_TEAM.test(away)) return null
   if (SPORT_NAME.test(home) || SPORT_NAME.test(away)) return null
+  if (NOT_A_SIDE.test(home) || NOT_A_SIDE.test(away)) return null
   if (MATCHDAY.test(home) || MATCHDAY.test(away)) return null
   if (SENTENCE_WORD.test(home) || SENTENCE_WORD.test(away)) return null
 

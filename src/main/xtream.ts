@@ -2,6 +2,8 @@ import { config, patchConfig } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
 import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
+import { trustedGuides, withChannelCopies } from './channelGuides'
+import { eventChannelMatches, withEventMatches } from './eventChannels'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
@@ -252,8 +254,10 @@ const MATCH_RECOMPUTE_MS = 5 * 60_000
 let matchMemo: { at: number; guide: unknown; feed: unknown; channels: unknown; matches: Match[] } | null = null
 
 /** The day's matches out of the guide, the channels' own listings and the fixture feed; see xtream.matches. */
-function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Match[] {
+function workOutMatches(provided: Channel[], programmes: Map<string, EpgEntry[]>, feed: FeedDay): Match[] {
   const now = Date.now()
+  // A guide id that is another of the provider's channels' is dropped, and lent to that channel (channelGuides.ts).
+  const channels = trustedGuides(provided, (epgId) => (programmes.get(epgId)?.length ?? 0) > 0)
   const from = now - MATCH_WINDOW_BACK_MS
   const to = endOfTomorrow(now)
   const { fixtures, schedule } = feed
@@ -271,7 +275,16 @@ function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>
 
   /* By kick-off: what is on now started earliest, so it leads without a
      sort by tag, which used to put tomorrow's fixtures above a tape on now. */
-  if (!fixtures.length) return found.map((entry) => entry.match).sort((a, b) => a.start - b.start)
+  // The games the provider names in a channel's own name ("UK: EPL 01: Arsenal vs Chelsea 20:00").
+  const events = eventChannelMatches(channels, fixtures, now, to)
+  if (!fixtures.length)
+    return withChannelCopies(
+      withEventMatches(
+        found.map((entry) => entry.match),
+        events
+      ),
+      channels
+    ).sort((a, b) => a.start - b.start)
 
   const placed = matchFixtures(
     fixtures,
@@ -279,7 +292,7 @@ function workOutMatches(channels: Channel[], programmes: Map<string, EpgEntry[]>
     (epgId) => programmes.get(epgId) ?? official.programmes.get(epgId) ?? [],
     now
   ).filter((match) => match.stop > now && match.start >= from && match.start <= to)
-  return [...placed, ...checkGuideMatches(found, fixtures, placed, now)]
+  return withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)
 }
 
 /* ── api ──────────────────────────────────────── */

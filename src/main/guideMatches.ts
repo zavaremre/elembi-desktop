@@ -10,7 +10,7 @@ export const MATCH_WINDOW_BACK_MS = 4 * 3600_000
 
 /**
  * The matches a guide's programmes name on the sport channels, from four hours back to [until], those
- * already over left out. With [everyChannel] the channels are taken as given, sport ones or not: a
+ * already over left out; on a general channel only those whose title names a competition. With [everyChannel] the channels are taken as given, sport ones or not: a
  * broadcaster's own listing puts a cup game on a general channel (officialSchedule.ts).
  */
 export function readGuide(
@@ -26,7 +26,7 @@ export function readGuide(
 
   for (const channel of channels) {
     if (!channel.epgId) continue
-    if (!everyChannel && !SPORT_RE.test(channel.group) && !SPORT_RE.test(channel.name)) continue
+    const sportChannel = everyChannel || SPORT_RE.test(channel.group) || SPORT_RE.test(channel.name)
     const list = programmesOf(channel.epgId)
     if (!list) continue
 
@@ -36,8 +36,15 @@ export function readGuide(
       if (entry.start < from || entry.start > until) continue
       /* Over: the channel has moved on, so there is nothing left to watch. */
       if (entry.stop <= now) continue
-      const fixture = parseFixture(entry.title)
+      /* A bare hyphen ("Barrow-Kidderminster Harriers") is read with what the description says of it. */
+      const fixture =
+        parseFixture(entry.title) ?? (entry.description && entry.title.includes('-') ? parseFixture(entry.title, entry.description) : null)
       if (!fixture) continue
+      /*
+       * A general channel's programme is a match only when its title names a sport's competition: "2. Bundesliga
+       * Live - Topspiel: Hannover 96 - Hertha BSC" on NITRO, never "Mord im Revier - Ein Ruhrpott-Krimi".
+       */
+      if (!sportChannel && (!fixture.league || detectSport(fixture.league) === null)) continue
       const key = `${fixture.home}|${fixture.away}|${Math.round(entry.start / 60_000)}`
       if (seen.has(key)) continue
       seen.add(key)
