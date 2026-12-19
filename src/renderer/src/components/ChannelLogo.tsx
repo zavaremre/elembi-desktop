@@ -11,6 +11,12 @@ interface ChannelLogoProps {
  * A channel's logo drawn inside the plate its parent gives it, at one size
  * whatever the provider sends. Without a logo, or with one that fails to load,
  * the channel's initials stand in rather than an empty plate.
+ *
+ * The picture is fitted by its own aspect ratio into the same safe area of
+ * every plate (contain, never cover): panels send logos square, wide, padded
+ * or cut to the letters, and an edge-to-edge one used to fill the plate and
+ * read oversized while a padded one read tiny. The plate must be positioned
+ * (.plate is).
  */
 export function ChannelLogo({ name, logo, size }: ChannelLogoProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
@@ -37,10 +43,11 @@ export function ChannelLogo({ name, logo, size }: ChannelLogoProps): React.JSX.E
       decoding="async"
       draggable={false}
       onError={() => setFailed(true)}
-      /* max-* rather than h-full: the plates are flex boxes of a fixed size,
-         and inside a grid h-full resolved to the image's own height, so a
-         300 px logo was drawn at that and cropped by the plate. */
-      className="max-h-full max-w-full object-contain"
+      /* Placed against the plate rather than sized in its flow: inside a grid
+         a percentage height resolved to the picture's own, so a 300 px logo
+         was drawn at that and cropped. 14% / 12% keeps every logo clear of
+         the plate's rounded corners. */
+      className="absolute inset-x-[12%] inset-y-[14%] h-[72%] w-[76%] object-contain"
     />
   )
 }

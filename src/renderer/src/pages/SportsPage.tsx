@@ -184,7 +184,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-/** The TV's 260 x 168 sport channel card: logo on its plate and number, what is on, how far it has run. */
+/** The TV's sport channel card, 260 wide: logo on the same plate as Live TV's cards (legible, not the TV's 76 x 44), its number, what is on, how far it has run. */
 function SportChannelCard({ channel, guide, onPlay }: { channel: Channel; guide: NowNext | null; onPlay: () => void }): React.JSX.Element {
   const t = useT()
   const now = guide?.now ?? null
@@ -193,10 +193,10 @@ function SportChannelCard({ channel, guide, onPlay }: { channel: Channel; guide:
       type="button"
       onClick={onPlay}
       aria-label={channel.name}
-      className="flex h-[max(120px,calc(var(--u)*168))] w-[max(180px,calc(var(--u)*260))] flex-none flex-col rounded-[calc(var(--u)*22)] bg-surf px-[calc(var(--u)*20)] py-[calc(var(--u)*18)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
+      className="flex h-[max(150px,calc(var(--u)*200))] w-[max(180px,calc(var(--u)*260))] flex-none flex-col rounded-[calc(var(--u)*22)] bg-surf px-[calc(var(--u)*20)] py-[calc(var(--u)*18)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
     >
       <span className="flex items-start justify-between">
-        <span className="plate h-[max(32px,calc(var(--u)*44))] w-[max(56px,calc(var(--u)*76))] rounded-[calc(var(--u)*10)] p-[calc(var(--u)*4)]">
+        <span className="plate h-[max(60px,calc(var(--u)*90))] w-[max(106px,calc(var(--u)*160))] rounded-[calc(var(--u)*12)]">
           <ChannelLogo name={channel.name} logo={channel.logo} size={12} />
         </span>
         <span className="text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55 tabular-nums">{channel.num}</span>

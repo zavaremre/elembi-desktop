@@ -244,7 +244,7 @@ export function SearchPalette({
                     <Art src={hit.image} alt="" shape="box" flat className="h-[72px] w-[48px] shrink-0 rounded-[7px]" />
                   ) : (
                     /* The plate channels have everywhere else, with the name's initials when the panel sends no logo. */
-                    <span className="flex h-[44px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-plate px-2 py-1.5">
+                    <span className="relative flex h-[44px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-plate">
                       <ChannelLogo name={hit.label} logo={hit.image} size={15} />
                     </span>
                   )}

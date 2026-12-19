@@ -24,7 +24,7 @@ export function RecentChannelCard({ channel, guide, onPlay }: RecentChannelCardP
   return (
     <button type="button" onClick={onPlay} aria-label={`${channel.name}, ${airing}`} className="block w-[max(200px,calc(var(--u)*288))] text-left">
       <span className="lift relative grid aspect-video w-full place-items-center overflow-hidden rounded-[calc(var(--u)*14)] bg-surf shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]">
-        <span className="plate h-[calc(var(--u)*90)] w-[calc(var(--u)*160)] rounded-[calc(var(--u)*12)] p-[calc(var(--u)*10)]">
+        <span className="plate h-[max(60px,calc(var(--u)*90))] w-[max(106px,calc(var(--u)*160))] rounded-[calc(var(--u)*12)]">
           <ChannelLogo name={channel.name} logo={channel.logo} size={14} />
         </span>
         <span className="live-badge absolute top-[calc(var(--u)*12)] left-[calc(var(--u)*12)]">

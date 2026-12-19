@@ -443,6 +443,7 @@
   }
   /* A channel logo's light plate, as on the TV. */
   .plate {
+    position: relative;
     display: grid;
     place-items: center;
     background: var(--color-plate);

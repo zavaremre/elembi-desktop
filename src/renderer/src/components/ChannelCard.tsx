@@ -36,7 +36,7 @@ export function ChannelCard({ channel, guide, layout = 'rail', onPlay, onHover }
       }`}
     >
       <span className="flex items-start justify-between gap-3">
-        <span className="plate h-[calc(var(--u)*90)] min-h-[60px] w-[calc(var(--u)*160)] min-w-[106px] flex-none rounded-[calc(var(--u)*12)] p-[calc(var(--u)*10)]">
+        <span className="plate h-[calc(var(--u)*90)] min-h-[60px] w-[calc(var(--u)*160)] min-w-[106px] flex-none rounded-[calc(var(--u)*12)]">
           <ChannelLogo name={channel.name} logo={channel.logo} size={14} />
         </span>
         <span className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/55 tabular-nums">{channel.num}</span>
