@@ -60,7 +60,7 @@ export async function getJson<T>(
       const ctrl = new AbortController()
       const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15_000)
       try {
-        let res: Response
+        let res: Pick<Response, 'ok' | 'status' | 'json'>
         if (provider) {
           /* Nothing coming back at all reads differently from a refusal; panelFetch names which it was. */
           res = await panelFetch(url, { headers: opts.headers, signal: ctrl.signal })

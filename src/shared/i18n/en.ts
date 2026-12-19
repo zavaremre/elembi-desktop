@@ -566,10 +566,11 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'err.net.timeout': '{where} was reached, but no reply arrived in time',
   'err.net.dns': '{where}’s address could not be resolved. Check your internet connection or the address',
   'err.net.refused': '{where} refused the connection. The address or port may be wrong',
-  'err.net.reset': '{where} closed the connection. It may have blocked your address',
+  'err.net.reset': '{where} closed the connection before answering',
+  'err.net.offline': 'There seems to be no internet connection. Check your connection',
   'err.net.tls': '{where} would not set up a secure connection',
   'err.net.unreachable': '{where} could not be reached',
-  'err.net.noConnection': '{where} could not be connected to. The server may be down or blocking your address',
+  'err.net.noConnection': '{where} could not be connected to. The server is not answering',
 
   'status.noCredentials': 'No provider details entered (.env)',
   'status.authFailed': 'Authentication failed: username or password',
@@ -582,7 +583,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'resolve.notALink':
     'That does not look like a link. Paste the address your provider sent, as it is, starting with http://.',
   'resolve.badStatus': 'The server returned {status}. Check the link.',
-  'resolve.emptyReply': 'The server sent an empty reply.',
   'resolve.notPlaylist': 'The address did not return a playlist. Use the M3U address your provider gave you.',
   'resolve.noXtream': 'No Xtream address was found in the playlist; this provider may not support the API.',
   'resolve.timeout': 'The server did not reply in time. Try again in a moment.',

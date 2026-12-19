@@ -568,10 +568,11 @@ export const tr = {
   'err.net.timeout': '{where} ulaşıldı ama yanıt zamanında gelmedi',
   'err.net.dns': '{where} ait adres çözümlenemedi. İnternet bağlantınızı veya adresi kontrol edin',
   'err.net.refused': '{where} bağlantı reddedildi. Adres veya port yanlış olabilir',
-  'err.net.reset': '{where} bağlantı kesildi. Sağlayıcı adresinizi engellemiş olabilir',
+  'err.net.reset': '{where} bağlantı yanıt gelmeden kapandı',
+  'err.net.offline': 'İnternet bağlantısı yok gibi görünüyor. Bağlantınızı kontrol edin',
   'err.net.tls': '{where} güvenli bağlantı kurulamadı',
   'err.net.unreachable': '{where} ulaşılamadı',
-  'err.net.noConnection': '{where} bağlantı kurulamadı. Sunucu kapalı olabilir ya da adresinizi engelliyor olabilir',
+  'err.net.noConnection': '{where} bağlantı kurulamadı. Sunucu yanıt vermiyor',
 
   'status.noCredentials': 'Sağlayıcı bilgileri girilmedi (.env)',
   'status.authFailed': 'Kimlik doğrulama başarısız: kullanıcı adı veya şifre',
@@ -584,7 +585,6 @@ export const tr = {
   'resolve.notALink':
     'Bu bir bağlantı adresi gibi görünmüyor. Sağlayıcının gönderdiği adresi, http:// ile başlayan haliyle olduğu gibi yapıştır.',
   'resolve.badStatus': 'Sunucu {status} döndürdü. Bağlantı adresini kontrol et.',
-  'resolve.emptyReply': 'Sunucu boş yanıt verdi.',
   'resolve.notPlaylist': 'Adres bir oynatma listesi vermedi. Sağlayıcının verdiği M3U adresini kullan.',
   'resolve.noXtream': 'Oynatma listesinde Xtream adresi bulunamadı; bu sağlayıcı API desteklemiyor olabilir.',
   'resolve.timeout': 'Sunucu zamanında yanıt vermedi. Biraz sonra yeniden dene.',

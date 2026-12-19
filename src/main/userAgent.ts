@@ -22,11 +22,31 @@ export function panelUserAgent(appVersion: string = version, platform: NodeJS.Pl
 
 export const PANEL_USER_AGENT = panelUserAgent()
 
-/** Headers for a request to the panel, with the app's name set over any the caller passed. */
-export function panelHeaders(headers?: RequestInit['headers']): Headers {
-  const merged = new Headers(headers)
-  merged.set('User-Agent', PANEL_USER_AGENT)
-  return merged
+/*
+ * Headers that are a browser's, not a player's. Node's fetch added all of these on its own (accept-language "*",
+ * sec-fetch-mode "cors"); OkHttp and NSURLSession, which the phones use, send none of them.
+ */
+const BROWSER_ONLY = /^(sec-|accept-language$|origin$|referer$|cookie$)/i
+/* Set here and nowhere else: the app's name, what it accepts, and the connection it keeps. */
+const OWN = new Set(['host', 'user-agent', 'accept', 'accept-encoding', 'connection'])
+
+/**
+ * The header lines of a request to the panel, in the order they are sent: what a plain media player sends (OkHttp
+ * sends the same set) and nothing a browser adds. Extra headers a caller passes follow, except the ones set here and
+ * browser-only ones.
+ */
+export function panelRequestHeaders(host: string, extra?: Record<string, string>): [string, string][] {
+  const lines: [string, string][] = [
+    ['Host', host],
+    ['User-Agent', PANEL_USER_AGENT],
+    ['Accept', '*/*'],
+    ['Accept-Encoding', 'gzip'],
+    ['Connection', 'keep-alive']
+  ]
+  for (const [name, value] of Object.entries(extra ?? {})) {
+    if (!OWN.has(name.toLowerCase()) && !BROWSER_ONLY.test(name)) lines.push([name, value])
+  }
+  return lines
 }
 
 /** ffmpeg/ffprobe options that name the app when they read a stream over HTTP; placed before `-i`. */

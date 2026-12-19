@@ -1,6 +1,6 @@
 import { config } from './config'
 import { heldBackError, mayAskSavedPanel, noteAnswer, noteFailure } from './line'
-import { ProviderError } from './lineHealth'
+import { isDrop, ProviderError } from './lineHealth'
 
 /**
  * One gate in front of every request to the provider's panel.
@@ -47,7 +47,8 @@ let lastRelease = 0
 
 const gapLeft = (): number => Math.max(0, Math.max(lastGrant, lastRelease) + MIN_GAP_MS - Date.now())
 /** Resolvers waiting for a token, interactive ones first. */
-const queue: { background: boolean; resolve: () => void }[] = []
+/* `first`: a request going out again after a drop, which must be decided before anything else leaves. */
+const queue: { background: boolean; first: boolean; resolve: () => void }[] = []
 let pump: ReturnType<typeof setTimeout> | null = null
 
 function refill(): void {
@@ -70,7 +71,8 @@ function drain(): void {
 
   while (queue.length > 0) {
     /* Interactive first: a viewer waiting on a click outranks badge filling. */
-    let index = queue.findIndex((item) => !item.background)
+    let index = queue.findIndex((item) => item.first)
+    if (index === -1) index = queue.findIndex((item) => !item.background)
     if (index === -1) index = 0
     const next = queue[index]
 
@@ -89,7 +91,7 @@ function drain(): void {
 }
 
 /** Waits for a turn at the panel; the caller holds it until withProvider releases it. */
-function acquire(background: boolean): Promise<void> {
+function acquire(background: boolean, first = false): Promise<void> {
   refill()
   const floor = background ? BURST * BACKGROUND_FLOOR : 1
   if (!busy && queue.length === 0 && tokens >= 1 && tokens >= floor && gapLeft() === 0) {
@@ -99,7 +101,7 @@ function acquire(background: boolean): Promise<void> {
     return Promise.resolve()
   }
   return new Promise<void>((resolve) => {
-    queue.push({ background, resolve })
+    queue.push({ background, first, resolve })
     if (pump === null && !busy) pump = setTimeout(drain, waitForToken())
   })
 }
@@ -122,27 +124,65 @@ function release(): void {
 }
 
 /*
- * A request cut on a kept-alive socket the network had forgotten goes out again on a new connection
- * rather than being read as a drop (panelFetch.ts). Twice at most: undici can hold a second idle socket.
+ * A request cut on a kept-alive socket the network had forgotten goes out again on a new connection rather than
+ * being read as a drop (panelFetch.ts). Once is enough: the panel gets one socket, so the next try opens a new one.
  */
-const MAX_STALE_RETRIES = 2
-const STALE = Symbol('stale')
+const MAX_STALE_RETRIES = 1
+/*
+ * A drop on a new connection (reset, closed before the answer, refused) is tried once more before it counts. One
+ * drop is as often the network as the panel: a Wi-Fi that is still joining after the laptop wakes, a router, a cut
+ * on the way. On 2026-12-19 a single reset on the first request at launch held the line for two minutes and told the
+ * viewer the provider could not be reached, while the provider saw no block at all. Only a second drop in a row,
+ * on a new connection again, is recorded (and only a second record within ten minutes holds the line for 15).
+ */
+const MAX_DROP_RETRIES = 1
+/*
+ * A drop not yet confirmed by a second one. The try after it goes out before anything already queued, and any drop
+ * on a new connection while it stands is the second in a row, whichever request met it: a panel that cuts everything
+ * then gets two requests, not one first try per caller waiting in the queue (eight at launch, measured).
+ */
+const UNCONFIRMED_DROP_MS = 60_000
+let unconfirmedDropAt: number | null = null
+const AGAIN = Symbol('again')
+
+interface Tries {
+  stale: number
+  drops: number
+  /* The next turn goes out before the queue: it decides whether a drop was a blip. */
+  first: boolean
+}
 
 /** One turn at the panel: waits for the gate, runs the request, and tells the line how it went. */
-async function turn<T>(work: () => Promise<T>, background: boolean, checking: boolean, mayRetry: boolean): Promise<T | typeof STALE> {
+async function turn<T>(work: () => Promise<T>, background: boolean, checking: boolean, tries: Tries): Promise<T | typeof AGAIN> {
   if (!checking && !mayAskSavedPanel()) throw heldBackError()
-  await acquire(background)
+  await acquire(background, tries.first)
+  tries.first = false
   try {
     /* Asked again after the wait: the request ahead of this one may just have been refused. */
     if (!checking && !mayAskSavedPanel()) throw heldBackError()
     try {
       const result = await work()
+      unconfirmedDropAt = null
       if (!checking) noteAnswer()
       return result
     } catch (error) {
       if (error instanceof ProviderError) {
-        if (mayRetry && error.staleConnection) return STALE
-        if (!checking) noteFailure(error.kind, error.message)
+        if (error.staleConnection && tries.stale < MAX_STALE_RETRIES) {
+          tries.stale++
+          tries.first = true
+          return AGAIN
+        }
+        const now = Date.now()
+        const second = unconfirmedDropAt !== null && now - unconfirmedDropAt < UNCONFIRMED_DROP_MS
+        if (isDrop(error.kind) && !second && tries.drops < MAX_DROP_RETRIES) {
+          tries.drops++
+          tries.first = true
+          unconfirmedDropAt = now
+          return AGAIN
+        }
+        if (isDrop(error.kind)) unconfirmedDropAt = null
+        const detail = second && isDrop(error.kind) ? `${error.detail} (second try in a row)` : error.detail
+        if (!checking) noteFailure(error.kind, error.message, detail)
       }
       throw error
     }
@@ -152,17 +192,17 @@ async function turn<T>(work: () => Promise<T>, background: boolean, checking: bo
 }
 
 /**
- * Runs one request to the panel once it may be asked again, and holds the
- * panel until the answer has been read, so requests never overlap. Nothing
- * leaves while the line is held (a refused password, a block): retrying is
- * what turns one refusal into a locked address. The one exception is a
- * request cut on a stale kept-alive socket, which the panel never answered: it
- * waits its turn again (a token, 300 ms) and goes out on a new connection. Every panel call goes through here (see CLAUDE.md).
+ * Runs one request to the panel once it may be asked again, and holds the panel until the answer has been read, so
+ * requests never overlap. Nothing leaves while the line is held (a refused password, a block): retrying is what
+ * turns one refusal into a locked address. Two exceptions, each at most once and each through the gate again (a
+ * token, 300 ms): a request cut on a stale kept-alive socket, which the panel never answered, and a first drop on a
+ * new connection, which one blip of the network causes as well. Every panel call goes through here (see CLAUDE.md).
  */
 export async function withProvider<T>(work: () => Promise<T>, { background = false, checking = false }: ProviderCall = {}): Promise<T> {
-  for (let retries = 0; ; retries++) {
-    const result = await turn(work, background, checking, retries < MAX_STALE_RETRIES)
-    if (result !== STALE) return result
+  const tries: Tries = { stale: 0, drops: 0, first: false }
+  for (;;) {
+    const result = await turn(work, background, checking, tries)
+    if (result !== AGAIN) return result
   }
 }
 

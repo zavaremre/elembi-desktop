@@ -52,20 +52,31 @@ export function isRefusedAnswer(url: string, body: unknown): boolean {
   return auth === 0 || auth === '0'
 }
 
-type NetReason = 'timeout' | 'dns' | 'connectionRefused' | 'noConnection' | 'connectionReset' | 'tls' | 'unknown'
+type NetReason = 'timeout' | 'offline' | 'dns' | 'connectionRefused' | 'noConnection' | 'connectionReset' | 'tls' | 'unknown'
 
-/* Node's fetch says only "fetch failed"; the system's reason is on the cause. */
+/* The system's code: on the error itself (node:http) or on its cause (fetch says only "fetch failed"). */
+function errorText(error: Error): string {
+  const cause = error.cause instanceof Error ? error.cause : null
+  const code = (error as NodeJS.ErrnoException).code ?? ''
+  const causeCode = (cause as NodeJS.ErrnoException | null)?.code ?? ''
+  return `${error.message} ${code} ${cause?.message ?? ''} ${causeCode}`
+}
+
 function netReason(error: unknown): NetReason {
   if (!(error instanceof Error)) return 'unknown'
   if (error.name === 'AbortError') return 'timeout'
-  const cause = error.cause instanceof Error ? error.cause : null
-  const detail = `${error.message} ${cause?.message ?? ''} ${(cause as NodeJS.ErrnoException | null)?.code ?? ''}`
-  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(detail)) return 'dns'
+  const detail = errorText(error)
+  /*
+   * This computer has no way out (Wi-Fi off, no network yet after waking) or could not look any name up at the
+   * moment. Nothing reached the panel, so it says nothing about the line.
+   */
+  if (/ENETUNREACH|ENETDOWN|EADDRNOTAVAIL|EAI_AGAIN/i.test(detail)) return 'offline'
+  if (/ENOTFOUND|getaddrinfo/i.test(detail)) return 'dns'
   if (/ECONNREFUSED/i.test(detail)) return 'connectionRefused'
   /* No connection at all, which is a server that is down or one that drops this address, not a slow answer. */
-  if (/UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(detail)) return 'noConnection'
-  /* The signature of the block this provider applied in October. */
-  if (/ECONNRESET|socket hang up|terminated|UND_ERR_SOCKET/i.test(detail)) return 'connectionReset'
+  if (/UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|EHOSTUNREACH/i.test(detail)) return 'noConnection'
+  /* The connection was closed or reset before the answer was whole: a firewall, or a network that dropped it. */
+  if (/ECONNRESET|socket hang up|terminated|aborted|UND_ERR_SOCKET|EPIPE/i.test(detail)) return 'connectionReset'
   if (/certificate|SSL|TLS/i.test(detail)) return 'tls'
   return 'unknown'
 }
@@ -76,6 +87,29 @@ export function networkKind(error: unknown): FailureKind {
   if (reason === 'noConnection' || reason === 'unknown') return 'unreachable'
   if (reason === 'tls') return 'other'
   return reason
+}
+
+/**
+ * The system's own words for a failure, for the line's record (line-health.json): its code, the call that failed and
+ * where in the request it happened ("new connection", "reused connection", "body"). Addresses are removed, so the
+ * record never holds the panel's host or IP. Without it, a held line on 2026-12-19 could only say "connection
+ * reset", not whether the panel, the network or the app had closed it.
+ */
+export function failureDetail(error: unknown, phase: 'new' | 'reused' | 'body'): string {
+  const where = phase === 'body' ? 'while reading the answer' : phase === 'reused' ? 'on a reused connection' : 'on a new connection'
+  if (!(error instanceof Error)) return `${String(error)} ${where}`.slice(0, 200)
+  const pick = (e: Error): string => {
+    const errno = e as NodeJS.ErrnoException
+    return [e.name !== 'Error' ? e.name : '', errno.code ?? '', errno.syscall ?? '', e.message].filter(Boolean).join(' ')
+  }
+  const cause = error.cause instanceof Error ? ` <- ${pick(error.cause)}` : ''
+  const text = `${pick(error)}${cause} ${where}`
+  return text
+    .replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b/g, '<address>')
+    .replace(/\[?[0-9a-f]*:[0-9a-f:]+\]?(:\d+)?/gi, (match) => (match.split(':').length > 2 ? '<address>' : match))
+    .replace(/https?:\/\/\S+/gi, '<url>')
+    .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(:\d+)?\b/gi, '<host>')
+    .slice(0, 200)
 }
 
 function providerReason(status: number): string {
@@ -129,6 +163,7 @@ export function describeFailure(url: string, error: unknown, provider = isProvid
   const where = t(provider ? 'err.where.provider' : isTmdbUrl(url) ? 'err.where.tmdb' : 'err.where.service')
   const reason = netReason(error)
   if (reason === 'timeout') return t('err.net.timeout', { where })
+  if (reason === 'offline') return t('err.net.offline')
   if (reason === 'dns') return t('err.net.dns', { where })
   if (reason === 'connectionRefused') return t('err.net.refused', { where })
   if (reason === 'noConnection') return t('err.net.noConnection', { where })

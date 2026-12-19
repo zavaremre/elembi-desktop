@@ -19,7 +19,7 @@ interface Saved {
    * network error, never a URL or a password) and when. Read by nobody in the app; it is there so a held line can be
    * explained afterwards from the profile, which on 2026-12-17 it could not.
    */
-  cause?: { kind: FailureKind; reason: string; at: string }
+  cause?: { kind: FailureKind; reason: string; at: string; detail?: string }
 }
 
 const file = (): string => join(app.getPath('userData'), 'line-health.json')
@@ -72,13 +72,13 @@ export function setLineHealth(next: LineHealth, cause?: Saved['cause']): void {
 }
 
 /** Records how a request to the saved panel failed; failures that say nothing about the line change nothing. */
-export function noteFailure(kind: FailureKind, reason = ''): void {
+export function noteFailure(kind: FailureKind, reason = '', detail = ''): void {
   const now = Date.now()
   const next = healthAfter(kind, now, lastDropAt)
   if (isDrop(kind)) lastDropAt = now
   if (!next) return
-  if (next.state !== lineHealth().state) console.warn(`[line] ${next.state} after ${kind}: ${reason}`)
-  setLineHealth(next, { kind, reason, at: new Date(now).toISOString() })
+  if (next.state !== lineHealth().state) console.warn(`[line] ${next.state} after ${kind}: ${detail || reason}`)
+  setLineHealth(next, { kind, reason, at: new Date(now).toISOString(), ...(detail ? { detail } : {}) })
 }
 
 export function noteAnswer(): void {

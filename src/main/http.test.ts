@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -42,7 +42,7 @@ afterEach(() => {
 })
 
 describe('getJson against a panel that cuts its answers', () => {
-  it('pauses the line on a cut list and sends nothing more while it is paused', async () => {
+  it('tries a cut list once more, then pauses the line and sends nothing more while it is paused', async () => {
     const { getJson } = await import('./http')
     const { lineHealth } = await import('./line')
     const list = (action: string): string => `${host}/player_api.php?username=demo&password=demo&action=${action}`
@@ -52,6 +52,12 @@ describe('getJson against a panel that cuts its answers', () => {
     /* Home and the status line asking for the same list in the same second: held, not sent. */
     await expect(getJson(list('get_vod_streams'))).rejects.toThrow('line.unreachable')
     await expect(getJson(list('get_series'))).rejects.toThrow('line.unreachable')
-    expect(requests).toBe(1)
+    /* The first cut and one more try on a new connection; nothing after the second. */
+    expect(requests).toBe(2)
+    /* The record says what the system saw, where in the request, and that it was the second try. */
+    const record = JSON.parse(readFileSync(join(userData, 'line-health.json'), 'utf8')) as { cause: { kind: string; detail: string } }
+    expect(record.cause.kind).toBe('connectionReset')
+    expect(record.cause.detail).toMatch(/ECONNRESET.*while reading the answer \(second try in a row\)/)
+    expect(record.cause.detail).not.toContain('127.0.0.1')
   })
 })

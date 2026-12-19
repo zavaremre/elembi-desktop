@@ -22,6 +22,8 @@ export type FailureKind =
   | 'connectionRefused'
   | 'timeout'
   | 'dns'
+  /* This computer has no network: nothing reached the panel. */
+  | 'offline'
   | 'unreachable'
   /* Says nothing about the line: a server error, a missing title. */
   | 'other'
@@ -36,7 +38,9 @@ export class ProviderError extends Error {
      * idle (a router, a firewall, a laptop waking up). That says nothing about the line until a fresh
      * connection fails too, so the gate tries once more instead of recording it.
      */
-    readonly staleConnection = false
+    readonly staleConnection = false,
+    /** The system's own words (code, call, where in the request), without addresses; kept in the line's record. */
+    readonly detail = ''
   ) {
     super(message)
     this.name = 'ProviderError'
@@ -77,9 +81,14 @@ export function healthAfter(kind: FailureKind, now: number, lastDropAt: number |
         ? { state: 'blocked', until: now + BLOCKED_PAUSE_MS }
         : { state: 'unreachable', until: now + UNREACHABLE_PAUSE_MS }
     case 'timeout':
-    case 'dns':
     case 'unreachable':
       return { state: 'unreachable', until: now + UNREACHABLE_PAUSE_MS }
+    /*
+     * No packet reached the panel: the name could not be looked up or this computer is offline. Holding the line
+     * would only tell the viewer the provider is unreachable when their own connection is.
+     */
+    case 'dns':
+    case 'offline':
     case 'other':
       return null
   }

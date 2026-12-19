@@ -24,13 +24,18 @@ describe('healthAfter', () => {
   })
 
   it('pauses briefly when the panel cannot be reached', () => {
-    for (const kind of ['timeout', 'dns', 'unreachable'] as const) {
+    for (const kind of ['timeout', 'unreachable'] as const) {
       expect(healthAfter(kind, NOW)).toEqual({ state: 'unreachable', until: NOW + UNREACHABLE_PAUSE_MS })
     }
   })
 
   it('leaves the line alone for failures that say nothing about it', () => {
     expect(healthAfter('other', NOW)).toBeNull()
+  })
+
+  it('does not hold the line when nothing reached the panel: no internet, or a name that could not be looked up', () => {
+    expect(healthAfter('offline', NOW)).toBeNull()
+    expect(healthAfter('dns', NOW)).toBeNull()
   })
 })
 
