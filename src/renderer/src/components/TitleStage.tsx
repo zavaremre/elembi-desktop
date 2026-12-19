@@ -54,9 +54,9 @@ export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating
   const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-[max(12.5px,calc(var(--u)*17))]'
 
   return (
-    // A full window tall, as the TV's title page fills the screen: the art fades over the whole height instead of
-    // being cut off by the rows under it.
-    <section className="relative -mt-[var(--header)] min-h-[100vh]">
+    // As tall as what it holds: a full window's height left a screenful of empty fade under the buttons before
+    // the cast. The art still fades into the page by the stage's foot.
+    <section className="relative -mt-[var(--header)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_75%_75%_at_68%_34%,var(--color-surf),var(--color-ink))]">
         {blurred ? (
           <img
