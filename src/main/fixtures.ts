@@ -385,12 +385,22 @@ export function fillCountries<T extends Grouped>(items: T[]): T[] {
   const dominant = ranked.length > 0 && ranked[0][1] / declared >= 0.5 ? ranked[0][0] : null
 
   return items.map((item) => {
-    /* A code nothing else shares was a false read, so the group decides instead. */
-    const kept = item.country && real.has(item.country) ? item.country : null
+    /*
+     * A code nothing else shares was a false read, so the group decides instead; unless the category leads
+     * with the same code ("PT: Sport TV 4" in "PT | SPORTS"): a small foreign group is still foreign, not
+     * the catalogue's dominant country, and two sources agreeing is no "ONI:" title.
+     */
+    const agreed = item.country !== null && item.country === groupLead(item.group)
+    const kept = item.country && (real.has(item.country) || agreed) ? item.country : null
     if (kept !== null && kept === item.country) return item
     const country = kept ?? winner.get(item.group) ?? fromGroupName(item.group) ?? dominant
     return { ...item, country: country ?? null }
   })
+}
+
+/** The country code a category's name starts with ("PT | SPORTS", "AR: Sport"), or null. */
+function groupLead(group: string): string | null {
+  return /^\s*([A-Za-z]{2,3})\s*[|:]/.exec(group)?.[1]?.toUpperCase() ?? null
 }
 
 /** Strips the provider's country prefix from a VOD or series title. */

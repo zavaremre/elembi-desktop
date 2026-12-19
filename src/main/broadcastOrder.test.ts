@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Match } from '../shared/types'
 import { broadcastTier, preferBroadcasts } from './broadcastOrder'
+import { fillCountries } from './fixtures'
 
 const channel = (id: number, name: string, country: string | null = null) => ({ id, name, logo: `logo-${id}`, country })
 
@@ -86,5 +87,42 @@ describe('preferBroadcasts', () => {
     const out = preferBroadcasts([ordered, single], channels)
     expect(out[0]).toBe(ordered)
     expect(out[1]).toBe(single)
+  })
+
+  it('opens the Turkish beIN over a Portuguese 4K copy (fake panel, Samsunspor - Gaziantep)', () => {
+    const channels = [channel(1, 'PT: Sport TV 4 4K', 'pt'), channel(2, 'TR: beIN SPORTS 1 4K', 'tr'), channel(3, 'TR: TRT Spor FHD', 'tr')]
+    const [out] = preferBroadcasts(
+      [
+        match(1, 'PT: Sport TV 4 4K', [
+          { channelId: 2, channelName: 'TR: beIN SPORTS 1 4K' },
+          { channelId: 3, channelName: 'TR: TRT Spor FHD' }
+        ])
+      ],
+      channels
+    )
+    expect([out.channelId, ...(out.alternatives ?? []).map((other) => other.channelId)]).toEqual([2, 3, 1])
+  })
+
+  it('keeps a one-channel foreign group foreign after the catalogue fills countries in', () => {
+    // As the catalogue stores them: names cleaned of their tag, the country beside them, mostly Turkish.
+    const turkish = Array.from({ length: 5 }, (_, at) => ({ id: 100 + at, name: `Ulusal ${at}`, logo: null, group: 'Ulusal', country: 'TR' }))
+    const catalogue = fillCountries([
+      ...turkish,
+      { id: 1, name: 'Sport TV 4 4K', logo: null, group: 'PT | SPORTS', country: 'PT' },
+      { id: 2, name: 'beIN SPORTS 1 4K', logo: null, group: 'Spor', country: 'TR' },
+      { id: 3, name: 'beIN SPORTS 1', logo: null, group: 'AR | SPORTS', country: 'AR' },
+      { id: 4, name: 'TRT Spor FHD', logo: null, group: 'Spor', country: 'TR' }
+    ])
+    const [out] = preferBroadcasts(
+      [
+        match(1, 'Sport TV 4 4K', [
+          { channelId: 3, channelName: 'beIN SPORTS 1' },
+          { channelId: 2, channelName: 'beIN SPORTS 1 4K' },
+          { channelId: 4, channelName: 'TRT Spor FHD' }
+        ])
+      ],
+      catalogue
+    )
+    expect([out.channelId, ...(out.alternatives ?? []).map((other) => other.channelId)]).toEqual([2, 4, 1, 3])
   })
 })

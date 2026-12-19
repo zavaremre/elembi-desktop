@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { asReplayTitle, detectSport, parseFixture } from './fixtures'
+import { asReplayTitle, detectSport, fillCountries, parseFixture } from './fixtures'
 
 /* Ported from the mobile app's sport.test.ts and fixtures.test.ts, so both apps read a guide the same way. */
 
@@ -56,6 +56,31 @@ describe('detectSport', () => {
   it('keeps the desktop’s combat sports and the sports named "other"', () => {
     expect(detectSport('UFC 310: Pantoja - Asakura')).toBe('combat')
     expect(detectSport('PDC Darts: Littler - Humphries')).toBe('other')
+  })
+})
+
+describe('fillCountries', () => {
+  it('gives silent entries the country their category mostly declares', () => {
+    const declared = Array.from({ length: 5 }, () => ({ group: 'Ulusal', country: 'TR' }))
+    const result = fillCountries([...declared, { group: 'Ulusal', country: null }])
+    expect(result.at(-1)?.country).toBe('TR')
+  })
+
+  it('does not believe a code only one entry carries', () => {
+    const declared = Array.from({ length: 5 }, () => ({ group: 'Filmler', country: 'TR' }))
+    const result = fillCountries([...declared, { group: 'Filmler', country: 'ONI' }])
+    expect(result.at(-1)?.country).toBe('TR')
+  })
+
+  it('keeps a rare code its own category leads with, so a small foreign group stays foreign', () => {
+    const declared = Array.from({ length: 5 }, () => ({ group: 'Spor', country: 'TR' }))
+    const result = fillCountries([
+      ...declared,
+      { group: 'PT | SPORTS', country: 'PT' },
+      { group: 'AR | SPORTS', country: 'AR' },
+      { group: 'Filmler', country: 'PT' }
+    ])
+    expect(result.slice(-3).map((item) => item.country)).toEqual(['PT', 'AR', 'TR'])
   })
 })
 
