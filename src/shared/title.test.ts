@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitTitleYear, titleWithoutYear } from './title'
+import { displayTitle, splitTitleYear, titleWithoutYear } from './title'
 
 describe('splitTitleYear', () => {
   it('takes the year the provider puts at the end of a name', () => {
@@ -13,7 +13,49 @@ describe('splitTitleYear', () => {
     expect(splitTitleYear('Blade Runner 2049')).toEqual({ title: 'Blade Runner 2049', year: null })
     expect(splitTitleYear('1917')).toEqual({ title: '1917', year: null })
     expect(splitTitleYear('(2021)')).toEqual({ title: '(2021)', year: null })
-    expect(splitTitleYear('Ocean’s Eleven (2001) 4K')).toEqual({ title: 'Ocean’s Eleven (2001) 4K', year: null })
     expect(titleWithoutYear('Agent 327: Operation Barbershop')).toBe('Agent 327: Operation Barbershop')
+  })
+})
+
+describe('displayTitle', () => {
+  it('reads dots and underscores as spaces', () => {
+    expect(displayTitle('A.day.at.the.pool.with.mom.and.Grace')).toEqual({
+      title: 'A day at the pool with mom and Grace',
+      year: null
+    })
+    expect(displayTitle('40-year-old.mom.Lily.and.the.neighbour')).toEqual({
+      title: '40-year-old mom Lily and the neighbour',
+      year: null
+    })
+    expect(displayTitle('The_Long__Way_Home').title).toBe('The Long Way Home')
+  })
+
+  it('drops release detail and keeps the year before it', () => {
+    expect(displayTitle('Night.Train.2019.1080p.WEB-DL.x264-YIFY')).toEqual({ title: 'Night Train', year: 2019 })
+    expect(displayTitle('Blade.Runner.2049.2017.2160p.BluRay.x265')).toEqual({ title: 'Blade Runner 2049', year: 2017 })
+    expect(displayTitle('Quiet Harbour 720p HDRip')).toEqual({ title: 'Quiet Harbour', year: null })
+    expect(displayTitle('Lost.Shore.S01E02.720p.HDTV')).toEqual({ title: 'Lost Shore', year: null })
+  })
+
+  it('takes a year in brackets and brackets of tags away', () => {
+    expect(displayTitle('Sessiz Ev (2019) [TR]')).toEqual({ title: 'Sessiz Ev', year: 2019 })
+    expect(displayTitle('[TR] Kuzey Rüzgarı')).toEqual({ title: 'Kuzey Rüzgarı', year: null })
+    expect(displayTitle('Ocean’s Eleven (2001) 4K')).toEqual({ title: 'Ocean’s Eleven', year: 2001 })
+    expect(displayTitle('Yol Hikayesi TR Dublaj')).toEqual({ title: 'Yol Hikayesi', year: null })
+    expect(displayTitle('Away TR-EN-DE')).toEqual({ title: 'Away', year: null })
+  })
+
+  it('collapses repeated separators', () => {
+    expect(displayTitle('Kara  Liste -- - Sezon')).toEqual({ title: 'Kara Liste - Sezon', year: null })
+    expect(displayTitle('  - Yalnız Kurt -  ')).toEqual({ title: 'Yalnız Kurt', year: null })
+  })
+
+  it('leaves names that are already clean, acronyms and titles with a word like a tag', () => {
+    expect(displayTitle('Spider-Man: No Way Home')).toEqual({ title: 'Spider-Man: No Way Home', year: null })
+    expect(displayTitle('S.W.A.T.')).toEqual({ title: 'S.W.A.T.', year: null })
+    expect(displayTitle('Mr. Robot')).toEqual({ title: 'Mr. Robot', year: null })
+    expect(displayTitle("Charlotte's Web")).toEqual({ title: "Charlotte's Web", year: null })
+    expect(displayTitle('The Blacklist ( Kara Liste )')).toEqual({ title: 'The Blacklist ( Kara Liste )', year: null })
+    expect(displayTitle('S.W.A.T.2017.S01E01.1080p')).toEqual({ title: 'S.W.A.T.', year: 2017 })
   })
 })

@@ -91,20 +91,114 @@ export function sameTitle(a: ParsedTitle, b: ParsedTitle): boolean {
 
 /*
  * A year the provider puts at the end of a name, as "(2021)", "[2021]" or "- 2021". A bare trailing number is
- * left alone: "Blade Runner 2049" and "1917" are titles, not years. Ported from elembi-mobile packages/core
- * title.ts (splitTitleYear), so every app shows the same name.
+ * left alone: "Blade Runner 2049" and "1917" are titles, not years.
  */
 const TRAILING_YEAR = /\s*(?:\(\s*((?:19|20)\d{2})\s*\)|\[\s*((?:19|20)\d{2})\s*\]|[-–—|]\s*((?:19|20)\d{2}))\s*$/
 
+const YEAR_TOKEN = /^(?:19|20)\d{2}$/
+
+/*
+ * Words of a release name ("Movie.Name.2019.1080p.WEB-DL.x264-YIFY"). Everything from the first of them on is
+ * release detail, never part of the title. "Web" and "Cam" alone are left out: "Charlotte's Web".
+ */
+const RELEASE_TAG =
+  /^(?:\d{3,4}[pi]|[48]k|web-?dl|web-?rip|webrip|blu-?ray|br-?rip|bd-?rip|hd-?rip|dvd-?rip|dvd-?scr|hdtv|hd-?cam|x26[45]|h26[45]|hevc|avc|xvid|divx|aac\d*|ac3|e-?ac3|dts|ddp?\d*|atmos|10-?bit|8-?bit|hdr\d*|remux|yify|yts|rarbg|s\d{1,2}(?:e\d{1,3})?)$/i
+
+/*
+ * Words a provider adds after a name (quality, dub, subtitles). Only taken off its end, as a "TR" or "HD" in
+ * the middle may be the title's own.
+ */
+const TRAILING_TAG =
+  /^(?:4k|uhd|fhd|hd|sd|tr|en|dual|multi|vip|dublaj|altyaz[ıi]l[ıi]|altyaz[ıi]|t[üu]rk[çc]e|extended|uncut|imax|(?:tr|en|de|fr|es|it|ru|ar)(?:-(?:tr|en|de|fr|es|it|ru|ar))+)$/i
+
+/* Separators left at either end once a tag or a year is taken off. A dot is not one: "S.W.A.T." keeps its own. */
+const EDGE_SEPARATORS = /^[\s\-–—|,:;/]+|[\s\-–—|,:;/]+$/g
+
+function isReleaseTag(word: string): boolean {
+  const bare = word.replace(/^[([{]+|[)\]},]+$/g, '')
+  return RELEASE_TAG.test(bare) || bare.split('-').some((part) => part !== bare && RELEASE_TAG.test(part))
+}
+
+/*
+ * A name written with dots for spaces ("A.day.at.the.pool.2019"): more dots between letters than spaces.
+ * Runs of single letters stay one word with their dots ("S.W.A.T."), so an acronym is not spelled apart.
+ */
+function undot(name: string): string {
+  const joins = name.match(/[\p{L}\p{N}]\.(?=[\p{L}\p{N}])/gu)?.length ?? 0
+  const spaces = name.match(/\s/g)?.length ?? 0
+  if (joins < 2 || joins <= spaces) return name
+  const words: string[] = []
+  let acronym: string[] = []
+  const flush = () => {
+    if (acronym.length > 1) words.push(`${acronym.join('.')}.`)
+    else words.push(...acronym)
+    acronym = []
+  }
+  for (const word of name.split('.')) {
+    if (/^\p{L}$/u.test(word)) {
+      acronym.push(word)
+      continue
+    }
+    flush()
+    if (word) words.push(word)
+  }
+  flush()
+  return words.join(' ')
+}
+
+/** A bracket holding only a year or release tags ("[TR]", "(1080p WEB-DL)"), and that year if any. */
+const BRACKET = /[([]\s*([^()[\]]*?)\s*[)\]]/g
+
 /**
- * A provider's name as it is shown, without the year it often carries at the end ("Sprite Fright (2021)"
+ * Ported from elembi-mobile packages/core title.ts (displayTitle), so every app shows the same name.
+ *
+ * A provider's or a release's name made readable, and the year it carried: dots and underscores read as
+ * spaces, separators collapsed, release detail (1080p, WEB-DL, x264, YIFY, [TR]) dropped and a year in it
+ * ("(2019)", or the one before the release detail) taken aside. For display only; search keeps the raw name.
+ */
+export function displayTitle(raw: string): { title: string; year: number | null } {
+  let year: number | null = null
+  let name = undot(raw.replace(/_+/g, ' ').trim())
+
+  name = name.replace(BRACKET, (whole, inner: string) => {
+    if (YEAR_TOKEN.test(inner)) {
+      year = Number(inner)
+      return ' '
+    }
+    const words = inner.split(/[\s,]+/).filter(Boolean)
+    return words.length > 0 && words.every((word) => isReleaseTag(word) || TRAILING_TAG.test(word)) ? ' ' : whole
+  })
+
+  let words = name.split(/\s+/).filter(Boolean)
+  const cut = words.findIndex((word, index) => index > 0 && isReleaseTag(word))
+  if (cut > 0) {
+    words = words.slice(0, cut)
+    const last = words.at(-1) ?? ''
+    if (words.length > 1 && YEAR_TOKEN.test(last)) {
+      year ??= Number(last)
+      words = words.slice(0, -1)
+    }
+  }
+  while (words.length > 1 && TRAILING_TAG.test((words.at(-1) ?? '').replace(EDGE_SEPARATORS, ''))) words = words.slice(0, -1)
+
+  const joined = words
+    .join(' ')
+    .replace(/\s*([-–—|])(?:\s*[-–—|])+\s*/g, ' $1 ')
+    .replace(/\s+/g, ' ')
+    .replace(EDGE_SEPARATORS, '')
+  const match = TRAILING_YEAR.exec(joined)
+  const title = match ? joined.slice(0, match.index).replace(EDGE_SEPARATORS, '') : joined
+  if (match && title) return { title, year: year ?? Number(match[1] ?? match[2] ?? match[3]) }
+  if (!joined) return { title: raw.trim(), year: null }
+  return { title: joined, year }
+}
+
+/**
+ * A provider's name as it is shown (displayTitle): without the year it often carries ("Sprite Fright (2021)"
  * shows as "Sprite Fright"), and that year for a meta line. A name that is only a year is kept as it is.
  */
 export function splitTitleYear(name: string): { title: string; year: number | null } {
-  const match = TRAILING_YEAR.exec(name)
-  const title = match ? name.slice(0, match.index).trim() : ''
-  if (!match || !title) return { title: name.trim(), year: null }
-  return { title, year: Number(match[1] ?? match[2] ?? match[3]) }
+  return displayTitle(name)
 }
 
 /** A provider's name without its trailing year, for display (splitTitleYear). */

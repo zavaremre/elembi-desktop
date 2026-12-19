@@ -19,6 +19,7 @@ import { useSubtitles } from '@/hooks/useSubtitles'
 import { syncKeyFor } from '@/lib/subtitleTiming'
 import { tc } from '@/lib/fmt'
 import type { EpisodeTarget } from '@/lib/episodes'
+import { titleWithoutYear } from '@shared/title'
 import type { SeasonOption } from '@/hooks/usePlayback'
 import type { LineHealth, Progress } from '@shared/types'
 
@@ -158,6 +159,8 @@ export function Player({
   /* A tapped element stays tapped, so later titles must keep using the pipe. */
   const audioDelay = useAudioDelay(videoRef, engine.mode === 'remux' || engine.mode === 'hls', () => setTapped(true))
   const syncKey = syncKeyFor(target.kind, target.id, target.title)
+  /* A film's or series' name as everywhere else (displayTitle); a channel's is shown as the panel writes it. */
+  const shownTitle = target.kind === 'live' ? target.title : titleWithoutYear(target.title)
   const subs = useSubtitles(
     videoRef,
     { imdbId: target.imdbId, query: target.title, season: target.season, episode: target.episode, syncKey },
@@ -248,7 +251,7 @@ export function Player({
       deviceId: device.id,
       src: target.url,
       live: isLive,
-      title: target.title,
+      title: shownTitle,
       sub: target.sub,
       image: target.image ?? null,
       start: isLive ? 0 : (place()?.seconds ?? resumeAt ?? 0),
@@ -311,7 +314,7 @@ export function Player({
 
       {cast.active ? (
         full ? (
-          <CastScreen cast={cast} title={target.title} sub={target.sub} image={target.image} onBackHere={backHere} />
+          <CastScreen cast={cast} title={shownTitle} sub={target.sub} image={target.image} onBackHere={backHere} />
         ) : (
           <div className="absolute inset-x-0 top-0 grid aspect-video place-items-center bg-ink">
             <span className="mono text-[11px] tracking-[0.08em] text-acc uppercase">{cast.status.device ?? t('cast.mini')}</span>
@@ -372,7 +375,7 @@ export function Player({
 
       {full && nextPrompt && next ? (
         <NextEpisodeCard
-          title={next.title}
+          title={titleWithoutYear(next.title)}
           sub={next.sub}
           image={next.image}
           seconds={NEXT_COUNTDOWN_S}
@@ -532,7 +535,7 @@ export function Player({
               </span>
 
               <div className="mx-3 min-w-0 flex-1">
-                <div className="truncate text-[13.5px] font-bold">{target.title}</div>
+                <div className="truncate text-[13.5px] font-bold">{shownTitle}</div>
                 {target.sub ? <div className="mono truncate text-[11px] text-tx3">{target.sub}</div> : null}
               </div>
 
@@ -699,7 +702,7 @@ export function Player({
             </svg>
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-bold">{target.title}</div>
+            <div className="truncate text-[12.5px] font-bold">{shownTitle}</div>
             {target.sub ? <div className="mono truncate text-[10.5px] text-tx3">{target.sub}</div> : null}
           </div>
           <IconButton label="Tam ekrana al" onClick={() => onMode('full')}>
