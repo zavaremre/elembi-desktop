@@ -6,8 +6,11 @@ import type { Match, Sport } from '@shared/types'
  * filtered by sport, day and the page's chips, and laid out flat for a windowed list.
  */
 
-/** The page's chips: every game, or only those on now. */
-export type BoardFilter = 'all' | 'live'
+/**
+ * The page's chips: the games themselves (live and to come), only those on now, or the day's replays
+ * (decisions 2026-12-19: a game shown again is never mixed into the day's games).
+ */
+export type BoardFilter = 'all' | 'live' | 'replays'
 
 type EntryBase = {
   key: string
@@ -40,7 +43,18 @@ export type BoardItem =
   | { kind: 'header'; key: string; group: BoardGroup; byTime?: boolean }
   | { kind: 'entry'; key: string; entries: BoardEntry[] }
 
-const isRecorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
+/** A game shown again, or its highlights. */
+export const isRecorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
+
+/**
+ * When a replay's game aired live, for "Canlısı 20:30" / "Canlısı dün 21:45": its kick-off and whether that was
+ * on an earlier day than the showing; null when nothing tells.
+ */
+export function airedOf(match: Match): { at: number; earlierDay: boolean } | null {
+  const aired = match.airedAt
+  if (aired === undefined || aired >= match.start) return null
+  return { at: aired, earlierDay: new Date(aired).toDateString() !== new Date(match.start).toDateString() }
+}
 
 /** Whether a provider's match is being played now: on air, and not a tape. */
 export const isMatchLive = (match: Match, now: number): boolean => match.start <= now && match.stop > now && !isRecorded(match)
@@ -60,6 +74,13 @@ export function boardEntries(matches: readonly Match[], now: number): BoardEntry
     }))
 }
 
+/** Whether an entry belongs to a chip's view. */
+function inFilter(entry: BoardEntry, filter: BoardFilter): boolean {
+  if (filter === 'live') return entry.live
+  if (filter === 'replays') return isRecorded(entry.match)
+  return !isRecorded(entry.match)
+}
+
 /** What the chips and the day leave of the list. */
 export function filterEntries(
   entries: readonly BoardEntry[],
@@ -71,7 +92,7 @@ export function filterEntries(
     (entry) =>
       (sport === null || entry.sport === sport) &&
       onDay(entry) &&
-      (filter === 'all' || entry.live)
+      inFilter(entry, filter)
   )
 }
 

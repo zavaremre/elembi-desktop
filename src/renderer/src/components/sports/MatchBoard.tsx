@@ -11,7 +11,8 @@ import { ChannelsMenu } from './ChannelsMenu'
 
 const FILTERS: { id: BoardFilter; label: Key }[] = [
   { id: 'all', label: 'sport.filter.all' },
-  { id: 'live', label: 'sport.filter.live' }
+  { id: 'live', label: 'sport.filter.live' },
+  { id: 'replays', label: 'sport.filter.replays' }
 ]
 
 /** A competition's heading and a game's row, in px of the 1920 design (index.css --u), with their floors. */
@@ -81,7 +82,7 @@ interface MatchBoardProps {
 
 /**
  * Every game of the day on the provider's channels as one list, grouped by kick-off and competition, with the
- * chips "All · Live" and "Jump to now" in a bar that stays at the top. Hundreds of rows
+ * chips "All · Live · Replays" (the games themselves, those on now, the day's replays) and "Jump to now" in a bar that stays at the top. Hundreds of rows
  * on a busy day, so only those near the window are drawn.
  */
 export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }: MatchBoardProps): React.JSX.Element {
@@ -92,6 +93,7 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
   const [menu, setMenu] = useState<{ match: Match; anchor: HTMLElement } | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
 
+  const replays = filter === 'replays'
   const groups = groupEntries(filterEntries(entries, filter, null, () => true), new Intl.Collator(locale))
   const columns = unit * 1920 >= TWO_COLUMNS_FROM ? 2 : 1
   const items = flattenGroups(groups, columns)
@@ -124,7 +126,7 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
   }
 
   return (
-    <section aria-label={t('sport.list')} className="pt-[calc(var(--u)*28)]">
+    <section aria-label={t(replays ? 'sport.replays.list' : 'sport.list')} className="pt-[calc(var(--u)*28)]">
       {/* The macOS title-bar strip covers the top 24 px of the window, so the bar sits below it. */}
       <div ref={barRef} className="sticky top-0 z-30 bg-ink/92 px-[var(--pad)] pt-6 pb-[calc(var(--u)*16)] backdrop-blur-[20px]">
         <div className="flex items-center gap-[calc(var(--u)*10)]">
@@ -149,7 +151,7 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
       </div>
 
       {items.length === 0 ? (
-        <p className="px-[var(--pad)] pt-[calc(var(--u)*28)] text-[max(14px,calc(var(--u)*20))] font-medium text-white/55">{t('sport.noneFilter')}</p>
+        <p className="px-[var(--pad)] pt-[calc(var(--u)*28)] text-[max(14px,calc(var(--u)*20))] font-medium text-white/55">{t(replays ? 'sport.replays.none' : 'sport.noneFilter')}</p>
       ) : (
         <div ref={listRef} role="list" className="relative" style={{ height: offsets.at(-1) ?? 0 }}>
           {items.slice(range[0], range[1]).map((item, index) => {

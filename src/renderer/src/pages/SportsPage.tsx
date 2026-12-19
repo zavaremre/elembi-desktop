@@ -11,7 +11,7 @@ import { SportCard } from '@/components/sports/SportCard'
 import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
 import { MatchBoard } from '@/components/sports/MatchBoard'
-import { boardEntries, type BoardEntry } from '@/lib/sportBoard'
+import { boardEntries, isRecorded, type BoardEntry } from '@/lib/sportBoard'
 import type { Channel, Match, NowNext, Sport } from '@shared/types'
 
 /** How often the list moves on: tags change at kick-off and rows leave at the final whistle. */
@@ -77,12 +77,13 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
   const now = useNow(CLOCK_MS)
   /* The list was read when the page loaded; what has finished since goes. */
   const all = guideMatches.filter((match) => match.stop > now).sort((a, b) => a.start - b.start)
-  const recorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
-  const isLive = (match: Match): boolean => match.start <= now && match.stop > now && !recorded(match)
+  const isLive = (match: Match): boolean => match.start <= now && match.stop > now && !isRecorded(match)
   const today = dayOf(now)
+  const games = (entries: readonly BoardEntry[]): number => entries.filter((entry) => !isRecorded(entry.match)).length
   const tomorrow = dayOf(now + DAY_MS)
 
-  /* Every game of today and tomorrow on the provider's channels; the chips count the whole board, as on the TV. */
+  /* Every game of today and tomorrow on the provider's channels; the chips count the whole board, as on the TV,
+     its games only: replays are listed apart (Tekrarlar) and not counted. */
   const board = boardEntries(all, now)
   const sports = SPORTS.filter((sport) => board.some((entry) => entry.sport === sport))
   const sport = picked !== null && sports.includes(picked) ? picked : null
@@ -97,7 +98,7 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
   const pickHero = (list: Match[]): Match | null =>
     list.find((match) => isLive(match) && match.verified) ??
     list.find(isLive) ??
-    list.find((match) => match.start > now && !recorded(match)) ??
+    list.find((match) => match.start > now && !isRecorded(match)) ??
     list[0] ??
     null
   const hero = pickHero(shown) ?? pickHero(inSport)
@@ -125,11 +126,11 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
       <main className="shell relative pb-[calc(var(--u)*80)]">
         <div className="flex items-center gap-[calc(var(--u)*10)] px-[var(--pad)]">
           <div role="tablist" aria-label={t('sport.kinds')} className="flex min-w-0 flex-1 gap-[calc(var(--u)*10)] overflow-hidden">
-            <SportCard sport="all" label={t('live.all')} matches={board.length} live={board.filter((entry) => entry.live).length} selected={sport === null} onSelect={() => setPicked(null)} />
+            <SportCard sport="all" label={t('live.all')} matches={games(board)} live={board.filter((entry) => entry.live).length} selected={sport === null} onSelect={() => setPicked(null)} />
             {sports.map((item) => {
               const of = board.filter((entry) => entry.sport === item)
               return (
-                <SportCard key={item} sport={item} label={t(LABEL[item])} matches={of.length} live={of.filter((entry) => entry.live).length} selected={sport === item} onSelect={() => setPicked(item)} />
+                <SportCard key={item} sport={item} label={t(LABEL[item])} matches={games(of)} live={of.filter((entry) => entry.live).length} selected={sport === item} onSelect={() => setPicked(item)} />
               )
             })}
           </div>

@@ -1,6 +1,6 @@
 import { useT, type Translate } from '@/i18n'
 import { clock } from '@/lib/fmt'
-import type { BoardEntry } from '@/lib/sportBoard'
+import { airedOf, type BoardEntry } from '@/lib/sportBoard'
 import type { Match } from '@shared/types'
 import { TeamCrest } from './TeamCrest'
 
@@ -28,6 +28,14 @@ function timeOf(entry: BoardEntry, t: Translate): string {
   return t('match.live')
 }
 
+/** A replay's note under its sides: "TEKRAR · Canlısı dün 22:45", or null for a game itself. */
+function replayNote(match: Match, t: Translate): string | null {
+  if (match.tag !== 'replay' && match.tag !== 'highlights') return null
+  const aired = airedOf(match)
+  const when = aired ? t(aired.earlierDay ? 'sport.replays.airedYesterday' : 'sport.replays.aired', { time: clock(aired.at) }) : null
+  return [t(match.tag === 'replay' ? 'match.replay' : 'match.highlights'), when].filter(Boolean).join(' · ')
+}
+
 /**
  * One game of the day as a row of the Sport list: time, the two sides with their crests and the score,
  * and on the right its first channel to open, the others a press away, and the reminder.
@@ -37,7 +45,8 @@ export function BoardRow({ entry, badges, now, reminded, compact = false, league
   const { match } = entry
   const sides = { home: match.home, away: match.away, score: match.score ?? null, homeLogo: match.homeLogo ?? null, awayLogo: match.awayLogo ?? null }
   const time = timeOf(entry, t)
-  const spokenSides = `${sides.home} – ${sides.away}`
+  const note = replayNote(match, t)
+  const spokenSides = [`${sides.home} – ${sides.away}`, note].filter(Boolean).join(', ')
 
   return (
     <div
@@ -66,6 +75,7 @@ export function BoardRow({ entry, badges, now, reminded, compact = false, league
             <span className="truncate">{sides.away}</span>
           </span>
         </span>
+        {note ? <span className="truncate text-center text-[max(11px,calc(var(--u)*14))] font-semibold text-white/55">{note}</span> : null}
       </span>
 
       <span

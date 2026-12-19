@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Match } from '@shared/types'
 import {
+  airedOf,
   boardEntries,
   competitionRank,
   filterEntries,
@@ -45,6 +46,30 @@ describe('the Sport page board', () => {
   it('never calls a replay live', () => {
     const [entry] = boardEntries([match('Tape', at(11), { tag: 'replay' })], at(12))
     expect(entry?.live).toBe(false)
+  })
+
+  it('keeps the replays out of the day’s games and lists them in their own view', () => {
+    const entries = boardEntries(
+      [
+        match('Göztepe', at(11)),
+        match('Tape', at(11, 30), { tag: 'replay' }),
+        match('Özet', at(14), { tag: 'highlights' }),
+        match('Arsenal', at(17))
+      ],
+      at(12)
+    )
+    const homes = (list: BoardEntry[]): string[] => list.map((entry) => entry.match.home)
+    expect(homes(filterEntries(entries, 'all', null, everyDay))).toEqual(['Göztepe', 'Arsenal'])
+    expect(homes(filterEntries(entries, 'live', null, everyDay))).toEqual(['Göztepe'])
+    expect(homes(filterEntries(entries, 'replays', null, everyDay))).toEqual(['Tape', 'Özet'])
+  })
+
+  it('says when a replay’s game aired, and whether on an earlier day', () => {
+    const local = (day: number, hour: number, minute = 0): number => new Date(2026, 11, day, hour, minute).getTime()
+    expect(airedOf(match('Tape', local(19, 9, 46), { tag: 'replay', airedAt: local(18, 22, 45) }))).toEqual({ at: local(18, 22, 45), earlierDay: true })
+    expect(airedOf(match('Tape', local(19, 21), { tag: 'replay', airedAt: local(19, 16) }))).toEqual({ at: local(19, 16), earlierDay: false })
+    expect(airedOf(match('Tape', local(19, 21), { tag: 'replay' }))).toBeNull()
+    expect(airedOf(match('Tape', local(19, 21), { tag: 'replay', airedAt: local(19, 22) }))).toBeNull()
   })
 
   it('filters by chip, sport and day', () => {
