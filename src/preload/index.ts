@@ -35,6 +35,7 @@ import type {
   VodItem,
   WatchProvider
 } from '../shared/types'
+import type { LineAccount, LineUsage, LineUsageMoment } from '../shared/lineUsage'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 
 type Res<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -74,6 +75,12 @@ const api = {
     health: () => call<LineHealth>('iptv:health'),
     /** One account check after a stream failed to open; held lines and recent checks answer without asking. */
     checkLine: () => call<LineHealth>('iptv:checkLine'),
+    /** Whether other devices hold the line's connections, from the account answer already kept: never a request. */
+    lineUsage: (moment: LineUsageMoment) => call<LineUsage>('iptv:lineUsage', moment),
+    /** The kept account answer for Settings (null before the panel answered): never a request. */
+    lineAccount: () => call<LineAccount | null>('iptv:lineAccount'),
+    /** Our own stream started showing pictures (true) or closed (false), so the panel's count is read fairly. */
+    ownStream: (open: boolean) => call<boolean>('iptv:ownStream', open),
     /** The line's state as it changes; returns the unsubscribe. */
     onHealth: (listener: (health: LineHealth) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, health: LineHealth): void => listener(health)

@@ -1,6 +1,7 @@
 import { config } from '../config'
 import { t } from '../i18n'
 import { heldBackError, mayAskSavedPanel } from '../line'
+import { noteOwnStream } from '../lineAccount'
 import { available, probe } from '../transcode'
 import { Chromecast, type MediaStatus } from './chromecast'
 import { discoverDevices, lanAddresses, type FoundDevice } from './discover'
@@ -74,9 +75,14 @@ function endPolling(session: Active): void {
 }
 
 /** The cast is over, by the viewer or the TV; the stream and the connection go with it. */
+/** Whether the running cast was noted as our own stream (src/main/lineAccount.ts). */
+let castCounted = false
+
 function finish(session: Active, patch: Partial<CastStatus>): void {
   if (active !== session) return
   active = null
+  if (castCounted) noteOwnStream(false)
+  castCounted = false
   endPolling(session)
   session.stream?.stop()
   session.cast?.close(null)
@@ -207,6 +213,11 @@ export async function startCast(request: CastRequest): Promise<CastStatus> {
     session.encodeVideo = device.protocol === 'chromecast' && needsVideoEncode(info?.video ?? null)
     publish({ duration: session.duration })
     await play(session, request.live ? 0 : request.start)
+    /* The TV's stream is this app's connection on the line, as the player's was. */
+    if (active === session) {
+      noteOwnStream(true)
+      castCounted = true
+    }
   } catch (error) {
     const fallback = t(device.protocol === 'chromecast' ? 'cast.err.connect' : 'cast.err.load')
     finish(session, {

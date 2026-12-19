@@ -19,6 +19,7 @@ import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, Provide
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
 import { LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
+import { forgetLineAccount, noteAccountAnswer } from './lineAccount'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 
 /* ── helpers ──────────────────────────────────── */
@@ -431,6 +432,7 @@ export const xtream = {
       matchMemo = null
     } else {
       this.resetGuideCache()
+      forgetLineAccount()
     }
     return this.status()
   },
@@ -450,6 +452,8 @@ export const xtream = {
       /* The one place that wants the panel's word now, not the answer Settings or Home kept. */
       const info = await getJson<AccountAnswer>(api(), { ttl: LINE_CHECK_EVERY_MS, timeout: 12_000, fresh: true })
       if (!info.user_info || info.user_info.auth === 0) setLineHealth({ state: 'badCredentials' })
+      /* Kept for the line-usage verdict; after a failed stream it is the answer that explains the failure. */
+      else noteAccountAnswer(info.user_info, streamFailed)
     } catch {
       /* The gate has already recorded what the failure means for the line. */
     }
@@ -471,6 +475,8 @@ export const xtream = {
         setLineHealth({ state: 'badCredentials' })
         return { ok: false, message: t('status.authFailed') }
       }
+      /* A cached answer handed out again is the same object and keeps the time it first came. */
+      noteAccountAnswer(user)
 
       const [live, vod, series] = await Promise.all([
         this.channels().catch(() => []),

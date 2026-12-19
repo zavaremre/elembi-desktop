@@ -17,6 +17,7 @@ import { isProviderUrl } from './ratelimit'
 import { PANEL_USER_AGENT } from './userAgent'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
+import { lineAccount, lineUsage, noteOwnStream } from './lineAccount'
 import { controlCast, findDevices, onCastStatus, readCastRequest, seekCast, startCast, stopCast } from './cast/session'
 import { stopCastStream } from './cast/stream'
 import { liveUrl, seriesUrl, vodUrl, xtream } from './xtream'
@@ -241,6 +242,13 @@ function registerIpc(): void {
   on('iptv:health', () => lineHealth())
   /* A stream that would not open: one account check tells a refused password and a block from a bad stream. */
   on('iptv:checkLine', () => xtream.checkLine(true))
+  /* The line's usage from the account answer already kept; these never ask the panel. */
+  on('iptv:lineUsage', (moment: unknown) => lineUsage(moment === 'afterFailure' ? 'afterFailure' : 'beforePlay'))
+  on('iptv:lineAccount', () => lineAccount())
+  on('iptv:ownStream', (open: unknown) => {
+    noteOwnStream(open === true)
+    return true
+  })
   on('iptv:connect', (account: XtreamCredentials) => xtream.connect(account))
   on('iptv:channels', () => xtream.channels())
   on('iptv:nowNext', (id: number) => xtream.nowNext(id))
