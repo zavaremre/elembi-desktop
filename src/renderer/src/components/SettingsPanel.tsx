@@ -5,6 +5,8 @@ import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@
 import { NoticeGlyph } from './NoticeCard'
 import { useToast } from './toast/ToastContext'
 import type { AppConfig, ProviderStatus, UpdateInfo } from '@shared/types'
+import type { LineAccount } from '@shared/lineUsage'
+import { lineSummary } from '@/lib/lineSummary'
 
 interface SettingsPanelProps {
   onRefresh: () => void
@@ -162,12 +164,15 @@ function daysUntil(at: number): number {
 function ProviderPane({
   t,
   status,
+  account,
   config,
   onRefresh,
   onEditProvider
 }: {
   t: Translate
   status: ProviderStatus | null
+  /** The account answer the main process keeps; read without asking the panel. */
+  account: LineAccount | null
   config: AppConfig | null
   onRefresh: () => void
   onEditProvider: () => void
@@ -215,10 +220,8 @@ function ProviderPane({
             {left != null && left > 0 ? ` · ${t('set.daysLeft', { n: left })}` : ''}
           </Value>
         </Row>
-        <Row label={t('set.connections')} note={t('set.provider.connNote')}>
-          <Value>
-            {status?.user?.activeConnections ?? '0'} / {status?.user?.maxConnections ?? '—'}
-          </Value>
+        <Row label={t('set.line')} note={t('set.provider.connNote')}>
+          <Value>{lineSummary(account, t, t('locale')) ?? '—'}</Value>
         </Row>
         <Row label={t('set.liveChannels')}><Value>{nf.format(status?.counts?.live ?? 0)}</Value></Row>
         <Row label={t('set.vodCount')}><Value>{nf.format(status?.counts?.vod ?? 0)}</Value></Row>
@@ -494,6 +497,8 @@ export function SettingsPanel({
   const [pane, setPane] = useState<Pane>('provider')
   const status = useAsync<ProviderStatus>(() => window.elembi.iptv.status(), [])
   const config = useAsync<AppConfig>(() => window.elembi.app.config(), [])
+  /* Read once the status has answered, from the answer it kept: Settings sends nothing of its own. */
+  const account = useAsync<LineAccount | null>(() => window.elembi.iptv.lineAccount(), [status.data])
   const failed = !status.loading && !status.data?.ok
   const toast = useToast()
 
@@ -563,7 +568,7 @@ export function SettingsPanel({
             {status.loading && pane === 'provider' ? (
               <p className="text-[14px] font-medium text-tx3">{t('set.connecting')}</p>
             ) : pane === 'provider' ? (
-              <ProviderPane t={t} status={status.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} />
+              <ProviderPane t={t} status={status.data} account={account.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} />
             ) : pane === 'language' ? (
               <LanguagePane t={t} lang={lang} config={config.data} onLanguage={onLanguage} />
             ) : pane === 'updates' ? (
