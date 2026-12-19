@@ -4,6 +4,7 @@ import { NoticeCard } from './components/NoticeCard'
 import { ToastStack } from './components/toast/ToastStack'
 import { useToast } from './components/toast/ToastContext'
 import { useConnectionRestored } from './hooks/useConnectionRestored'
+import { useDocumentVisible } from './hooks/useDocumentVisible'
 import { LanguageProvider, makeT, type Key, type Lang } from './i18n'
 import { AppHeader, type Section } from './components/AppHeader'
 import { DetailPage } from './components/DetailPage'
@@ -20,6 +21,7 @@ import { AdultConsentModal } from './components/AdultConsentModal'
 import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
 import { adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent } from './lib/adult'
+import { isHeroHeld } from './lib/heroPause'
 import { useAsync } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
 import { useHomeData } from './hooks/useHomeData'
@@ -110,9 +112,7 @@ export function App(): React.JSX.Element {
     revoke: () => saveAdultAnswer(false)
   }
 
-  const data = useHomeData(adultConfirmed)
   const playback = usePlayback()
-  const reminders = useReminders(data.matches.data ?? [])
 
   const stack = useViewStack({
     section: 'home',
@@ -130,6 +130,28 @@ export function App(): React.JSX.Element {
   const [setupOpen, setSetupOpen] = useState(false)
   /* Opened from the refused-password notice: the password alone, nothing else re-entered. */
   const [passwordOnly, setPasswordOnly] = useState(false)
+
+  /*
+   * Belt and braces for every way in the gated actions below do not see: Back to an adult page after "Onayı kaldır",
+   * a player target from an older entry. The page or player stays out until the question is answered.
+   */
+  const adultPage = !adultConfirmed && Boolean(providerMovie?.adult || providerSeries?.adult)
+  const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
+
+  /*
+   * The home hero stands still and asks TMDB nothing while Home is out of sight (decision 2026-12-20): another
+   * page, the full player or a dialog over it, the window hidden. Its slide is kept here, so Home comes back on it.
+   */
+  const windowVisible = useDocumentVisible()
+  const [heroSlide, setHeroSlide] = useState(0)
+  const heroPaused = isHeroHeld({
+    windowHidden: !windowVisible,
+    player: playback.target ? playback.mode : null,
+    dialogOpen: paletteOpen || adultAsk !== null || adultPage || adultPlayer || playback.lineFull !== null
+  })
+  const onHome = section === 'home' && !detailRef && !providerSeries && !providerMovie && !person && !collection
+  const data = useHomeData(adultConfirmed, onHome && !heroPaused)
+  const reminders = useReminders(data.matches.data ?? [])
   const line = useLineHealth()
   /* The main process resolves this against the system when nothing is stored. */
   const lang: Lang = appConfig.data?.language === 'en' ? 'en' : 'tr'
@@ -451,12 +473,6 @@ export function App(): React.JSX.Element {
         : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.allSeries.data ?? [] }, state: data.allSeries }
       : null
 
-  /*
-   * Belt and braces for every way in the gated actions above do not see: Back to an adult page after "Onayı kaldır",
-   * a player target from an older entry. The page or player stays out until the question is answered.
-   */
-  const adultPage = !adultConfirmed && Boolean(providerMovie?.adult || providerSeries?.adult)
-  const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
   const answerAdult = (confirmed: boolean): void => {
     if (adultAsk) {
       setAdultAsk(null)
@@ -669,6 +685,9 @@ export function App(): React.JSX.Element {
             progress={shownProgress}
             recentChannels={shownRecentChannels}
             onOpenTmdb={openDetail}
+            heroPaused={heroPaused}
+            heroSlide={heroSlide}
+            onHeroSlide={setHeroSlide}
             onPlayHero={(item) => {
               /* A slide taken from the provider's own list plays that entry. */
               if (item.vod) return playVod(item.vod)

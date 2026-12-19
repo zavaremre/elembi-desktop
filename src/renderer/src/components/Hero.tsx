@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { useT } from '@/i18n'
+import { useHeroRotation } from '@/hooks/useHeroRotation'
 import { Art } from './Art'
 import { TitleTone } from './TitleTone'
 import { dur, score } from '@/lib/fmt'
@@ -12,10 +13,13 @@ interface HeroProps {
   /** Plays the title the provider carries: a film starts, a series opens its episodes. */
   onPlay: (item: HeroSlide) => void
   onOpen: (item: HeroSlide) => void
+  /** The player or a dialog covers Home, or the window is out of sight: the slide stands still. */
+  paused: boolean
+  /** The slide shown, kept above Home so it is still there when the viewer comes back. */
+  slide: number
+  onSlide: Dispatch<SetStateAction<number>>
 }
 
-/** The TV's slide time (home/HomeHero.kt ROTATE_MS). */
-const ROTATE_MS = 7600
 /** Past 170 characters the overview is cut, at its last full sentence when that keeps 90 (HomeHero.kt). */
 const OVERVIEW_MAX = 170
 const OVERVIEW_CUT = 167
@@ -44,28 +48,14 @@ const SCRIMS = [
  * window, running on under the first row and fading out there, the title's logo art (its name when TMDB
  * has none), one meta line with the rating in gold, the overview in three lines, Play and Details, and at
  * the right "3 / 10", the line of dots and the two arrows. Slides turn every 7.6 s and hold while the
- * pointer is on the hero.
+ * pointer or focus is on the hero, and while Home is out of sight.
  */
-export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.Element {
+export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }: HeroProps): React.JSX.Element {
   const t = useT()
-  const [index, setIndex] = useState(0)
-  /* Bumped on manual navigation so the auto-rotate timer starts over. */
-  const [epoch, setEpoch] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [held, setHeld] = useState(false)
+  const { index, step } = useHeroRotation({ count: items.length, running: !held && !paused, slide, onSlide })
 
-  useEffect(() => {
-    if (paused || items.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setIndex((i) => (i + 1) % items.length), ROTATE_MS)
-    return () => window.clearInterval(timer)
-  }, [items.length, epoch, paused])
-
-  const step = (by: number): void => {
-    if (items.length === 0) return
-    setIndex((i) => (((i + by) % items.length) + items.length) % items.length)
-    setEpoch((value) => value + 1)
-  }
-
-  const item = items[index % Math.max(items.length, 1)]
+  const item = items[index]
   const height = 'h-[min(calc(var(--u)*840),84vh)]'
 
   if (loading || !item) {
@@ -95,10 +85,10 @@ export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.E
       aria-roledescription="carousel"
       aria-label={t('hero.region')}
       className={`relative -mt-[var(--header)] ${height} shrink-0`}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
     >
       {/* The art fades out by the hero's own foot, so the first row ("Son izlediklerin") starts below it on the page's ground. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">

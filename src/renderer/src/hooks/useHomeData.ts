@@ -75,8 +75,12 @@ function dedupe(items: TmdbItem[]): TmdbItem[] {
   })
 }
 
-/** Loads every rail on the home screen; each request fails on its own without blanking the page. */
-export function useHomeData(adultConfirmed: boolean): HomeData {
+/**
+ * Loads every rail on the home screen; each request fails on its own without blanking the page. heroActive is
+ * false while Home is out of sight (another page, the player over it, the window hidden): the hero's own TMDB
+ * lookups wait for it (decision 2026-12-20).
+ */
+export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeData {
   const [nonce, setNonce] = useState(0)
 
   const trending = useAsync(() => window.elembi.tmdb.trending(), [nonce], TMDB_RETRY)
@@ -152,8 +156,6 @@ export function useHomeData(adultConfirmed: boolean): HomeData {
     [series.data, isPlayable]
   )
 
-  const [heroItems, setHeroItems] = useState<TmdbItem[]>([])
-
   /**
    * The TV's hero (apps/tv-android home/HomeData.kt hero()): TMDB's popular films the provider carries, in
    * TMDB's order, the first ten, so its play button always works.
@@ -173,18 +175,24 @@ export function useHomeData(adultConfirmed: boolean): HomeData {
     return picked
   }, [movies.data, isPlayable])
 
-  /* Render what the list endpoints gave us, then fill in logos and runtimes. */
+  /*
+   * Render what the list endpoints gave us, then fill in logos and runtimes, once Home is in sight. Kept by the
+   * titles rather than the list object, so a list rebuilt with the same films (an 18+ answer, the refresh button
+   * pressed in Settings) keeps its logos on the way back to Home instead of blinking to plain names and asking again.
+   */
+  const heroKey = heroCandidates.map((item) => `${item.kind}-${item.id}`).join(',')
+  const [heroDetails, setHeroDetails] = useState<{ key: string; items: TmdbItem[] } | null>(null)
+  const heroDressed = heroDetails?.key === heroKey
   useEffect(() => {
-    if (heroCandidates.length === 0) return
-    setHeroItems(heroCandidates)
+    if (!heroActive || heroDressed || heroCandidates.length === 0) return
     let alive = true
     Promise.all(heroCandidates.map((item) => window.elembi.tmdb.detail(item.kind, item.id).catch(() => item))).then((full) => {
-      if (alive) setHeroItems(full)
+      if (alive) setHeroDetails({ key: heroKey, items: full })
     })
     return () => {
       alive = false
     }
-  }, [heroCandidates])
+  }, [heroCandidates, heroKey, heroActive, heroDressed])
 
   /*
    * None of TMDB's popular films is at the provider (a small catalogue, the demo panel, TMDB unreachable): the
@@ -198,8 +206,9 @@ export function useHomeData(adultConfirmed: boolean): HomeData {
     () => (needsFallback ? newestWithArt(vod.data ?? [], HERO_COUNT) : []),
     [needsFallback, vod.data]
   )
+  const fallbackReady = fallback !== null && fallback.pool === fallbackPool
   useEffect(() => {
-    if (fallbackPool.length === 0) return
+    if (!heroActive || fallbackReady || fallbackPool.length === 0) return
     let alive = true
     /* An adult title is never sent to TMDB (mobile 851e2df): it keeps the provider's own cover and name. */
     Promise.all(fallbackPool.map((item) => (item.adult ? null : matchTmdb(item.name, 'movie').catch(() => null)))).then((matches) => {
@@ -210,13 +219,13 @@ export function useHomeData(adultConfirmed: boolean): HomeData {
     return () => {
       alive = false
     }
-  }, [fallbackPool])
+  }, [fallbackPool, heroActive, fallbackReady])
 
   /* Until the detail lookup answers, the list entries themselves are shown, so the hero never blinks out. */
-  const popularSlides: HeroSlide[] = heroItems.length > 0 && heroCandidates.length > 0 ? heroItems : heroCandidates
+  const popularSlides: HeroSlide[] = heroDetails && heroDressed ? heroDetails.items : heroCandidates
   let heroData: HeroSlide[] | null = null
   if (popularSlides.length > 0) heroData = popularSlides
-  else if (fallback && fallback.pool === fallbackPool) heroData = fallback.slides
+  else if (fallback && fallbackReady) heroData = fallback.slides
   else if (needsFallback && fallbackPool.length === 0) heroData = []
   const hero: AsyncState<HeroSlide[]> = { data: heroData, loading: heroData === null, error: movies.error }
 

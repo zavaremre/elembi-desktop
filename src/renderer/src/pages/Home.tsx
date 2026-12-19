@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { useT } from '@/i18n'
 import { RecentChannelCard } from '@/components/RecentChannelCard'
 import { CardMenu, type CardMenuItem } from '@/components/CardMenu'
@@ -36,6 +36,11 @@ interface HomeProps {
   onOpenTmdb: (item: TmdbItem) => void
   /** The hero's "İzle": a film plays, a series opens its episodes. */
   onPlayHero: (item: HeroSlide) => void
+  /** The player or a dialog covers Home, or the window is out of sight: the hero stands still. */
+  heroPaused: boolean
+  /** The hero's slide, kept by the app so Home comes back on the slide it left. */
+  heroSlide: number
+  onHeroSlide: Dispatch<SetStateAction<number>>
   onPlayMatch: (match: Match) => void
   onPlayVod: (item: VodItem) => void
   onPlayProgress: (item: Progress) => void
@@ -78,6 +83,9 @@ export function Home({
   recentChannels,
   onOpenTmdb,
   onPlayHero,
+  heroPaused,
+  heroSlide,
+  onHeroSlide,
   onPlayMatch,
   onPlayVod,
   onPlayProgress,
@@ -188,6 +196,9 @@ export function Home({
           onPlay={onPlayHero}
           /* A slide TMDB does not know opens the provider's page, as its card would. */
           onOpen={(slide) => (slide.cover && slide.vod ? onPlayVod(slide.vod) : onOpenTmdb(slide))}
+          paused={heroPaused}
+          slide={heroSlide}
+          onSlide={onHeroSlide}
         />
       ) : null}
 
