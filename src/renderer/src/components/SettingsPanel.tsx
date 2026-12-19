@@ -220,7 +220,7 @@ function ProviderPane({
             {left != null && left > 0 ? ` · ${t('set.daysLeft', { n: left })}` : ''}
           </Value>
         </Row>
-        <Row label={t('set.line')} note={t('set.provider.connNote')}>
+        <Row label={t('line.usage.label')} note={t('set.provider.connNote')}>
           <Value>{lineSummary(account, t, t('locale')) ?? '—'}</Value>
         </Row>
         <Row label={t('set.liveChannels')}><Value>{nf.format(status?.counts?.live ?? 0)}</Value></Row>

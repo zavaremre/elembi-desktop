@@ -49,7 +49,7 @@ export interface LineUsage {
 }
 
 /** A count as panels send it: a number or, more often, a string of digits. */
-export function readCount(value: unknown): number | null {
+export function parseConnectionCount(value: unknown): number | null {
   if (typeof value === 'number') return Number.isInteger(value) && value >= 0 ? value : null
   if (typeof value !== 'string') return null
   const text = value.trim()
@@ -58,7 +58,7 @@ export function readCount(value: unknown): number | null {
 
 /** exp_date in Unix seconds (string or number) to ms; "null", "0", empty or missing mean no end date. */
 export function readExpiry(value: unknown): number | null {
-  const seconds = readCount(value)
+  const seconds = parseConnectionCount(value)
   return seconds && seconds > 0 ? seconds * 1000 : null
 }
 
@@ -68,13 +68,23 @@ export function readLineAccount(userInfo: unknown, fetchedAt: number, afterStrea
   const info = userInfo as Record<string, unknown>
   const status = typeof info.status === 'string' && info.status.trim() ? info.status.trim() : null
   return {
-    activeCons: readCount(info.active_cons),
-    maxConnections: readCount(info.max_connections),
+    activeCons: parseConnectionCount(info.active_cons),
+    maxConnections: parseConnectionCount(info.max_connections),
     expiresAt: readExpiry(info.exp_date),
     status,
     fetchedAt,
     afterStreamFailure
   }
+}
+
+/** The panel's account status, folded to what the apps name; 'other' keeps the panel's own word. */
+export type LineStatus = 'active' | 'expired' | 'banned' | 'disabled' | 'trial' | 'other'
+
+export function lineStatusKind(status: string | null | undefined): LineStatus {
+  const word = (status ?? '').trim().toLowerCase()
+  if (word === '' || word === 'active') return 'active'
+  if (word === 'expired' || word === 'banned' || word === 'disabled' || word === 'trial') return word
+  return 'other'
 }
 
 /** True when the panel was counting this stream when the snapshot was taken. */
@@ -108,7 +118,7 @@ export function lineUsageVerdict(
 
   const ours = ownStreams.some((stream) => countedAt(stream, account.fetchedAt))
   const others = ours ? Math.max(0, account.activeCons - 1) : account.activeCons
-  /* Our own connection is being handed over (zapping, the next episode, play again): never in the way. */
-  if (moment === 'beforePlay' && justPlayed(ownStreams, now)) return { verdict: 'free', others, max }
+  /* Our own connection is being handed over (zapping, the next episode, play again): the panel may still count it, so nothing is held back. */
+  if (moment === 'beforePlay' && justPlayed(ownStreams, now)) return { verdict: 'unknown', others, max }
   return { verdict: others >= max ? 'full' : 'free', others, max }
 }

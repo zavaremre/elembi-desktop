@@ -812,11 +812,12 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'lineFull.body': 'Your line is open on another device right now ({active}/{max}). Close it there to watch here.',
   'lineFull.tryAnyway': 'Try anyway',
   'lineFull.ok': 'OK',
-  'set.line': 'Line',
-  'set.line.connections': '{n} {n|connection|connections}',
-  'set.line.open': '{n} open now',
-  'set.line.expires': 'expires {date}',
-  'set.line.status.expired': 'Expired',
-  'set.line.status.banned': 'Banned',
-  'set.line.status.disabled': 'Disabled'
+  'line.usage.label': 'Line',
+  'line.usage.connections': '{n} {n|connection|connections}',
+  'line.usage.open': '{n} open now',
+  'line.usage.expires': 'expires {date}',
+  'line.status.expired': 'Expired',
+  'line.status.banned': 'Banned',
+  'line.status.disabled': 'Disabled',
+  'line.status.trial': 'Trial'
 }

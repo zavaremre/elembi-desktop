@@ -815,11 +815,12 @@ export const tr = {
   'lineFull.body': 'Hattın şu an başka bir cihazda açık ({active}/{max}). Orada kapatınca burada izleyebilirsin.',
   'lineFull.tryAnyway': 'Yine de dene',
   'lineFull.ok': 'Tamam',
-  'set.line': 'Hat',
-  'set.line.connections': '{n} bağlantı',
-  'set.line.open': 'şu an {n} açık',
-  'set.line.expires': 'bitiş {date}',
-  'set.line.status.expired': 'Süresi dolmuş',
-  'set.line.status.banned': 'Engellenmiş',
-  'set.line.status.disabled': 'Devre dışı'
+  'line.usage.label': 'Hat',
+  'line.usage.connections': '{n} bağlantı',
+  'line.usage.open': 'şu an {n} açık',
+  'line.usage.expires': 'bitiş {date}',
+  'line.status.expired': 'Süresi dolmuş',
+  'line.status.banned': 'Engellenmiş',
+  'line.status.disabled': 'Devre dışı',
+  'line.status.trial': 'Deneme'
 } as const

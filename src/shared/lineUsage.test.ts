@@ -3,7 +3,8 @@ import {
   LINE_USAGE_FRESH_MS,
   lineUsageVerdict,
   OWN_STREAM_GRACE_MS,
-  readCount,
+  lineStatusKind,
+  parseConnectionCount,
   readExpiry,
   readLineAccount,
   type LineAccount
@@ -15,19 +16,19 @@ function account(patch: Partial<LineAccount> = {}): LineAccount {
   return { activeCons: 1, maxConnections: 1, expiresAt: null, status: 'Active', fetchedAt: NOW - 1_000, afterStreamFailure: false, ...patch }
 }
 
-describe('readCount', () => {
+describe('parseConnectionCount', () => {
   it('reads the strings panels send', () => {
-    expect(readCount('2')).toBe(2)
-    expect(readCount(' 0 ')).toBe(0)
-    expect(readCount(3)).toBe(3)
+    expect(parseConnectionCount('2')).toBe(2)
+    expect(parseConnectionCount(' 0 ')).toBe(0)
+    expect(parseConnectionCount(3)).toBe(3)
   })
   it('refuses what is not a whole count', () => {
-    expect(readCount('')).toBeNull()
-    expect(readCount('abc')).toBeNull()
-    expect(readCount('1.5')).toBeNull()
-    expect(readCount(-1)).toBeNull()
-    expect(readCount(null)).toBeNull()
-    expect(readCount(undefined)).toBeNull()
+    expect(parseConnectionCount('')).toBeNull()
+    expect(parseConnectionCount('abc')).toBeNull()
+    expect(parseConnectionCount('1.5')).toBeNull()
+    expect(parseConnectionCount(-1)).toBeNull()
+    expect(parseConnectionCount(null)).toBeNull()
+    expect(parseConnectionCount(undefined)).toBeNull()
   })
 })
 
@@ -123,19 +124,32 @@ describe('lineUsageVerdict', () => {
   it('never holds up a play started within 30 s after the viewer stopped one here', () => {
     const snapshot = account({ fetchedAt: NOW - 60_000, activeCons: 2, maxConnections: 1 })
     const stopped = [{ openedAt: NOW - 50_000, closedAt: NOW - OWN_STREAM_GRACE_MS }]
-    expect(lineUsageVerdict(snapshot, stopped, NOW, 'beforePlay').verdict).toBe('free')
+    expect(lineUsageVerdict(snapshot, stopped, NOW, 'beforePlay').verdict).toBe('unknown')
     const longAgo = [{ openedAt: NOW - 50_000, closedAt: NOW - OWN_STREAM_GRACE_MS - 1 }]
     expect(lineUsageVerdict(snapshot, longAgo, NOW, 'beforePlay').verdict).toBe('full')
   })
 
   it('never holds up a play while ours is still playing (zapping)', () => {
     const snapshot = account({ fetchedAt: NOW - 60_000, activeCons: 2, maxConnections: 1 })
-    expect(lineUsageVerdict(snapshot, [{ openedAt: NOW - 10_000, closedAt: null }], NOW, 'beforePlay').verdict).toBe('free')
+    expect(lineUsageVerdict(snapshot, [{ openedAt: NOW - 10_000, closedAt: null }], NOW, 'beforePlay').verdict).toBe('unknown')
   })
 
   it('still says full after a failure right after the viewer stopped one', () => {
     const fresh = account({ fetchedAt: NOW - 1_000 })
     const stopped = [{ openedAt: NOW - 120_000, closedAt: NOW - 60_000 }]
     expect(lineUsageVerdict(fresh, stopped, NOW, 'afterFailure').verdict).toBe('full')
+  })
+})
+
+describe('lineStatusKind', () => {
+  it('folds the panel status as the phones do', () => {
+    expect(lineStatusKind('Active')).toBe('active')
+    expect(lineStatusKind('')).toBe('active')
+    expect(lineStatusKind(null)).toBe('active')
+    expect(lineStatusKind(' Expired ')).toBe('expired')
+    expect(lineStatusKind('Banned')).toBe('banned')
+    expect(lineStatusKind('Disabled')).toBe('disabled')
+    expect(lineStatusKind('Trial')).toBe('trial')
+    expect(lineStatusKind('Paused')).toBe('other')
   })
 })
