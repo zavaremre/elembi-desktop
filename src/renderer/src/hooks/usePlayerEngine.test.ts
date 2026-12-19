@@ -150,3 +150,27 @@ describe('usePlayerEngine on a full line', () => {
     expect(iptv.ownStream).not.toHaveBeenCalled()
   })
 })
+
+describe('usePlayerEngine with a file the element opens itself', () => {
+  it('ends on an error card instead of the loader when the element is refused', async () => {
+    media.probe.mockRejectedValueOnce(new Error('Server returned 602'))
+    const hook = setup()
+    await waitFor(() => expect(hook.video.getAttribute('src')).toBe('http://panel/movie/u/p/1.mkv'))
+    Object.defineProperty(hook.video, 'error', { value: { code: 4 }, configurable: true })
+    hook.video.dispatchEvent(new Event('error'))
+    await waitFor(() => expect(hook.result.current.error).toBe('err.streamFailed'))
+    expect(hook.result.current.lineFull).toBeNull()
+    expect(iptv.checkLine).not.toHaveBeenCalled()
+  })
+
+  it('says the line is taken when the kept answer agrees', async () => {
+    media.probe.mockRejectedValueOnce(new Error('Server returned 602'))
+    const hook = setup()
+    await waitFor(() => expect(hook.video.getAttribute('src')).toBe('http://panel/movie/u/p/1.mkv'))
+    iptv.lineUsage.mockResolvedValueOnce({ verdict: 'full', others: 1, max: 1 } as never)
+    Object.defineProperty(hook.video, 'error', { value: { code: 4 }, configurable: true })
+    hook.video.dispatchEvent(new Event('error'))
+    await waitFor(() => expect(hook.result.current.lineFull).toEqual({ others: 1, max: 1 }))
+    expect(hook.result.current.error).toBe('lineFull.body')
+  })
+})

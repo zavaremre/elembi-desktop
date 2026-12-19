@@ -395,6 +395,21 @@ export function usePlayerEngine(
      * AC-3 nor E-AC-3, so anything with several tracks or an unsupported codec
      * goes through the local ffmpeg pipe instead.
      */
+    /*
+     * A file handed straight to the element: a refusal (HTTP 602 on a full line, a 4K MKV the probe could not
+     * read) only shows as the element's error, and without this the loader stayed up for good. Named from the
+     * kept account answer; no account check is added here, so the panel hears nothing more.
+     */
+    const handleNativeError = (): void => {
+      if (cancelled || !video.error) return
+      void fullLine().then((full) => {
+        if (cancelled) return
+        setLineFull(full)
+        setError(full ? t('lineFull.body', { active: full.others, max: full.max }) : t('err.streamFailed'))
+      })
+    }
+    video.addEventListener('error', handleNativeError)
+
     const start = async (): Promise<void> => {
       const canRemux = await window.elembi.media.available().catch(() => false)
       if (cancelled) return
@@ -468,6 +483,7 @@ export function usePlayerEngine(
     return () => {
       cancelled = true
       releaseLine()
+      video.removeEventListener('error', handleNativeError)
       void window.elembi.media.stop().catch(() => undefined)
       video.removeAttribute('src')
       video.load()
