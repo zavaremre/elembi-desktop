@@ -45,7 +45,7 @@ export function AdultConsentModal({ onConfirm, onDecline }: AdultConsentModalPro
   }, [])
 
   return (
-    <div className="win-clip fixed inset-0 z-100 grid place-items-center bg-ink/80 p-6 backdrop-blur-[6px]">
+    <div className="win-clip modal-scrim fixed inset-0 z-100 grid place-items-center p-6">
       <div
         ref={dialog}
         role="alertdialog"
