@@ -25,6 +25,8 @@ interface DetailPageProps {
   detail: TmdbDetail | null
   loading: boolean
   error: string | null
+  /** Asks TMDB again after the page failed to load. */
+  onRetry?: () => void
   match: ProviderMatchState
   favorites: Favorites
   onPlay: (match: VodItem) => void
@@ -51,6 +53,7 @@ export function DetailPage({
   detail,
   loading,
   error,
+  onRetry,
   match,
   favorites,
   onPlay,
@@ -84,8 +87,14 @@ export function DetailPage({
     return (
       <main className="shell px-[var(--pad)] py-10">
         {error ? (
-          <div className="max-w-[560px]">
-            <NoticeCard icon="alert" title={t('detail.errorTitle')} message={error} />
+          <div className="py-[8vh]">
+            <NoticeCard
+              layout="stacked"
+              icon="alert"
+              title={t('detail.errorTitle')}
+              message={error}
+              actions={onRetry ? [{ label: t('common.retry'), onClick: onRetry }] : []}
+            />
           </div>
         ) : (
           <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>

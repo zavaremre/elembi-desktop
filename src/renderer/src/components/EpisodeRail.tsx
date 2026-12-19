@@ -58,8 +58,8 @@ export function EpisodeRail({ seasons, active, onSeason, episodes, loading, erro
 
       <div className="pt-[calc(var(--u)*12)] [&>section]:pb-0 [&>section>div:first-child]:hidden">
         {error ? (
-          <div className="max-w-[min(560px,100%)] px-[var(--pad)] py-[calc(var(--u)*16)]">
-            <NoticeCard icon="alert" title={t('season.errorTitle')} message={error} />
+          <div className="px-[var(--pad)] py-[calc(var(--u)*16)]">
+            <NoticeCard layout="stacked" icon="alert" title={t('season.errorTitle')} message={error} />
           </div>
         ) : episodes.length === 0 && !loading ? (
           <p className="px-[var(--pad)] py-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55">{empty ?? t('season.none')}</p>

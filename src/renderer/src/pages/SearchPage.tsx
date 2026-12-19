@@ -374,8 +374,8 @@ export function SearchPage({
         ) : (
           <>
             {discover.error ? (
-              <div className="mt-6 max-w-[560px]">
-                <NoticeCard icon="alert" title={t('search.errorTitle')} message={discover.error} />
+              <div className="mt-[8vh]">
+                <NoticeCard layout="stacked" icon="alert" title={t('search.errorTitle')} message={discover.error} />
               </div>
             ) : discover.loading ? (
               <p className="mt-6 text-[14px] font-medium text-tx3">{t('search.loading')}</p>

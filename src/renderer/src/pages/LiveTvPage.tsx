@@ -109,8 +109,8 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, error
 
   if (error) {
     return (
-      <main className="shell px-[var(--pad)] pt-10">
-        <NoticeCard icon="offline" title={t('live.errorTitle')} message={error} actions={[{ label: t('common.retry'), onClick: onRetry }]} />
+      <main className="shell px-[var(--pad)] pt-[12vh]">
+        <NoticeCard layout="stacked" icon="offline" title={t('live.errorTitle')} message={error} actions={[{ label: t('common.retry'), onClick: onRetry }]} />
       </main>
     )
   }

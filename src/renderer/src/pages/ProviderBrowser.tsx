@@ -219,8 +219,8 @@ export function ProviderBrowser({
 
       <div className="px-[var(--pad)]">
         {error ? (
-          <div className="mt-6 max-w-[560px]">
-            <NoticeCard icon="offline" title={t('browse.errorTitle')} message={error} actions={[{ label: t('common.retry'), onClick: onRetry }]} />
+          <div className="mt-[8vh]">
+            <NoticeCard layout="stacked" icon="offline" title={t('browse.errorTitle')} message={error} actions={[{ label: t('common.retry'), onClick: onRetry }]} />
           </div>
         ) : loading ? (
           <p className="mt-6 text-[14px] font-medium text-tx3">{t('search.loading')}</p>

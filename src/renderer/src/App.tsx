@@ -474,6 +474,7 @@ export function App(): React.JSX.Element {
             detail={detail.data}
             loading={detail.loading}
             error={detail.error}
+            onRetry={detail.retry}
             match={providerMatchState}
             onPlay={(match) => {
               /*
@@ -767,8 +768,9 @@ export function App(): React.JSX.Element {
       />
 
       {playback.error ? (
-        <div role="alert" className="fixed bottom-6 left-1/2 z-95 w-[min(480px,calc(100vw-40px))] -translate-x-1/2">
+        <div role="alert" className="fixed bottom-6 left-1/2 z-95 w-[min(440px,calc(100vw-40px))] -translate-x-1/2">
           <NoticeCard
+            layout="stacked"
             icon="alert"
             title={t('player.errorTitle')}
             message={playback.error}

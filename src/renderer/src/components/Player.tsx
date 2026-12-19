@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { CastMenu } from './CastMenu'
 import { CastScreen } from './CastScreen'
+import { NoticeCard } from './NoticeCard'
 import { NextEpisodeCard } from './NextEpisodeCard'
 import { PlayerAudioMenu } from './PlayerAudioMenu'
 import { PlayerEpisodePanel } from './PlayerEpisodePanel'
@@ -351,25 +352,19 @@ export function Player({
       ) : null}
 
       {engine.error ? (
-        <div className="absolute inset-0 z-20 grid place-items-center bg-ink/88 p-6 text-center">
-          <div>
-            <p className="font-disp text-[17px] font-extrabold">{t('player.failed')}</p>
-            <p className="mt-2 max-w-[46ch] text-[13px] text-tx2">{engine.error}</p>
-            <div className="mt-4 flex justify-center gap-2">
-              {line.state === 'badCredentials' ? (
-                <button type="button" onClick={onUpdateDetails} className="rounded-[10px] bg-tx px-4 py-2 text-[13px] font-bold text-ink">
-                  {t('line.update')}
-                </button>
-              ) : (
-                <button type="button" onClick={engine.retry} className="rounded-[10px] bg-tx px-4 py-2 text-[13px] font-bold text-ink">
-                  {t('player.retry')}
-                </button>
-              )}
-              <button type="button" onClick={onClose} className="rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold">
-                {t('win.close')}
-              </button>
-            </div>
-          </div>
+        <div role="alert" className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-ink/80 p-6">
+          <NoticeCard
+            layout="stacked"
+            icon="alert"
+            title={t('player.failed')}
+            message={engine.error}
+            actions={[
+              line.state === 'badCredentials'
+                ? { label: t('line.update'), onClick: onUpdateDetails }
+                : { label: t('player.retry'), onClick: engine.retry },
+              { label: t('win.close'), onClick: onClose }
+            ]}
+          />
         </div>
       ) : null}
 

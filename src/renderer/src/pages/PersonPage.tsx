@@ -2,6 +2,7 @@ import { useT, useLocale } from '@/i18n'
 import { PersonBiography } from '@/components/PersonBiography'
 import { PersonPhotos } from '@/components/PersonPhotos'
 import { PosterCard } from '@/components/PosterCard'
+import { NoticeCard } from '@/components/NoticeCard'
 import { Row } from '@/components/Row'
 import { usePerson } from '@/hooks/usePerson'
 import { poster } from '@/lib/img'
@@ -86,15 +87,14 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
             {data?.biography ? <PersonBiography key={person.id} text={data.biography} /> : null}
 
             {state.error ? (
-              <div className="mt-6 flex items-center gap-4">
-                <p className="text-[13px] text-live">{t('person.error')}</p>
-                <button
-                  type="button"
-                  onClick={state.retry}
-                  className="rounded-full border border-line px-4 py-2 text-[13px] font-bold hover:bg-white/10"
-                >
-                  {t('common.retry')}
-                </button>
+              <div className="mt-8">
+                <NoticeCard
+                  layout="stacked"
+                  icon="alert"
+                  title={t('person.errorTitle')}
+                  message={t('person.errorBody')}
+                  actions={[{ label: t('common.retry'), onClick: state.retry }]}
+                />
               </div>
             ) : null}
           </div>

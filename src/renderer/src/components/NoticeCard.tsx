@@ -27,6 +27,12 @@ interface NoticeCardProps {
   onClose?: () => void
   closeLabel?: string
   className?: string
+  /**
+   * `stacked`: everything centred in a roomy column (icon, title, text, then the buttons side by side), with no
+   * edge, for an error that stands in for a whole page or the picture (as the phones' NoticeCard). Toasts keep
+   * the `row`.
+   */
+  layout?: 'row' | 'stacked'
 }
 
 const GLYPHS: Record<NoticeIcon, ReactNode> = {
@@ -79,11 +85,12 @@ const GLYPHS: Record<NoticeIcon, ReactNode> = {
 /* Good news sits on white glass; a fault, a block or anything to act on in the brand's red. */
 const CALM: NoticeIcon[] = ['done', 'update', 'reminder']
 
-export function NoticeGlyph({ icon, busy }: { icon: NoticeIcon; busy?: boolean }): React.JSX.Element {
+export function NoticeGlyph({ icon, busy, large = false }: { icon: NoticeIcon; busy?: boolean; large?: boolean }): React.JSX.Element {
   const done = CALM.includes(icon)
+  const box = large ? 'h-14 w-14 rounded-[16px]' : 'h-10 w-10 rounded-[12px]'
   if (busy) {
     return (
-      <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-[12px] bg-white/14">
+      <span aria-hidden="true" className={`grid ${box} flex-none place-items-center bg-white/14`}>
         <span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-white motion-safe:animate-spin" />
       </span>
     )
@@ -91,9 +98,9 @@ export function NoticeGlyph({ icon, busy }: { icon: NoticeIcon; busy?: boolean }
   return (
     <span
       aria-hidden="true"
-      className={`grid h-10 w-10 flex-none place-items-center rounded-[12px] ${done ? 'bg-white/14 text-tx' : 'bg-live/16 text-live'}`}
+      className={`grid ${box} flex-none place-items-center ${done ? 'bg-white/14 text-tx' : 'bg-live/16 text-live'}`}
     >
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width={large ? 24 : 19} height={large ? 24 : 19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         {GLYPHS[icon]}
       </svg>
     </span>
@@ -117,8 +124,33 @@ export function NoticeCard({
   busy,
   onClose,
   closeLabel,
-  className = ''
+  className = '',
+  layout = 'row'
 }: NoticeCardProps): React.JSX.Element {
+  if (layout === 'stacked') {
+    return (
+      <div
+        className={`mx-auto flex w-full max-w-[440px] flex-col items-center rounded-[24px] bg-[rgba(22,26,31,.72)] px-8 py-10 text-center shadow-[0_24px_60px_rgba(0,0,0,.35)] backdrop-blur-[36px] backdrop-saturate-[1.6] ${className}`}
+      >
+        {picture ? (
+          <img src={picture} alt="" aria-hidden="true" className="h-20 w-[54px] flex-none rounded-[9px] bg-surf2 object-cover" />
+        ) : (
+          <NoticeGlyph icon={icon} busy={busy} large />
+        )}
+        {caption ? <p className="mt-5 text-[13px] font-semibold text-tx2">{caption}</p> : null}
+        <h2 className={`${caption ? 'mt-1.5' : 'mt-5'} max-w-[34ch] text-[18px] leading-6 font-bold text-balance text-tx`}>{title}</h2>
+        {message ? <div className="mt-2 max-w-[42ch] text-[14px] leading-[21px] font-medium text-pretty text-tx2">{message}</div> : null}
+        {children}
+        {actions.length ? (
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            {actions.slice(0, 2).map((action, i) => (
+              <NoticeButton key={action.label} action={action} strong={i === 0} roomy />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    )
+  }
   const stacked = actions.length > 1
   return (
     <div
@@ -162,12 +194,12 @@ export function NoticeCard({
   )
 }
 
-function NoticeButton({ action, strong }: { action: NoticeAction; strong: boolean }): React.JSX.Element {
+function NoticeButton({ action, strong, roomy = false }: { action: NoticeAction; strong: boolean; roomy?: boolean }): React.JSX.Element {
   return (
     <button
       type="button"
       onClick={action.onClick}
-      className={`flex min-h-9 flex-none items-center justify-center rounded-full px-4 text-[13px] font-bold transition-colors ${
+      className={`flex flex-none items-center justify-center rounded-full font-bold transition-colors ${roomy ? 'min-h-11 px-6 text-[14px]' : 'min-h-9 px-4 text-[13px]'} ${
         strong ? 'bg-white text-ink hover:bg-white/88' : 'border border-white/22 text-tx hover:bg-white/10'
       }`}
     >
