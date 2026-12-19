@@ -1,7 +1,7 @@
 import type { Match } from '../shared/types'
 import type { FeedFixture } from './fixtureFeed'
 import { detectSport, parseFixture } from './fixtures'
-import { fixtureOn, fixtureOver, matchClock } from './matchFixtures'
+import { matchClock } from './matchFixtures'
 import { channelCountry } from './officialSchedule'
 import { pairedWords, withAliases } from './teamAliases'
 import { teamWords } from './teamNames'
@@ -63,7 +63,8 @@ const BACK_MS = 6 * HOUR_MS
 const AHEAD_MS = 30 * HOUR_MS
 /** How far the feed's kick-off may be from the hour the name gives (a name rounds, or gives the build-up's). */
 const NAMED_SLACK_MS = 45 * 60_000
-const GAME_MS = 2 * HOUR_MS
+/** How long an event channel's game runs from kick-off at most: football with its stoppages, a basketball game. */
+const GAME_MS = 150 * 60_000
 
 /** The UTC offset of [zone] at [at], in milliseconds; 0 where the zone is unknown. */
 function zoneOffset(zone: string | null, at: number): number {
@@ -184,8 +185,9 @@ export function eventChannelMatches(
     const start = fixture?.start ?? at
     if (start === null || start > until) continue
     const stop = start + GAME_MS
-    if (fixture ? fixtureOver(fixture, stop, now) : now >= stop) continue
-    const live = fixture ? fixtureOn(fixture, stop, now) : now >= start && now < stop
+    // Over by the feed's word or by the clock; on from kick-off, whatever the feed last saw.
+    if (fixture?.state === 'post' || now >= stop) continue
+    const live = now >= start
     const sport = fixture?.sport ?? detectSport(game.league ?? '', channel.name, channel.group) ?? 'other'
     matches.push({
       channelId: channel.id,

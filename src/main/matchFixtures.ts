@@ -105,7 +105,7 @@ function inOvertime(fixture: FeedFixture): boolean {
  * never updates yesterday's): once both its usual length and its channel's slot have run out, it is over,
  * unless the feed last saw it in extra time, which a slot planned for ninety minutes does not cover.
  */
-export const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
+const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
   fixture.state === 'post' ||
   now >= Math.max(slotStop, fixture.start + usualLength(fixture.sport) + (inOvertime(fixture) ? OVERTIME_MS : 0))
 
@@ -113,7 +113,7 @@ export const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number)
  * Whether the feed's game is on now: kicked off and not over. Not the feed's own state, which runs up to an
  * hour behind: a game it last saw before kick-off is on from its kick-off all the same.
  */
-export const fixtureOn = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
+const fixtureOn = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
   now >= fixture.start && !fixtureOver(fixture, slotStop, now)
 
 /** The minute worked out from kick-off, as for the guide's own matches: the feed's is up to half an hour old. */
