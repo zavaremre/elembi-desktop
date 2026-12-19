@@ -31,7 +31,14 @@ export type BoardGroup = {
   entries: BoardEntry[]
 }
 
-export type BoardItem = { kind: 'header'; key: string; group: BoardGroup } | { kind: 'entry'; key: string; entry: BoardEntry }
+/**
+ * A heading, or one line of games: one game, or side by side as many as the list has columns. In one column a
+ * heading is a competition's ("13:00 · Süper Lig"); in two it is the kick-off's alone (`byTime`), as the TVs' rows
+ * are hours, and each game names its own competition.
+ */
+export type BoardItem =
+  | { kind: 'header'; key: string; group: BoardGroup; byTime?: boolean }
+  | { kind: 'entry'; key: string; entries: BoardEntry[] }
 
 const isRecorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
 
@@ -137,11 +144,33 @@ export function groupEntries(entries: readonly BoardEntry[], collator: Intl.Coll
 }
 
 /** The groups as one flat list of headers and rows, for the windowed list. */
-export function flattenGroups(groups: readonly BoardGroup[]): BoardItem[] {
-  return groups.flatMap((group): BoardItem[] => [
-    { kind: 'header', key: `h|${group.key}`, group },
-    ...group.entries.map((entry): BoardItem => ({ kind: 'entry', key: entry.key, entry }))
-  ])
+export function flattenGroups(groups: readonly BoardGroup[], columns = 1): BoardItem[] {
+  const across = Math.max(1, Math.floor(columns))
+  /* Side by side, a kick-off's competitions run on together (in their rank order): one game per competition, the usual case, would leave every right-hand column empty. */
+  const blocks = across === 1 ? groups : byKickOff(groups)
+  return blocks.flatMap((group): BoardItem[] => {
+    const lines: BoardItem[] = [across === 1 ? { kind: 'header', key: `h|${group.key}`, group } : { kind: 'header', key: `h|${group.key}`, group, byTime: true }]
+    for (let i = 0; i < group.entries.length; i += across) {
+      const entries = group.entries.slice(i, i + across)
+      lines.push({ kind: 'entry', key: entries.map((entry) => entry.key).join('+'), entries })
+    }
+    return lines
+  })
+}
+
+/** Consecutive groups of one kick-off as one, keeping their order. */
+function byKickOff(groups: readonly BoardGroup[]): BoardGroup[] {
+  const out: BoardGroup[] = []
+  for (const group of groups) {
+    const last = out.at(-1)
+    if (last && last.start === group.start) {
+      last.entries.push(...group.entries)
+      last.live ||= group.live
+    } else {
+      out.push({ ...group, key: `t|${group.start}`, league: '', country: null, entries: [...group.entries] })
+    }
+  }
+  return out
 }
 
 /** The header "now" jumps to: the first group with a game on, else the first still to come; -1 for none. */

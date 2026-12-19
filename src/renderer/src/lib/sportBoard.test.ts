@@ -84,6 +84,22 @@ describe('the Sport page board', () => {
     expect(nowItemIndex(upcoming, at(12))).toBe(0)
     expect(nowItemIndex([], at(12))).toBe(-1)
   })
+
+  it('lays a kick-off\'s games two abreast across its competitions, under one heading for the hour', () => {
+    const entries = boardEntries(
+      [match('A', at(15)), match('B', at(15)), match('C', at(15), { league: 'Premier League' }), match('Later', at(17))],
+      at(12)
+    )
+    const items = flattenGroups(groupEntries(entries, collator), 2)
+    expect(items.map((item) => (item.kind === 'header' ? `header${item.byTime ? ' by time' : ''}` : item.entries.map((entry) => entry.match.home).join('+')))).toEqual([
+      'header by time',
+      'A+B',
+      'C',
+      'header by time',
+      'Later'
+    ])
+    expect(flattenGroups(groupEntries(entries, collator)).filter((item) => item.kind === 'header')).toHaveLength(3)
+  })
 })
 
 describe('the windowed list', () => {

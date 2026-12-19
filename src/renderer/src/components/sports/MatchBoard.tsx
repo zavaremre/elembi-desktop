@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLocale, useT, type Key } from '@/i18n'
 import { clock } from '@/lib/fmt'
-import { filterEntries, flattenGroups, groupEntries, nowItemIndex, type BoardEntry, type BoardFilter, type BoardItem } from '@/lib/sportBoard'
+import { filterEntries, flattenGroups, groupEntries, nowItemIndex, type BoardEntry, type BoardFilter } from '@/lib/sportBoard'
 import { useViewportUnit } from '@/hooks/useViewportUnit'
 import { useWindowedList } from '@/hooks/useWindowedList'
 import type { Reminders } from '@/hooks/useReminders'
@@ -19,8 +19,11 @@ const HEADER_U = 76
 const HEADER_MIN = 50
 const ROW_U = 100
 const ROW_MIN = 68
-/** The space under each row, inside its height. */
+/** The space under each row, inside its height, and between two columns. */
 const ROW_GAP_U = 10
+const COLUMN_GAP_U = 16
+/** From this window width (the design's --u × 1920) the games sit two abreast, as the TVs' cards do. */
+const TWO_COLUMNS_FROM = 1360
 
 const SPORT_LABEL: Record<Sport, Key> = {
   football: 'sport.football',
@@ -90,7 +93,8 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
   const barRef = useRef<HTMLDivElement>(null)
 
   const groups = groupEntries(filterEntries(entries, filter, null, () => true), new Intl.Collator(locale))
-  const items = flattenGroups(groups)
+  const columns = unit * 1920 >= TWO_COLUMNS_FROM ? 2 : 1
+  const items = flattenGroups(groups, columns)
   const headerHeight = Math.max(HEADER_MIN, Math.round(HEADER_U * unit))
   const rowHeight = Math.max(ROW_MIN, Math.round(ROW_U * unit))
   const gap = Math.round(ROW_GAP_U * unit)
@@ -109,9 +113,9 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
 
   const regions = regionNames(locale)
   /* "FA Cup · Tayland": the country where the feed gives it, as a competition's name is often another country's too. */
-  const leagueOf = (item: Extract<BoardItem, { kind: 'header' }>): string => {
-    const league = item.group.league || t(SPORT_LABEL[item.group.entries[0]?.sport ?? 'other'])
-    const code = item.group.country
+  const leagueOf = (item: { league: string; country: string | null; sport: Sport }): string => {
+    const league = item.league || t(SPORT_LABEL[item.sport])
+    const code = item.country
     const nation = code ? HOME_NATIONS[code] : undefined
     const country = nation ? t(nation) : code ? regionName(regions, code.slice(0, 2)) : null
     /* "Suudi Arabistan Pro Lig" already says where it is played. */
@@ -161,25 +165,41 @@ export function MatchBoard({ entries, now, canJump, badges, reminders, onPlay }:
                       </span>
                     ) : null}
                     <span className="flex-none tabular-nums">{clock(item.group.start)}</span>
-                    <span aria-hidden="true" className="text-white/30">
-                      ·
-                    </span>
-                    <span className="truncate text-white/70">{leagueOf(item)}</span>
+                    {item.byTime ? null : (
+                      <>
+                        <span aria-hidden="true" className="text-white/30">
+                          ·
+                        </span>
+                        <span className="truncate text-white/70">
+                          {leagueOf({ league: item.group.league, country: item.group.country, sport: item.group.entries[0]?.sport ?? 'other' })}
+                        </span>
+                      </>
+                    )}
                   </h3>
                 </div>
               )
             }
             return (
-              <div key={item.key} role="listitem" className="absolute inset-x-0 px-[var(--pad)]" style={{ top, height: rowHeight, paddingBottom: gap }}>
-                <BoardRow
-                  entry={item.entry}
-                  badges={badges}
-                  now={now}
-                  reminded={reminders.has(item.entry.match)}
-                  onRemind={reminders.toggle}
-                  onPlay={onPlay}
-                  onChannels={(chosen, anchor) => setMenu({ match: chosen, anchor })}
-                />
+              <div
+                key={item.key}
+                className="absolute inset-x-0 grid px-[var(--pad)]"
+                style={{ top, height: rowHeight, paddingBottom: gap, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: Math.round(COLUMN_GAP_U * unit) }}
+              >
+                {item.entries.map((entry) => (
+                  <div key={entry.key} role="listitem" className="min-w-0">
+                    <BoardRow
+                      entry={entry}
+                      badges={badges}
+                      now={now}
+                      compact={columns > 1}
+                      league={columns > 1 ? leagueOf(entry) : null}
+                      reminded={reminders.has(entry.match)}
+                      onRemind={reminders.toggle}
+                      onPlay={onPlay}
+                      onChannels={(chosen, anchor) => setMenu({ match: chosen, anchor })}
+                    />
+                  </div>
+                ))}
               </div>
             )
           })}

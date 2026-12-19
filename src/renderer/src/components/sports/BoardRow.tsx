@@ -9,6 +9,10 @@ interface BoardRowProps {
   badges: Map<string, string>
   now: number
   reminded: boolean
+  /** Half the list's width (two columns): tighter gaps and a narrower channel column. */
+  compact?: boolean
+  /** The game's competition, shown over the sides when the heading above names only the hour. */
+  league?: string | null
   onRemind: (match: Match) => void
   onPlay: (match: Match, channelId: number) => void
   /** Opens the list of every channel the match is on, under the button pressed. */
@@ -28,7 +32,7 @@ function timeOf(entry: BoardEntry, t: Translate): string {
  * One game of the day as a row of the Sport list: time, the two sides with their crests and the score,
  * and on the right its first channel to open, the others a press away, and the reminder.
  */
-export function BoardRow({ entry, badges, now, reminded, onRemind, onPlay, onChannels }: BoardRowProps): React.JSX.Element {
+export function BoardRow({ entry, badges, now, reminded, compact = false, league = null, onRemind, onPlay, onChannels }: BoardRowProps): React.JSX.Element {
   const t = useT()
   const { match } = entry
   const sides = { home: match.home, away: match.away, score: match.score ?? null, homeLogo: match.homeLogo ?? null, awayLogo: match.awayLogo ?? null }
@@ -36,28 +40,39 @@ export function BoardRow({ entry, badges, now, reminded, onRemind, onPlay, onCha
   const spokenSides = `${sides.home} – ${sides.away}`
 
   return (
-    <div className="flex h-full items-center gap-[calc(var(--u)*24)] rounded-[calc(var(--u)*18)] bg-surf px-[calc(var(--u)*24)]">
+    <div
+      className={`flex h-full items-center rounded-[calc(var(--u)*18)] bg-surf ${
+        compact ? 'gap-[calc(var(--u)*14)] px-[calc(var(--u)*18)]' : 'gap-[calc(var(--u)*24)] px-[calc(var(--u)*24)]'
+      }`}
+    >
       <span
         className={`w-[max(52px,calc(var(--u)*76))] flex-none text-[max(13px,calc(var(--u)*19))] font-bold tabular-nums ${entry.live ? 'text-rec' : 'text-white/55'}`}
       >
         {time}
       </span>
 
-      <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-[calc(var(--u)*16)] text-[max(14px,calc(var(--u)*20))] font-semibold">
-        <span className="flex min-w-0 items-center justify-end gap-[calc(var(--u)*12)]">
-          <span className="truncate">{sides.home}</span>
-          <TeamCrest name={sides.home} badge={sides.homeLogo ?? badges.get(sides.home)} />
-        </span>
-        <span className={`min-w-[calc(var(--u)*56)] text-center tabular-nums ${sides.score ? 'font-bold' : 'text-white/40'}`}>
-          {sides.score ? `${sides.score.home} – ${sides.score.away}` : '–'}
-        </span>
-        <span className="flex min-w-0 items-center gap-[calc(var(--u)*12)]">
-          <TeamCrest name={sides.away} badge={sides.awayLogo ?? badges.get(sides.away)} />
-          <span className="truncate">{sides.away}</span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-[calc(var(--u)*4)]">
+        {league ? <span className="truncate text-center text-[max(11px,calc(var(--u)*14))] font-semibold text-white/55">{league}</span> : null}
+        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-[calc(var(--u)*16)] text-[max(14px,calc(var(--u)*20))] font-semibold">
+          <span className="flex min-w-0 items-center justify-end gap-[calc(var(--u)*12)]">
+            <span className="truncate">{sides.home}</span>
+            <TeamCrest name={sides.home} badge={sides.homeLogo ?? badges.get(sides.home)} />
+          </span>
+          <span className={`min-w-[calc(var(--u)*56)] text-center tabular-nums ${sides.score ? 'font-bold' : 'text-white/40'}`}>
+            {sides.score ? `${sides.score.home} – ${sides.score.away}` : '–'}
+          </span>
+          <span className="flex min-w-0 items-center gap-[calc(var(--u)*12)]">
+            <TeamCrest name={sides.away} badge={sides.awayLogo ?? badges.get(sides.away)} />
+            <span className="truncate">{sides.away}</span>
+          </span>
         </span>
       </span>
 
-      <span className="flex w-[clamp(200px,32%,calc(var(--u)*560))] flex-none items-center justify-end gap-[calc(var(--u)*10)]">
+      <span
+        className={`flex flex-none items-center justify-end gap-[calc(var(--u)*10)] ${
+          compact ? 'w-[clamp(140px,30%,calc(var(--u)*300))]' : 'w-[clamp(200px,32%,calc(var(--u)*560))]'
+        }`}
+      >
         <PlayableActions match={match} spokenSides={spokenSides} upcoming={entry.start > now} reminded={reminded} onRemind={onRemind} onPlay={onPlay} onChannels={onChannels} />
       </span>
     </div>
