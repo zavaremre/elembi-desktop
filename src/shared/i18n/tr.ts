@@ -401,6 +401,7 @@ export const tr = {
   'detail.castTitle': 'Oyuncular',
   'detail.cast': '{n} kişi',
   'detail.similar': 'Benzer yapımlar',
+  'detail.directorFilms': 'Yönetmenin diğer filmleri',
   'detail.recommended': 'Bunu izleyenler',
   'detail.errorTitle': 'Bu sayfa açılamadı',
   'detail.inProvider': 'Sağlayıcıda {n}',

@@ -223,6 +223,7 @@ function registerIpc(): void {
   on('tmdb:byGenre', (kind: MediaKind, id: number) => tmdb.byGenre(kind, id))
   on('tmdb:genres', () => tmdb.genres())
   on('tmdb:collection', (id: number) => tmdb.collection(id))
+  on('tmdb:directorFilms', (personId: number) => tmdb.directorFilms(personId))
   on('tmdb:trendingPeople', () => tmdb.trendingPeople())
   on('tmdb:watchProviders', () => tmdb.watchProviders())
   on('tmdb:search', (q: string) => tmdb.search(q))

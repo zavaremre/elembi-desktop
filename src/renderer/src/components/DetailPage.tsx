@@ -18,6 +18,8 @@ import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
 import type { Keyword, Progress, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
 import { useCollection } from '@/hooks/useCollection'
+import { useDirectorFilms } from '@/hooks/useDirectorFilms'
+import { directorRow } from '@/lib/directorFilms'
 
 interface DetailPageProps {
   detail: TmdbDetail | null
@@ -74,6 +76,9 @@ export function DetailPage({
    * fatal error — and the page simply did not open.
    */
   const collection = useCollection(detail?.collection?.id ?? null)
+  /* A film's director's other films; a series has creators, not one director, and gets no such row. */
+  const director = detail && detail.kind === 'movie' ? (detail.directors.find((person) => person.job === 'Director') ?? null) : null
+  const directorFilms = useDirectorFilms(director?.id ?? null)
 
   if (loading || !detail) {
     return (
@@ -91,6 +96,7 @@ export function DetailPage({
 
   const series = (collection.data ?? []).filter(isPlayable)
 
+  const byDirector = director ? directorRow(directorFilms.data ?? [], detail.id, isPlayable) : []
   const similar = detail.similar.filter(isPlayable).filter((item) => item.id !== detail.id)
   const recommendations = detail.recommendations.filter(isPlayable).filter((item) => item.id !== detail.id)
   const tv = detail.kind === 'tv'
@@ -248,6 +254,12 @@ export function DetailPage({
                 onOpen={() => onPerson({ id: person.id, name: person.name })}
               />
             ))}
+          </Row>
+        ) : null}
+
+        {byDirector.length > 0 && director ? (
+          <Row title={t('detail.directorFilms')} meta={director.name}>
+            {posterCards(byDirector)}
           </Row>
         ) : null}
 

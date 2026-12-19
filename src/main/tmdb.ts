@@ -379,6 +379,24 @@ export const tmdb = {
   },
 
   /**
+   * The films someone directed, best known first, for a film page's "Yönetmenin diğer filmleri". One
+   * request a director, kept half a day: the page filters them to what the provider has.
+   */
+  async directorFilms(personId: number): Promise<TmdbItem[]> {
+    const { map } = await genres()
+    const res = await call<{ crew?: (RawItem & { job?: string; popularity?: number })[] }>(
+      `/person/${personId}/movie_credits`,
+      {},
+      12 * 3600_000
+    )
+    const seen = new Set<number>()
+    return (res.crew ?? [])
+      .filter((row) => row.job === 'Director' && row.poster_path && !seen.has(row.id) && seen.add(row.id))
+      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+      .map((row) => toItem(row, 'movie', map))
+  },
+
+  /**
    * The faces behind this week's trending titles, most-billed first.
    *
    * Only the leading few of each cast are counted: a film lists a hundred

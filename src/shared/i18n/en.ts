@@ -399,6 +399,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'detail.castTitle': 'Cast',
   'detail.cast': '{n} {n|person|people}',
   'detail.similar': 'Similar titles',
+  'detail.directorFilms': 'More from the director',
   'detail.recommended': 'Viewers also watched',
   'detail.errorTitle': 'This page could not be opened',
   'detail.inProvider': '{n} at the provider',

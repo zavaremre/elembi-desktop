@@ -56,6 +56,7 @@ const api = {
     byGenre: (kind: MediaKind, id: number) => call<TmdbItem[]>('tmdb:byGenre', kind, id),
     genres: () => call<Genre[]>('tmdb:genres'),
     collection: (id: number) => call<TmdbItem[]>('tmdb:collection', id),
+    directorFilms: (personId: number) => call<TmdbItem[]>('tmdb:directorFilms', personId),
     trendingPeople: () => call<TrendingPerson[]>('tmdb:trendingPeople'),
     watchProviders: () => call<WatchProvider[]>('tmdb:watchProviders'),
     search: (q: string) => call<TmdbItem[]>('tmdb:search', q),
