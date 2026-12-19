@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Art } from './Art'
+import { TitleArt } from './TitleArt'
+import { TitleTone } from './TitleTone'
 
 interface TitleStageProps {
   /** The picture behind the page: TMDB's backdrop, the poster only where TMDB has none. */
@@ -24,6 +26,11 @@ interface TitleStageProps {
   loading?: boolean
   /** TMDB is still on the way: bars hold the plot's lines. */
   detailsLoading?: boolean
+  /**
+   * The provider's entry, for a title without artwork: its typographic poster stands in for the poster and
+   * its tone for the picture behind the page, once TMDB has answered.
+   */
+  art?: { name: string; kind: 'vod' | 'series' }
 }
 
 /* Board P07 and Apple TV's title head (apps/native/src/tv/TvTitleHead.tsx): the poster blurred across the page,
@@ -48,8 +55,9 @@ function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
  * line, the title (TMDB's logo art, else the name in 60 px), the score and genres as chips, the plot in
  * four lines, the page's own block and the actions; a film's poster stands at the right.
  */
-export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading }: TitleStageProps): React.JSX.Element {
+export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading, art }: TitleStageProps): React.JSX.Element {
   const blurred = posterSrc || stageSrc || undefined
+  const settled = !loading && !detailsLoading
   const facts = kicker.filter((part): part is string => Boolean(part))
   const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-[max(12.5px,calc(var(--u)*17))]'
 
@@ -67,6 +75,10 @@ export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating
             className="fadein absolute inset-0 h-full w-full object-cover"
             style={{ filter: BLUR, opacity: 0.75, transform: 'scale(1.2)' }}
           />
+        ) : art && settled ? (
+          <div className="fadein absolute inset-0 opacity-75">
+            <TitleTone name={art.name} />
+          </div>
         ) : null}
         <div className="absolute inset-0" style={{ backgroundImage: SHADE }} />
       </div>
@@ -122,7 +134,14 @@ export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating
         )}
         {posterSrc !== undefined ? (
           <div className="ml-auto hidden w-[calc(var(--u)*400)] flex-none lg:block">
-            <Art src={loading ? null : posterSrc} alt={title} shape="box" flat className="aspect-[2/3] w-full rounded-[var(--radius-bento)] shadow-[0_24px_48px_rgba(0,0,0,.55)]" />
+            <Art
+              src={loading ? null : posterSrc}
+              alt={title}
+              shape="box"
+              flat
+              className="aspect-[2/3] w-full rounded-[var(--radius-bento)] shadow-[0_24px_48px_rgba(0,0,0,.55)]"
+              fallback={art && settled ? <TitleArt name={art.name} kind={art.kind} /> : null}
+            />
           </div>
         ) : null}
       </div>

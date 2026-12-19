@@ -4,6 +4,7 @@ import { Row } from '@/components/Row'
 import { useT } from '@/i18n'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import { favoriteArtKind } from '@/lib/titleArt'
 import type { Channel, Favorite } from '@shared/types'
 
 interface FavoritesPageProps {
@@ -35,6 +36,7 @@ export function FavoritesPage({ favorites, channels, onOpen, onPlayChannel, isAv
         key={row.key}
         title={row.title}
         image={row.image}
+        kind={favoriteArtKind(row.kind)}
         favorite={favorites.has(favoriteKey(row.kind, row.id))}
         onToggleFavorite={() => favorites.toggle(row)}
         onOpen={() => onOpen(row)}

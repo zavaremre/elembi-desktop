@@ -18,6 +18,8 @@
   --color-score: #3ecf7f;
   --color-gold: #ffc43d;
   --color-rec: #ff6a45;
+  /* The caption grey of a typographic poster (TitleArt), above 8:1 on every one of its tones. */
+  --color-on-art: #d4d4d9;
   --color-line: rgba(255, 255, 255, 0.09);
   /* From the TV app, which these pages now follow: a light plate behind channel
      logos, which are drawn for a white page as often as a dark one; the frosted

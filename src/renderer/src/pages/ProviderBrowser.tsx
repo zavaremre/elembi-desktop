@@ -251,6 +251,8 @@ export function ProviderBrowser({
                       key={`${item.kind}-${item.id}`}
                       title={item.name}
                       image={artworkFor(`${item.kind}-${item.id}`, item.cover)}
+                      kind={item.kind}
+                      pending={!tmdbPosters.resolved.has(`${item.kind}-${item.id}`)}
                       rating={item.rating}
                       meta={item.group}
                       audio={item.audio}

@@ -114,6 +114,7 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
         stageSrc={view.loading ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
         logoSrc={view.loading ? null : logo(tmdb?.logo)}
         title={tmdb?.title || title}
+        art={{ name: item.name, kind: 'series' }}
         detailsLoading={view.loading}
         kicker={[
           t('hero.kind.tv'),
@@ -190,14 +191,14 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
         {similar.length > 0 ? (
           <Row title={t('detail.similar')} meta={t('detail.inProvider', { n: similar.length })}>
             {similar.map((entry) => (
-              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
+              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} kind={entry.kind} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
             ))}
           </Row>
         ) : null}
         {recommendations.length > 0 ? (
           <Row title={t('detail.recommended')} meta={t('detail.inProvider', { n: recommendations.length })}>
             {recommendations.map((entry) => (
-              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
+              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} kind={entry.kind} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
             ))}
           </Row>
         ) : null}

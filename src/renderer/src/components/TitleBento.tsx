@@ -6,6 +6,8 @@ import { matchTmdb } from '@/lib/providerTmdb'
 import { backdrop, logo, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
+import { TitleArt } from './TitleArt'
+import { TitleTone } from './TitleTone'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
 /** The fanned posters of "Everyone's watching" (Bento.kt: 120 x 180 from 120 in, 70 apart, -8°, 0°, 8°). */
@@ -131,10 +133,20 @@ export function TitleBento({ items, series, popular, topRated, progress, loading
             </>
           ) : (
             <>
-              {leadPoster ? <img src={leadPoster} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-[1.2] object-cover opacity-45" /> : null}
+              {leadPoster ? (
+                <img src={leadPoster} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-[1.2] object-cover opacity-45" />
+              ) : lead ? (
+                <span className="absolute inset-0 opacity-60">
+                  <TitleTone name={lead.name} />
+                </span>
+              ) : null}
               <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: LEAD_SCRIMS.poster }} />
               <span className="absolute top-1/2 right-[calc(var(--u)*48)] h-[calc(var(--u)*390)] w-[calc(var(--u)*260)] -translate-y-1/2 overflow-hidden rounded-[var(--radius-poster)] bg-surf2 shadow-[0_24px_48px_rgba(0,0,0,.5)]">
-                {leadPoster ? <img src={leadPoster} alt="" className="h-full w-full object-cover" /> : null}
+                {leadPoster ? (
+                  <img src={leadPoster} alt="" className="h-full w-full object-cover" />
+                ) : lead ? (
+                  <TitleArt name={lead.name} kind={series ? 'series' : 'vod'} />
+                ) : null}
               </span>
             </>
           )}

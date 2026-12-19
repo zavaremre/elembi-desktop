@@ -106,7 +106,7 @@ export function DetailPage({
   const credit = !tv && detail.directors.length ? detail.directors.filter((d) => d.job === 'Director') : []
   const posterCards = (list: TmdbItem[]): React.JSX.Element[] =>
     list.map((item) => (
-      <PosterCard key={item.id} title={item.title} image={poster(item.poster)} rating={item.rating} meta={item.year} onOpen={() => onOpenItem(item)} />
+      <PosterCard key={item.id} title={item.title} image={poster(item.poster)} kind={item.kind} rating={item.rating} meta={item.year} onOpen={() => onOpenItem(item)} />
     ))
 
   return (

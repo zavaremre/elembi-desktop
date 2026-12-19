@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
 import { Art } from './Art'
+import { TitleTone } from './TitleTone'
 import { dur, score } from '@/lib/fmt'
 import { backdrop, logo } from '@/lib/img'
 import type { HeroSlide } from '@/lib/heroSlides'
@@ -102,7 +103,7 @@ export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.E
       {/* The art fades out by the hero's own foot, so the first row ("Son izlediklerin") starts below it on the page's ground. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div key={item.id} className="fadein absolute inset-0">
-          <Art src={item.cover ?? backdrop(item.backdrop, 'w1280')} alt="" shape="fill" flat />
+          <Art src={item.cover ?? backdrop(item.backdrop, 'w1280')} alt="" shape="fill" flat fallback={<TitleTone name={item.title} />} />
         </div>
         <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
       </div>

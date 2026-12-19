@@ -344,6 +344,8 @@ export function SearchPage({
                       image={
                         poster(foundPosters.paths.get(entryKey(item))) ?? (foundPosters.resolved.has(entryKey(item)) ? item.cover : null)
                       }
+                      kind={item.kind}
+                      pending={!foundPosters.resolved.has(entryKey(item))}
                       rating={item.rating}
                       meta={item.group}
                       layout="grid"
@@ -383,6 +385,7 @@ export function SearchPage({
                       key={`${item.kind}-${item.id}`}
                       title={item.title}
                       image={poster(item.poster)}
+                      kind={item.kind}
                       rating={item.rating}
                       meta={item.year}
                       layout="grid"

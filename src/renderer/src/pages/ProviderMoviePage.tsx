@@ -59,6 +59,7 @@ export function ProviderMoviePage({
         posterSrc={view.loading ? null : (poster(tmdb?.poster, 'w500') ?? item.cover)}
         logoSrc={view.loading ? null : logo(tmdb?.logo)}
         title={title}
+        art={{ name: item.name, kind: 'vod' }}
         detailsLoading={view.loading}
         kicker={[t('hero.kind.movie'), tmdb?.year ?? (year ? String(year) : null), dur(tmdb?.runtime, t), item.group]}
         rating={item.rating ? score(item.rating, t) : null}

@@ -139,6 +139,8 @@ export function FindPage({
         key={key}
         title={item.name}
         image={poster(posters.paths.get(key)) ?? (posters.resolved.has(key) ? item.cover : null)}
+        kind={item.kind}
+        pending={!posters.resolved.has(key)}
         rating={item.rating}
         meta={item.group}
         onOpen={() => onOpenVod(item)}
@@ -215,7 +217,7 @@ export function FindPage({
                     {i + 1}
                   </span>
                   <div className="relative w-[max(118px,calc(var(--u)*200))] [&>div]:w-full">
-                    <PosterCard title={item.title} image={poster(item.poster)} rating={item.rating} meta={item.year} onOpen={() => onOpenTmdb(item)} />
+                    <PosterCard title={item.title} image={poster(item.poster)} kind={item.kind} rating={item.rating} meta={item.year} onOpen={() => onOpenTmdb(item)} />
                   </div>
                 </div>
               ))}

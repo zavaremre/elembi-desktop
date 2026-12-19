@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
 import { menuHandlers } from './CardMenu'
+import { TitleTone } from './TitleTone'
 import { left } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
 
@@ -15,7 +16,9 @@ interface ContinueCardProps {
 
 /**
  * Something left half way, as the TV draws it (apps/tv-android cards/ContinueCard.kt): a 16:9 still with a
- * play disc, the progress under it in the brand red, the title, and what is left.
+ * play disc, the progress under it in the brand red, the title, and what is left. Without a still (or one
+ * that will not load) the title's tone stands in, wordless: its name is printed under the card already and
+ * would run into the disc.
  */
 export function ContinueCard({ item, onPlay, onMenu }: ContinueCardProps): React.JSX.Element {
   const t = useT()
@@ -43,8 +46,10 @@ export function ContinueCard({ item, onPlay, onMenu }: ContinueCardProps): React
             onError={() => setFailed(true)}
             className="absolute inset-0 h-full w-full object-cover"
           />
-        ) : null}
-        <span className="relative grid h-[max(34px,calc(var(--u)*48))] w-[max(34px,calc(var(--u)*48))] place-items-center rounded-full border border-white/30 bg-[rgb(28_32_38/.95)]">
+        ) : (
+          <TitleTone name={item.title} />
+        )}
+        <span className="relative z-2 grid h-[max(34px,calc(var(--u)*48))] w-[max(34px,calc(var(--u)*48))] place-items-center rounded-full border border-white/30 bg-[rgb(28_32_38/.95)]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M7 4.5v15l12-7.5z" />
           </svg>

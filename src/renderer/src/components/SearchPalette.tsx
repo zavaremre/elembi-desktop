@@ -11,6 +11,7 @@ import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import { ChannelLogo } from './ChannelLogo'
+import { TitleArt } from './TitleArt'
 
 export interface PaletteHit {
   id: string
@@ -19,6 +20,8 @@ export interface PaletteHit {
   image: string | null
   /** Titles and people show a poster to tell them apart by; a channel shows its logo on a plate. */
   art: 'poster' | 'logo'
+  /** A provider's title: drawn as its typographic poster when it has no artwork, once the lookup has answered. */
+  title?: { name: string; kind: 'vod' | 'series'; pending: boolean }
   run: () => void
 }
 
@@ -169,6 +172,7 @@ export function SearchPalette({
         kindLabel: [v.kind === 'vod' ? t('hero.kind.movie') : t('hero.kind.tv'), year, v.group].filter(Boolean).join(' · '),
         image: poster(tmdbPosters.paths.get(entryKey(v)), 'w185') ?? (tmdbPosters.resolved.has(entryKey(v)) ? v.cover : null),
         art: 'poster',
+        title: { name: v.name, kind: v.kind, pending: !tmdbPosters.resolved.has(entryKey(v)) },
         run: () => onPlayVod(v)
       }
     })
@@ -241,7 +245,14 @@ export function SearchPalette({
                 >
                   {/* Big enough to know a film by its poster, which is how people tell same-named titles apart. */}
                   {hit.art === 'poster' ? (
-                    <Art src={hit.image} alt="" shape="box" flat className="h-[72px] w-[48px] shrink-0 rounded-[7px]" />
+                    <Art
+                      src={hit.image}
+                      alt=""
+                      shape="box"
+                      flat
+                      className="h-[72px] w-[48px] shrink-0 rounded-[7px]"
+                      fallback={hit.title && !hit.title.pending ? <TitleArt name={hit.title.name} kind={hit.title.kind} compact /> : null}
+                    />
                   ) : (
                     /* The plate channels have everywhere else, with the name's initials when the panel sends no logo. */
                     <span className="relative flex h-[44px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-plate">

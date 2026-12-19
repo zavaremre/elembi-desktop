@@ -46,6 +46,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
             key={`${item.kind}-${item.id}`}
             title={item.title}
             image={poster(item.poster)}
+            kind={item.kind}
             rating={item.rating}
             meta={item.year}
             onOpen={() => onOpenTmdb(item)}

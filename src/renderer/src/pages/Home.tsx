@@ -19,6 +19,7 @@ import { titleKey } from '@/lib/genreRails'
 import { categorySizes, platformShelves } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import { recentEntries } from '@/lib/recent'
+import { favoriteArtKind } from '@/lib/titleArt'
 import { titleWithoutYear } from '@shared/title'
 import type { HomeData } from '@/hooks/useHomeData'
 import type { HeroSlide } from '@/lib/heroSlides'
@@ -259,6 +260,7 @@ export function Home({
               image={poster(item.poster)}
               rating={item.rating}
               meta={[item.year, dur(item.runtime, t)].filter(Boolean).join(' · ')}
+              kind={item.kind}
               {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
               onOpen={() => onOpenTmdb(item)}
             />
@@ -274,6 +276,8 @@ export function Home({
                   key={`series-${item.id}`}
                   title={item.name}
                   image={image}
+                  kind="series"
+                  pending={!tmdbPosters.resolved.has(`series-${item.id}`)}
                   rating={item.rating}
                   meta={(() => {
                     const label = addedLabel(item.added)
@@ -298,6 +302,7 @@ export function Home({
                 key={row.key}
                 title={row.title}
                 image={row.image}
+                kind={favoriteArtKind(row.kind)}
                 favorite
                 onToggleFavorite={() => favorites.toggle(row)}
                 onOpen={() => onOpenFavorite(row)}
@@ -315,6 +320,8 @@ export function Home({
                 key={`${item.kind}-${item.id}`}
                 title={item.name}
                 image={artworkFor(`${item.kind === 'series' ? 'series' : 'vod'}-${item.id}`, item.cover)}
+                kind={item.kind === 'series' ? 'series' : 'vod'}
+                pending={!tmdbPosters.resolved.has(`${item.kind === 'series' ? 'series' : 'vod'}-${item.id}`)}
                 rating={item.rating}
                 meta={(() => {
                   const label = addedLabel(item.added)
@@ -342,6 +349,7 @@ export function Home({
               image={poster(item.poster)}
               rating={item.rating}
               meta={item.year}
+              kind={item.kind}
               {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
               onOpen={() => onOpenTmdb(item)}
             />
@@ -390,6 +398,7 @@ export function Home({
                       key={titleKey(item)}
                       title={item.name}
                       image={image}
+                      kind={item.kind}
                       rating={item.rating}
                       meta={item.group}
                       /* What the catalogue already says, and no more: the

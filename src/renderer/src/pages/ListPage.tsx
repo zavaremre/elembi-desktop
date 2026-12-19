@@ -57,6 +57,7 @@ export function ListPage({
                   key={item.id}
                   title={item.title}
                   image={poster(item.poster)}
+                  kind={item.kind}
                   rating={item.rating}
                   meta={item.year}
                   layout="grid"
@@ -71,6 +72,8 @@ export function ListPage({
                   key={`${item.kind}-${item.id}`}
                   title={item.name}
                   image={artworkFor(`${item.kind}-${item.id}`, item.cover)}
+                  kind={item.kind}
+                  pending={!tmdbPosters.resolved.has(`${item.kind}-${item.id}`)}
                   rating={item.rating}
                   meta={item.group}
                   audio={item.audio}

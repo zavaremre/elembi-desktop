@@ -17,6 +17,10 @@ interface ArtProps {
   /** Drops the darkening scrim; for tiles that carry no text. */
   flat?: boolean
   className?: string
+  /** Drawn where there is no picture, or the picture would not load (a typographic poster, a title's tone). */
+  fallback?: ReactNode
+  /** The picture would not load: a dead link at the provider. */
+  onError?: () => void
   children?: ReactNode
 }
 
@@ -28,14 +32,17 @@ interface ArtProps {
 const SHAPE: Record<Shape, string> = { poster: 'poster', still: 'still', fill: 'absolute inset-0', box: '' }
 
 /** Key art with a colour-matched loading skeleton and the pointer-driven specular sheen. */
-export function Art({ src, alt, shape = 'poster', contain, anchor, flat, className = '', children }: ArtProps): React.JSX.Element {
+export function Art({ src, alt, shape = 'poster', contain, anchor, flat, className = '', fallback, onError, children }: ArtProps): React.JSX.Element {
   const [ready, setReady] = useState(false)
+  /* Kept by its address, so a card handed a new picture tries it rather than staying on the fallback. */
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const missing = !src || failedSrc === src
 
   return (
     <div
       className={`art ${SHAPE[shape]} ${flat ? 'flat' : ''} ${className}`}
     >
-      {src ? (
+      {src && !missing ? (
         <img
           src={src}
           alt={alt}
@@ -44,9 +51,14 @@ export function Art({ src, alt, shape = 'poster', contain, anchor, flat, classNa
           draggable={false}
           className={`${ready ? 'ready' : ''} ${contain ? 'contain' : ''} ${anchor === 'top' ? 'anchor-top' : ''}`}
           onLoad={() => setReady(true)}
-          onError={() => setReady(false)}
+          onError={() => {
+            setReady(false)
+            setFailedSrc(src)
+            onError?.()
+          }}
         />
       ) : null}
+      {missing ? fallback : null}
       {children}
     </div>
   )
