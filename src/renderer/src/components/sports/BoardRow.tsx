@@ -1,4 +1,6 @@
 import { useT, type Translate } from '@/i18n'
+import { ChannelLogo } from '@/components/ChannelLogo'
+import { shortChannelName } from '@/lib/channels'
 import { clock } from '@/lib/fmt'
 import { airedOf, type BoardEntry } from '@/lib/sportBoard'
 import type { Match } from '@shared/types'
@@ -78,12 +80,22 @@ export function BoardRow({ entry, badges, now, reminded, compact = false, league
         {note ? <span className="truncate text-center text-[max(11px,calc(var(--u)*14))] font-semibold text-white/55">{note}</span> : null}
       </span>
 
+      {/* Half width: the actions take what the channel's name needs (up to under half the row), the sides give way. */}
       <span
-        className={`flex flex-none items-center justify-end gap-[calc(var(--u)*10)] ${
-          compact ? 'w-[clamp(140px,30%,calc(var(--u)*300))]' : 'w-[clamp(200px,32%,calc(var(--u)*560))]'
+        className={`flex flex-none items-center justify-end ${
+          compact ? 'max-w-[46%] gap-[calc(var(--u)*8)]' : 'w-[clamp(200px,32%,calc(var(--u)*560))] gap-[calc(var(--u)*10)]'
         }`}
       >
-        <PlayableActions match={match} spokenSides={spokenSides} upcoming={entry.start > now} reminded={reminded} onRemind={onRemind} onPlay={onPlay} onChannels={onChannels} />
+        <PlayableActions
+          match={match}
+          spokenSides={spokenSides}
+          upcoming={entry.start > now}
+          reminded={reminded}
+          compact={compact}
+          onRemind={onRemind}
+          onPlay={onPlay}
+          onChannels={onChannels}
+        />
       </span>
     </div>
   )
@@ -94,15 +106,18 @@ interface PlayableActionsProps {
   spokenSides: string
   upcoming: boolean
   reminded: boolean
+  /** Little room: the channel's logo and short name, and "+N" alone. */
+  compact: boolean
   onRemind: (match: Match) => void
   onPlay: (match: Match, channelId: number) => void
   onChannels: (match: Match, anchor: HTMLElement) => void
 }
 
 /** The first channel on its light plate (as the TV's cards), "+N" for the others, and the reminder. */
-function PlayableActions({ match, spokenSides, upcoming, reminded, onRemind, onPlay, onChannels }: PlayableActionsProps): React.JSX.Element {
+function PlayableActions({ match, spokenSides, upcoming, reminded, compact, onRemind, onPlay, onChannels }: PlayableActionsProps): React.JSX.Element {
   const t = useT()
   const others = match.alternatives?.length ?? 0
+  const channel = compact ? shortChannelName(match.channelName) : match.channelName
   return (
     <>
       {upcoming ? (
@@ -126,12 +141,19 @@ function PlayableActions({ match, spokenSides, upcoming, reminded, onRemind, onP
         type="button"
         onClick={() => onPlay(match, match.channelId)}
         aria-label={`${t('sport.playOn', { channel: match.channelName })}, ${spokenSides}`}
+        title={match.channelName}
         className="plate flex h-[max(32px,calc(var(--u)*44))] min-w-0 items-center gap-[calc(var(--u)*8)] rounded-full px-[calc(var(--u)*16)] text-[max(12px,calc(var(--u)*16))] font-bold transition-transform duration-150 hover:scale-[1.04] motion-reduce:hover:scale-100"
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="flex-none">
-          <path d="M7 4.5v15l12-7.5z" />
-        </svg>
-        <span className="truncate">{match.channelName}</span>
+        {compact && match.channelLogo ? (
+          <span aria-hidden="true" className="relative grid h-[max(20px,calc(var(--u)*28))] w-[max(28px,calc(var(--u)*40))] flex-none place-items-center">
+            <ChannelLogo name={match.channelName} logo={match.channelLogo} size={10} />
+          </span>
+        ) : (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="flex-none">
+            <path d="M7 4.5v15l12-7.5z" />
+          </svg>
+        )}
+        <span className="truncate">{channel}</span>
       </button>
       {others > 0 ? (
         <button
@@ -141,7 +163,7 @@ function PlayableActions({ match, spokenSides, upcoming, reminded, onRemind, onP
           onClick={(event) => onChannels(match, event.currentTarget)}
           className="h-[max(32px,calc(var(--u)*44))] flex-none rounded-full bg-white/10 px-[calc(var(--u)*14)] text-[max(12px,calc(var(--u)*16))] font-semibold tabular-nums text-tx transition-colors duration-150 hover:bg-white hover:text-ink"
         >
-          {t('sport.moreChannels', { n: others })}
+          {compact ? `+${others}` : t('sport.moreChannels', { n: others })}
         </button>
       ) : null}
     </>

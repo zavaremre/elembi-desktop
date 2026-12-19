@@ -58,3 +58,18 @@ const foldGroup = (name: string): string =>
 export function isNoticeGroup(group: string): boolean {
   return NOTICE_GROUPS.has(foldGroup(group))
 }
+
+/** How a channel is sent or where, at either end of its name: "TR:", "HD", "FHD", "4K", "(Yedek)". */
+const SENT_AS = /^(?:hd|fhd|uhd|sd|4k|8k|full|hevc|h\.?265|raw|backup|yedek|ᴴᴰ|ᶠᴴᴰ|ᵁᴴᴰ|⁴ᴷ)$/iu
+const COUNTRY_PREFIX = /^[A-Z]{2,3}\s*[:|]\s*/u
+
+/**
+ * A channel's name without its country prefix and quality tags, for a button with little room: "TR: beIN SPORTS 4
+ * HD" is "beIN SPORTS 4". The whole name stays when nothing else is left.
+ */
+export function shortChannelName(name: string): string {
+  const words = name.replace(COUNTRY_PREFIX, '').replace(/[()[\]]/g, ' ').split(/\s+/).filter(Boolean)
+  while (words.length > 1 && SENT_AS.test(words.at(-1) ?? '')) words.pop()
+  while (words.length > 1 && SENT_AS.test(words[0] ?? '')) words.shift()
+  return words.length ? words.join(' ') : name.trim()
+}
