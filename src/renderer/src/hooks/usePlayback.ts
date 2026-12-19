@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isCancelledError } from '@shared/cancelled'
 import { useT } from '@/i18n'
 import type { PlaybackTarget } from '@/components/Player'
 import type { EpisodeTarget } from '@/lib/episodes'
@@ -129,7 +130,8 @@ export function usePlayback(): Playback {
         }
         setMode('full')
       } catch (e) {
-        setError(e instanceof Error ? e.message : t('err.playback'))
+        /* Called off by the viewer moving on, not a title that failed to open (shared/cancelled.ts). */
+        if (!isCancelledError(e)) setError(e instanceof Error ? e.message : t('err.playback'))
       }
     },
     [resumeFor, t]

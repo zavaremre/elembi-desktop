@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isCancelledError } from '@shared/cancelled'
 
 export interface AsyncState<T> {
   data: T | null
@@ -15,6 +16,13 @@ export interface AsyncOptions {
 }
 
 export const MAX_RETRY_DELAY_MS = 10 * 60_000
+/**
+ * A call called off on purpose (shared/cancelled.ts) is asked again quietly, first after this long, at most
+ * CANCELLED_RETRIES times; it never shows as an error. A panel call never ends this way: the main process
+ * turns its own time-out into a worded failure, so this sends the panel nothing more.
+ */
+export const CANCELLED_RETRY_MS = 1000
+export const CANCELLED_RETRIES = 3
 
 /** The wait before retry number [attempt] (0 = the first retry). */
 export function retryDelay(firstMs: number, attempt: number): number {
@@ -37,6 +45,14 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], options:
       .then((data) => alive && setState({ data, error: null, loading: false }))
       .catch((e: unknown) => {
         if (!alive) return
+        if (isCancelledError(e)) {
+          if (attempt < CANCELLED_RETRIES) {
+            timer = setTimeout(() => setRetry({ deps, attempt: attempt + 1 }), retryDelay(CANCELLED_RETRY_MS, attempt))
+          } else {
+            setState((s) => ({ ...s, error: null, loading: false }))
+          }
+          return
+        }
         setState({ data: null, error: e instanceof Error ? e.message : String(e), loading: false })
         if (retryAfterMs) {
           timer = setTimeout(() => setRetry({ deps, attempt: attempt + 1 }), retryDelay(retryAfterMs, attempt))

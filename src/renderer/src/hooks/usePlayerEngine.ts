@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isCancelledError } from '@shared/cancelled'
 import { useLang, useT, type Translate } from '@/i18n'
 import { languageKey } from '@shared/i18n/languages'
 import Hls from 'hls.js'
@@ -233,7 +234,7 @@ export function usePlayerEngine(
 
       } catch (e) {
         /* A session replaced by a newer seek or title is cancelled on purpose, not a failure to show. */
-        if (!superseded()) {
+        if (!superseded() && !isCancelledError(e)) {
           const fallback = e instanceof Error ? e.message : t('err.localStart')
           const health = await window.elembi.iptv.checkLine().catch(() => null)
           if (!superseded()) setError(lineFailure(health, t, fallback))

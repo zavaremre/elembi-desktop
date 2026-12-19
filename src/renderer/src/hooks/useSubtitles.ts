@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isCancelledError } from '@shared/cancelled'
 import { retimeVtt } from '@/lib/subtitleTiming'
 import type { SubtitleSync } from '@shared/types'
 
@@ -199,7 +200,9 @@ export function useSubtitles(
         setRemembered(offset !== 0)
         render(file.vtt, file.label, offset)
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => {
+        if (!isCancelledError(e)) setError(e instanceof Error ? e.message : String(e))
+      })
       .finally(() => setBusy(false))
   }, [render])
 

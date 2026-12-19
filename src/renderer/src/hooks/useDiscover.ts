@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isCancelledError } from '@shared/cancelled'
 import type { DiscoverFilters, TmdbItem } from '@shared/types'
 
 export interface DiscoverState {
@@ -42,7 +43,9 @@ export function useDiscover(filters: DiscoverFilters): DiscoverState {
         /* Kept once any page said so: flipping with each page showed and hid the note, and the bar's height with it. */
         setFilteredLocally((prev) => (replace ? result.filteredLocally : prev || result.filteredLocally))
       } catch (e) {
-        if (activeSignature.current === sig) setError(e instanceof Error ? e.message : String(e))
+        /* A request called off on purpose is not a failure to show (shared/cancelled.ts); the next scroll or
+           filter change asks again. */
+        if (activeSignature.current === sig && !isCancelledError(e)) setError(e instanceof Error ? e.message : String(e))
       } finally {
         if (activeSignature.current === sig) {
           setLoading(false)

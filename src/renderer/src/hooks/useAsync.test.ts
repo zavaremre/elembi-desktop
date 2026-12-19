@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_RETRY_DELAY_MS, retryDelay, useAsync } from './useAsync'
+import { CANCELLED_RETRIES, CANCELLED_RETRY_MS, MAX_RETRY_DELAY_MS, retryDelay, useAsync } from './useAsync'
 
 describe('retryDelay', () => {
   it('doubles the wait after each failed retry and stops growing at the cap', () => {
@@ -42,5 +42,34 @@ describe('useAsync', () => {
     await act(async () => vi.advanceTimersByTime(MAX_RETRY_DELAY_MS * 2))
     expect(result.current.error).toBe('held')
     expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('never shows a cancelled request as an error, and asks again quietly', async () => {
+    const fn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('fetch failed: Fetch request has been canceled'))
+      .mockResolvedValue('ok')
+    const { result } = renderHook(() => useAsync(fn, []))
+    await settle()
+    expect(result.current.error).toBeNull()
+    expect(result.current.loading).toBe(true)
+
+    await act(async () => vi.advanceTimersByTime(CANCELLED_RETRY_MS))
+    await settle()
+    expect(result.current).toEqual({ data: 'ok', error: null, loading: false })
+    expect(fn).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops asking after a few cancellations, still without an error', async () => {
+    const fn = vi.fn<() => Promise<string>>().mockRejectedValue(new DOMException('The operation was aborted.', 'AbortError'))
+    const { result } = renderHook(() => useAsync(fn, []))
+    await settle()
+    for (let i = 0; i < CANCELLED_RETRIES + 2; i++) {
+      await act(async () => vi.advanceTimersByTime(MAX_RETRY_DELAY_MS))
+      await settle()
+    }
+    expect(fn).toHaveBeenCalledTimes(CANCELLED_RETRIES + 1)
+    expect(result.current.error).toBeNull()
+    expect(result.current.loading).toBe(false)
   })
 })
