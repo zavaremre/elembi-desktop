@@ -155,6 +155,8 @@ const api = {
     installUpdate: () => call<boolean>('app:installUpdate'),
     /** Shows the settings and cache folder in the system's file manager. */
     openDataDir: () => call<string>('app:openDataDir'),
+    /** Puts text on the system clipboard (the settings' share row). */
+    copyText: (text: string) => call<boolean>('app:copyText', text),
     /** Download progress and readiness as they change; returns the unsubscribe. */
     onUpdate: (listener: (info: UpdateInfo | null) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, info: UpdateInfo | null): void => listener(info)

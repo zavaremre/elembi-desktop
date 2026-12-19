@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, screen, session, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { config, patchConfig } from './config'
@@ -347,6 +347,11 @@ function registerIpc(): void {
   on('app:installUpdate', () => installUpdate())
   /* Resolves to an error message, empty on success, as shell.openPath does. */
   on('app:openDataDir', () => shell.openPath(app.getPath('userData')))
+  on('app:copyText', (text: unknown) => {
+    if (typeof text !== 'string' || text.length > 2000) return false
+    clipboard.writeText(text)
+    return true
+  })
   /**
    * Chromium exposes no audio-track API for progressive files, so a stream with
    * several dubs can only be switched in a native player.

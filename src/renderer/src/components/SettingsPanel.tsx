@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAsync } from '@/hooks/useAsync'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
 import { NoticeGlyph } from './NoticeCard'
+import { useToast } from './toast/ToastContext'
 import type { AppConfig, ProviderStatus, UpdateInfo } from '@shared/types'
 
 interface SettingsPanelProps {
@@ -22,34 +23,77 @@ const NAV: { group: Key; items: { id: Pane; label: Key }[] }[] = [
     group: 'set.group.app',
     items: [
       { id: 'language', label: 'set.nav.language' },
-      { id: 'updates', label: 'set.nav.updates' }
-    ]
-  },
-  {
-    group: 'set.group.other',
-    items: [
-      { id: 'advanced', label: 'set.nav.advanced' },
-      { id: 'about', label: 'set.nav.about' }
+      { id: 'updates', label: 'set.nav.updates' },
+      { id: 'advanced', label: 'set.nav.advanced' }
     ]
   }
 ]
 
+const SITE = 'https://elembi.com'
+const HANDLE = '@zavaremre'
+const APP_STORE_ID = '6841536893'
+const MS_STORE_ID = '9PNP7WLC74WX'
+
 /*
- * These live on the site, which is their only copy; the app would otherwise
- * carry a second one that drifts the first time either is edited. They sit in
- * the rail rather than inside a pane because that is where someone looks for
- * them, and every one of them leaves the app -- hence the one shared arrow.
+ * The phones' groups after the app's own (PhoneSettingsScreen.tsx): about the app, its maker, and the legal
+ * pages with deleting your data last. The pages live on the site, which is their only copy; every row here
+ * leaves the app, hence the one shared arrow.
  */
-const LINKS: { href: string; label: Key }[] = [
-  { href: 'https://elembi.com/', label: 'info.site' },
-  { href: 'https://elembi.com/support/', label: 'info.help' },
-  { href: 'https://elembi.com/privacy/', label: 'info.privacy' },
-  { href: 'https://elembi.com/terms/', label: 'info.terms' },
-  { href: 'https://elembi.com/kvkk/', label: 'info.kvkk' },
-  { href: 'https://elembi.com/delete-data/', label: 'info.deleteData' },
-  { href: 'https://elembi.com/copyright/', label: 'info.copyright' },
-  { href: 'https://elembi.com/legal/', label: 'info.legal' }
+const MAKER_LINKS: { href: string; label: string; value: string }[] = [
+  { href: 'https://zavaremre.com/', label: 'Emre Zavar', value: 'zavaremre.com' },
+  { href: 'https://github.com/zavaremre/', label: 'GitHub', value: HANDLE },
+  { href: 'https://www.linkedin.com/in/zavaremre/', label: 'LinkedIn', value: HANDLE },
+  { href: 'https://instagram.com/zavaremre', label: 'Instagram', value: HANDLE }
 ]
+const LEGAL_LINKS: { href: string; label: Key }[] = [
+  { href: `${SITE}/privacy/`, label: 'set.legal.privacy' },
+  { href: `${SITE}/terms/`, label: 'set.legal.terms' },
+  { href: `${SITE}/support/`, label: 'set.legal.help' },
+  { href: `${SITE}/legal/`, label: 'set.legal.notice' },
+  { href: `${SITE}/copyright/`, label: 'set.legal.copyright' },
+  { href: `${SITE}/kvkk/`, label: 'set.legal.kvkk' },
+  { href: `${SITE}/delete-data/`, label: 'set.legal.deleteData' }
+]
+
+/** Where "Rate the app" goes: the store's review page this copy came from, else the closest one there is. */
+function rateUrl(config: AppConfig | null): string {
+  if (config?.store === 'mas') return `macappstore://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`
+  if (config?.store === 'msstore') return `ms-windows-store://review/?ProductId=${MS_STORE_ID}`
+  const platform = config?.platform.toLowerCase() ?? ''
+  if (platform.includes('mac')) return `https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`
+  if (platform.includes('windows')) return `https://apps.microsoft.com/detail/${MS_STORE_ID}`
+  return 'https://github.com/zavaremre/elembi-desktop'
+}
+
+const RAIL_ITEM =
+  'flex w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-left text-[max(14.5px,calc(var(--u)*20))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink focus-visible:bg-white focus-visible:text-ink'
+
+function OutArrow(): React.JSX.Element {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
+      <path d="M7 17 17 7M8 7h9v9" />
+    </svg>
+  )
+}
+
+function RailGroup({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*18)] pb-[calc(var(--u)*6)] text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55">
+      {children}
+    </div>
+  )
+}
+
+/** A rail row that leaves the app, with what it opens in grey before the arrow. */
+function RailLink({ href, label, value }: { href: string; label: string; value?: string }): React.JSX.Element {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={`group/link ${RAIL_ITEM}`}>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {value ? <span className="truncate text-[max(12.5px,calc(var(--u)*16))] font-medium text-white/55 group-hover/link:text-ink/60">{value}</span> : null}
+      <OutArrow />
+    </a>
+  )
+}
 
 const MASK = '••••••••••'
 const UPDATE_HOST = 'api.github.com'
@@ -407,14 +451,6 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
         <Row label={t('info.about.current')}><Value>{config?.platform ?? '—'}</Value></Row>
       </div>
 
-      <div className="mt-[18px]">
-        <Row label={t('set.about.website')}><ValueLink href="https://elembi.com/">elembi.com</ValueLink></Row>
-        <Row label={t('set.about.maker')}><ValueLink href="https://zavaremre.com/">Emre Zavar</ValueLink></Row>
-        <Row label="GitHub"><ValueLink href="https://github.com/zavaremre/">@zavaremre</ValueLink></Row>
-        <Row label="LinkedIn"><ValueLink href="https://www.linkedin.com/in/zavaremre/">@zavaremre</ValueLink></Row>
-        <Row label="Instagram"><ValueLink href="https://instagram.com/zavaremre">@zavaremre</ValueLink></Row>
-      </div>
-
       {/* FFmpeg ships under the LGPL, which asks that the app say so and say
           where its source is; the page carries both, and the other licences. */}
       <div className="mt-[18px]">
@@ -448,6 +484,16 @@ export function SettingsPanel({
   const status = useAsync<ProviderStatus>(() => window.elembi.iptv.status(), [])
   const config = useAsync<AppConfig>(() => window.elembi.app.config(), [])
   const failed = !status.loading && !status.data?.ok
+  const toast = useToast()
+
+  const share = (): void => {
+    window.elembi.app
+      .copyText(t('set.shareMessage', { url: `${SITE}/` }))
+      .then((copied) => {
+        if (copied) toast(t('set.shareCopied'))
+      })
+      .catch((error: unknown) => console.warn('[settings] could not copy the share text:', error))
+  }
 
   return (
     <div className="shell px-[var(--pad)] pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
@@ -456,9 +502,7 @@ export function SettingsPanel({
         <nav aria-label={t('shell.settings')} className="flex flex-col self-start">
           {NAV.map((section) => (
             <div key={section.group} className="flex flex-col">
-              <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*18)] pb-[calc(var(--u)*6)] text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55">
-                {t(section.group)}
-              </div>
+              <RailGroup>{t(section.group)}</RailGroup>
               {section.items
                 .filter((item) => item.id !== 'updates' || !config.data?.store)
                 .map((item) => (
@@ -467,9 +511,7 @@ export function SettingsPanel({
                     type="button"
                     onClick={() => setPane(item.id)}
                     aria-current={pane === item.id}
-                    className={`flex w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-left text-[max(14.5px,calc(var(--u)*20))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink ${
-                      pane === item.id ? 'bg-white/18' : ''
-                    }`}
+                    className={`${RAIL_ITEM} ${pane === item.id ? 'bg-white/18' : ''}`}
                   >
                     <span className="min-w-0 flex-1">{t(item.label)}</span>
                     {/* The lamp shows a failure without opening the pane. */}
@@ -483,23 +525,27 @@ export function SettingsPanel({
                 ))}
             </div>
           ))}
-          {LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target="_blank"
-              rel="noreferrer"
-              className="flex w-full items-center justify-between gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-[max(14.5px,calc(var(--u)*20))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink"
-            >
-              {t(link.label)}
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M7 17 17 7M8 7h9v9" />
-              </svg>
-            </a>
+
+          <RailGroup>{t('set.group.about')}</RailGroup>
+          <button type="button" onClick={() => setPane('about')} aria-current={pane === 'about'} className={`${RAIL_ITEM} ${pane === 'about' ? 'bg-white/18' : ''}`}>
+            <span className="min-w-0 flex-1">Elembi IPTV</span>
+            <span className="text-[max(12.5px,calc(var(--u)*16))] font-medium text-white/55 tabular-nums">{config.data?.version ?? ''}</span>
+          </button>
+          <RailLink href={rateUrl(config.data)} label={t('set.rate')} />
+          <button type="button" onClick={share} className={RAIL_ITEM}>
+            <span className="min-w-0 flex-1">{t('set.share')}</span>
+          </button>
+          <RailLink href={`${SITE}/`} label={t('set.website')} value="elembi.com" />
+
+          <RailGroup>{t('set.group.maker')}</RailGroup>
+          {MAKER_LINKS.map((link) => (
+            <RailLink key={link.href} href={link.href} label={link.label} value={link.value} />
           ))}
-          <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*24)] text-[max(11.5px,calc(var(--u)*15))] font-medium text-white/55 tabular-nums">
-            {t('set.version')} {config.data?.version ?? ''}
-          </div>
+
+          <RailGroup>{t('set.group.legal')}</RailGroup>
+          {LEGAL_LINKS.map((link) => (
+            <RailLink key={link.href} href={link.href} label={t(link.label)} />
+          ))}
         </nav>
 
           <div className="min-w-0">
