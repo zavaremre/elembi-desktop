@@ -61,3 +61,28 @@ describe('getJson against a panel that cuts its answers', () => {
     expect(record.cause.detail).not.toContain('127.0.0.1')
   })
 })
+
+describe('getJson for anything but the panel', () => {
+  it('sends TMDB its own headers (the Bearer token) through fetch, never through the panel client', async () => {
+    const seen: { authorization?: string; agent?: string }[] = []
+    const tmdb = createServer((request, response) => {
+      seen.push({ authorization: request.headers.authorization, agent: request.headers['user-agent'] })
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end('{"results":[]}')
+    })
+    await new Promise<void>((resolve) => tmdb.listen(0, '127.0.0.1', () => resolve()))
+    /* Another port is another host: the panel is `host`, this stands in for api.themoviedb.org. */
+    const origin = `http://127.0.0.1:${(tmdb.address() as AddressInfo).port}`
+    const panelFetchSpy = vi.fn()
+    vi.doMock('./panelFetch', async (original) => ({ ...(await original<typeof import('./panelFetch')>()), panelFetch: panelFetchSpy }))
+    const { getJson } = await import('./http')
+    await expect(getJson(`${origin}/3/movie/popular`, { headers: { Authorization: 'Bearer test-token', accept: 'application/json' } })).resolves.toEqual({
+      results: []
+    })
+    expect(seen).toEqual([{ authorization: 'Bearer test-token', agent: 'node' }])
+    expect(panelFetchSpy).not.toHaveBeenCalled()
+    vi.doUnmock('./panelFetch')
+    tmdb.closeAllConnections()
+    tmdb.close()
+  })
+})
