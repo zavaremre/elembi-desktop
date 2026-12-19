@@ -525,6 +525,7 @@ export function App(): React.JSX.Element {
           />
         ) : section === 'find' && !collection ? (
           <FindPage
+            onClose={() => (stack.canGoBack ? back() : goSection('home'))}
             channels={data.channels.data ?? []}
             vod={data.vod.data ?? []}
             series={data.providerSeries.data ?? []}

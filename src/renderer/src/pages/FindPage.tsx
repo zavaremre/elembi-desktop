@@ -41,6 +41,8 @@ interface FindPageProps {
   onOpenPerson: (person: { id: number; name: string }) => void
   /** The desktop's Discover, with every filter, for what was typed. */
   onSeeAll: (query: string) => void
+  /** Esc: back to where search was opened from. */
+  onClose: () => void
 }
 
 /**
@@ -61,7 +63,8 @@ export function FindPage({
   onOpenTmdb,
   onOpenGenre,
   onOpenPerson,
-  onSeeAll
+  onSeeAll,
+  onClose
 }: FindPageProps): React.JSX.Element {
   const t = useT()
   const [text, setText] = useState('')
@@ -70,6 +73,17 @@ export function FindPage({
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => input.current?.focus(), [])
+  /* Esc leaves search wherever focus is on the page; a dialog open above it (the palette) closes first. */
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('[role="dialog"]')) return
+      event.preventDefault()
+      onClose()
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [onClose])
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(text.trim()), DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
