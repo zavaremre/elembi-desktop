@@ -28,6 +28,8 @@ export function useLoginSlide(): number {
  * seconds with a slow push-in, darkened towards the left where the text sits.
  */
 export function LoginSlides({ current }: { current: number }): React.JSX.Element {
+  /* Slides only move forward, so the one fading out is the one before. */
+  const previous = (current - 1 + LOGIN_SLIDES.length) % LOGIN_SLIDES.length
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
       {LOGIN_SLIDES.map((src, i) => (
@@ -36,12 +38,14 @@ export function LoginSlides({ current }: { current: number }): React.JSX.Element
           src={src}
           alt=""
           draggable={false}
-          className={`absolute inset-0 h-full w-full object-cover brightness-[.75] transition-opacity ease-in-out motion-reduce:transition-none ${
-            i === current ? 'ken-burns opacity-100' : 'opacity-0'
+          className={`ken-burns-layer absolute inset-0 h-full w-full object-cover transition-opacity ease-in-out motion-reduce:transition-none ${
+            i === current ? 'ken-burns opacity-100' : i === previous ? 'ken-burns opacity-0' : 'opacity-0'
           }`}
           style={{ transitionDuration: `${CROSSFADE_MS}ms` }}
         />
       ))}
+      {/* The pictures' darkening, kept off the moving layer so it is never repainted. */}
+      <div className="absolute inset-0 bg-black/25" />
       <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-ink)_0%,rgba(8,9,11,.8)_38%,rgba(8,9,11,.3)_100%)]" />
     </div>
   )

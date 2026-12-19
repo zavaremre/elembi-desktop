@@ -735,15 +735,25 @@
 @keyframes rspin { to { transform: rotate(360deg); } }
 @keyframes blink { 50% { opacity: 0; } }
 
-/* A slow Ken Burns drift over the whole picture, small enough to read as depth rather than motion. A
-   transform only, so it stays on the compositor. */
+/*
+ * A slow Ken Burns push over each sign-in picture, small enough to read as depth rather than motion. A
+ * transform only, on its own layer from the start (will-change), so the compositor moves a picture it
+ * rasterised once: no filter on the picture (its darkening is a layer above it), no layout, and a constant
+ * speed, since an ease-in-out crawling over a few pixels showed its steps. The picture fading out keeps
+ * moving until it is gone (LoginSlides.tsx), so nothing snaps back during the cross-fade.
+ */
+.ken-burns-layer {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
 @media (prefers-reduced-motion: no-preference) {
   .ken-burns {
     transform-origin: 45% 50%;
-    animation: ken-burns 28s ease-in-out infinite alternate;
+    animation: ken-burns 11s linear forwards;
   }
 }
 @keyframes ken-burns {
-  from { transform: scale(1); }
-  to { transform: scale(1.045) translate3d(-1.2%, -0.8%, 0); }
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-1%, -0.6%, 0) scale(1.06); }
 }
