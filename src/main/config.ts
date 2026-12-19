@@ -139,11 +139,28 @@ function readUserFile(): Partial<Config> {
   return values
 }
 
-/** Precedence: userData/config.json > project .env > process.env > defaults. */
+/*
+ * The subscription is never read from the project's .env. A developer's .env written in October still held the
+ * password changed on 2026-12-10, and a dev profile with no saved subscription fell back to it: every launch sent
+ * the old password, which this panel answers by resetting the connection, so the app reported the provider
+ * unreachable (21:09, 21:12, 21:19 on 2026-12-19) while the same account, entered in the app, was answered at
+ * 21:13. The subscription is entered in the app and kept in the profile; a test build passes a fake panel through
+ * the process environment (XTREAM_HOST/USER/PASS), which stays.
+ */
+const SUBSCRIPTION_KEYS = ['XTREAM_HOST', 'XTREAM_USER', 'XTREAM_PASS'] as const
+
+/** What the project's .env may set: anything but the subscription. */
+export function fromProjectEnv(text: string): Partial<Config> {
+  const values = parseEnv(text)
+  for (const key of SUBSCRIPTION_KEYS) delete values[key]
+  return values
+}
+
+/** Precedence: userData/config.json > process.env > project .env (no subscription) > defaults. */
 function load(): Config {
   const fromEnvFile = (() => {
     for (const p of [resolve(process.cwd(), '.env'), join(app.getAppPath(), '.env')]) {
-      if (existsSync(p)) return parseEnv(readFileSync(p, 'utf8'))
+      if (existsSync(p)) return fromProjectEnv(readFileSync(p, 'utf8'))
     }
     return {}
   })()
