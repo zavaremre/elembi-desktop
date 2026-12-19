@@ -30,10 +30,11 @@ function shortened(text: string): string {
 }
 
 /* The TV's scrims in the page's colour (HomeHero.kt): across from the left where the copy sits, up from the
-   foot (which lies under the first row), and a light one behind the header. */
+   foot, where the picture has fully given way to the page by the hero's last pixel, and a light one behind the
+   header. The foot's fade is long and eased so the picture melts into the page rather than ending on a line. */
 const SCRIMS = [
   'linear-gradient(to bottom, rgb(8 9 11 / .55) 0%, rgb(8 9 11 / 0) 22%)',
-  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11 / .45) 20%, rgb(8 9 11 / 0) 46%)',
+  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11) 4%, rgb(8 9 11 / .78) 14%, rgb(8 9 11 / .4) 28%, rgb(8 9 11 / .12) 40%, rgb(8 9 11 / 0) 52%)',
   'linear-gradient(to right, rgb(8 9 11) 0%, rgb(8 9 11) 26%, rgb(8 9 11 / .5) 40%, rgb(8 9 11 / 0) 62%)'
 ].join(', ')
 
@@ -98,8 +99,8 @@ export function Hero({ items, loading, onPlay, onOpen }: HeroProps): React.JSX.E
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      {/* The art and its scrims reach 170 under the hero, under the first row, and fade out there. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(var(--u)*-170)] overflow-hidden">
+      {/* The art fades out by the hero's own foot, so the first row ("Son izlediklerin") starts below it on the page's ground. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div key={item.id} className="fadein absolute inset-0">
           <Art src={item.cover ?? backdrop(item.backdrop, 'w1280')} alt="" shape="fill" flat />
         </div>
