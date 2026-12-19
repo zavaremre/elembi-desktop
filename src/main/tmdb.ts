@@ -17,12 +17,11 @@ import type {
   WatchOptions,
   WatchProvider
 } from '../shared/types'
+import { CATALOGUE_LANG, catalogueTitleOf, speaksCatalogueLanguage, withCatalogueTitles } from './catalogueTitles'
 import { t, uiLang } from './i18n'
 import { overviewFallback, type RawTranslation } from './overview'
 
 const BASE = 'https://api.themoviedb.org/3'
-/** The language panels name their titles in, whatever the interface speaks. */
-const CATALOGUE_LANG = 'tr-TR'
 export const IMG = 'https://image.tmdb.org/t/p'
 
 function headers(): Record<string, string> {
@@ -44,6 +43,16 @@ function url(path: string, params: Record<string, string | number | undefined> =
 
 async function call<T>(path: string, params?: Record<string, string | number | undefined>, ttl = 30 * 60_000): Promise<T> {
   return getJson<T>(url(path, params), { headers: headers(), ttl })
+}
+
+/**
+ * The same answer in the panel's language, read only for its titles (catalogueTitles.ts): null when TMDB is
+ * asked in Turkish already, so a Turkish interface sends nothing more. When it fails the row matches by the
+ * interface language's names alone, as before, which is no reason to fail the page.
+ */
+async function inCatalogueLanguage<T>(path: string, params: Record<string, string | number | undefined>, ttl: number): Promise<T | null> {
+  if (speaksCatalogueLanguage(config().TMDB_LANG)) return null
+  return call<T>(path, { ...params, language: CATALOGUE_LANG }, ttl).catch(() => null)
 }
 
 /* ── genre lookup ─────────────────────────────── */
@@ -372,30 +381,40 @@ export const tmdb = {
    * properly costs nothing.
    */
   async collection(id: number): Promise<TmdbItem[]> {
-    const { map } = await genres()
-    const res = await call<{ parts?: RawItem[] }>(`/collection/${id}`, {}, 12 * 3600_000)
-    return (res.parts ?? [])
+    type Parts = { parts?: RawItem[] }
+    const ttl = 12 * 3600_000
+    const [{ map }, res, turkish] = await Promise.all([
+      genres(),
+      call<Parts>(`/collection/${id}`, {}, ttl),
+      inCatalogueLanguage<Parts>(`/collection/${id}`, {}, ttl)
+    ])
+    const parts = (res.parts ?? [])
       .filter((part) => part.poster_path)
       .map((part) => toItem(part, 'movie', map))
       .sort((a, b) => (a.year ?? '9999').localeCompare(b.year ?? '9999'))
+    return withCatalogueTitles(parts, turkish?.parts, 'movie')
   },
 
   /**
    * The films someone directed, best known first, for a film page's "Yönetmenin diğer filmleri". One
-   * request a director, kept half a day: the page filters them to what the provider has.
+   * request a director (two in another language than Turkish, for the names the panel uses), kept half a
+   * day: the page filters them to what the provider has.
    */
   async directorFilms(personId: number): Promise<TmdbItem[]> {
-    const { map } = await genres()
-    const res = await call<{ crew?: (RawItem & { job?: string; popularity?: number })[] }>(
-      `/person/${personId}/movie_credits`,
-      {},
-      12 * 3600_000
-    )
+    type Credits = { crew?: (RawItem & { job?: string; popularity?: number })[] }
+    const ttl = 12 * 3600_000
+    /* In another language the list is read in Turkish too: "Interstellar" is "Yıldızlararası" at the panel. */
+    const [{ map }, res, turkish] = await Promise.all([
+      genres(),
+      call<Credits>(`/person/${personId}/movie_credits`, {}, ttl),
+      inCatalogueLanguage<Credits>(`/person/${personId}/movie_credits`, {}, ttl)
+    ])
     const seen = new Set<number>()
-    return (res.crew ?? [])
+    const films = (res.crew ?? [])
       .filter((row) => row.job === 'Director' && row.poster_path && !seen.has(row.id) && seen.add(row.id))
       .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
       .map((row) => toItem(row, 'movie', map))
+    return withCatalogueTitles(films, turkish?.crew, 'movie')
   },
 
   /**
@@ -564,24 +583,35 @@ export const tmdb = {
     }
   },
 
-  /** One request pulls credits, keywords, videos, alternative titles and the related rails. */
+  /**
+   * One request pulls credits, keywords, videos, alternative titles and the related rails; in another
+   * language than Turkish a second reads the related rails' Turkish names, which the panel lists them by.
+   */
   async full(kind: MediaKind, id: number): Promise<TmdbDetail> {
-    const { map } = await genres()
-    const r = await call<RawFull>(
-      `/${kind}/${id}`,
-      {
-        append_to_response:
-          'credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers,translations',
-        include_image_language: imageLanguages()
-      },
-      3 * 3600_000
-    )
+    type Related = Pick<RawFull, 'similar' | 'recommendations'>
+    const ttl = 3 * 3600_000
+    const [{ map }, r, turkish] = await Promise.all([
+      genres(),
+      call<RawFull>(
+        `/${kind}/${id}`,
+        {
+          append_to_response:
+            'credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers,translations',
+          include_image_language: imageLanguages()
+        },
+        ttl
+      ),
+      /* The similar and recommended rows in Turkish, for the names the panel uses (none asked in Turkish). */
+      inCatalogueLanguage<Related>(`/${kind}/${id}`, { append_to_response: 'similar,recommendations' }, ttl)
+    ])
 
     const base = toItem(r, kind, map)
     const keywordList = r.keywords?.keywords ?? r.keywords?.results ?? []
     const altRaw = r.alternative_titles?.titles ?? r.alternative_titles?.results ?? []
     const alternativeTitles = [
       r.original_title ?? r.original_name ?? '',
+      /* The Turkish title from the same answer: in English "Interstellar", at the panel "Yıldızlararası". */
+      catalogueTitleOf(r.translations?.translations) ?? '',
       ...altRaw.filter((a) => !a.iso_3166_1 || ['TR', 'US', 'GB'].includes(a.iso_3166_1)).map((a) => a.title)
     ]
       .map((s) => s.trim())
@@ -657,8 +687,16 @@ export const tmdb = {
       collection: r.belongs_to_collection
         ? { id: r.belongs_to_collection.id, name: r.belongs_to_collection.name }
         : null,
-      similar: (r.similar?.results ?? []).filter((x) => x.poster_path).slice(0, 14).map((x) => toItem(x, kind, map)),
-      recommendations: (r.recommendations?.results ?? []).filter((x) => x.poster_path).slice(0, 14).map((x) => toItem(x, kind, map)),
+      similar: withCatalogueTitles(
+        (r.similar?.results ?? []).filter((x) => x.poster_path).slice(0, 14).map((x) => toItem(x, kind, map)),
+        turkish?.similar?.results,
+        kind
+      ),
+      recommendations: withCatalogueTitles(
+        (r.recommendations?.results ?? []).filter((x) => x.poster_path).slice(0, 14).map((x) => toItem(x, kind, map)),
+        turkish?.recommendations?.results,
+        kind
+      ),
       imdbId: r.external_ids?.imdb_id ?? null,
       watch: ((): WatchOptions => {
         const region = r['watch/providers']?.results?.[config().TMDB_REGION]
@@ -679,13 +717,17 @@ export const tmdb = {
    * One request for someone's page: particulars, credits and portraits. Where
    * TMDB has no biography in the interface language the English one fills the
    * gap, since a missing biography is the common case for anyone not famous in
-   * Turkey; when that cannot be read either, the page goes without.
+   * Turkey; when that cannot be read either, the page goes without. In another
+   * language than Turkish the credits are read in Turkish too, so the films the
+   * provider has are found under the names the panel uses.
    */
   async person(id: number): Promise<PersonDetail> {
     const ttl = 6 * 3600_000
-    const [{ map }, body] = await Promise.all([
+    const [{ map }, body, turkish] = await Promise.all([
       genres(),
-      call<RawPersonDetail>(`/person/${id}`, { append_to_response: 'combined_credits,images' }, ttl)
+      call<RawPersonDetail>(`/person/${id}`, { append_to_response: 'combined_credits,images' }, ttl),
+      /* Their credits in Turkish, for the names the panel uses (none asked in Turkish). */
+      inCatalogueLanguage<NonNullable<RawPersonDetail['combined_credits']>>(`/person/${id}/combined_credits`, {}, ttl)
     ])
     let biography = body.biography?.trim() || null
     if (!biography && !config().TMDB_LANG.startsWith('en')) {
@@ -696,10 +738,11 @@ export const tmdb = {
     /* Once each, most popular first: someone playing two roles in one title is listed twice. */
     const creditsOf = (kind: MediaKind): TmdbItem[] => {
       const seen = new Set<number>()
-      return cast
+      const credits = cast
         .filter((row) => row.media_type === kind && row.poster_path && !seen.has(row.id) && seen.add(row.id))
         .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
         .map((row) => toItem(row, kind, map))
+      return withCatalogueTitles(credits, turkish?.cast, kind)
     }
     const photos = [body.profile_path, ...(body.images?.profiles ?? []).map((image) => image.file_path)].filter(
       (path): path is string => Boolean(path)

@@ -27,6 +27,11 @@ export interface TmdbItem {
   title: string
   /** Also returned by the list endpoints; raises the provider hit rate a lot. */
   originalTitle?: string
+  /**
+   * The Turkish title when TMDB answered in another language: panels list "Interstellar" as "Yıldızlararası".
+   * Used to find the title in the catalogue, never shown.
+   */
+  catalogueTitle?: string
   overview: string
   poster: string | null
   backdrop: string | null

@@ -72,6 +72,10 @@ export function buildProviderIndex(pool: VodItem[]): ProviderIndex {
     size: byKey.size,
     find,
     has: (item) =>
-      find([item.title, item.originalTitle], item.year ? Number(item.year) : null, providerKindOf(item.kind)) !== null
+      find(
+        [item.title, item.originalTitle, item.catalogueTitle],
+        item.year ? Number(item.year) : null,
+        providerKindOf(item.kind)
+      ) !== null
   }
 }

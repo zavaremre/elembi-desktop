@@ -2,7 +2,8 @@
 export interface RawTranslation {
   iso_639_1?: string
   iso_3166_1?: string
-  data?: { overview?: string }
+  /* `title` for a film, `name` for a series; empty when that language has no title of its own. */
+  data?: { overview?: string; title?: string; name?: string }
 }
 
 /**
