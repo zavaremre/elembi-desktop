@@ -337,7 +337,16 @@ export interface TmdbDetail extends TmdbItem {
   alternativeTitles: string[]
   keywords: Keyword[]
   cast: CastMember[]
+  /** Everyone TMDB lists, for the details sheet (up to 60). */
+  fullCast: CastMember[]
   directors: CrewMember[]
+  /** Who made it, by job (director, screenplay, writer, novel, story, producer, music, photography). */
+  crew: CrewMember[]
+  /** "2014-11-05", a series' first air date. */
+  releaseDate: string | null
+  /** Spoken languages, named in the interface's language. */
+  languages: string[]
+  studios: string[]
   trailerKey: string | null
   certification: string | null
   countries: string[]

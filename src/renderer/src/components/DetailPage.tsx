@@ -8,6 +8,7 @@ import { PersonCard } from './PersonCard'
 import { PosterCard } from './PosterCard'
 import { SeasonEpisodes } from './SeasonEpisodes'
 import { Row } from './Row'
+import { TitleDetails } from './TitleDetails'
 import { TrailerModal } from './TrailerModal'
 import { WatchOptionsPanel } from './WatchOptionsPanel'
 import { dur, score } from '@/lib/fmt'
@@ -62,6 +63,7 @@ export function DetailPage({
 }: DetailPageProps): React.JSX.Element {
   const t = useT()
   const [trailerOpen, setTrailerOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [picked, setPicked] = useState<number | null>(null)
   /*
    * The series this film belongs to, kept to what the provider actually has —
@@ -178,6 +180,15 @@ export function DetailPage({
               </button>
             ) : null}
 
+            {/* The phones' "Devamını gör": the particulars and the whole cast, from the TMDB answer already here. */}
+            <button type="button" onClick={() => setDetailsOpen(true)} aria-haspopup="dialog" className="btn-glass">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+              {t('detail.seeDetails')}
+            </button>
+
             <FavoriteButton
               variant="bar"
               active={favorites.has(favoriteKey(tv ? 'tmdb-tv' : 'tmdb-movie', detail.id))}
@@ -252,6 +263,8 @@ export function DetailPage({
           </Row>
         ) : null}
       </div>
+
+      <TitleDetails open={detailsOpen} detail={detail} onClose={() => setDetailsOpen(false)} onPerson={onPerson} />
 
       {trailerOpen && detail.trailerKey ? (
         <TrailerModal youtubeKey={detail.trailerKey} title={detail.title} onClose={() => setTrailerOpen(false)} />

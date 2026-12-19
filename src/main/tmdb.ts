@@ -17,7 +17,7 @@ import type {
   WatchOptions,
   WatchProvider
 } from '../shared/types'
-import { t } from './i18n'
+import { t, uiLang } from './i18n'
 import { overviewFallback, type RawTranslation } from './overview'
 
 const BASE = 'https://api.themoviedb.org/3'
@@ -179,8 +179,9 @@ interface RawFull extends RawItem {
   vote_count?: number
   homepage?: string
   genres?: { id: number; name: string }[]
-  production_countries?: { name: string }[]
+  production_countries?: { iso_3166_1?: string; name: string }[]
   production_companies?: { name: string }[]
+  spoken_languages?: { iso_639_1: string; name?: string; english_name?: string }[]
   networks?: { name: string }[]
   seasons?: { season_number: number; name: string; episode_count: number; air_date: string | null; poster_path: string | null; overview: string }[]
   images?: { logos?: RawLogo[]; posters?: RawLogo[] }
@@ -209,6 +210,33 @@ interface RawFull extends RawItem {
   }
   release_dates?: { results?: { iso_3166_1: string; release_dates: { certification: string }[] }[] }
   content_ratings?: { results?: { iso_3166_1: string; rating: string }[] }
+}
+
+/** How many of the cast the details sheet lists. */
+const FULL_CAST_MAX = 60
+/** The crew the details sheet names, in the order the phones' facts list them (TitleFacts.tsx). */
+const CREW_JOBS = ['Creator', 'Director', 'Screenplay', 'Writer', 'Novel', 'Story', 'Producer', 'Original Music Composer', 'Director of Photography']
+
+/** A production country in the interface's language: TMDB names countries in English whatever the language asked. */
+function countryName(country: { iso_3166_1?: string; name: string }): string {
+  try {
+    const name = country.iso_3166_1 ? new Intl.DisplayNames([uiLang()], { type: 'region' }).of(country.iso_3166_1) : null
+    if (name && name !== country.iso_3166_1) return name
+  } catch {
+    /* An unknown code keeps TMDB's name. */
+  }
+  return country.name
+}
+
+/** A spoken language in the interface's language where Intl knows it, else TMDB's own name for it. */
+function languageName(language: { iso_639_1: string; name?: string; english_name?: string }): string {
+  try {
+    const name = new Intl.DisplayNames([uiLang()], { type: 'language' }).of(language.iso_639_1)
+    if (name && name !== language.iso_639_1) return name.charAt(0).toLocaleUpperCase(uiLang()) + name.slice(1)
+  } catch {
+    /* An unknown code falls back to TMDB's names below. */
+  }
+  return language.english_name || language.name || ''
 }
 
 async function list(path: string, kind: MediaKind, params?: Record<string, string | number>): Promise<TmdbItem[]> {
@@ -573,13 +601,26 @@ export const tmdb = {
         character: c.character ?? '',
         profile: c.profile_path ?? null
       })),
+      /* The details sheet's full list: the same answer, nothing more asked of TMDB. */
+      fullCast: (r.credits?.cast ?? []).slice(0, FULL_CAST_MAX).map((c) => ({
+        id: c.id,
+        name: c.name,
+        character: c.character ?? '',
+        profile: c.profile_path ?? null
+      })),
+      crew: (r.credits?.crew ?? [])
+        .filter((c) => CREW_JOBS.includes(c.job ?? ''))
+        .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
+      releaseDate: r.release_date || r.first_air_date || null,
+      languages: (r.spoken_languages ?? []).map((language) => languageName(language)).filter((name) => name !== ''),
+      studios: (r.production_companies ?? []).map((company) => company.name).slice(0, 6),
       directors: (r.credits?.crew ?? [])
         .filter((c) => ['Director', 'Creator', 'Writer', 'Screenplay'].includes(c.job ?? ''))
         .slice(0, 4)
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
       trailerKey: trailer?.key ?? null,
       certification,
-      countries: (r.production_countries ?? []).map((c) => c.name).slice(0, 2),
+      countries: (r.production_countries ?? []).map((c) => countryName(c)).slice(0, 2),
       networks: (r.networks ?? r.production_companies ?? []).map((n) => n.name).slice(0, 3),
       voteCount: r.vote_count ?? 0,
       episodeRuntime: r.episode_run_time?.[0] ?? null,
