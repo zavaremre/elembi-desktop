@@ -545,6 +545,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'status.authFailed': 'Authentication failed: username or password',
   'status.connected': 'Connected',
   'status.unreachable': 'The provider could not be reached',
+  'status.openElsewhere': 'This provider is open in another Elembi window. Close that one first',
   'status.offlineCatalog': 'Unreachable. Saved catalogue from {date} is open, playback will not work',
   'provider.otherGroup': 'Other',
 

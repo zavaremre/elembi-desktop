@@ -7,6 +7,7 @@ import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFe
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, resetGuide } from './xmltv'
+import { holdAccount } from './instanceLock'
 import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
@@ -322,6 +323,8 @@ export const xtream = {
       return { ok: false, message: e instanceof Error ? e.message : t('status.unreachable') }
     }
     if (!accepted) return { ok: false, message: t('status.authFailed') }
+    /* Another Elembi on this computer already talks to this panel; two copies on one line is how an address gets held. */
+    if (!(await holdAccount(account.host, account.user))) return { ok: false, message: t('status.openElsewhere') }
 
     patchConfig({ XTREAM_HOST: account.host, XTREAM_USER: account.user, XTREAM_PASS: account.pass })
     setLineHealth(LINE_OK)

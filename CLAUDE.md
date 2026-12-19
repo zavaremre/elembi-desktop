@@ -33,6 +33,10 @@ the user's home IP. The mobile apps follow the same rules (elembi-mobile CLAUDE.
 - **Background work is rare and spread out.** No refresh on every launch, window focus or page change;
   the refresh button and an expired cache are the only reasons to read the catalogue again. Badge
   lookups (`src/main/vodinfo.ts`) are background work and yield to anything the viewer is waiting on.
+- **One copy per panel.** `npm run dev` uses its own profile (`Elembi IPTV (dev)`; `ELEMBI_SHARED_PROFILE=1` or
+  `--user-data-dir` says otherwise), and every copy, dev, direct download or App Store (sandboxed, so its profile
+  sits in its container), holds a loopback lock keyed on the panel account (`src/main/instanceLock.ts`): a second
+  copy on the same panel brings the first forward and quits. A test build on the fake panel has another key.
 - **Testing uses only the fake panel** (`tools/fake-panel.mjs` in elembi-mobile, port 8787, demo/demo)
   or the demo panel, in a build that reads no `.env` and uses its own `--user-data-dir`. Never call the
   user's real panel from scripts, tests, tools or loops, and never run a build that talks to it in an

@@ -547,6 +547,7 @@ export const tr = {
   'status.authFailed': 'Kimlik doğrulama başarısız: kullanıcı adı veya şifre',
   'status.connected': 'Bağlandı',
   'status.unreachable': 'Sağlayıcıya ulaşılamadı',
+  'status.openElsewhere': 'Bu sağlayıcı başka bir Elembi penceresinde açık. Önce onu kapatın',
   'status.offlineCatalog': 'Ulaşılamıyor. {date} tarihli kayıtlı katalog açık, oynatma çalışmaz',
   'provider.otherGroup': 'Diğer',
 

@@ -10,7 +10,8 @@ import { teamBadges } from './teams'
 import { available as ffmpegAvailable, probe, startHls, stopHls } from './transcode'
 import { posters, titleFacts } from './artwork'
 import { captureShots } from './devshots'
-import { migrateUserData } from './migrate'
+import { devProfilePath, migrateUserData } from './migrate'
+import { holdAccount, onSecondCopy } from './instanceLock'
 import { resolveProviderLink } from './resolve'
 import { isProviderUrl } from './ratelimit'
 import { PANEL_USER_AGENT } from './userAgent'
@@ -430,20 +431,44 @@ function setRequestHeaders(): void {
   })
 }
 
+/*
+ * A development build keeps its own profile, so `npm run dev` never shares the installed app's catalogue, line
+ * state and saved password. ELEMBI_SHARED_PROFILE=1 (or an explicit --user-data-dir) says otherwise. Set before
+ * the lock below, which lives in the profile folder.
+ */
+const devProfile = devProfilePath({
+  packaged: app.isPackaged,
+  explicitDir: app.commandLine.hasSwitch('user-data-dir'),
+  shared: process.env.ELEMBI_SHARED_PROFILE === '1',
+  appData: app.getPath('appData'),
+  name: app.getName()
+})
+if (devProfile) app.setPath('userData', devProfile)
+
+function bringWindowForward(): void {
+  const [existing] = BrowserWindow.getAllWindows()
+  if (!existing) return
+  if (existing.isMinimized()) existing.restore()
+  existing.focus()
+}
+
 /** A single instance only: the provider allows one simultaneous connection. */
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    const [existing] = BrowserWindow.getAllWindows()
-    if (!existing) return
-    if (existing.isMinimized()) existing.restore()
-    existing.focus()
-  })
+  app.on('second-instance', bringWindowForward)
+  onSecondCopy(bringWindowForward)
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     /* Before anything reads config: the folder may have just been renamed. */
     migrateUserData()
+    /* The profile lock above covers one profile; this one covers every copy on this computer using the same panel. */
+    const { XTREAM_HOST, XTREAM_USER } = config()
+    if (!(await holdAccount(XTREAM_HOST, XTREAM_USER))) {
+      process.stderr.write('Elembi is already running for this provider; bringing that window forward.\n')
+      app.quit()
+      return
+    }
     registerIpc()
     setRequestHeaders()
     onLineHealth((health) => {

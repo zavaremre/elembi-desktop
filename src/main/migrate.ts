@@ -57,3 +57,18 @@ export function migrateUserData(): void {
      still whole, and it costs a few megabytes to keep that option. */
   process.stdout.write(`  taşındı: ${moved} öğe, ${legacy} → ${dir}\n`)
 }
+
+/**
+ * The profile folder a development build uses instead of the installed app's, or null to keep Electron's. A
+ * packaged build, an explicit --user-data-dir and ELEMBI_SHARED_PROFILE=1 all keep it.
+ */
+export function devProfilePath(options: {
+  packaged: boolean
+  explicitDir: boolean
+  shared: boolean
+  appData: string
+  name: string
+}): string | null {
+  if (options.packaged || options.explicitDir || options.shared) return null
+  return join(options.appData, `${options.name} (dev)`)
+}
