@@ -129,7 +129,7 @@ export function DetailPage({
       <TitleStage
         /* TMDB's backdrop behind the page, the poster only when TMDB has none (TitleHead.kt settle). */
         stageSrc={backdrop(detail.backdrop, 'w1280') ?? poster(detail.poster, 'w500')}
-        posterSrc={tv ? undefined : poster(detail.poster, 'w500')}
+        posterSrc={poster(detail.poster, 'w500')}
         logoSrc={logo(detail.logo)}
         title={detail.title}
         kicker={[

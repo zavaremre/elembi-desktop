@@ -6,7 +6,7 @@ import { TitleTone } from './TitleTone'
 interface TitleStageProps {
   /** The picture behind the page: TMDB's backdrop, the poster only where TMDB has none. */
   stageSrc: string | null
-  /** A film's poster at the right; series pages have none, as on the TV. */
+  /** The poster at the right (films and series); null draws the typographic poster once settled. */
   posterSrc?: string | null
   logoSrc: string | null
   title: string
@@ -53,7 +53,7 @@ function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
  * The top of a film's or series' page as the TV draws it (apps/tv-android detail/TitleHead.kt, boards P07
  * and P08): the title's art behind the page, dimmed into it, and over it a 940 px column with the facts
  * line, the title (TMDB's logo art, else the name in 60 px), the score and genres as chips, the plot in
- * four lines, the page's own block and the actions; a film's poster stands at the right.
+ * four lines, the page's own block and the actions; the poster stands at the right.
  */
 export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading, art }: TitleStageProps): React.JSX.Element {
   const blurred = posterSrc || stageSrc || undefined
@@ -133,7 +133,8 @@ export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating
           </div>
         )}
         {posterSrc !== undefined ? (
-          <div className="ml-auto hidden w-[calc(var(--u)*400)] flex-none lg:block">
+          /* From a 900 px window: at 1024 (Tailwind's lg) a window of about 1000 px had no poster at all. */
+          <div className="ml-auto hidden w-[calc(var(--u)*400)] flex-none min-[900px]:block">
             <Art
               src={loading ? null : posterSrc}
               alt={title}

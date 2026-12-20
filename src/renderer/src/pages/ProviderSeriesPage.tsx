@@ -13,6 +13,7 @@ import type { EpisodeTarget } from '@/lib/episodes'
 import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSeries'
 import { score } from '@/lib/fmt'
 import { backdrop, logo, poster } from '@/lib/img'
+import { titlePoster } from '@/lib/seriesArt'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
@@ -58,8 +59,8 @@ function playTarget(seasons: ProviderSeason[], progress: Progress[]): { season: 
 }
 
 /**
- * A series' page as the TV draws it (apps/tv-android detail/SeriesScreen.kt): TMDB's backdrop behind the
- * page and no poster, the facts line, the logo, the score and genres, the plot, Play (or where the viewer
+ * A series' page as the TV draws it (apps/tv-android detail/SeriesScreen.kt), with the poster at the right as on a
+ * film's page (Emre, 2026-12-20: "Afiş gelmiyor"): the facts line, the logo, the score and genres, the plot, Play (or where the viewer
  * left off) and the heart; then "Episodes" with the seasons as tabs and the season's episodes as a row,
  * then the cast and the similar and recommended titles the provider has.
  */
@@ -112,6 +113,8 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
     <main className="pb-[calc(var(--u)*96)]">
       <TitleStage
         stageSrc={view.loading ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
+        /* As on a film's page: nothing until TMDB answers, so the provider's cover does not flash before the poster. */
+        posterSrc={view.loading ? null : titlePoster(tmdb?.poster, item.cover)}
         logoSrc={view.loading ? null : logo(tmdb?.logo)}
         title={tmdb?.title || title}
         art={{ name: item.name, kind: 'series' }}
