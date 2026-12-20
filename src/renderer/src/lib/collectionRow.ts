@@ -65,3 +65,31 @@ export function collectionRow(
   if (!next) return { items: playable, nextId: null }
   return { items: [next, ...playable.filter((part) => part.id !== next.id)], nextId: next.id }
 }
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+
+/**
+ * The names a provider may file a series' films under besides TMDB's, by the film's place in the series: panels
+ * number sequels after the first film's name ("Felekten Bir Gece 2", "The Hangover II", "The Hangover Part II")
+ * while TMDB names them on their own ("Felekten Bir Gece Daha", "Hangover 3: Felekten Bir Gece"), so the series
+ * row found none of them. The first film's names (title, original, Turkish) are the bases; the provider's year must
+ * still agree, so a numbered remake is not taken. Keyed by TMDB id. Mobile: core collectionRow.ts, same rule.
+ */
+export function collectionPartNames(parts: readonly TmdbItem[]): Map<number, string[]> {
+  const ordered = orderCollection(parts.filter((part) => part.kind === 'movie'))
+  const first = ordered[0]
+  const names = new Map<number, string[]>()
+  if (!first) return names
+  const bases = [
+    ...new Set(
+      [first.title, first.originalTitle, first.catalogueTitle].map((name) => name?.trim() ?? '').filter((name) => name !== '')
+    )
+  ]
+  ordered.forEach((part, index) => {
+    const number = index + 1
+    const roman = ROMAN[number]
+    if (number === 1 || !roman) return
+    names.set(part.id, bases.flatMap((base) => [`${base} ${number}`, `${base} ${roman}`, `${base} Part ${roman}`]))
+  })
+  return names
+}

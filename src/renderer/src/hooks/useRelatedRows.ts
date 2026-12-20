@@ -6,7 +6,7 @@ import { useDirectorFilms } from './useDirectorFilms'
 import { useFinished } from './useFinished'
 import { useFranchise } from './useFranchise'
 import { categoryLabel, categoryTitles, pickCategory } from '@/lib/categoryRow'
-import { collectionRow, collectionTitle, type WatchState } from '@/lib/collectionRow'
+import { collectionPartNames, collectionRow, collectionTitle, type WatchState } from '@/lib/collectionRow'
 import { franchiseSource } from '@/lib/franchise'
 import { buildRelatedRows, type RelatedCard, type RelatedRowKind } from '@/lib/relatedRows'
 import { catalogueFill, rankSimilar } from '@/lib/similarRank'
@@ -88,12 +88,16 @@ export function useRelatedRows(
 
   if (!detail) return []
 
+  /* An answer kept from the page before is not this page's: useAsync holds it while the next one loads. */
+  const settled = <T,>(state: { data: T[] | null; loading: boolean }): T[] => (state.loading ? [] : (state.data ?? []))
+  /* A series' film is also looked for by its number after the first film's name ("Felekten Bir Gece 2"). */
+  const partNames = collectionPartNames(settled(collection))
   const keys = new Map<string, string | null>()
   const providerKeyOf = (item: TmdbItem): string | null => {
     const id = `${item.kind}:${item.id}`
     if (keys.has(id)) return keys.get(id) ?? null
     const found = catalogue.index.find(
-      [item.title, item.originalTitle, item.catalogueTitle],
+      [item.title, item.originalTitle, item.catalogueTitle, ...(partNames.get(item.id) ?? [])],
       item.year ? Number(item.year) : null,
       item.kind === 'tv' ? 'series' : 'vod'
     )
@@ -101,6 +105,9 @@ export function useRelatedRows(
     keys.set(id, key)
     return key
   }
+
+  const playable = (item: TmdbItem): boolean =>
+    isPlayable(item) || (partNames.has(item.id) && providerKeyOf(item) !== null)
 
   const shares = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
   /* A film's state from all of its copies: watching the 4K copy counts for the film. */
@@ -114,18 +121,21 @@ export function useRelatedRows(
     return states.includes('finished') ? 'finished' : states.includes('started') ? 'started' : 'none'
   }
 
-  /* An answer kept from the page before is not this page's: useAsync holds it while the next one loads. */
-  const settled = <T,>(state: { data: T[] | null; loading: boolean }): T[] => (state.loading ? [] : (state.data ?? []))
   const rows = buildRelatedRows({
     current: detail,
     ownKeys: ownKey ? [ownKey] : [],
-    collection: collectionRow(settled(collection), detail.id, isPlayable, watchState),
+    collection: collectionRow(
+      settled(collection),
+      detail.id,
+      playable,
+      watchState
+    ),
     person: settled(film ? directorFilms : creatorSeries),
     franchise: settled(franchise),
     category: category?.titles ?? [],
     similar: rankSimilar({ id: detail.id, kind: detail.kind, year: detail.year, genreIds }, detail.recommendations, detail.similar),
     fill,
-    isPlayable,
+    isPlayable: playable,
     providerKeyOf
   })
 

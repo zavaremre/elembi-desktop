@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TmdbItem } from '@shared/types'
-import { collectionRow, collectionTitle, orderCollection, type WatchState } from './collectionRow'
+import { collectionPartNames, collectionRow, collectionTitle, orderCollection, type WatchState } from './collectionRow'
 
 const part = (id: number, releaseDate: string | null, year: string | null = releaseDate?.slice(0, 4) ?? null): TmdbItem => ({
   id,
@@ -73,5 +73,30 @@ describe('collectionRow', () => {
     expect(collectionRow(spiderMan, 559, all, states({ 559: 'finished' })).nextId).toBeNull()
     expect(collectionRow(spiderMan, 557, all, states({ 558: 'started' })).nextId).toBeNull()
     expect(collectionRow(spiderMan, 1, all, states({ 1: 'finished' })).items).toHaveLength(3)
+  })
+})
+
+describe('collectionPartNames', () => {
+  /* TMDB names the Hangover sequels on their own; the provider numbers them ("Felekten Bir Gece 2 (2011)"). */
+  const hangover: TmdbItem[] = [
+    { ...part(109439, '2013-05-23'), title: 'Hangover 3: Felekten Bir Gece', originalTitle: 'The Hangover Part III' },
+    { ...part(45243, '2011-05-25'), title: 'Felekten Bir Gece Daha', originalTitle: 'The Hangover Part II' },
+    { ...part(18785, '2009-06-02'), title: 'Felekten Bir Gece', originalTitle: 'The Hangover' }
+  ]
+
+  it('names each sequel by its number after the first film\'s names', () => {
+    const names = collectionPartNames(hangover)
+    expect(names.has(18785)).toBe(false)
+    expect(names.get(45243)).toEqual(
+      expect.arrayContaining(['Felekten Bir Gece 2', 'Felekten Bir Gece II', 'The Hangover 2', 'The Hangover Part II'])
+    )
+    expect(names.get(109439)).toEqual(expect.arrayContaining(['Felekten Bir Gece 3', 'The Hangover III']))
+  })
+
+  it('takes the Turkish name of the first film in another interface language', () => {
+    const english = hangover.map((item) =>
+      item.id === 18785 ? { ...item, title: 'The Hangover', catalogueTitle: 'Felekten Bir Gece' } : item
+    )
+    expect(collectionPartNames(english).get(45243)).toContain('Felekten Bir Gece 2')
   })
 })
