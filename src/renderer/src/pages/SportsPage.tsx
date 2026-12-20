@@ -3,6 +3,7 @@ import { useT, type Key } from '@/i18n'
 import { Row } from '@/components/Row'
 import { ChannelLogo } from '@/components/ChannelLogo'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { useCompetitionLabel } from '@/hooks/useCompetitionLabel'
 import { isRealChannel, isSportChannel } from '@/lib/channels'
 import sportsHeroArt from '@/assets/heroes/sports-hero.webp'
 import { clock } from '@/lib/fmt'
@@ -224,6 +225,7 @@ const SCRIMS = [
  */
 function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: number; empty: string; onPlay: (channelId: number) => void }): React.JSX.Element {
   const t = useT()
+  const competitionOf = useCompetitionLabel()
   const [open, setOpen] = useState<string | null>(null)
   const id = match ? `${match.channelId}|${match.home}|${match.away}|${match.start}` : null
   const live = match ? match.start <= now && match.stop > now && match.tag !== 'replay' && match.tag !== 'highlights' : false
@@ -249,7 +251,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
               >
                 {live ? [t('match.live'), minute].filter(Boolean).join(' · ') : `${day} ${clock(match.start)}`}
               </span>
-              <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">{match.league}</span>
+              <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">{competitionOf(match)}</span>
             </span>
             <h1 className="line-clamp-2 w-[min(calc(var(--u)*820),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
               {match.home}

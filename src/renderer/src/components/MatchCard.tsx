@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useT, type Translate } from '@/i18n'
+import { useCompetitionLabel } from '@/hooks/useCompetitionLabel'
 import { clock } from '@/lib/fmt'
 import type { Match } from '@shared/types'
 
@@ -71,10 +72,12 @@ function TeamLine({ name, badge, goals }: { name: string; badge?: string | null;
  */
 export function MatchCard({ match, badges, now, short = false, reminded, onRemind, onPlay }: MatchCardProps): React.JSX.Element {
   const t = useT()
+  const competitionOf = useCompetitionLabel()
+  const competition = competitionOf(match)
   const top = corner(match, now, t)
   const upcoming = match.start > now && !isRecorded(match)
   const remark = top.live ? null : note(match, now, t)
-  const spoken = [`${match.home} – ${match.away}`, match.league, top.text, match.channelName].join(', ')
+  const spoken = [`${match.home} – ${match.away}`, competition, top.text, match.channelName].join(', ')
 
   return (
     <div className="group/match relative w-[max(280px,calc(var(--u)*400))] flex-none">
@@ -87,7 +90,7 @@ export function MatchCard({ match, badges, now, short = false, reminded, onRemin
         }`}
       >
         <span className="flex items-center gap-3 text-[max(12px,calc(var(--u)*16))]">
-          <span className="min-w-0 flex-1 truncate font-semibold text-white/55">{match.league}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold text-white/55">{competition}</span>
           <span className={`flex-none font-bold tabular-nums ${top.live ? 'text-rec' : 'text-tx'}`}>{top.text}</span>
         </span>
         <span className="flex-1" />

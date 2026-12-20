@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Match } from '../shared/types'
-import { markReruns } from './sportDay'
+import { preferBroadcasts } from './broadcastOrder'
+import { markReruns, mergeSameGames, withCompetitions } from './sportDay'
 
 const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 19, hour, minute)
 
@@ -61,5 +62,138 @@ describe('markReruns', () => {
     ])
     expect(marked).toMatchObject({ tag: 'replay', airedAt: at(16) })
     expect(other?.tag).toBe('scheduled')
+  })
+})
+
+describe('mergeSameGames', () => {
+  const game = (channelId: number, channelName: string, start: number, more: Partial<Match> = {}): Match => ({
+    ...match('Galatasaray', start, { away: 'Fenerbahçe', channelId, channelName }),
+    ...more
+  })
+
+  it('lists a game two channels show once, on both, whichever way round and however close their slots open', () => {
+    const merged = mergeSameGames([
+      game(4, 'Sport TV 4', at(19, 45), { league: '' }),
+      game(1, 'beIN SPORTS 1', at(20), { home: 'Fenerbahçe', away: 'Galatasaray SK', league: 'Süper Lig' }),
+      match('Arsenal', at(20), { channelId: 9 })
+    ])
+    expect(merged).toHaveLength(2)
+    expect(merged[0]).toMatchObject({ channelId: 4, start: at(19, 45), league: 'Süper Lig', alternatives: [{ channelId: 1, channelName: 'beIN SPORTS 1' }] })
+    expect(merged[1]?.home).toBe('Arsenal')
+  })
+
+  it('lets the feed’s entry speak for the game: its kick-off, names, score and logos, every channel kept once', () => {
+    const [merged] = mergeSameGames([
+      game(7, 'TRT Spor', at(19, 50), { alternatives: [{ channelId: 8, channelName: 'TRT Spor HD' }] }),
+      game(1, 'beIN SPORTS 1', at(20), {
+        verified: true,
+        home: 'Galatasaray',
+        away: 'Fenerbahce',
+        score: { home: '1', away: '0' },
+        homeLogo: 'https://x/gs.png',
+        alternatives: [{ channelId: 7, channelName: 'TRT Spor' }]
+      }),
+      game(5, 'S Sport', at(20), { listed: true, description: 'Derbi' })
+    ])
+    expect(merged).toMatchObject({
+      channelId: 1,
+      start: at(20),
+      away: 'Fenerbahce',
+      verified: true,
+      listed: true,
+      score: { home: '1', away: '0' },
+      homeLogo: 'https://x/gs.png',
+      description: 'Derbi'
+    })
+    expect(merged?.alternatives?.map((other) => other.channelId)).toEqual([7, 5, 8])
+  })
+
+  it('keeps apart a replay and the game, another sport’s game of the two clubs, and the same sides hours later', () => {
+    const merged = mergeSameGames([
+      game(1, 'beIN SPORTS 1', at(20), { tag: 'live', live: true }),
+      game(2, 'beIN SPORTS 2', at(20, 10), { tag: 'replay' }),
+      game(3, 'S Sport', at(20, 5), { sport: 'basketball', away: 'Fenerbahçe' }),
+      game(4, 'beIN SPORTS 3', at(23))
+    ])
+    expect(merged.map((entry) => entry.channelId)).toEqual([1, 2, 3, 4])
+  })
+
+  it('takes a guide entry of no sport it names for the game of the other channel', () => {
+    const merged = mergeSameGames([game(1, 'beIN SPORTS 1', at(20)), game(2, 'Arena Sport 1', at(20), { sport: 'other' })])
+    expect(merged).toHaveLength(1)
+  })
+
+  it('leaves beIN SPORTS first among the merged channels to preferBroadcasts', () => {
+    const channels = [
+      { id: 4, name: 'PT: Sport TV 4', logo: null, country: 'PT' },
+      { id: 1, name: 'TR: beIN SPORTS 1', logo: null, country: 'TR' },
+      { id: 7, name: 'TR: TRT Spor', logo: null, country: 'TR' }
+    ]
+    const [merged] = preferBroadcasts(
+      mergeSameGames([game(4, 'PT: Sport TV 4', at(20)), game(7, 'TR: TRT Spor', at(20)), game(1, 'TR: beIN SPORTS 1', at(20))]),
+      channels
+    )
+    expect([merged?.channelId, ...(merged?.alternatives ?? []).map((other) => other.channelId)]).toEqual([1, 7, 4])
+  })
+})
+
+describe('withCompetitions', () => {
+  const channels = [
+    { id: 1, name: 'AR: beIN SPORTS 1', group: 'ARABIC' },
+    { id: 2, name: 'DE: Sky Sport Bundesliga 1', group: 'Sport Germany' },
+    { id: 3, name: 'Arena Sport 1', group: 'YUGOSLAVIA' },
+    { id: 4, name: 'TR: beIN SPORTS 1', group: 'TR | SPORTS' }
+  ]
+  const leagueOf = (league: string, more: Partial<Match> = {}): string =>
+    withCompetitions([match('Galatasaray', at(20), { league, channelId: 4, ...more })], channels)[0]?.league ?? 'none'
+
+  it('never names a channel’s category or the channel as the competition', () => {
+    expect(leagueOf('ARABIC', { channelId: 1 })).toBe('')
+    expect(leagueOf('Sport Germany', { channelId: 2 })).toBe('')
+    expect(leagueOf('YUGOSLAVIA', { channelId: 3 })).toBe('')
+    expect(leagueOf('TR | SPORTS')).toBe('')
+    expect(leagueOf('SPORTS')).toBe('')
+    expect(leagueOf('beIN SPORTS 1')).toBe('')
+    // A copy of the channel in another category is the match's channel too.
+    expect(leagueOf('YUGOSLAVIA', { alternatives: [{ channelId: 3, channelName: 'Arena Sport 1' }] })).toBe('')
+  })
+
+  it('never names a bare country, sport, broadcaster or broadcast word', () => {
+    for (const label of ['TÜRKİYE', 'Germany', 'UK Sports', 'Futbol', 'Canlı', 'S Sport', 'DAZN EVENT 03', 'EX-YU', '[DE] Sport', 'Live HD']) expect(leagueOf(label)).toBe('')
+  })
+
+  it('keeps what a guide’s title names as the competition', () => {
+    for (const label of ['SUPER LIG', 'Süper Lig', 'Serie A', 'Ligue 1', 'NBA', 'UEFA Avrupa Ligi', 'Türkiye Kupası', 'Premier League', 'FA Cup', 'World Cup', 'TFF 1. Lig', 'EPL 01'])
+      expect(leagueOf(label)).toBe(label)
+  })
+
+  it('prefers the feed’s competition for a game the feed placed, and falls back to the guide’s', () => {
+    const fixtures = [{ start: at(20), home: ['Galatasaray'], league: 'Süper Lig' }]
+    const [placed, guideOnly, unnamed] = withCompetitions(
+      [
+        match('Galatasaray', at(20), { league: 'TR | SPORTS', channelId: 4, verified: true }),
+        match('Arsenal', at(20), { league: 'Premier League', channelId: 2 }),
+        match('Basel', at(20), { league: 'Sport Germany', channelId: 2, verified: true })
+      ],
+      channels,
+      fixtures
+    )
+    expect(placed?.league).toBe('Süper Lig')
+    expect(guideOnly?.league).toBe('Premier League')
+    expect(unnamed?.league).toBe('')
+  })
+
+  it('names a replay of a game the feed knows by the game’s competition, found by when it aired', () => {
+    const fixtures = [{ start: at(16), home: ['Galatasaray'], league: 'Süper Lig' }]
+    const [replay, unknown] = withCompetitions(
+      [
+        match('Galatasaray', at(21), { league: 'TR | SPORTS', channelId: 4, tag: 'replay', airedAt: at(16) }),
+        match('Galatasaray', at(22), { league: 'TR | SPORTS', channelId: 4, tag: 'replay', airedAt: at(12) })
+      ],
+      channels,
+      fixtures
+    )
+    expect(replay?.league).toBe('Süper Lig')
+    expect(unknown?.league).toBe('')
   })
 })

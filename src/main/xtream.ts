@@ -6,7 +6,7 @@ import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { trustedGuides, withChannelCopies } from './channelGuides'
 import { eventChannelMatches, withEventMatches } from './eventChannels'
 import { checkGuideMatches, matchFixtures, readGuideTexts } from './matchFixtures'
-import { markReruns } from './sportDay'
+import { markReruns, mergeSameGames, withCompetitions } from './sportDay'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 import { isAdultCategory, isAdultChannelName, isAdultFlag } from '../shared/adultContent'
 import { withAdultMarks } from './adultMarks'
@@ -311,13 +311,19 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
   const events = eventChannelMatches(channels, fixtures, now, to)
   // The guide's unmarked re-runs (a game another channel aired earlier) go to the Replays view (markReruns).
   // beIN SPORTS first, then the other Turkish channels, then another country's (broadcastOrder.ts).
+  // Each game once, on all its channels, under its competition and never a channel's category (sportDay.ts).
   if (!fixtures.length)
     return preferBroadcasts(
-      markReruns(
-        withChannelCopies(
-          withEventMatches(
-            found.map((entry) => entry.match),
-            events
+      mergeSameGames(
+        withCompetitions(
+          markReruns(
+            withChannelCopies(
+              withEventMatches(
+                found.map((entry) => entry.match),
+                events
+              ),
+              channels
+            )
           ),
           channels
         )
@@ -333,7 +339,13 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
   await nextTurn()
   const placed = matchFixtures(fixtures, placing, programmesOf, now).filter((match) => match.stop > now && match.start >= from && match.start <= to)
   return preferBroadcasts(
-    markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)),
+    mergeSameGames(
+      withCompetitions(
+        markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)),
+        channels,
+        fixtures
+      )
+    ),
     channels
   )
 }
@@ -364,7 +376,8 @@ async function workOutDay(): Promise<Match[]> {
     .slice(0, MATCH_LIMIT)
     .sort((a, b) => a.start - b.start)
     .map((match) => {
-      const leagueCountry = countries.get(`${match.start}|${match.home}`)
+      // A replay's game is the one that kicked off when it aired.
+      const leagueCountry = countries.get(`${match.start}|${match.home}`) ?? (match.airedAt !== undefined ? countries.get(`${match.airedAt}|${match.home}`) : undefined)
       return leagueCountry ? { ...match, leagueCountry } : match
     })
   matchMemo = { at: now, guide: programmes, feed, channels, matches }
