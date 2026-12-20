@@ -34,11 +34,12 @@ function shortened(text: string): string {
   return end + 1 >= SENTENCE_MIN ? head.slice(0, end + 1) : `${text.slice(0, OVERVIEW_CUT).trimEnd()}…`
 }
 
-/* The TV's scrims in the page's colour (HomeHero.kt): across from the left where the copy sits, up from the
-   foot, where the picture has fully given way to the page by the hero's last pixel, and a light one behind the
-   header. The foot's fade is long and eased so the picture melts into the page rather than ending on a line. */
+/* The TV's scrims in the page's colour (HomeHero.kt): across from the left where the copy sits, and up from
+   the foot, where the picture has fully given way to the page by the hero's last pixel. The foot's fade is long
+   and eased so the picture melts into the page rather than ending on a line. The TV's light band behind the
+   header is left out, as on the phones (Emre, 2026-12-20): the capsule and the round buttons carry their own
+   ground, and the "elembi" mark sits in the left scrim's solid part. */
 const SCRIMS = [
-  'linear-gradient(to bottom, rgb(8 9 11 / .55) 0%, rgb(8 9 11 / 0) 22%)',
   'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11) 4%, rgb(8 9 11 / .78) 14%, rgb(8 9 11 / .4) 28%, rgb(8 9 11 / .12) 40%, rgb(8 9 11 / 0) 52%)',
   'linear-gradient(to right, rgb(8 9 11) 0%, rgb(8 9 11) 26%, rgb(8 9 11 / .5) 40%, rgb(8 9 11 / 0) 62%)'
 ].join(', ')

@@ -28,7 +28,9 @@ const NAV: { id: Section; key: Key }[] = [
 /**
  * The TV's header (elembi-mobile apps/tv-android shell/TvHeader.kt): "elembi" with the live dot at the
  * left, the tabs in a capsule centred on the window with one lens behind them, search and settings at
- * the right, over a light veil. It is part of the page, as on the TV: it scrolls away with the content.
+ * the right. It is part of the page, as on the TV: it scrolls away with the content. The TV's dark veil
+ * behind it is left out (Emre, 2026-12-20, as on the phones): the picture under the header shows as it
+ * is, and the capsule and the round buttons read on their own frosted ground.
  * The lens rests dim on the open tab and turns white under the pointer, as focus does on the TV.
  */
 export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: AppHeaderProps): React.JSX.Element {
@@ -71,16 +73,11 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
     <>
       {/* The window's title bar on macOS: the header scrolls away, so a strip stays to drag it by. */}
       <span className="drag pointer-events-none fixed inset-x-0 top-0 z-60 h-6" aria-hidden="true" />
-      {/* The TV's veil: ink at 70 % fading out below the header, so the tabs read over any picture. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-59 h-[calc(var(--header)+var(--u)*40)] bg-[linear-gradient(to_bottom,rgb(0_0_0/.7)_0%,rgb(0_0_0/.35)_55%,rgb(0_0_0/0)_100%)]"
-      />
       <header className="drag relative z-60 flex h-[var(--header)] shrink-0 items-center px-[var(--pad)]">
         <div className="drag grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-4">
           <div className="flex items-center gap-[calc(var(--u)*16)]">
             {canGoBack ? (
-              <button type="button" onClick={onBack} aria-label={t('shell.back')} title={t('shell.back')} className="nodrag btn-icon flex-none">
+              <button type="button" onClick={onBack} aria-label={t('shell.back')} title={t('shell.back')} className="nodrag btn-icon is-frosted flex-none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m15 6-6 6 6 6" />
                 </svg>
@@ -128,7 +125,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
               aria-label={t('shell.search')}
               aria-current={section === 'find' ? 'page' : undefined}
               title={t('shell.search')}
-              className="nodrag btn-icon"
+              className="nodrag btn-icon is-frosted"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" />
@@ -141,7 +138,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
               aria-label={t('shell.settings')}
               aria-current={section === 'settings' ? 'page' : undefined}
               title={t('shell.settings')}
-              className="nodrag btn-icon"
+              className="nodrag btn-icon is-frosted"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
                 <circle cx="12" cy="12" r="3.2" />

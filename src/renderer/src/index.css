@@ -349,6 +349,19 @@
     width: max(38px, calc(var(--u) * 60));
     height: max(38px, calc(var(--u) * 60));
   }
+  /* In the header, straight over the picture with no band behind it: the tab capsule's own frosted ground, so the
+     glyph reads on a bright sky as on a dark one. Pointed at, it still turns white. */
+  .btn-icon.is-frosted {
+    background: rgb(28 32 38 / 0.78);
+    border-color: rgb(255 255 255 / 0.16);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+  }
+  .btn-icon.is-frosted:hover,
+  .btn-icon.is-frosted[aria-current='page'] {
+    background: #fff;
+    border-color: #fff;
+  }
   /* A frosted surface for menus, sheets and the header's capsule. */
   .glass {
     background: rgb(22 26 31 / 0.78);
