@@ -64,13 +64,14 @@ export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHe
   const description = current?.description.trim()
 
   return (
-    <section aria-label={channel?.name ?? t('live.empty')} className="relative -mt-[var(--header)] h-[calc(var(--header)+var(--u)*470)] min-h-[400px] shrink-0">
+    <section aria-label={channel?.name ?? t('live.empty')} className="relative -mt-[var(--header)] h-[calc(var(--header)+var(--u)*510)] min-h-[440px] shrink-0">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--u)*684)] min-h-[470px] overflow-hidden">
         <img src={liveHeroArt} alt="" draggable={false} className="absolute top-0 right-0 left-[calc(var(--u)*380)] h-full w-[calc(100%-var(--u)*380)] object-cover" />
         <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
       </div>
 
-      <div className="relative flex h-full flex-col justify-end px-[var(--pad)]">
+      {/* Room under Watch and the heart before the first row's title, as under Home's hero. */}
+      <div className="relative flex h-full flex-col justify-end px-[var(--pad)] pb-[calc(var(--u)*72)]">
         {channel ? (
           <div key={channel.id} className="fadein flex flex-col items-start gap-[calc(var(--u)*18)]">
             <span className="flex items-center gap-[calc(var(--u)*12)]">
