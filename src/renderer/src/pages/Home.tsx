@@ -8,22 +8,26 @@ import { MatchCard } from '@/components/MatchCard'
 import { PersonCard } from '@/components/PersonCard'
 import { PlatformCard } from '@/components/PlatformCard'
 import { PosterCard } from '@/components/PosterCard'
+import { PageProblem } from '@/components/PageProblem'
 import { Row } from '@/components/Row'
+import { RowsUnavailable } from '@/components/RowsUnavailable'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { useNow } from '@/hooks/useNow'
+import { useStickyError } from '@/hooks/useStickyError'
 import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
 import { titleKey } from '@/lib/genreRails'
 import { categorySizes, platformShelves } from '@/lib/platforms'
 import { poster } from '@/lib/img'
+import { rowsProblem } from '@/lib/pageProblem'
 import { recentEntries } from '@/lib/recent'
 import { favoriteArtKind } from '@/lib/titleArt'
 import { titleWithoutYear } from '@shared/title'
 import type { HomeData } from '@/hooks/useHomeData'
 import type { HeroSlide } from '@/lib/heroSlides'
-import type { Channel, Favorite, Genre, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, Favorite, Genre, LineHealth, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
 export type SeeAllTarget = 'popular-movies' | 'popular-series' | 'favorites'
@@ -38,6 +42,8 @@ interface HomeProps {
   onPlayHero: (item: HeroSlide) => void
   /** The player or a dialog covers Home, or the window is out of sight: the hero stands still. */
   heroPaused: boolean
+  /** No network: the notice at the bottom says so, and the rows that failed because of it only step aside. */
+  offline: boolean
   /** The hero's slide, kept by the app so Home comes back on the slide it left. */
   heroSlide: number
   onHeroSlide: Dispatch<SetStateAction<number>>
@@ -69,6 +75,10 @@ const GENRE_PLACEHOLDERS = 3
 const CONTINUE_LIMIT = 20
 /** How often the live-matches row moves on: matches leave it at the final whistle. */
 const MATCH_CLOCK_MS = 30_000
+/* Home's own big notice is only ever TMDB's: the line's causes are App's (PageProblem in place of the page). */
+const LINE_OK: LineHealth = { state: 'ok' }
+const POPULAR_MOVIES = 'popular-movies'
+const POPULAR_SERIES = 'popular-series'
 
 /**
  * The home screen in the TV's order (elembi-mobile apps/native/src/tv/TvHomeScreen.tsx): the hero, what
@@ -84,6 +94,7 @@ export function Home({
   onOpenTmdb,
   onPlayHero,
   heroPaused,
+  offline,
   heroSlide,
   onHeroSlide,
   onPlayMatch,
@@ -186,6 +197,40 @@ export function Home({
   const artworkFor = (key: string, cover: string | null): string | null =>
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
 
+  /*
+   * TMDB's two popular rows fail together for one reason: one calm line where the first was, not a card each, and
+   * the whole page's notice when nothing else is on it (decision 2026-12-20). Kept while they retry by themselves.
+   */
+  const moviesError = useStickyError(data.movies)
+  const seriesError = useStickyError(data.series)
+  const settled =
+    !data.channels.loading && !data.vod.loading && !data.providerSeries.loading && !data.hero.loading && !genresLoading
+  const otherContent =
+    (data.hero.data?.length ?? 0) > 0 ||
+    recent.length > 0 ||
+    liveMatches.length > 0 ||
+    platforms.length > 0 ||
+    (!moviesError && (data.movies.data?.length ?? 0) > 0) ||
+    newEpisodes.length >= 4 ||
+    favorites.rows.length > 0 ||
+    fresh.length >= 4 ||
+    (!seriesError && (data.series.data?.length ?? 0) > 0) ||
+    (data.people.data?.length ?? 0) > 0 ||
+    genreRails.length > 0
+  const rows = rowsProblem(
+    [
+      { key: POPULAR_MOVIES, title: t('row.popularMovies'), error: moviesError },
+      { key: POPULAR_SERIES, title: t('row.popularSeries'), error: seriesError }
+    ],
+    { explained: offline, otherContent, settled }
+  )
+  const calmAt = (key: string): React.JSX.Element | null =>
+    rows.calm?.at === key ? <RowsUnavailable titles={rows.calm.titles} message={rows.calm.message} /> : null
+
+  if (rows.page) {
+    return <PageProblem input={{ line: LINE_OK, online: true, catalogueError: null, tmdbError: rows.page }} actions={{}} />
+  }
+
   return (
     <>
       {/* Loaded with nothing to show (no popular film at the provider and no film with a picture): no hero at all. */}
@@ -257,26 +302,28 @@ export function Home({
           </Row>
         ) : null}
 
-        <Row
-          title={t('row.popularMovies')}
-          meta={t('row.meta.tmdb')}
-          loading={data.movies.loading || data.vod.loading}
-          error={data.movies.error}
-          empty={data.movies.data?.length === 0 ? t('row.empty.movies') : undefined}
-        >
-          {(data.movies.data ?? []).map((item) => (
-            <PosterCard
-              key={item.id}
-              title={item.title}
-              image={poster(item.poster)}
-              rating={item.rating}
-              meta={[item.year, dur(item.runtime, t)].filter(Boolean).join(' · ')}
-              kind={item.kind}
-              {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
-              onOpen={() => onOpenTmdb(item)}
-            />
-          ))}
-        </Row>
+        {calmAt(POPULAR_MOVIES)}
+        {rows.hidden.has(POPULAR_MOVIES) ? null : (
+          <Row
+            title={t('row.popularMovies')}
+            meta={t('row.meta.tmdb')}
+            loading={rows.waiting.has(POPULAR_MOVIES) || data.movies.loading || data.vod.loading}
+            empty={data.movies.data?.length === 0 ? t('row.empty.movies') : undefined}
+          >
+            {(data.movies.data ?? []).map((item) => (
+              <PosterCard
+                key={item.id}
+                title={item.title}
+                image={poster(item.poster)}
+                rating={item.rating}
+                meta={[item.year, dur(item.runtime, t)].filter(Boolean).join(' · ')}
+                kind={item.kind}
+                {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
+                onOpen={() => onOpenTmdb(item)}
+              />
+            ))}
+          </Row>
+        )}
 
         {newEpisodes.length >= 4 ? (
           <Row title={t('home.newEpisodes')}>
@@ -346,26 +393,28 @@ export function Home({
           </Row>
         ) : null}
 
-        <Row
-          title={t('row.popularSeries')}
-          meta={t('row.meta.tmdb')}
-          loading={data.series.loading || data.providerSeries.loading}
-          error={data.series.error}
-          empty={data.series.data?.length === 0 ? t('row.empty.series') : undefined}
-        >
-          {(data.series.data ?? []).map((item) => (
-            <PosterCard
-              key={item.id}
-              title={item.title}
-              image={poster(item.poster)}
-              rating={item.rating}
-              meta={item.year}
-              kind={item.kind}
-              {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
-              onOpen={() => onOpenTmdb(item)}
-            />
-          ))}
-        </Row>
+        {calmAt(POPULAR_SERIES)}
+        {rows.hidden.has(POPULAR_SERIES) ? null : (
+          <Row
+            title={t('row.popularSeries')}
+            meta={t('row.meta.tmdb')}
+            loading={rows.waiting.has(POPULAR_SERIES) || data.series.loading || data.providerSeries.loading}
+            empty={data.series.data?.length === 0 ? t('row.empty.series') : undefined}
+          >
+            {(data.series.data ?? []).map((item) => (
+              <PosterCard
+                key={item.id}
+                title={item.title}
+                image={poster(item.poster)}
+                rating={item.rating}
+                meta={item.year}
+                kind={item.kind}
+                {...favOf(item.kind === 'tv' ? 'tmdb-tv' : 'tmdb-movie', item.id, item.title, poster(item.poster))}
+                onOpen={() => onOpenTmdb(item)}
+              />
+            ))}
+          </Row>
+        )}
 
         {(data.people.data ?? []).length > 0 ? (
           <Row

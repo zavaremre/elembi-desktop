@@ -66,3 +66,20 @@ describe('LineNotice after cut logins', () => {
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['line.update'])
   })
 })
+
+describe('LineNotice offline', () => {
+  it('says no internet instead of what the line says, with nothing to press', () => {
+    render(
+      <LineNotice
+        health={{ state: 'unreachable', until: NOW + 90_000, hint: 'credentials' }}
+        offline
+        onUpdateDetails={() => undefined}
+        onRetry={() => undefined}
+      />
+    )
+    expect(screen.getByText('problem.offline.title')).toBeTruthy()
+    expect(screen.getByText('problem.offline.notice')).toBeTruthy()
+    expect(screen.queryByText('line.hint.title')).toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+})

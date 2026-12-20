@@ -6,6 +6,8 @@ import type { LineHealth } from '@shared/types'
 
 interface LineNoticeProps {
   health: LineHealth
+  /** The system says there is no network: said instead of anything about the line, which follows from it. */
+  offline?: boolean
   /** Opens the setup screen: for the password alone after a refusal, with every field after cut logins (App decides). */
   onUpdateDetails: () => void
   /** Asks the panel again, through the same gate as everything else; offered once the line may be asked. */
@@ -20,9 +22,18 @@ const TICK_MS = 1_000
  * needs a different thing from the viewer, and "the provider did not answer"
  * sent them to the wrong one.
  */
-export function LineNotice({ health, onUpdateDetails, onRetry }: LineNoticeProps): React.JSX.Element | null {
+export function LineNotice({ health, offline = false, onUpdateDetails, onRetry }: LineNoticeProps): React.JSX.Element | null {
   const t = useT()
   const now = useNow(TICK_MS)
+
+  /* One cause, one message: with no network the line's state and the rows' failures are its consequences. Lifts by itself. */
+  if (offline) {
+    return (
+      <div role="status" className="fixed bottom-6 left-1/2 z-70 w-[min(520px,calc(100vw-40px))] -translate-x-1/2">
+        <NoticeCard icon="offline" title={t('problem.offline.title')} message={t('problem.offline.notice')} />
+      </div>
+    )
+  }
 
   /*
    * The login was cut twice in a row: said as what it may be, with the way out first. Shown past the pause too, until

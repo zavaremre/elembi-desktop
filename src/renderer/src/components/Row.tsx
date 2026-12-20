@@ -1,5 +1,4 @@
 import { Art } from './Art'
-import { NoticeCard } from './NoticeCard'
 import { useT } from '@/i18n'
 import { useRailScroll } from '@/hooks/useRailScroll'
 import type { ReactNode } from 'react'
@@ -12,7 +11,6 @@ interface RowProps {
   action?: string
   onAction?: () => void
   loading?: boolean
-  error?: string | null
   empty?: string
   skeleton?: 'poster' | 'still'
   children: ReactNode
@@ -32,12 +30,10 @@ export function Row({
   action,
   onAction,
   loading,
-  error,
   empty,
   skeleton = 'poster',
   children
 }: RowProps): React.JSX.Element {
-  const t = useT()
   const rail = useRailScroll()
 
   return (
@@ -47,11 +43,8 @@ export function Row({
         {meta ? <span className="section-meta">{meta}</span> : null}
       </div>
 
-      {error ? (
-        <div className="max-w-[min(560px,100%)] px-[var(--pad)] py-[calc(var(--u)*16)]">
-          <NoticeCard icon="alert" title={t('row.errorTitle')} message={error} />
-        </div>
-      ) : loading ? (
+      {/* A failed row is not drawn at all: its page says the reason once (pageProblem.ts rowsProblem). */}
+      {loading ? (
         <div className="scroller" aria-busy="true">
           {Array.from({ length: SKELETON_COUNT }, (_, i) => (
             <div

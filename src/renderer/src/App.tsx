@@ -11,7 +11,9 @@ import { DetailPage } from './components/DetailPage'
 import { Player } from './components/Player'
 import { ProviderToast } from './components/ProviderToast'
 import { LineNotice } from './components/LineNotice'
+import { PageProblem } from './components/PageProblem'
 import { useLineHealth } from './hooks/useLineHealth'
+import { useBackOnline, useOnline } from './hooks/useOnline'
 import { UpdateToast } from './components/UpdateToast'
 import { useUpdate } from './hooks/useUpdate'
 import { ReminderToast } from './components/ReminderToast'
@@ -22,8 +24,9 @@ import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
 import { adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent } from './lib/adult'
 import { isHeroHeld } from './lib/heroPause'
+import { catalogueState, problemCause, problemMode } from './lib/pageProblem'
 import { bentoCollection, bentoListView, isBentoCollection, parseBentoCollection, talkedAbout, type BentoCollection } from './lib/bentoLists'
-import { useAsync } from './hooks/useAsync'
+import { useAsync, type AsyncState } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
 import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
@@ -216,6 +219,28 @@ export function App(): React.JSX.Element {
     },
     () => toast(t('toast.restored'), { icon: 'done' })
   )
+
+  /*
+   * One cause, one message (decision 2026-12-20). The pages that stand on the catalogue (Home, Films, Series, Live TV,
+   * Sport) are replaced by one big notice in their middle when the line's trouble or their failed lists leave them
+   * nothing to show; with something to show they stay and the cause is said once, at the bottom (LineNotice,
+   * ProviderToast). The time is only read for the kind of cause here; PageProblem keeps its own clock.
+   */
+  const online = useOnline()
+  const catalogueLists = ((): AsyncState<unknown[]>[] | null => {
+    if (detailRef || providerSeries || providerMovie || person || collection) return null
+    if (section === 'home') return [data.allChannels, data.allVod, data.allSeries]
+    if (section === 'live' || section === 'sports') return [data.allChannels]
+    if (section !== 'movies' && section !== 'series') return null
+    /* A platform's page holds its films and series together. */
+    if (providerScope) return [data.allVod, data.allSeries]
+    return section === 'movies' ? [data.allVod] : [data.allSeries]
+  })()
+  const pageCatalogue = catalogueLists ? catalogueState(catalogueLists) : null
+  const pageCause = problemCause({ line, online, catalogueError: pageCatalogue?.error ?? null, now: Date.now() })
+  const problem = problemMode(pageCause, pageCatalogue)
+  /* The empty page that said "no internet" loads what it lacks once the network is back: the page's own reload, from the saved copies first. */
+  useBackOnline(problem === 'page' && pageCause?.kind === 'offline', () => data.reload(false))
   const storedFavorites = useFavorites()
   /*
    * Every heart says what it did, as on the phones: the title's poster and name, and "Geri al" to put it
@@ -546,7 +571,12 @@ export function App(): React.JSX.Element {
           onBack={back}
         />
 
-        {detailRef ? (
+        {problem === 'page' ? (
+          <PageProblem
+            input={{ line, online, catalogueError: pageCatalogue?.error ?? null }}
+            actions={{ update: updateDetails, retryLine, refresh }}
+          />
+        ) : detailRef ? (
           <DetailPage
             favorites={favorites}
             detail={detail.data}
@@ -649,8 +679,6 @@ export function App(): React.JSX.Element {
             favorites={shownFavorites}
             recentChannels={shownRecentChannels}
             loading={data.allChannels.loading}
-            error={data.allChannels.error}
-            onRetry={refresh}
             onPlay={playChannel}
           />
         ) : browser ? (
@@ -658,12 +686,10 @@ export function App(): React.JSX.Element {
             title={providerScope?.name ?? browser.title}
             dataset={browser.dataset}
             loading={browser.state.loading}
-            error={browser.state.error}
             guide={data.guide}
             onPlayChannel={playChannel}
             onPlayVod={openVod}
             categories={providerScope?.categories}
-            onRetry={refresh}
             bento={
               providerScope
                 ? undefined
@@ -733,6 +759,7 @@ export function App(): React.JSX.Element {
             recentChannels={shownRecentChannels}
             onOpenTmdb={openDetail}
             heroPaused={heroPaused}
+            offline={!online}
             heroSlide={heroSlide}
             onHeroSlide={setHeroSlide}
             onPlayHero={(item) => {
@@ -772,10 +799,11 @@ export function App(): React.JSX.Element {
         )}
       </div>
 
-      {/* Wherever the viewer is: until it is dealt with, nothing reaches the panel. */}
-      {(line.state !== 'ok' || line.hint) && !playback.target ? (
+      {/* Wherever the viewer is, unless the page's own big notice already says it (or is about to). */}
+      {problem === 'notice' && !playback.target ? (
         <LineNotice
           health={line}
+          offline={!online}
           onUpdateDetails={updateDetails}
           onRetry={retryLine}
         />
@@ -802,7 +830,7 @@ export function App(): React.JSX.Element {
       ) : null}
 
       <ToastStack raised={Boolean(playback.target)}>
-        {line.state === 'ok' && !line.hint && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
+        {online && line.state === 'ok' && !line.hint && problem !== 'page' && problem !== 'pending' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
           <ProviderToast
             status={data.status.data}
             loading={data.channels.loading || data.vod.loading || data.providerSeries.loading}

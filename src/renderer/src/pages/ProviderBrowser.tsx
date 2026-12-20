@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import { ChannelCard } from '@/components/ChannelCard'
 import { useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
-import { NoticeCard } from '@/components/NoticeCard'
 import { ProviderFilterSheet } from '@/components/ProviderFilterSheet'
 import { TitleBento } from '@/components/TitleBento'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
@@ -21,8 +20,8 @@ type Dataset = { kind: 'channels'; items: Channel[] } | { kind: 'vod'; items: Vo
 interface ProviderBrowserProps {
   title: string
   dataset: Dataset
+  /* A failed or held catalogue with nothing to show is App's one notice in place of the page (PageProblem). */
   loading: boolean
-  error: string | null
   guide: Map<number, NowNext>
   onPlayChannel: (channel: Channel) => void
   onPlayVod: (item: VodItem) => void
@@ -39,7 +38,6 @@ interface ProviderBrowserProps {
     /** Opens the list a many-title tile previews, on its own page. */
     onOpenList: (list: BentoList) => void
   }
-  onRetry: () => void
 }
 
 const CHANNEL_SORTS: { value: ProviderSort; key: Key }[] = [
@@ -65,13 +63,11 @@ export function ProviderBrowser({
   title,
   dataset,
   loading,
-  error,
   guide,
   onPlayChannel,
   onPlayVod,
   categories,
-  bento,
-  onRetry
+  bento
 }: ProviderBrowserProps): React.JSX.Element {
   const t = useT()
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -125,7 +121,7 @@ export function ProviderBrowser({
         )}
       </div>
 
-      {bento && !isChannels && !error ? (
+      {bento && !isChannels ? (
         <div className="mt-[calc(var(--u)*26)]">
           <TitleBento
             items={filter.shown.filter(isVod)}
@@ -225,11 +221,7 @@ export function ProviderBrowser({
       />
 
       <div className="px-[var(--pad)]">
-        {error ? (
-          <div className="mt-[8vh]">
-            <NoticeCard layout="stacked" icon="offline" title={t('browse.errorTitle')} message={error} actions={[{ label: t('common.retry'), onClick: onRetry }]} />
-          </div>
-        ) : loading ? (
+        {loading ? (
           <p className="mt-6 text-[14px] font-medium text-tx3">{t('search.loading')}</p>
         ) : filter.total === 0 && viaTmdb.items.length === 0 ? (
           <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('browse.none')}</p>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { ChannelCard } from '@/components/ChannelCard'
 import { LiveHero } from '@/components/LiveHero'
-import { NoticeCard } from '@/components/NoticeCard'
 import { Row } from '@/components/Row'
 import { AdultLockedCard } from '@/components/AdultLockedCard'
 import { useAdultGate } from '@/hooks/useAdultGate'
@@ -34,9 +33,8 @@ interface LiveTvPageProps {
   channels: Channel[]
   recentChannels: RecentChannel[]
   favorites: Favorites
+  /* A failed or held channel list with nothing to show is App's one notice in place of the page (PageProblem). */
   loading: boolean
-  error: string | null
-  onRetry: () => void
   onPlay: (channel: Channel) => void
 }
 
@@ -46,7 +44,7 @@ interface LiveTvPageProps {
  * category, a sport channel not shown again under its category. The hero follows the card the pointer
  * rests on, as it follows focus on the TV; a click plays.
  */
-export function LiveTvPage({ channels, recentChannels, favorites, loading, error, onRetry, onPlay }: LiveTvPageProps): React.JSX.Element {
+export function LiveTvPage({ channels, recentChannels, favorites, loading, onPlay }: LiveTvPageProps): React.JSX.Element {
   const t = useT()
   const adult = useAdultGate()
   const hideAdult = !adult.confirmed
@@ -107,13 +105,6 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, error
   const hasMore = group !== null && shown < listed.length
   const sentinelRef = useInfiniteScroll({ onMore: () => setShown((n) => n + PAGE_SIZE), enabled: hasMore })
 
-  if (error) {
-    return (
-      <main className="shell px-[var(--pad)] pt-[12vh]">
-        <NoticeCard layout="stacked" icon="offline" title={t('live.errorTitle')} message={error} actions={[{ label: t('common.retry'), onClick: onRetry }]} />
-      </main>
-    )
-  }
   if (loading && channels.length === 0) {
     return (
       <main aria-busy="true" className="shell px-[var(--pad)] pt-8">
