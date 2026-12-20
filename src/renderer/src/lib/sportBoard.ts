@@ -77,6 +77,14 @@ export function filterEntries(
   )
 }
 
+/**
+ * The sport chips to show for a day and a chip: those the chip leads to games of, in [order]; the chosen sport stays
+ * though it has none there, so the viewer can leave it.
+ */
+export function chipSports(entries: readonly BoardEntry[], filter: BoardFilter, chosen: Sport | null, order: readonly Sport[]): Sport[] {
+  return order.filter((sport) => sport === chosen || entries.some((entry) => entry.sport === sport && inFilter(entry, filter)))
+}
+
 /*
  * Which competitions lead a kick-off slot of hundreds of games: Turkey's, then the European cups, then the
  * big five leagues (and the NBA), then the rest. A name alone can mislead ("FA Cup" is Thailand's too,

@@ -13,7 +13,7 @@ import { ChipScroller } from '@/components/sports/ChipScroller'
 import { MatchBoard } from '@/components/sports/MatchBoard'
 import { SportChip } from '@/components/sports/SportChip'
 import { SPORT_ART } from '@/components/sports/sportArt'
-import { boardEntries, filterEntries, isRecorded, type BoardEntry, type BoardFilter } from '@/lib/sportBoard'
+import { boardEntries, chipSports, filterEntries, isRecorded, type BoardEntry, type BoardFilter } from '@/lib/sportBoard'
 import type { Channel, Match, NowNext, Sport } from '@shared/types'
 
 /** How often the list moves on: tags change at kick-off and rows leave at the final whistle. */
@@ -25,7 +25,7 @@ type Day = 'today' | 'tomorrow'
 /** The calendar day a time falls on, as a comparable string. */
 const dayOf = (time: number): string => new Date(time).toDateString()
 
-/* The order of the sport chips; a sport with nothing on the day is left out. */
+/* The order of the sport chips; a sport with nothing to show for the day and chip is left out (chipSports). */
 const SPORTS: Sport[] = [
   'football',
   'basketball',
@@ -80,8 +80,9 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
   const onDay = (entry: BoardEntry): boolean =>
     tab === 'today' ? entry.live || dayOf(entry.start) === today : !entry.live && dayOf(entry.start) === tomorrow
   const dayEntries = boardEntries(all, now).filter(onDay)
-  const sports = SPORTS.filter((sport) => dayEntries.some((entry) => entry.sport === sport))
-  const sport = picked !== null && sports.includes(picked) ? picked : null
+  /* A sport with games on the day stays chosen; its chip shows while chosen, the others only with something to show. */
+  const sport = picked !== null && dayEntries.some((entry) => entry.sport === picked) ? picked : null
+  const sports = chipSports(dayEntries, filter, sport, SPORTS)
   const count = (chip: BoardFilter, of: Sport | null): number => filterEntries(dayEntries, chip, of, () => true).length
   const shown = filterEntries(dayEntries, filter, sport, () => true)
 

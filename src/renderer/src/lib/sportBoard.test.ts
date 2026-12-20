@@ -6,6 +6,7 @@ import {
   boardColumns,
   boardEntries,
   boardSections,
+  chipSports,
   competitionRank,
   filterEntries,
   flattenSections,
@@ -94,6 +95,30 @@ describe('the Sport page board', () => {
     expect(posterUnit(0.75)).toBe(1)
     expect(posterUnit(0.6)).toBe(1)
     expect(posterUnit(1)).toBeCloseTo(1.333, 3)
+  })
+})
+
+describe('the sport chips', () => {
+  const order = ['football', 'basketball', 'volleyball', 'other'] as const
+  const entries = boardEntries(
+    [
+      match('Göztepe', at(11)),
+      match('Efes', at(15), { sport: 'basketball', league: 'BSL' }),
+      match('Tape', at(11, 30), { tag: 'replay' }),
+      match('Vakıfbank', at(17), { sport: 'volleyball', league: 'Sultanlar Ligi' })
+    ],
+    at(12)
+  )
+
+  it('shows only the sports the chip leads to games of, in their order', () => {
+    expect(chipSports(entries, 'all', null, order)).toEqual(['football', 'basketball', 'volleyball'])
+    expect(chipSports(entries, 'live', null, order)).toEqual(['football'])
+    expect(chipSports(entries, 'replays', null, order)).toEqual(['football'])
+  })
+
+  it('keeps the chosen sport’s chip though it has none there, so the viewer can leave it', () => {
+    expect(chipSports(entries, 'replays', 'volleyball', order)).toEqual(['football', 'volleyball'])
+    expect(chipSports([], 'all', 'basketball', order)).toEqual(['basketball'])
   })
 })
 
