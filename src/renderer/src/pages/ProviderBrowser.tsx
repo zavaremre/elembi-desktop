@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { BrowseTitle } from '@/components/BrowseTitle'
 import { ChannelCard } from '@/components/ChannelCard'
 import { useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
@@ -13,6 +14,7 @@ import { buildProviderIndex } from '@/lib/providerIndex'
 import type { BentoList } from '@/lib/bentoLists'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import { poster } from '@/lib/img'
+import { wordmarkFor } from '@/lib/wordmark'
 import type { Channel, NowNext, Progress, TmdbItem, VodItem } from '@shared/types'
 
 type Dataset = { kind: 'channels'; items: Channel[] } | { kind: 'vod'; items: VodItem[] } | { kind: 'series'; items: VodItem[] }
@@ -111,15 +113,11 @@ export function ProviderBrowser({
 
   return (
     <main className="shell pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
-      {/* The TV's page top (TitleBrowserPage.kt): the title at 40 and the count beside it. */}
-      <div className="flex items-end gap-[calc(var(--u)*16)] px-[var(--pad)]">
-        <h1 className="page-title">{title}</h1>
-        {loading ? null : (
-          <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">
-            {t(countKey, { n: filter.shown.length.toLocaleString(t('locale')) })}
-          </span>
-        )}
-      </div>
+      <BrowseTitle
+        title={title}
+        mark={categories ? wordmarkFor(categories) : null}
+        count={loading ? null : t(countKey, { n: filter.shown.length.toLocaleString(t('locale')) })}
+      />
 
       {bento && !isChannels ? (
         <div className="mt-[calc(var(--u)*26)]">

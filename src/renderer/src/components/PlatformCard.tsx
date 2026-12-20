@@ -1,4 +1,4 @@
-import { wordmarkFor } from '@/lib/wordmark'
+import { wordmarkFor, wordmarkHeight } from '@/lib/wordmark'
 import { useT } from '@/i18n'
 
 interface PlatformCardProps {
@@ -11,12 +11,9 @@ interface PlatformCardProps {
   onClick: () => void
 }
 
-/* A square icon wants all the height; a wide wordmark does not. Scaling by the
- * square root of the ratio gives marks of very different shapes roughly the same
- * optical weight, so a row of them reads as one set. */
+/* A square icon wants all the height; a wide wordmark does not (wordmarkHeight). */
 const MARK_HEIGHT = 40
-const markHeight = (ratio: number): number =>
-  Math.round(MARK_HEIGHT * Math.min(1, Math.max(0.52, Math.sqrt(2.9 / ratio))))
+const markHeight = (ratio: number): number => Math.round(wordmarkHeight(ratio, MARK_HEIGHT))
 
 /**
  * A service as a compact badge: its written logo on the app's own dark ground,

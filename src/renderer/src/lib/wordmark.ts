@@ -78,3 +78,17 @@ export function wordmarkFor(categories: string[]): Wordmark | null {
   }
   return null
 }
+
+/* Past this width over height a mark starts to come down from the full height. */
+const SQUARE_ENOUGH = 2.9
+/* A very wide mark keeps at least this share of the height, so it never shrinks to a line. */
+const MIN_SHARE = 0.52
+
+/**
+ * The height a mark of this shape gets out of `base`: a square icon wants all of it, a wide wordmark does not.
+ * Scaling by the square root of the ratio gives marks of very different shapes roughly the same optical weight,
+ * so a row of them reads as one set (elembi-mobile packages/core wordmark.ts, same name and numbers).
+ */
+export function wordmarkHeight(ratio: number, base: number): number {
+  return base * Math.min(1, Math.max(MIN_SHARE, Math.sqrt(SQUARE_ENOUGH / ratio)))
+}
