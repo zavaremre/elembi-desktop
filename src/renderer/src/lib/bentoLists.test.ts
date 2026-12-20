@@ -6,6 +6,7 @@ import {
   bentoListView,
   catalogueBestRated,
   isBentoCollection,
+  latestAdditions,
   parseBentoCollection,
   talkedAbout,
   type BentoSources
@@ -48,6 +49,7 @@ describe('bento collections', () => {
     expect(bentoCollection('trending', 'movie')).toBe('bento-trending-movie')
     expect(parseBentoCollection('bento-top-rated-tv')).toEqual({ list: 'top-rated', kind: 'tv' })
     expect(parseBentoCollection('bento-best-rated-movie')).toEqual({ list: 'best-rated', kind: 'movie' })
+    expect(parseBentoCollection('bento-latest-tv')).toEqual({ list: 'latest', kind: 'tv' })
     expect(isBentoCollection('bento-trending-tv')).toBe(true)
   })
 
@@ -95,6 +97,19 @@ describe('catalogueBestRated', () => {
   })
 })
 
+describe('latestAdditions', () => {
+  it('puts the newest first, one entry per title, unrated ones too', () => {
+    const items = [entry(1, 'Eski', null, 'vod', 100), entry(2, 'Yeni (2024)', 7, 'vod', 300), entry(3, 'Yeni (2024)', 7, 'vod', 299), entry(4, 'Orta', null, 'vod', 200)]
+    expect(latestAdditions(items, 10).map((item) => item.id)).toEqual([2, 4, 1])
+  })
+
+  it('stops at the limit and leaves the list it was given as it was', () => {
+    const items = [entry(1, 'A', null, 'vod', 1), entry(2, 'B', null, 'vod', 2), entry(3, 'C', null, 'vod', 3)]
+    expect(latestAdditions(items, 2).map((item) => item.id)).toEqual([3, 2])
+    expect(items.map((item) => item.id)).toEqual([1, 2, 3])
+  })
+})
+
 describe('bentoListView', () => {
   const t = makeT('tr')
 
@@ -130,6 +145,16 @@ describe('bentoListView', () => {
     expect(view.items.map((item) => item.id)).toEqual([2, 1])
     expect(view.title).toBe('En yüksek puanlılar')
     expect(view.meta).toBe('Sağlayıcı puanına göre · 2 başlık')
+  })
+
+  it('opens the catalogue’s latest additions when TMDB knows none of the week’s titles there', () => {
+    const movie = [entry(1, 'Eski', null, 'vod', 1), entry(2, 'Yeni', null, 'vod', 2)]
+    const view = bentoListView('latest', 'movie', sources({ catalogue: { movie, tv: [] } }), t)
+    expect(view.kind).toBe('provider')
+    expect(view.items.map((item) => item.id)).toEqual([2, 1])
+    expect(view.caption).toBe('Yeni eklenenler')
+    expect(view.title).toBe('Kataloğa son eklenenler')
+    expect(view.meta).toBe('Sağlayıcının en yenileri · 2 başlık')
   })
 
   it('says it in English too', () => {

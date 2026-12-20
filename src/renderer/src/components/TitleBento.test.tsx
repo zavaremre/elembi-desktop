@@ -131,4 +131,82 @@ describe('TitleBento', () => {
     expect(pictures.some((img) => img.getAttribute('src')?.includes('/b'))).toBe(false)
   })
 
+  describe('with nothing from TMDB', () => {
+    beforeEach(() => stubElembi(false))
+
+    it('fills every tile from the catalogue, said as such', async () => {
+      const { handlers } = mount({ talked: [], topRated: [] })
+      const latest = await screen.findByRole('button', { name: 'Kataloğa son eklenenler' })
+      expect(latest.textContent).toContain('Yeni eklenenler')
+      await waitFor(() => expect([...latest.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['https://panel.example/c101.jpg', 'https://panel.example/c100.jpg']))
+      fireEvent.click(latest)
+      expect(handlers.onOpenList).toHaveBeenCalledWith('latest')
+
+      const ranked = screen.getByRole('button', { name: 'En yüksek puanlılar' })
+      expect(ranked.textContent).toContain('Katalogda')
+      expect(ranked.textContent).toContain('★ 9')
+      fireEvent.click(ranked)
+      expect(handlers.onOpenList).toHaveBeenCalledWith('best-rated')
+
+      expect(screen.getByRole('button', { name: /^Bugün için önerimiz: Katalog/ })).toBeTruthy()
+      expect(emptyCells()).toHaveLength(0)
+    })
+
+    it('fans the latest additions the best-rated tile does not already show', async () => {
+      const items = [
+        entry(1, 'Puanlı 1', 9, 'https://panel.example/1.jpg'),
+        entry(2, 'Puanlı 2', 8.8, 'https://panel.example/2.jpg'),
+        entry(3, 'Puanlı 3', 8.6, 'https://panel.example/3.jpg'),
+        entry(4, 'Puanlı 4', 8.4, 'https://panel.example/4.jpg'),
+        entry(5, 'Puansız 5', null, 'https://panel.example/5.jpg'),
+        entry(6, 'Puansız 6', null, 'https://panel.example/6.jpg'),
+        entry(7, 'Puanlı 7', 9.5, 'https://panel.example/7.jpg'),
+        entry(8, 'En yeni', null, 'https://panel.example/8.jpg')
+      ]
+      mount({ items, talked: [], topRated: [] })
+      const latest = await screen.findByRole('button', { name: 'Kataloğa son eklenenler' })
+      await waitFor(() =>
+        expect([...latest.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+          'https://panel.example/6.jpg',
+          'https://panel.example/5.jpg',
+          'https://panel.example/4.jpg'
+        ])
+      )
+    })
+
+    it('opens the whole grid from the tiles a catalogue without ratings cannot fill', async () => {
+      const unrated = ITEMS.map((item) => ({ ...item, rating: null }))
+      const { handlers } = mount({ items: unrated, talked: [], topRated: [] })
+      await screen.findByRole('button', { name: 'Kataloğa son eklenenler' })
+      const browse = screen.getByRole('button', { name: 'Tüm filmler' })
+      expect(browse.querySelectorAll('img')).toHaveLength(2)
+      const all = screen.getByRole('button', { name: 'Senin için: Tüm filmler' })
+      fireEvent.click(browse)
+      fireEvent.click(all)
+      expect(handlers.onAll).toHaveBeenCalledTimes(2)
+      expect(emptyCells()).toHaveLength(0)
+    })
+
+    it('draws a typographic poster for a title with no artwork at all', async () => {
+      const bare = ITEMS.map((item) => ({ ...item, cover: null }))
+      mount({ items: bare, talked: [], topRated: [] })
+      const latest = await screen.findByRole('button', { name: 'Kataloğa son eklenenler' })
+      expect(latest.querySelectorAll('[role="img"]')).toHaveLength(2)
+      expect(emptyCells()).toHaveLength(0)
+    })
+  })
+
+  it('keeps its tiles while TMDB asks again after a failure', async () => {
+    const { rerender } = mount({ talked: [], topRated: [] })
+    await screen.findByRole('button', { name: 'Kataloğa son eklenenler' })
+    rerender({ talked: [], topRated: [], loading: true })
+    expect(screen.getByRole('button', { name: 'Kataloğa son eklenenler' })).toBeTruthy()
+    expect(bento().getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('holds still tiles until TMDB first answers', () => {
+    mount({ loading: true })
+    expect(screen.queryByRole('button', { name: 'Bu hafta herkes bunları izliyor' })).toBeNull()
+    expect(bento().getAttribute('aria-busy')).toBe('true')
+  })
 })

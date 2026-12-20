@@ -484,7 +484,7 @@ export function App(): React.JSX.Element {
 
   const listLoading = ((): boolean => {
     if (bentoList?.list === 'trending') return talkedLoading[bentoList.kind]
-    if (bentoList?.list === 'best-rated') return bentoList.kind === 'movie' ? data.vod.loading : data.providerSeries.loading
+    if (bentoList?.list === 'best-rated' || bentoList?.list === 'latest') return bentoList.kind === 'movie' ? data.vod.loading : data.providerSeries.loading
     if (bentoList) return false
     return collection === 'provider-vod' ? data.vod.loading : collectionList.loading
   })()

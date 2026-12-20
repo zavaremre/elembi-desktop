@@ -9,8 +9,9 @@ import type { MediaKind, TmdbItem, VodItem } from '@shared/types'
  * - trending: this week's trending titles the provider carries ("Çok konuşulanlar"), in TMDB's order.
  * - top-rated: TMDB's best rated titles the provider carries.
  * - best-rated: the provider's own best rated, when TMDB cannot vouch for enough titles.
+ * - latest: the catalogue's latest additions, when TMDB knows none of the week's titles at the provider.
  */
-export type BentoList = 'trending' | 'top-rated' | 'best-rated'
+export type BentoList = 'trending' | 'top-rated' | 'best-rated' | 'latest'
 
 /** A bento list as a showcase collection: the list and the page's kind (films or series). */
 export type BentoCollection = `bento-${BentoList}-${MediaKind}`
@@ -22,7 +23,7 @@ export const NOISY_RATING = 9.95
 /** How many titles a list taken from the catalogue holds, as many as TMDB's popular list keeps at most. */
 export const CATALOGUE_LIST = 40
 
-const BENTO_LISTS: readonly BentoList[] = ['trending', 'top-rated', 'best-rated']
+const BENTO_LISTS: readonly BentoList[] = ['trending', 'top-rated', 'best-rated', 'latest']
 const KINDS: readonly MediaKind[] = ['movie', 'tv']
 
 export function bentoCollection(list: BentoList, kind: MediaKind): BentoCollection {
@@ -80,6 +81,14 @@ export function catalogueBestRated(items: readonly VodItem[], limit: number): Vo
   return onePerTitle(rated, limit)
 }
 
+/** The catalogue's latest additions, newest first, one entry per title, at most [limit]. */
+export function latestAdditions(items: readonly VodItem[], limit: number): VodItem[] {
+  return onePerTitle(
+    [...items].sort((a, b) => b.added - a.added),
+    limit
+  )
+}
+
 /** What a bento list page is built from: the lists the app already holds, nothing asked again. */
 export interface BentoSources {
   /** talkedAbout for each kind. */
@@ -106,6 +115,16 @@ export function bentoListView(list: BentoList, kind: MediaKind, sources: BentoSo
       kind: 'tmdb',
       title: t('bento.topRated'),
       meta: [t('bento.topRatedNote'), t('bento.atProvider', { n: items.length })].join(' · '),
+      items
+    }
+  }
+  if (list === 'latest') {
+    const items = latestAdditions(sources.catalogue[kind], CATALOGUE_LIST)
+    return {
+      kind: 'provider',
+      caption: t('bento.latest'),
+      title: t('bento.latestTitle'),
+      meta: [t('bento.latestNote'), t('row.meta.titles', { n: items.length })].join(' · '),
       items
     }
   }
