@@ -42,8 +42,8 @@ export function ChipScroller({ label, children }: ChipScrollerProps): React.JSX.
       >
         {children}
       </div>
-      {start ? <ScrollArrow side="start" label={t('sport.chips.back')} onPress={() => step(-1)} /> : null}
-      {end ? <ScrollArrow side="end" label={t('sport.chips.forward')} onPress={() => step(1)} /> : null}
+      {start ? <ScrollArrow side="start" label={t('chips.back')} onPress={() => step(-1)} /> : null}
+      {end ? <ScrollArrow side="end" label={t('chips.forward')} onPress={() => step(1)} /> : null}
     </div>
   )
 }

@@ -1,10 +1,10 @@
-interface SportChipProps {
+interface ChipProps {
   label: string
   /** How many cards it leads to, shown after the label; none for a chip with no count. */
   count?: string
   /** What a screen reader says for it, the count in words. */
   spoken: string
-  /** The sport's picture in a circle (sportArt.ts), or a small mark such as the live dot. */
+  /** A picture in a circle (a sport's, sportArt.ts), or a small mark such as the live dot. */
   art?: string | null
   mark?: React.ReactNode
   pressed: boolean
@@ -12,11 +12,11 @@ interface SportChipProps {
 }
 
 /**
- * One chip of the Sport page's row, as the TV's sport chips (apps/tv-android sport/SportPage.kt sportChip): a 50 px
- * pill with the sport's picture or a mark, its name and its count, white when chosen or pointed at. A toggle button,
- * reached by Tab and the arrow keys (useChipScroller).
+ * One chip of a sideways row (ChipScroller), as the TV's sport chips (apps/tv-android sport/SportPage.kt sportChip): a
+ * 50 px pill with a picture or a mark, its name and its count, white when chosen or pointed at. A toggle button,
+ * reached by Tab and the arrow keys (useChipScroller). The Sport page's sports and a series' seasons.
  */
-export function SportChip({ label, count, spoken, art = null, mark = null, pressed, onPress }: SportChipProps): React.JSX.Element {
+export function Chip({ label, count, spoken, art = null, mark = null, pressed, onPress }: ChipProps): React.JSX.Element {
   return (
     <button
       type="button"

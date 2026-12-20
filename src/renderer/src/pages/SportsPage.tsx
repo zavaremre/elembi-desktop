@@ -9,9 +9,9 @@ import sportsHeroArt from '@/assets/heroes/sports-hero.webp'
 import { clock } from '@/lib/fmt'
 import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
-import { ChipScroller } from '@/components/sports/ChipScroller'
+import { Chip } from '@/components/Chip'
+import { ChipScroller } from '@/components/ChipScroller'
 import { MatchBoard } from '@/components/sports/MatchBoard'
-import { SportChip } from '@/components/sports/SportChip'
 import { SPORT_ART } from '@/components/sports/sportArt'
 import { boardEntries, chipSports, filterEntries, isRecorded, type BoardEntry, type BoardFilter } from '@/lib/sportBoard'
 import type { Channel, Match, NowNext, Sport } from '@shared/types'
@@ -120,7 +120,7 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
         {FILTERS.map((item) => {
           const n = count(item.id, sport)
           return (
-            <SportChip
+            <Chip
               key={item.id}
               label={t(item.label)}
               count={format(n)}
@@ -143,7 +143,7 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
           const live = count('live', item)
           if (filter !== 'live' && live > 0) spoken.push(t('sport.liveCount', { n: format(live) }))
           return (
-            <SportChip
+            <Chip
               key={item}
               label={t(SPORT_LABEL[item])}
               count={format(n)}
