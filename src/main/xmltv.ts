@@ -105,8 +105,9 @@ async function download(): Promise<Guide> {
 /**
  * This panel returns empty get_short_epg responses, so the guide comes from
  * xmltv.php: ~2 MB, parsed once and then cached in memory and on disk.
+ * `before` runs ahead of a download only, never ahead of a guide already kept (xtream.ts passes the run's first login).
  */
-export async function guide(): Promise<Guide> {
+export async function guide(before?: () => Promise<void>): Promise<Guide> {
   if (memory && memory.account !== savedAccount()) resetGuide()
   if (memory && Date.now() - memory.at < TTL_MS) return memory.guide
   if (loading?.account === savedAccount()) return loading.guide
@@ -124,7 +125,7 @@ export async function guide(): Promise<Guide> {
   }
 
   const account = savedAccount()
-  const fetching = download()
+  const fetching = (before ? before().then(download) : download())
     .then((fresh) => {
       /* Kept only while it is still the saved subscription's guide. */
       if (account !== savedAccount()) return fresh

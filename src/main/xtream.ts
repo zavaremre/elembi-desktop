@@ -1,5 +1,5 @@
 import { preferBroadcasts } from './broadcastOrder'
-import { config, patchConfig } from './config'
+import { config, patchConfig, savedAccount } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
 import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
@@ -148,6 +148,7 @@ const readCategory = (c: RawCategory): { name: string; country: string | null; a
 })
 
 async function loadChannels(): Promise<Channel[]> {
+  await loginFirst()
   const [categories, streams] = await Promise.all([
     getJson<RawCategory[]>(api('get_live_categories'), { ttl: 6 * 3600_000 }),
     getJson<RawLive[]>(api('get_live_streams'), { ttl: 30 * 60_000, timeout: 30_000 })
@@ -174,6 +175,7 @@ async function loadChannels(): Promise<Channel[]> {
 }
 
 async function loadVod(): Promise<VodItem[]> {
+  await loginFirst()
   const [categories, streams] = await Promise.all([
     getJson<RawCategory[]>(api('get_vod_categories'), { ttl: 6 * 3600_000 }),
     getJson<RawVod[]>(api('get_vod_streams'), { ttl: 30 * 60_000, timeout: 45_000 })
@@ -198,6 +200,7 @@ async function loadVod(): Promise<VodItem[]> {
 }
 
 async function loadSeries(): Promise<VodItem[]> {
+  await loginFirst()
   const [categories, list] = await Promise.all([
     getJson<RawCategory[]>(api('get_series_categories'), { ttl: 6 * 3600_000 }),
     getJson<RawSeries[]>(api('get_series'), { ttl: 30 * 60_000, timeout: 45_000 })
@@ -352,7 +355,7 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
 
 /** The day's matches for xtream.matches, worked out again only when what they come from changed. */
 async function workOutDay(): Promise<Match[]> {
-  const [channels, programmes, feed] = await Promise.all([xtream.channels(), guide(), feedFixtures()])
+  const [channels, programmes, feed] = await Promise.all([xtream.channels(), guide(loginFirst), feedFixtures()])
   /* Worked out once and shared by every caller until the guide or the feed's
      scores and states change, or five minutes pass for what is on now. */
   if (
@@ -395,6 +398,40 @@ const STREAM_CHECK_MIN_MS = 60_000
 const ADDRESS_KINDS = new Set(['blocked', 'rateLimited', 'connectionReset', 'connectionRefused', 'timeout', 'dns', 'unreachable'])
 
 type AccountAnswer = { user_info?: { status: string; exp_date: string | null; max_connections: string; active_cons: string; auth: number } }
+type AccountInfo = NonNullable<AccountAnswer['user_info']>
+
+/**
+ * The saved account as the panel sees it now: the login status() reads, kept as long as the line check's interval. A
+ * refusal (`auth: 0`) holds the line until new details are entered, and reads as null.
+ */
+async function askAccount(): Promise<AccountInfo | null> {
+  const info = await getJson<AccountAnswer>(api(), { ttl: LINE_CHECK_EVERY_MS, timeout: 12_000 })
+  if (info.user_info && info.user_info.auth !== 0) return info.user_info
+  setLineHealth({ state: 'badCredentials' })
+  return null
+}
+
+/*
+ * The run's first login check, per saved subscription. Until it has finished (answered, failed or held back) any other
+ * request to the saved panel waits for it, so the login is the first thing the panel is asked, as on the phones. The
+ * launch asks for the login anyway (Home's status()), and this shares that one request (same address, same kept
+ * answer): it sends nothing more, it only decides what goes first. Before, a launch that had to fetch the catalogue or
+ * the guide sent get_live_categories or xmltv.php first and the login last, so a panel cutting a changed password cut
+ * a list, and the line was held before the login was ever asked.
+ */
+let firstLogin: { account: string; done: Promise<void> } | null = null
+
+function loginFirst(): Promise<void> {
+  const account = savedAccount()
+  if (firstLogin?.account === account) return firstLogin.done
+  /* However it ended, the line has recorded what it means, and the request waiting here is gated as ever. */
+  const done = askAccount().then(
+    () => undefined,
+    () => undefined
+  )
+  firstLogin = { account, done }
+  return done
+}
 
 export const xtream = {
   configured(): boolean {
@@ -438,6 +475,8 @@ export const xtream = {
     patchConfig({ XTREAM_HOST: account.host, XTREAM_USER: account.user, XTREAM_PASS: account.pass })
     setLineHealth(LINE_OK)
     lastLineCheck = Date.now()
+    /* This check was the run's login for the new details; status() below reads its answer. */
+    firstLogin = { account: savedAccount(), done: Promise.resolve() }
     if (sameAccount) {
       /* Only what the refused password left behind: the guide's and the catalogue's failures and the matches built without them. */
       resetGuide()
@@ -481,13 +520,9 @@ export const xtream = {
        * own interval, so moving between them does not log in again. checkLine asks afresh when it is due.
        */
       lastLineCheck = Date.now()
-      const info = await getJson<AccountAnswer>(api(), { ttl: LINE_CHECK_EVERY_MS, timeout: 12_000 })
-      const user = info.user_info
+      const user = await askAccount()
       /* The panel answered but refused: nothing more is asked until the viewer re-enters the password. */
-      if (!user || user.auth === 0) {
-        setLineHealth({ state: 'badCredentials' })
-        return { ok: false, message: t('status.authFailed') }
-      }
+      if (!user) return { ok: false, message: t('status.authFailed') }
       /* A cached answer handed out again is the same object and keeps the time it first came. */
       noteAccountAnswer(user)
 
@@ -539,7 +574,7 @@ export const xtream = {
     const channel = channels.find((c) => c.id === streamId)
 
     if (channel?.epgId) {
-      const programmes = (await guide().catch(() => null))?.get(channel.epgId)
+      const programmes = (await guide(loginFirst).catch(() => null))?.get(channel.epgId)
       if (programmes?.length) {
         const now = Date.now()
         const upcoming = programmes.filter((e) => e.stop > now - 2 * 3600_000)
@@ -548,6 +583,7 @@ export const xtream = {
     }
     if (!panelFallback) return []
 
+    await loginFirst()
     const res = await getJson<{ epg_listings?: RawShortEpg[] }>(api('get_short_epg', { stream_id: streamId, limit }), {
       ttl: 5 * 60_000,
       timeout: 12_000
@@ -605,6 +641,7 @@ export const xtream = {
   }> {
     let seasons = cachedSeriesInfo<StoredSeason[]>(seriesId)
     if (!seasons) {
+      await loginFirst()
       const res = await getJson<{
         episodes?: Record<
           string,
