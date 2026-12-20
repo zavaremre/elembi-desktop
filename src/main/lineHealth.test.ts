@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCKED_PAUSE_MS, current, DROP_MEMORY_MS, healthAfter, LINE_OK, mayAskPanel, minutesLeft, restoredHealth, UNREACHABLE_PAUSE_MS } from './lineHealth'
+import {
+  BLOCKED_PAUSE_MS,
+  current,
+  DROP_MEMORY_MS,
+  healthAfter,
+  isLoginCut,
+  LINE_OK,
+  mayAskPanel,
+  minutesLeft,
+  ProviderError,
+  restoredHealth,
+  UNREACHABLE_PAUSE_MS,
+  withHint
+} from './lineHealth'
 
 const NOW = 1_000_000
 
@@ -87,5 +100,39 @@ describe('restoredHealth', () => {
     for (const saved of [null, undefined, 'blocked', {}, { state: 'blocked' }, { state: 'unreachable', until: '1' }, { state: 'paused', until: NOW + 1000 }]) {
       expect(restoredHealth(saved, NOW)).toEqual(LINE_OK)
     }
+  })
+})
+
+describe('the credentials hint', () => {
+  it('counts a reset before any answer on a new connection, and nothing else', () => {
+    expect(isLoginCut(new ProviderError('reset', 'connectionReset'))).toBe(true)
+    /* A socket kept from an earlier answer that the network forgot, and a body cut after the answer began. */
+    expect(isLoginCut(new ProviderError('reset', 'connectionReset', true))).toBe(false)
+    expect(isLoginCut(new ProviderError('cut', 'connectionReset', false, '', true))).toBe(false)
+    for (const kind of ['connectionRefused', 'timeout', 'dns', 'offline', 'unreachable', 'auth', 'blocked', 'rateLimited', 'other'] as const) {
+      expect(isLoginCut(new ProviderError(kind, kind))).toBe(false)
+    }
+  })
+
+  it('rides on a pause, never on the panel’s own refusal', () => {
+    expect(withHint({ state: 'unreachable', until: NOW }, 'credentials')).toEqual({ state: 'unreachable', until: NOW, hint: 'credentials' })
+    expect(withHint({ state: 'badCredentials' }, 'credentials')).toEqual({ state: 'badCredentials' })
+    expect(withHint(LINE_OK, undefined)).toBe(LINE_OK)
+  })
+
+  it('outlives the pause: the panel may be asked again, the details are still in doubt', () => {
+    const held = { state: 'unreachable' as const, until: NOW + 1000, hint: 'credentials' as const }
+    expect(current(held, NOW)).toBe(held)
+    expect(current(held, NOW + 1000)).toEqual({ state: 'ok', hint: 'credentials' })
+    expect(mayAskPanel(current(held, NOW + 1000), NOW + 1000)).toBe(true)
+  })
+
+  it('is kept across a restart, during the pause and after it, and only the one hint there is', () => {
+    const until = NOW + UNREACHABLE_PAUSE_MS
+    expect(restoredHealth({ state: 'unreachable', until, hint: 'credentials' }, NOW)).toEqual({ state: 'unreachable', until, hint: 'credentials' })
+    expect(restoredHealth({ state: 'unreachable', until, hint: 'credentials' }, until)).toEqual({ state: 'ok', hint: 'credentials' })
+    expect(restoredHealth({ state: 'ok', hint: 'credentials' }, NOW)).toEqual({ state: 'ok', hint: 'credentials' })
+    expect(restoredHealth({ state: 'blocked', until, hint: 'banned' }, NOW)).toEqual({ state: 'blocked', until })
+    expect(restoredHealth({ state: 'badCredentials', hint: 'credentials' }, NOW)).toEqual({ state: 'badCredentials' })
   })
 })

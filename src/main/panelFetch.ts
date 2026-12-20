@@ -124,6 +124,6 @@ export async function readPanelBody<T>(url: string | URL, read: () => Promise<T>
     return await read()
   } catch (error) {
     if (error instanceof SyntaxError) throw error
-    throw new ProviderError(describeFailure(url.toString(), error, true), networkKind(error), false, failureDetail(error, 'body'))
+    throw new ProviderError(describeFailure(url.toString(), error, true), networkKind(error), false, failureDetail(error, 'body'), true)
   }
 }

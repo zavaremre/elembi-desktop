@@ -3,7 +3,18 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { savedAccount } from './config'
 import { t } from './i18n'
-import { current, healthAfter, isDrop, LINE_OK, mayAskPanel, minutesLeft, restoredHealth, type FailureKind } from './lineHealth'
+import {
+  CREDENTIALS_HINT_AFTER_CUTS,
+  current,
+  healthAfter,
+  isDrop,
+  LINE_OK,
+  mayAskPanel,
+  minutesLeft,
+  restoredHealth,
+  withHint,
+  type FailureKind
+} from './lineHealth'
 import type { LineHealth } from '../shared/types'
 
 /*
@@ -32,6 +43,11 @@ let healthAccount = ''
 const listeners = new Set<(health: LineHealth) => void>()
 /* When the panel last dropped a connection; an answer clears it. In memory only: a restart allows one short pause again. */
 let lastDropAt: number | null = null
+/*
+ * Login checks the panel cut in a row (lineHealth.ts isLoginCut); an answer of any kind, new details or a refusal clear
+ * it. In memory only: the hint it leads to is kept with the line's record, so a restart still shows it.
+ */
+let loginCuts = 0
 
 function load(): LineHealth {
   try {
@@ -63,6 +79,8 @@ export function lineHealth(): LineHealth {
 }
 
 export function setLineHealth(next: LineHealth, cause?: Saved['cause']): void {
+  /* A working line or the panel's own refusal ends the run of cut logins; neither leaves anything to suspect. */
+  if ((next.state === 'ok' && !next.hint) || next.state === 'badCredentials') loginCuts = 0
   const before = lineHealth()
   health = next
   healthAccount = savedAccount()
@@ -71,19 +89,35 @@ export function setLineHealth(next: LineHealth, cause?: Saved['cause']): void {
   for (const listener of listeners) listener(next)
 }
 
-/** Records how a request to the saved panel failed; failures that say nothing about the line change nothing. */
+/**
+ * The panel cut a login check of the saved subscription before answering (ratelimit.ts counts it before deciding to
+ * try again). Nothing is sent for it: only the checks the app makes anyway are counted.
+ */
+export function noteLoginCut(): void {
+  loginCuts += 1
+}
+
+/**
+ * Records how a request to the saved panel failed; failures that say nothing about the line change nothing. Once the
+ * login has been cut twice in a row the line carries the credentials hint, and keeps it through later failures until
+ * the panel answers or new details are saved.
+ */
 export function noteFailure(kind: FailureKind, reason = '', detail = ''): void {
   const now = Date.now()
-  const next = healthAfter(kind, now, lastDropAt)
+  const held = healthAfter(kind, now, lastDropAt)
   if (isDrop(kind)) lastDropAt = now
-  if (!next) return
-  if (next.state !== lineHealth().state) console.warn(`[line] ${next.state} after ${kind}: ${detail || reason}`)
+  if (!held) return
+  const suspect = loginCuts >= CREDENTIALS_HINT_AFTER_CUTS || lineHealth().hint === 'credentials'
+  const next = withHint(held, suspect ? 'credentials' : undefined)
+  if (next.state !== lineHealth().state) console.warn(`[line] ${next.state}${suspect ? ' (credentials hint)' : ''} after ${kind}: ${detail || reason}`)
   setLineHealth(next, { kind, reason, at: new Date(now).toISOString(), ...(detail ? { detail } : {}) })
 }
 
 export function noteAnswer(): void {
   lastDropAt = null
-  if (lineHealth().state !== 'ok') setLineHealth(LINE_OK)
+  loginCuts = 0
+  const health = lineHealth()
+  if (health.state !== 'ok' || health.hint) setLineHealth(LINE_OK)
 }
 
 export function onLineHealth(listener: (health: LineHealth) => void): () => void {
@@ -105,6 +139,8 @@ export function heldBackError(): Error {
   const now = Date.now()
   const state = lineHealth()
   if (state.state === 'badCredentials') return new Error(t('line.badCredentials'))
+  /* Never "blocked" or "unreachable" while the cut logins point at the details: that is what sent the viewer astray. */
+  if (state.hint === 'credentials') return new Error(t('line.hint.held', { n: minutesLeft(state, now) }))
   if (state.state === 'blocked') return new Error(t('line.blocked', { n: minutesLeft(state, now) }))
   return new Error(t('line.unreachable', { n: minutesLeft(state, now) }))
 }

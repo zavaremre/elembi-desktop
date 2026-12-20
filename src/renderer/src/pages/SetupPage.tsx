@@ -368,7 +368,12 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
             </div>
           ) : probe.state === 'done' ? (
             <div role="alert">
-              <NoticeCard icon={probe.status.message ? 'lock' : 'offline'} title={t('setup.failed')} message={probe.status.message} />
+              {probe.status.hint === 'credentials' ? (
+                /* The check was cut before any answer: some panels answer wrong details that way, so say what it may be. */
+                <NoticeCard icon="lock" title={t('setup.hint.title')} message={t('setup.hint.body')} />
+              ) : (
+                <NoticeCard icon={probe.status.message ? 'lock' : 'offline'} title={t('setup.failed')} message={probe.status.message} />
+              )}
             </div>
           ) : null}
 

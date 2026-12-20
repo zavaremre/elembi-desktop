@@ -211,8 +211,8 @@ export function App(): React.JSX.Element {
   const catalogueLoading = data.channels.loading || providerLoading
   useConnectionRestored(
     {
-      bad: line.state !== 'ok' || providerFailed,
-      good: line.state === 'ok' && !providerFailed && !catalogueLoading && (data.allChannels.data?.length ?? 0) > 0
+      bad: line.state !== 'ok' || Boolean(line.hint) || providerFailed,
+      good: line.state === 'ok' && !line.hint && !providerFailed && !catalogueLoading && (data.allChannels.data?.length ?? 0) > 0
     },
     () => toast(t('toast.restored'), { icon: 'done' })
   )
@@ -414,15 +414,30 @@ export function App(): React.JSX.Element {
     )
   }
 
-  /* The refused-password way back in: the password alone, from the notice or the player. */
+  /*
+   * The refused-password way back in: the password alone, from the notice or the player. After cut logins the
+   * username may have changed too, so every field is offered.
+   */
   const updateDetails = (): void => {
     playback.close()
-    setPasswordOnly(true)
+    setPasswordOnly(line.state === 'badCredentials')
     setSetupOpen(true)
   }
 
   const refresh = (): void => {
     data.reload(true)
+  }
+
+  /*
+   * "Tekrar dene" on the cut-logins notice: the login first (status() asks it and loads the lists behind it), then the
+   * page reloads from what came back. A plain reload sent the channel list first; this sends nothing more, only in
+   * that order, and nothing at all while the line is held.
+   */
+  const retryLine = (): void => {
+    void window.elembi.iptv
+      .status()
+      .catch(() => null)
+      .finally(() => data.reload(false))
   }
 
   /*
@@ -758,10 +773,11 @@ export function App(): React.JSX.Element {
       </div>
 
       {/* Wherever the viewer is: until it is dealt with, nothing reaches the panel. */}
-      {line.state !== 'ok' && !playback.target ? (
+      {(line.state !== 'ok' || line.hint) && !playback.target ? (
         <LineNotice
           health={line}
           onUpdateDetails={updateDetails}
+          onRetry={retryLine}
         />
       ) : null}
 
@@ -786,7 +802,7 @@ export function App(): React.JSX.Element {
       ) : null}
 
       <ToastStack raised={Boolean(playback.target)}>
-        {line.state === 'ok' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
+        {line.state === 'ok' && !line.hint && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
           <ProviderToast
             status={data.status.data}
             loading={data.channels.loading || data.vod.loading || data.providerSeries.loading}

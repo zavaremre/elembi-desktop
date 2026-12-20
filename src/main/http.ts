@@ -85,7 +85,7 @@ export async function getJson<T>(
     }
     try {
       const data = provider
-        ? await withProvider(request, { background: opts.background, checking: Boolean(opts.provider) })
+        ? await withProvider(request, { background: opts.background, checking: Boolean(opts.provider), accountCheck: isAccountCheck(url) })
         : await request()
       cache.set(url, { at: Date.now(), ttl, data })
       return data

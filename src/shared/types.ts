@@ -3,14 +3,23 @@
 export type MediaKind = 'movie' | 'tv'
 
 /**
+ * What a failing line may really be about, said as a possibility. `credentials`: the panel cut the login check twice
+ * in a row with no answer between, which is how some panels answer a username or password that has changed
+ * (2026-12-19: an old password got resets, not a refusal, and the viewer read "unreachable" as a block).
+ */
+export type LineHint = 'credentials'
+
+/**
  * Whether the panel may be asked anything. A refused password holds until the
- * viewer enters a new one; a block or an outage holds until `until`.
+ * viewer enters a new one; a block or an outage holds until `until`. A hint stays
+ * past the pause until the panel answers or new details are saved.
  */
 export type LineHealth =
-  | { state: 'ok' }
-  | { state: 'badCredentials' }
-  | { state: 'blocked'; until: number }
-  | { state: 'unreachable'; until: number }
+  | { state: 'ok'; hint?: LineHint }
+  /* The panel's own refusal: nothing left to suspect. */
+  | { state: 'badCredentials'; hint?: never }
+  | { state: 'blocked'; until: number; hint?: LineHint }
+  | { state: 'unreachable'; until: number; hint?: LineHint }
 
 /** A film or series TMDB found for a search, with every name it gave it, for finding it in the catalogue. */
 export interface TitleHit {
@@ -278,6 +287,8 @@ export interface ProviderStatus {
     activeConnections: string
   }
   counts?: { live: number; vod: number; series: number }
+  /** A check the panel cut before answering: the details may be wrong (the setup screen says so). */
+  hint?: LineHint
 }
 
 /* ── TMDB detail ──────────────────────────────── */

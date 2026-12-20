@@ -6,6 +6,8 @@ export type NoticeIcon = 'done' | 'alert' | 'offline' | 'lock' | 'cast' | 'updat
 export interface NoticeAction {
   label: string
   onClick: () => void
+  /** Shown but not pressable yet, with the card saying when it will be (a pause still running). */
+  disabled?: boolean
 }
 
 interface NoticeCardProps {
@@ -199,8 +201,9 @@ function NoticeButton({ action, strong, roomy = false }: { action: NoticeAction;
     <button
       type="button"
       onClick={action.onClick}
-      className={`flex flex-none items-center justify-center rounded-full font-bold transition-colors ${roomy ? 'min-h-11 px-6 text-[14px]' : 'min-h-9 px-4 text-[13px]'} ${
-        strong ? 'bg-white text-ink hover:bg-white/88' : 'border border-white/22 text-tx hover:bg-white/10'
+      disabled={action.disabled}
+      className={`flex flex-none items-center justify-center rounded-full font-bold transition-colors disabled:cursor-default disabled:opacity-45 ${roomy ? 'min-h-11 px-6 text-[14px]' : 'min-h-9 px-4 text-[13px]'} ${
+        strong ? 'bg-white text-ink enabled:hover:bg-white/88' : 'border border-white/22 text-tx enabled:hover:bg-white/10'
       }`}
     >
       {action.label}

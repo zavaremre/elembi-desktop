@@ -18,7 +18,7 @@ import { cachedSeriesInfo, forgetSeriesInfo, saveSeriesInfo } from './seriesInfo
 import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
-import { LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
+import { isLoginCut, LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
 import { forgetLineAccount, noteAccountAnswer } from './lineAccount'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 
@@ -417,7 +417,7 @@ async function askAccount(): Promise<AccountInfo | null> {
  * launch asks for the login anyway (Home's status()), and this shares that one request (same address, same kept
  * answer): it sends nothing more, it only decides what goes first. Before, a launch that had to fetch the catalogue or
  * the guide sent get_live_categories or xmltv.php first and the login last, so a panel cutting a changed password cut
- * a list, and the line was held before the login was ever asked.
+ * a list, and the line was held before the login was ever asked; the credentials hint counts cut logins.
  */
 let firstLogin: { account: string; done: Promise<void> } | null = null
 
@@ -448,9 +448,15 @@ export const xtream = {
   async connect(account: XtreamCredentials): Promise<ProviderStatus> {
     /* A password re-entered for the saved subscription keeps its catalogue and guide. */
     const sameAccount = isSavedAccount(account.host, account.user)
-    /* A block holds the address, whichever password is tried; a login now would only extend it. */
-    const held = lineHealth().state
-    if (sameAccount && (held === 'blocked' || held === 'unreachable')) return { ok: false, message: heldBackError().message }
+    /*
+     * A block holds the address, whichever password is tried; a login now would only extend it. One exception: the
+     * notice said the details may have changed (the login was cut twice in a row) and the viewer typed a different
+     * password. That one check is theirs and is the way out the notice offers; the same password stays held.
+     */
+    const line = lineHealth()
+    const held = line.state === 'blocked' || line.state === 'unreachable'
+    const newPassword = line.hint === 'credentials' && account.pass !== config().XTREAM_PASS
+    if (sameAccount && held && !newPassword) return { ok: false, message: heldBackError().message }
 
     let accepted: boolean
     /* Whatever was cached belongs to the subscription being replaced. Cleared
@@ -466,7 +472,9 @@ export const xtream = {
       accepted = Boolean(info.user_info && info.user_info.auth !== 0)
     } catch (e) {
       if (sameAccount && e instanceof ProviderError && ADDRESS_KINDS.has(e.kind)) noteFailure(e.kind, e.message, e.detail)
-      return { ok: false, message: e instanceof Error ? e.message : t('status.unreachable') }
+      /* Cut before answering, after the gate's one more try: some panels answer wrong details this way. */
+      const cut = e instanceof ProviderError && isLoginCut(e)
+      return { ok: false, message: e instanceof Error ? e.message : t('status.unreachable'), ...(cut ? { hint: 'credentials' as const } : {}) }
     }
     if (!accepted) return { ok: false, message: t('status.authFailed') }
     /* Another Elembi on this computer already talks to this panel; two copies on one line is how an address gets held. */

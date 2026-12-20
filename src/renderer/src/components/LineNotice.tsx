@@ -6,8 +6,10 @@ import type { LineHealth } from '@shared/types'
 
 interface LineNoticeProps {
   health: LineHealth
-  /** Opens the setup screen with the server and username kept, for the password alone. */
+  /** Opens the setup screen: for the password alone after a refusal, with every field after cut logins (App decides). */
   onUpdateDetails: () => void
+  /** Asks the panel again, through the same gate as everything else; offered once the line may be asked. */
+  onRetry: () => void
 }
 
 /* The time left is shown to the second, so the viewer sees the pause running out rather than a fixed "~15 min". */
@@ -18,9 +20,40 @@ const TICK_MS = 1_000
  * needs a different thing from the viewer, and "the provider did not answer"
  * sent them to the wrong one.
  */
-export function LineNotice({ health, onUpdateDetails }: LineNoticeProps): React.JSX.Element | null {
+export function LineNotice({ health, onUpdateDetails, onRetry }: LineNoticeProps): React.JSX.Element | null {
   const t = useT()
   const now = useNow(TICK_MS)
+
+  /*
+   * The login was cut twice in a row: said as what it may be, with the way out first. Shown past the pause too, until
+   * the panel answers or new details are saved; "Tekrar dene" waits for the pause, since the gate would send nothing.
+   */
+  if (health.hint === 'credentials') {
+    const left = health.state === 'blocked' || health.state === 'unreachable' ? Math.max(0, health.until - now) : 0
+    return (
+      <div role="status" className="fixed bottom-6 left-1/2 z-70 w-[min(520px,calc(100vw-40px))] -translate-x-1/2">
+        <NoticeCard
+          icon="lock"
+          title={t('line.hint.title')}
+          message={t('line.hint.body')}
+          actions={[
+            { label: t('line.update'), onClick: onUpdateDetails },
+            { label: t('common.retry'), onClick: onRetry, disabled: left > 0 }
+          ]}
+        >
+          {left > 0 ? (
+            <p className="mt-1 text-[13px] leading-[18px] font-semibold text-tx">
+              {/* Read out by the minute, as the block's countdown is. */}
+              <span className="tabular-nums" aria-hidden="true">
+                {t('line.hint.wait', { time: countdown(left) })}
+              </span>
+              <span className="sr-only">{t('line.hint.waitMinutes', { n: Math.max(1, Math.ceil(left / 60_000)) })}</span>
+            </p>
+          ) : null}
+        </NoticeCard>
+      </div>
+    )
+  }
 
   if (health.state === 'ok' || health.state === 'unreachable') return null
   if (health.state === 'blocked' && now >= health.until) return null

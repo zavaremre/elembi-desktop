@@ -1,6 +1,6 @@
 import { config } from './config'
-import { heldBackError, mayAskSavedPanel, noteAnswer, noteFailure } from './line'
-import { isDrop, ProviderError } from './lineHealth'
+import { heldBackError, mayAskSavedPanel, noteAnswer, noteFailure, noteLoginCut } from './line'
+import { isDrop, isLoginCut, ProviderError } from './lineHealth'
 
 /**
  * One gate in front of every request to the provider's panel.
@@ -115,6 +115,11 @@ export interface ProviderCall {
    * how a viewer gets out of that state.
    */
   checking?: boolean
+  /**
+   * The bare login call (player_api.php with no action). A cut of it is counted towards the hint that the details may
+   * have changed (line.ts noteLoginCut); nothing else about the request changes.
+   */
+  accountCheck?: boolean
 }
 
 function release(): void {
@@ -153,7 +158,7 @@ interface Tries {
 }
 
 /** One turn at the panel: waits for the gate, runs the request, and tells the line how it went. */
-async function turn<T>(work: () => Promise<T>, background: boolean, checking: boolean, tries: Tries): Promise<T | typeof AGAIN> {
+async function turn<T>(work: () => Promise<T>, { background = false, checking = false, accountCheck = false }: ProviderCall, tries: Tries): Promise<T | typeof AGAIN> {
   if (!checking && !mayAskSavedPanel()) throw heldBackError()
   await acquire(background, tries.first)
   tries.first = false
@@ -167,6 +172,8 @@ async function turn<T>(work: () => Promise<T>, background: boolean, checking: bo
       return result
     } catch (error) {
       if (error instanceof ProviderError) {
+        /* Counted before the try again below: the first cut of a login is tried once more and never recorded otherwise. */
+        if (!checking && accountCheck && isLoginCut(error)) noteLoginCut()
         if (error.staleConnection && tries.stale < MAX_STALE_RETRIES) {
           tries.stale++
           tries.first = true
@@ -198,10 +205,10 @@ async function turn<T>(work: () => Promise<T>, background: boolean, checking: bo
  * token, 300 ms): a request cut on a stale kept-alive socket, which the panel never answered, and a first drop on a
  * new connection, which one blip of the network causes as well. Every panel call goes through here (see CLAUDE.md).
  */
-export async function withProvider<T>(work: () => Promise<T>, { background = false, checking = false }: ProviderCall = {}): Promise<T> {
+export async function withProvider<T>(work: () => Promise<T>, call: ProviderCall = {}): Promise<T> {
   const tries: Tries = { stale: 0, drops: 0, first: false }
   for (;;) {
-    const result = await turn(work, background, checking, tries)
+    const result = await turn(work, call, tries)
     if (result !== AGAIN) return result
   }
 }

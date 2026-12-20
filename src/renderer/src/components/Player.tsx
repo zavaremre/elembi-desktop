@@ -366,7 +366,7 @@ export function Player({
                     { label: t('lineFull.ok'), onClick: onClose }
                   ]
                 : [
-                    line.state === 'badCredentials'
+                    line.state === 'badCredentials' || line.hint === 'credentials'
                       ? { label: t('line.update'), onClick: onUpdateDetails }
                       : { label: t('player.retry'), onClick: engine.retry },
                     { label: t('win.close'), onClick: onClose }

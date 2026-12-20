@@ -8,16 +8,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 /*
  * A panel that answers a wrong username or password by resetting the connection, not with `auth: 0`, as the one that
  * made the dev app say "unreachable" on 2026-12-19 does. Every request is logged by path and action, so the tests
- * can say what was sent and in which order: asking the login first must not add a single request.
+ * can say what was sent and in which order: neither the login going first nor the hint may add a single request.
  */
 let userData = ''
 let host = ''
 let saved = { XTREAM_HOST: '', XTREAM_USER: 'demo', XTREAM_PASS: 'old' }
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { n?: number }) => (vars?.n ? `${key}:${vars.n}` : key) }))
+vi.mock('./instanceLock', () => ({ holdAccount: async () => true }))
 vi.mock('./config', () => ({
   config: () => ({ XTREAM_MAX_PER_MINUTE: '60', ...saved }),
-  savedAccount: () => `${saved.XTREAM_HOST}|${saved.XTREAM_USER}`
+  savedAccount: () => `${saved.XTREAM_HOST}|${saved.XTREAM_USER}`,
+  patchConfig: (patch: Partial<typeof saved>) => {
+    saved = { ...saved, ...patch }
+    return saved
+  }
 }))
 
 let server: Server | null = null
@@ -56,7 +61,7 @@ afterEach(() => {
 })
 
 describe('a panel that resets a changed password', () => {
-  it('asks for the login before any list at a first launch', async () => {
+  it('asks for the login before any list at a first launch, and says the password may have changed after two cuts', async () => {
     const { xtream } = await import('./xtream')
     const { lineHealth } = await import('./line')
     /* Home at launch: the channels, films and series, then the status line, each its own IPC message as useHomeData asks. */
@@ -68,7 +73,7 @@ describe('a panel that resets a changed password', () => {
     await Promise.all(asked)
     /* The login and the gate's one more try on a new connection, then nothing: the two requests sent before, but the login. */
     expect(sent).toEqual(['player_api.php', 'player_api.php'])
-    expect(lineHealth().state).toBe('unreachable')
+    expect(lineHealth()).toMatchObject({ state: 'unreachable', hint: 'credentials' })
   })
 
   it('asks for the login before an old guide too, when the catalogue is still fresh', async () => {
@@ -78,7 +83,7 @@ describe('a panel that resets a changed password', () => {
     const { lineHealth } = await import('./line')
     await xtream.epg(1, 8, false).catch(() => null)
     expect(sent).toEqual(['player_api.php', 'player_api.php'])
-    expect(lineHealth().state).toBe('unreachable')
+    expect(lineHealth().hint).toBe('credentials')
   })
 
   it('keeps the launch to the same requests with the right password, the login first', async () => {
@@ -97,6 +102,27 @@ describe('a panel that resets a changed password', () => {
     xtream.resetGuideCache()
     await xtream.channels()
     expect(sent).toEqual(['player_api.php:get_live_categories', 'player_api.php:get_live_streams'])
+  })
+
+  it('tells the setup screen the details may be wrong when the check is cut, and lets a new password through the pause', async () => {
+    const { xtream } = await import('./xtream')
+    const { lineHealth } = await import('./line')
+    /* Another subscription being added: the hint for the setup screen, nothing recorded on the saved line. */
+    const other = await xtream.connect({ host, user: 'someone', pass: 'x' })
+    expect(other).toMatchObject({ ok: false, hint: 'credentials' })
+    expect(lineHealth()).toEqual({ state: 'ok' })
+
+    await xtream.status()
+    expect(lineHealth()).toMatchObject({ state: 'unreachable', hint: 'credentials' })
+    sent = []
+    /* The same old password stays held: the gate would only extend whatever the panel is doing. */
+    expect(await xtream.connect({ host, user: 'demo', pass: 'old' })).toMatchObject({ ok: false, message: 'line.hint.held:2' })
+    expect(sent).toEqual([])
+    /* The new one from the provider: one check, accepted, and the line is clear. */
+    const renewed = await xtream.connect({ host, user: 'demo', pass: 'demo' })
+    expect(renewed.ok).toBe(true)
+    expect(sent[0]).toBe('player_api.php')
+    expect(lineHealth()).toEqual({ state: 'ok' })
   })
 
   it('says nothing about the details for a panel that refuses them with auth 0', async () => {

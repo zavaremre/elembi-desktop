@@ -246,6 +246,140 @@ describe('withProvider', () => {
     }
   })
 
+  describe('the credentials hint', () => {
+    /* A login the panel cuts before answering, as some panels answer a changed password; `answer` is the login answered. */
+    const cut = async (): Promise<never> => {
+      const { ProviderError } = await import('./lineHealth')
+      throw new ProviderError('reset', 'connectionReset', false, 'ECONNRESET socket hang up on a new connection')
+    }
+    const login = { accountCheck: true }
+    const settle = async (call: Promise<unknown>): Promise<unknown> => {
+      const outcome = call.catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(1_000)
+      return outcome
+    }
+
+    it('comes after the second cut login in a row, sending nothing for it', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { lineHealth } = await import('./line')
+      const { UNREACHABLE_PAUSE_MS } = await import('./lineHealth')
+      let lastTry = 0
+      const work = vi.fn(async () => {
+        lastTry = Date.now()
+        return cut()
+      })
+      await settle(withProvider(work, login))
+      /* The cut and the gate's one more try on a new connection: the requests the app sent before this rule. */
+      expect(work).toHaveBeenCalledTimes(2)
+      expect(lineHealth()).toEqual({ state: 'unreachable', until: lastTry + UNREACHABLE_PAUSE_MS, hint: 'credentials' })
+    })
+
+    it('does not come for one cut answered on the next try, nor for cuts with an answer between them', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { lineHealth } = await import('./line')
+      let tries = 0
+      const flaky = async (): Promise<string> => (++tries % 2 === 1 ? cut() : 'answered')
+      expect(await settle(withProvider(flaky, login))).toBe('answered')
+      expect(await settle(withProvider(flaky, login))).toBe('answered')
+      expect(tries).toBe(4)
+      expect(lineHealth()).toEqual({ state: 'ok' })
+    })
+
+    it('does not come for cut catalogue lists, only for the login', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { lineHealth } = await import('./line')
+      await settle(withProvider(cut))
+      expect(lineHealth().state).toBe('unreachable')
+      expect(lineHealth().hint).toBeUndefined()
+    })
+
+    it('does not count a cut on a forgotten kept-alive socket, a body cut, a timeout, a refusal or no internet', async () => {
+      type Make = (error: typeof import('./lineHealth').ProviderError) => Error
+      const failures: [string, Make][] = [
+        ['stale socket', (E) => new E('stale', 'connectionReset', true)],
+        ['body cut', (E) => new E('body', 'connectionReset', false, '', true)],
+        ['timeout', (E) => new E('slow', 'timeout')],
+        ['refused', (E) => new E('refused', 'connectionRefused')],
+        ['offline', (E) => new E('offline', 'offline')],
+        ['dns', (E) => new E('dns', 'dns')]
+      ]
+      for (const [name, make] of failures) {
+        vi.resetModules()
+        userData = mkdtempSync(join(tmpdir(), 'elembi-line-'))
+        const { withProvider } = await import('./ratelimit')
+        const { lineHealth } = await import('./line')
+        const { ProviderError } = await import('./lineHealth')
+        const { BLOCKED_PAUSE_MS } = await import('./lineHealth')
+        /* The login failing only that way (with whatever one more try the gate gives it), then, once any pause is over, */
+        const odd = vi.fn(async () => Promise.reject(make(ProviderError)))
+        await settle(withProvider(odd, login))
+        expect(odd, name).toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(BLOCKED_PAUSE_MS)
+        /* one real cut whose next try times out: had the odd failure counted, this would be the second cut in a row. */
+        let tries = 0
+        await settle(withProvider(async () => (++tries === 1 ? cut() : Promise.reject(new ProviderError('slow', 'timeout'))), login))
+        expect(tries, name).toBe(2)
+        expect(lineHealth().state, name).toBe('unreachable')
+        expect(lineHealth().hint, name).toBeUndefined()
+      }
+    })
+
+    it('counts the second cut even when a timeout came between, as nothing answered', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { lineHealth } = await import('./line')
+      const { ProviderError, UNREACHABLE_PAUSE_MS } = await import('./lineHealth')
+      let tries = 0
+      await settle(withProvider(async () => (++tries === 1 ? cut() : Promise.reject(new ProviderError('slow', 'timeout'))), login))
+      expect(lineHealth()).toMatchObject({ state: 'unreachable' })
+      expect(lineHealth().hint).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(UNREACHABLE_PAUSE_MS)
+      /* The next login check the app makes after the pause: cut again, and its one more try is answered by nothing. */
+      await settle(withProvider(async () => (++tries === 3 ? cut() : Promise.reject(new ProviderError('slow', 'timeout'))), login))
+      expect(lineHealth().hint).toBe('credentials')
+    })
+
+    it('stays past the pause and across a restart, and an answer clears it', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { UNREACHABLE_PAUSE_MS } = await import('./lineHealth')
+      await settle(withProvider(cut, login))
+      await vi.advanceTimersByTimeAsync(UNREACHABLE_PAUSE_MS)
+      vi.resetModules()
+      const gate = await import('./ratelimit')
+      const line = await import('./line')
+      expect(line.lineHealth()).toEqual({ state: 'ok', hint: 'credentials' })
+      expect(line.mayAskSavedPanel()).toBe(true)
+      expect(await settle(gate.withProvider(async () => 'answered'))).toBe('answered')
+      expect(line.lineHealth()).toEqual({ state: 'ok' })
+    })
+
+    it('keeps the hint through the block that a second pair of cuts brings, and never says blocked', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { lineHealth } = await import('./line')
+      const { UNREACHABLE_PAUSE_MS } = await import('./lineHealth')
+      await settle(withProvider(cut, login))
+      await vi.advanceTimersByTimeAsync(UNREACHABLE_PAUSE_MS)
+      /* "Tekrar dene" after the pause, the details unchanged: a catalogue list goes first and is cut too. */
+      await settle(withProvider(cut))
+      expect(lineHealth()).toMatchObject({ state: 'blocked', hint: 'credentials' })
+      await expect(withProvider(async () => 'early')).rejects.toThrow('line.hint.held:15')
+    })
+
+    it('ignores a subscription being checked before it is saved, and goes on new details or a refusal', async () => {
+      const { withProvider } = await import('./ratelimit')
+      const { lineHealth, setLineHealth } = await import('./line')
+      const { LINE_OK } = await import('./lineHealth')
+      await settle(withProvider(cut, { accountCheck: true, checking: true }))
+      expect(lineHealth()).toEqual({ state: 'ok' })
+      await settle(withProvider(cut, login))
+      expect(lineHealth().hint).toBe('credentials')
+      setLineHealth(LINE_OK)
+      expect(lineHealth()).toEqual({ state: 'ok' })
+      await settle(withProvider(cut, login))
+      setLineHealth({ state: 'badCredentials' })
+      expect(lineHealth()).toEqual({ state: 'badCredentials' })
+    })
+  })
+
   it('knows the panel by its host', async () => {
     const { isProviderUrl } = await import('./ratelimit')
     expect(isProviderUrl('http://panel.example:8080/player_api.php')).toBe(true)
