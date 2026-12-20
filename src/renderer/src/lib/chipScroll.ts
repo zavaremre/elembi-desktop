@@ -1,7 +1,8 @@
 /*
- * The Sport page's chips row scrolls sideways when its chips do not fit (Emre, 2026-12-20: "Buz hokeyi" was cut and
- * could not be reached): by trackpad, by the mouse wheel turned into a sideways scroll, by dragging, by the
- * keyboard, and by the arrow buttons over its faded ends. The rules the hook follows, kept apart to be tested.
+ * A row of chips scrolls sideways when its chips do not fit (the Sport page's, Emre 2026-12-20: "Buz hokeyi" was cut
+ * and could not be reached; a series' seasons, 38 of them wrapping into a block: "Sezonları da scroll verebilirsin"):
+ * by trackpad, by the mouse wheel turned into a sideways scroll, by dragging, by the keyboard, and by the arrow buttons
+ * over its faded ends. The rules the hook follows, kept apart to be tested.
  */
 
 /** Sub-pixel scroll positions (zoom, fractional widths) still count as resting at an end. */
@@ -58,4 +59,16 @@ export function chipKeyTarget(key: string, index: number, count: number): number
   if (key === 'Home') return 0
   if (key === 'End') return count - 1
   return null
+}
+
+/**
+ * Where the row scrolls to bring the chosen chip into sight, clear of the faded ends ([inset] px each): the least move
+ * that shows it whole, none when it already is, never past either end. A chip wider than the room left keeps its start.
+ */
+export function revealTarget(scrollLeft: number, clientWidth: number, scrollWidth: number, chipStart: number, chipEnd: number, inset: number): number {
+  const max = Math.max(0, scrollWidth - clientWidth)
+  const clamp = (left: number): number => Math.min(max, Math.max(0, left))
+  if (chipStart < scrollLeft + inset) return clamp(chipStart - inset)
+  if (chipEnd > scrollLeft + clientWidth - inset) return clamp(Math.min(chipStart - inset, chipEnd + inset - clientWidth))
+  return scrollLeft
 }

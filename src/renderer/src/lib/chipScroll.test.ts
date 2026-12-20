@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { chipEdges, chipKeyTarget, stepTarget, wheelPixels, wheelToRow } from './chipScroll'
+import { chipEdges, chipKeyTarget, revealTarget, stepTarget, wheelPixels, wheelToRow } from './chipScroll'
 
 describe('the chips row', () => {
   it('knows whether its chips overflow and which ends there is more beyond', () => {
@@ -44,5 +44,34 @@ describe('the chips row', () => {
     expect(chipKeyTarget('End', 1, 6)).toBe(5)
     expect(chipKeyTarget('Enter', 1, 6)).toBeNull()
     expect(chipKeyTarget('ArrowRight', 0, 0)).toBeNull()
+  })
+})
+
+describe('bringing the chosen chip into sight', () => {
+  // A row 800 wide over 3000 of chips, faded 60 at each end.
+  const reveal = (scrollLeft: number, start: number, end: number): number => revealTarget(scrollLeft, 800, 3000, start, end, 60)
+
+  it('leaves the row alone when the chip is already clear of the fades', () => {
+    expect(reveal(0, 100, 200)).toBe(0)
+    expect(reveal(1000, 1100, 1700)).toBe(1000)
+  })
+
+  it('moves just enough to show a chip under the far fade or beyond it', () => {
+    // Season 30 of 38, opened where Play goes on: the row starts at 0 and the chip sits at 2400–2500.
+    expect(reveal(0, 2400, 2500)).toBe(1760)
+    expect(reveal(0, 700, 780)).toBe(40)
+  })
+
+  it('moves back for a chip under the near fade', () => {
+    expect(reveal(1000, 1020, 1100)).toBe(960)
+  })
+
+  it('never goes past either end', () => {
+    expect(reveal(500, 10, 90)).toBe(0)
+    expect(reveal(0, 2900, 2990)).toBe(2200)
+  })
+
+  it('keeps the start of a chip wider than the room between the fades', () => {
+    expect(reveal(0, 1000, 1800)).toBe(940)
   })
 })

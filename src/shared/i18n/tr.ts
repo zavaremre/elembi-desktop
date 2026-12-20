@@ -456,7 +456,7 @@ export const tr = {
   'series.episode': '{season}. sezon {episode}. bölüm',
   'season.playFirst': 'İlk bölümü oynat',
   'season.resumeNote': 'kaldığın yerden devam eder',
-  'season.playable': '{season}. sezon · sağlayıcıda oynatılabilir',
+  'season.picker': 'Sezonlar',
   'season.noList': 'Sağlayıcı bu dizi için bölüm listesi vermiyor.',
   'season.episode': '{n}. Bölüm',
   'season.seasonEpisode': '{season}. sezon {episode}. bölüm',

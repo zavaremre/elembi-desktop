@@ -454,7 +454,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'series.episode': 'Season {season}, episode {episode}',
   'season.playFirst': 'Play the first episode',
   'season.resumeNote': 'carries on where you left off',
-  'season.playable': 'season {season} · playable at the provider',
+  'season.picker': 'Seasons',
   'season.noList': 'The provider gives no episode list for this series.',
   'season.episode': 'Episode {n}',
   'season.seasonEpisode': 'season {season}, episode {episode}',

@@ -7,6 +7,8 @@ const RING_ROOM_PX = 8
 
 interface ChipScrollerProps {
   label: string
+  /** The chosen chip's key: the pressed chip is brought into sight when it changes (useChipScroller). */
+  reveal?: string | number
   children: React.ReactNode
 }
 
@@ -15,9 +17,9 @@ interface ChipScrollerProps {
  * button while there is more that way. Room round the chips keeps a focus ring whole; the row sits out into that
  * room so the chips still line up with the page's gutter.
  */
-export function ChipScroller({ label, children }: ChipScrollerProps): React.JSX.Element {
+export function ChipScroller({ label, reveal, children }: ChipScrollerProps): React.JSX.Element {
   const t = useT()
-  const { ref, edges, step, onKeyDown, onFocus, onPointerDown } = useChipScroller()
+  const { ref, edges, step, onKeyDown, onFocus, onPointerDown } = useChipScroller(reveal)
   const start = edges.overflowing && !edges.atStart
   const end = edges.overflowing && !edges.atEnd
   const mask = `linear-gradient(90deg, ${start ? `transparent 0, #000 ${FADE}` : '#000 0'}, ${end ? `#000 calc(100% - ${FADE}), transparent 100%` : '#000 100%'})`

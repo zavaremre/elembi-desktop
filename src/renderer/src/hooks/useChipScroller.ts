@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DRAG_THRESHOLD_PX, NO_OVERFLOW, chipEdges, chipKeyTarget, stepTarget, wheelPixels, wheelToRow, type ChipEdges } from '@/lib/chipScroll'
+import { DRAG_THRESHOLD_PX, NO_OVERFLOW, chipEdges, chipKeyTarget, revealTarget, stepTarget, wheelPixels, wheelToRow, type ChipEdges } from '@/lib/chipScroll'
 
 /** Marks the row's chips, the buttons the arrow keys move between. */
 export const CHIP_ATTRIBUTE = 'data-chip'
@@ -21,12 +21,16 @@ const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion:
  * A row of chips that scrolls sideways (lib/chipScroll.ts): the trackpad's own sideways swipe, the mouse wheel turned
  * sideways while the row can still move, a drag with the mouse (a press that moves less than a few px stays a click),
  * the arrow keys, Home and End between chips (each brought into view), and the arrow buttons the edges report.
+ *
+ * Given [reveal] (the chosen chip's key), the pressed chip is brought into sight whenever it changes: at once when the
+ * row first shows (a series opening on season 30), smoothly after. Only the row moves, never the page.
  */
-export function useChipScroller(): ChipScroller {
+export function useChipScroller(reveal?: string | number): ChipScroller {
   const ref = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState<ChipEdges>(NO_OVERFLOW)
   const edgesRef = useRef(edges)
   edgesRef.current = edges
+  const revealedRef = useRef(false)
 
   const measure = (): void => {
     const row = ref.current
@@ -38,6 +42,23 @@ export function useChipScroller(): ChipScroller {
 
   /* The chips change with the day and the sport (counts, sports with games), and the row's width with the window. */
   useLayoutEffect(measure)
+
+  useLayoutEffect(() => {
+    const row = ref.current
+    if (reveal === undefined || !row) return
+    const chip = row.querySelector<HTMLElement>(`[${CHIP_ATTRIBUTE}][aria-pressed="true"]`)
+    if (!chip) return
+    const rowBox = row.getBoundingClientRect()
+    const chipBox = chip.getBoundingClientRect()
+    const start = chipBox.left - rowBox.left + row.scrollLeft
+    /* The faded ends' width, as the row's scroll-padding holds it (ChipScroller). */
+    const inset = parseFloat(getComputedStyle(row).scrollPaddingLeft) || 0
+    const left = revealTarget(row.scrollLeft, row.clientWidth, row.scrollWidth, start, start + chipBox.width, inset)
+    const first = !revealedRef.current
+    revealedRef.current = true
+    if (Math.abs(left - row.scrollLeft) < 1) return
+    row.scrollTo({ left, behavior: first || reducedMotion() ? 'auto' : 'smooth' })
+  }, [reveal])
 
   useEffect(() => {
     const row = ref.current

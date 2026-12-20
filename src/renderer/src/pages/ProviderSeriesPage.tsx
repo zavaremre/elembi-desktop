@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { EpisodeRail } from '@/components/EpisodeRail'
+import { EpisodeList } from '@/components/EpisodeList'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { PersonCard } from '@/components/PersonCard'
 import { PosterCard } from '@/components/PosterCard'
@@ -13,7 +13,7 @@ import type { EpisodeTarget } from '@/lib/episodes'
 import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSeries'
 import { score } from '@/lib/fmt'
 import { backdrop, logo, poster } from '@/lib/img'
-import { titlePoster } from '@/lib/seriesArt'
+import { episodeStill, titlePoster } from '@/lib/seriesArt'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
@@ -61,8 +61,9 @@ function playTarget(seasons: ProviderSeason[], progress: Progress[]): { season: 
 /**
  * A series' page as the TV draws it (apps/tv-android detail/SeriesScreen.kt), with the poster at the right as on a
  * film's page (Emre, 2026-12-20: "Afiş gelmiyor"): the facts line, the logo, the score and genres, the plot, Play (or where the viewer
- * left off) and the heart; then "Episodes" with the seasons as tabs and the season's episodes as a row,
- * then the cast and the similar and recommended titles the provider has.
+ * left off) and the heart; then "Episodes" with the seasons as one sideways row of chips and the season's
+ * episodes one under another as on the phones, then the cast and the similar and recommended titles the
+ * provider has.
  */
 export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, onOpenTmdb, onPerson, isPlayable }: ProviderSeriesPageProps): React.JSX.Element {
   const t = useT()
@@ -153,11 +154,13 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
         }
       />
 
-      <EpisodeRail
+      <EpisodeList
         seasons={seasons.map((season) => ({ number: season.season, label: t('season.label', { n: season.season }) }))}
         active={current}
         onSeason={setPicked}
+        seriesTitle={tmdb?.title || item.name}
         loading={view.loading}
+        stillsPending={tmdbSeason.loading}
         error={view.error}
         empty={t('season.noList')}
         episodes={episodes.map((episode, index) => {
@@ -165,10 +168,13 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
           const facts = named.get(episode.num)
           return {
             key: String(episode.id),
+            number: episode.num,
             code: [t('season.episodeShort', { n: episode.num }), facts?.runtime ? t('time.m', { m: facts.runtime }) : null].filter(Boolean).join(' · '),
             /* TMDB's name first: panels often title episodes "Series S01E03". */
             title: facts?.name || episode.title || t('season.episode', { n: episode.num }),
-            note: facts?.overview || (share > 0 && share < WATCHED ? t('season.resumeNote') : t('season.playable', { season: current })),
+            /* Every episode listed here plays at the provider, so nothing is said in place of a missing plot. */
+            note: facts?.overview || (share > 0 && share < WATCHED ? t('season.resumeNote') : ''),
+            still: episodeStill(facts?.still, episode.still),
             share,
             watched: share >= WATCHED,
             onPlay: () => play(current, index)

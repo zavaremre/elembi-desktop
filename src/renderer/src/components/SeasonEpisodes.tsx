@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { EpisodeRail } from './EpisodeRail'
+import { EpisodeList } from './EpisodeList'
 import { useSeasonEpisodes } from '@/hooks/useSeasonEpisodes'
 import { episodeKey, fetchSeasonEpisodes, toEpisodeTarget, type EpisodeTarget, type PlayableEpisode } from '@/lib/episodes'
 import type { EpisodeSource } from '@/hooks/usePlayback'
+import { episodeStill } from '@/lib/seriesArt'
 import type { Progress, SeasonSummary } from '@shared/types'
 
 interface SeasonEpisodesProps {
@@ -17,7 +18,7 @@ interface SeasonEpisodesProps {
   onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
 }
 
-/** The TV's episodes row (EpisodeRail) for a TMDB series, its episodes merged from TMDB and the provider. */
+/** A TMDB series' episodes as a list (EpisodeList), merged from TMDB and the provider. */
 export function SeasonEpisodes({
   tvId,
   showTitle,
@@ -56,19 +57,22 @@ export function SeasonEpisodes({
   }
 
   return (
-    <EpisodeRail
+    <EpisodeList
       seasons={seasons.map((season) => ({ number: season.number, label: t('season.label', { n: season.number }) }))}
       active={active}
       onSeason={setActive}
+      seriesTitle={showTitle}
       loading={view.loading}
       error={view.error}
       episodes={(view.data?.episodes ?? []).map((episode) => {
         const share = watched.get(`series:${episode.providerId ?? episodeKey(tvId, active, episode.number)}`) ?? 0
         return {
           key: String(episode.number),
+          number: episode.number,
           code: [t('season.episodeShort', { n: episode.number }), episode.runtime ? t('time.m', { m: episode.runtime }) : null].filter(Boolean).join(' · '),
           title: episode.name,
-          note: episode.overview || (share > 0 && share < 0.95 ? t('season.resumeNote') : t('season.playable', { season: active })),
+          note: episode.overview || (!episode.url ? t('season.notInProvider') : share > 0 && share < 0.95 ? t('season.resumeNote') : ''),
+          still: episodeStill(episode.still, episode.providerStill),
           share: Math.min(share, 1),
           watched: share > 0.95,
           onPlay: episode.url ? () => play(episode) : null
