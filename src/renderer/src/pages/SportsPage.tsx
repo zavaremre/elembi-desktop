@@ -3,16 +3,17 @@ import { useT, type Key } from '@/i18n'
 import { Row } from '@/components/Row'
 import { ChannelLogo } from '@/components/ChannelLogo'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
-import { useCompetitionLabel } from '@/hooks/useCompetitionLabel'
+import { useCompetitionLabel, SPORT_LABEL } from '@/hooks/useCompetitionLabel'
 import { isRealChannel, isSportChannel } from '@/lib/channels'
 import sportsHeroArt from '@/assets/heroes/sports-hero.webp'
 import { clock } from '@/lib/fmt'
-import type { SportCategory } from '@/components/SportIcon'
-import { SportCard } from '@/components/sports/SportCard'
 import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
+import { ChipScroller } from '@/components/sports/ChipScroller'
 import { MatchBoard } from '@/components/sports/MatchBoard'
-import { boardEntries, isRecorded, type BoardEntry } from '@/lib/sportBoard'
+import { SportChip } from '@/components/sports/SportChip'
+import { SPORT_ART } from '@/components/sports/sportArt'
+import { boardEntries, filterEntries, isRecorded, type BoardEntry, type BoardFilter } from '@/lib/sportBoard'
 import type { Channel, Match, NowNext, Sport } from '@shared/types'
 
 /** How often the list moves on: tags change at kick-off and rows leave at the final whistle. */
@@ -24,7 +25,7 @@ type Day = 'today' | 'tomorrow'
 /** The calendar day a time falls on, as a comparable string. */
 const dayOf = (time: number): string => new Date(time).toDateString()
 
-/* The order of the cards; a sport with nothing on that day is left out. */
+/* The order of the sport chips; a sport with nothing on the day is left out. */
 const SPORTS: Sport[] = [
   'football',
   'basketball',
@@ -39,21 +40,11 @@ const SPORTS: Sport[] = [
   'other'
 ]
 
-const LABEL: Record<SportCategory, Key> = {
-  all: 'sport.all',
-  football: 'sport.football',
-  basketball: 'sport.basketball',
-  volleyball: 'sport.volleyball',
-  tennis: 'sport.tennis',
-  handball: 'sport.handball',
-  motorsport: 'sport.motorsport',
-  americanFootball: 'sport.americanFootball',
-  hockey: 'sport.hockey',
-  baseball: 'sport.baseball',
-  combat: 'sport.combat',
-  other: 'sport.other',
-  channels: 'row.sportChannels'
-}
+const FILTERS: { id: BoardFilter; label: Key }[] = [
+  { id: 'all', label: 'sport.filter.all' },
+  { id: 'live', label: 'sport.filter.live' },
+  { id: 'replays', label: 'sport.filter.replays' }
+]
 
 interface SportsPageProps {
   matches: Match[]
@@ -66,35 +57,37 @@ interface SportsPageProps {
 }
 
 /**
- * The Sports page as on the TV (apps/tv-android sport/SportPage.kt): the main live match as the hero over
- * the TV's sports picture, the sports as picture chips with Today / Tomorrow beside them, the sport
- * channels, then every game of the day on the provider's channels as one list, grouped by kick-off and
- * competition, each playable on any of its channels; games the provider does not carry are not shown.
+ * The Sports page as on the TV (apps/tv-android sport/SportPage.kt): the main live match as the hero over the TV's
+ * sports picture, then one bar that stays at the top: "Tümü · Canlı · Tekrar yayınları" and the sports as picture
+ * chips in a row that scrolls sideways, Today / Tomorrow at its right with "Jump to now". Under it the sport
+ * channels, then every game of the day on the provider's channels as cards (P2 · Saha çizgileri), each game once on
+ * all its channels; games the provider does not carry are not shown.
  */
 export function SportsPage({ matches: guideMatches, channels, loading, reminders, teamBadges, onPlayMatch, onPlayChannel }: SportsPageProps): React.JSX.Element {
   const t = useT()
   const [tab, setTab] = useState<Day>('today')
   const [picked, setPicked] = useState<Sport | null>(null)
+  const [filter, setFilter] = useState<BoardFilter>('all')
   const now = useNow(CLOCK_MS)
   /* The list was read when the page loaded; what has finished since goes. */
   const all = guideMatches.filter((match) => match.stop > now).sort((a, b) => a.start - b.start)
   const isLive = (match: Match): boolean => match.start <= now && match.stop > now && !isRecorded(match)
   const today = dayOf(now)
-  const games = (entries: readonly BoardEntry[]): number => entries.filter((entry) => !isRecorded(entry.match)).length
   const tomorrow = dayOf(now + DAY_MS)
+  const format = (n: number): string => n.toLocaleString(t('locale'))
 
-  /* Every game of today and tomorrow on the provider's channels; the chips count the whole board, as on the TV,
-     its games only: replays are listed apart (Tekrarlar) and not counted. */
-  const board = boardEntries(all, now)
-  const sports = SPORTS.filter((sport) => board.some((entry) => entry.sport === sport))
-  const sport = picked !== null && sports.includes(picked) ? picked : null
-  const inSport = sport ? all.filter((match) => match.sport === sport) : all
+  /* Every game of the chosen day on the provider's channels; the chips count what they would show. */
   const onDay = (entry: BoardEntry): boolean =>
     tab === 'today' ? entry.live || dayOf(entry.start) === today : !entry.live && dayOf(entry.start) === tomorrow
-  const boardShown = board.filter((entry) => (sport === null || entry.sport === sport) && onDay(entry))
+  const dayEntries = boardEntries(all, now).filter(onDay)
+  const sports = SPORTS.filter((sport) => dayEntries.some((entry) => entry.sport === sport))
+  const sport = picked !== null && sports.includes(picked) ? picked : null
+  const count = (chip: BoardFilter, of: Sport | null): number => filterEntries(dayEntries, chip, of, () => true).length
+  const shown = filterEntries(dayEntries, filter, sport, () => true)
 
+  const inSport = sport ? all.filter((match) => match.sport === sport) : all
   const ofTomorrow = inSport.filter((match) => dayOf(match.start) === tomorrow)
-  const shown = tab === 'today' ? inSport.filter((match) => isLive(match) || dayOf(match.start) === today) : ofTomorrow
+  const heroList = tab === 'today' ? inSport.filter((match) => isLive(match) || dayOf(match.start) === today) : ofTomorrow
   /* The live match the feed vouches for first, then any live one, then the next to come, then the first. */
   const pickHero = (list: Match[]): Match | null =>
     list.find((match) => isLive(match) && match.verified) ??
@@ -102,7 +95,7 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
     list.find((match) => match.start > now && !isRecorded(match)) ??
     list[0] ??
     null
-  const hero = pickHero(shown) ?? pickHero(inSport)
+  const hero = pickHero(heroList) ?? pickHero(inSport)
 
   const sportChannels = channels.filter((channel) => isRealChannel(channel.name) && isSportChannel(channel))
   const channelGuide = useRecentGuide(sportChannels.slice(0, CHANNEL_ROW).map((channel) => channel.id))
@@ -120,57 +113,103 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
     )
   }
 
+  const toolbar = (
+    <>
+      <ChipScroller label={t('sport.filter.label')}>
+        {FILTERS.map((item) => {
+          const n = count(item.id, sport)
+          return (
+            <SportChip
+              key={item.id}
+              label={t(item.label)}
+              count={format(n)}
+              spoken={`${t(item.label)}, ${t('sport.matchCount', { n: format(n) })}`}
+              art={item.id === 'all' ? SPORT_ART.all : null}
+              mark={item.id === 'live' ? <span aria-hidden="true" className="size-2 flex-none rounded-full bg-live" /> : item.id === 'replays' ? <ReplayMark /> : null}
+              /* Tümü is everything: every sport too. */
+              pressed={item.id === 'all' ? filter === 'all' && sport === null : filter === item.id}
+              onPress={() => {
+                setFilter(item.id)
+                if (item.id === 'all') setPicked(null)
+              }}
+            />
+          )
+        })}
+        {sports.length > 0 ? <span aria-hidden="true" className="my-[calc(var(--u)*10)] w-px flex-none self-stretch bg-white/14" /> : null}
+        {sports.map((item) => {
+          const n = count(filter, item)
+          const spoken = [t(SPORT_LABEL[item]), t('sport.matchCount', { n: format(n) })]
+          const live = count('live', item)
+          if (filter !== 'live' && live > 0) spoken.push(t('sport.liveCount', { n: format(live) }))
+          return (
+            <SportChip
+              key={item}
+              label={t(SPORT_LABEL[item])}
+              count={format(n)}
+              spoken={spoken.join(', ')}
+              art={SPORT_ART[item] ?? null}
+              pressed={sport === item}
+              /* A second press on the chosen sport goes back to every sport. */
+              onPress={() => setPicked(sport === item ? null : item)}
+            />
+          )
+        })}
+      </ChipScroller>
+      <div role="tablist" aria-label={t('sport.day.label')} className="flex flex-none gap-[calc(var(--u)*2)] rounded-full bg-white/10 p-[calc(var(--u)*4)]">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={item.id === tab}
+            onClick={() => setTab(item.id)}
+            className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-[max(13.5px,calc(var(--u)*19))] font-semibold whitespace-nowrap transition-colors duration-150 hover:bg-white hover:text-ink ${
+              item.id === tab ? 'bg-white/18 text-tx' : 'text-white/70'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+
   return (
     <>
-      <SportHero match={hero} now={now} empty={t(board.length ? 'sport.noneInSport' : 'sport.noneDay')} onPlay={(channelId) => hero && onPlayMatch({ ...hero, channelId })} />
+      <SportHero match={hero} now={now} empty={t(all.length ? 'sport.noneInSport' : 'sport.noneDay')} onPlay={(channelId) => hero && onPlayMatch({ ...hero, channelId })} />
 
       <main className="shell relative pb-[calc(var(--u)*80)]">
-        <div className="flex items-center gap-[calc(var(--u)*10)] px-[var(--pad)]">
-          <div role="tablist" aria-label={t('sport.kinds')} className="flex min-w-0 flex-1 gap-[calc(var(--u)*10)] overflow-hidden">
-            <SportCard sport="all" label={t('live.all')} matches={games(board)} live={board.filter((entry) => entry.live).length} selected={sport === null} onSelect={() => setPicked(null)} />
-            {sports.map((item) => {
-              const of = board.filter((entry) => entry.sport === item)
-              return (
-                <SportCard key={item} sport={item} label={t(LABEL[item])} matches={games(of)} live={of.filter((entry) => entry.live).length} selected={sport === item} onSelect={() => setPicked(item)} />
-              )
-            })}
-          </div>
-          <div role="tablist" aria-label={t('nav.sports')} className="flex flex-none gap-[calc(var(--u)*2)] rounded-full bg-white/10 p-[calc(var(--u)*4)]">
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={item.id === tab}
-                onClick={() => setTab(item.id)}
-                className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-[max(13.5px,calc(var(--u)*19))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink ${
-                  item.id === tab ? 'bg-white/18 text-tx' : 'text-white/70'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {tab === 'today' && sportChannels.length > 0 ? (
-          <Section title={t('row.sportChannels')}>
-            {sportChannels.slice(0, CHANNEL_ROW).map((channel) => (
-              <SportChannelCard key={channel.id} channel={channel} guide={channelGuide.get(channel.id) ?? null} onPlay={() => onPlayChannel(channel)} />
-            ))}
-          </Section>
-        ) : null}
-
         <MatchBoard
-          entries={boardShown}
+          entries={shown}
+          filter={filter}
           now={now}
           canJump={tab === 'today'}
           badges={teamBadges}
           reminders={reminders}
           onPlay={(match, channelId) => onPlayMatch({ ...match, channelId })}
+          toolbar={toolbar}
+          lead={
+            tab === 'today' && sportChannels.length > 0 ? (
+              <Section title={t('row.sportChannels')}>
+                {sportChannels.slice(0, CHANNEL_ROW).map((channel) => (
+                  <SportChannelCard key={channel.id} channel={channel} guide={channelGuide.get(channel.id) ?? null} onPlay={() => onPlayChannel(channel)} />
+                ))}
+              </Section>
+            ) : null
+          }
         />
       </main>
     </>
+  )
+}
+
+/** The replays chip's mark: a turning arrow. */
+function ReplayMark(): React.JSX.Element {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </svg>
   )
 }
 

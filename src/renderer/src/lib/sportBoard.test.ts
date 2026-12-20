@@ -3,15 +3,20 @@ import { describe, expect, it } from 'vitest'
 import type { Match } from '@shared/types'
 import {
   airedOf,
+  boardColumns,
   boardEntries,
+  boardSections,
   competitionRank,
   filterEntries,
-  flattenGroups,
-  groupEntries,
+  flattenSections,
   nowItemIndex,
   offsetsOf,
+  posterState,
+  posterUnit,
+  teamInitials,
   visibleRange,
-  type BoardEntry
+  type BoardEntry,
+  type BoardSection
 } from './sportBoard'
 
 const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 17, hour, minute)
@@ -84,46 +89,108 @@ describe('the Sport page board', () => {
     expect(homes(filterEntries(entries, 'all', null, (entry) => entry.start >= at(17)))).toEqual(['Efes', 'Arsenal'])
   })
 
-  it('lists a channel’s ten games in kick-off order, a slot by competition, Turkey’s first', () => {
+  it('lays the cards four abreast from a 1440 window, three from 1200, two below', () => {
+    expect([1920, 1440, 1439, 1280, 1200, 1152, 1100].map(boardColumns)).toEqual([4, 4, 3, 3, 3, 2, 2])
+    expect(posterUnit(0.75)).toBe(1)
+    expect(posterUnit(0.6)).toBe(1)
+    expect(posterUnit(1)).toBeCloseTo(1.333, 3)
+  })
+})
+
+describe('the sections of the list', () => {
+  const local = (hour: number, minute = 0): number => new Date(2026, 11, 17, hour, minute).getTime()
+  const homes = (section: BoardSection | undefined): string[] => section?.entries.map((entry) => entry.match.home) ?? []
+  const spans = (sections: BoardSection[]): string[] =>
+    sections.map((section) => (section.kind === 'time' ? `${new Date(section.from).getHours()}-${new Date(section.to).getHours()}` : section.kind))
+
+  it('puts the games on now first, then the rest by kick-off hour, a busy hour alone', () => {
     const entries = boardEntries(
-      Array.from({ length: 10 }, (_, index) => match(`Home${index}`, at(index * 2 + 1)))
-        .concat(match('Alanya', at(19)))
-        .concat(match('Arsenal', at(19), { league: 'Premier League' })),
-      at(0)
+      [
+        match('Live', local(11), { league: 'Premier League', leagueCountry: 'gb' }),
+        match('Derbi', local(11, 30)),
+        ...['A', 'B', 'C', 'D'].map((home, index) => match(home, local(20, index * 15))),
+        ...['E', 'F', 'G', 'H'].map((home) => match(home, local(21)))
+      ],
+      local(12)
     )
-    const groups = groupEntries(entries, collator)
-    expect(groups.map((group) => [group.start, group.league, group.entries.length])).toEqual([
-      ...Array.from({ length: 9 }, (_, index) => [at(index * 2 + 1), 'Süper Lig', 1]),
-      [at(19), 'Süper Lig', 2],
-      [at(19), 'Premier League', 1]
-    ])
-    expect(groups.at(-2)?.entries.map((entry) => entry.match.home)).toEqual(['Alanya', 'Home9'])
+    const sections = boardSections(entries, local(12), collator, 4)
+    expect(spans(sections)).toEqual(['live', '20-20', '21-21'])
+    // On now: Turkey's first, then the rest.
+    expect(homes(sections[0])).toEqual(['Derbi', 'Live'])
+    expect(homes(sections[1])).toEqual(['A', 'B', 'C', 'D'])
   })
 
-  it('jumps to the first group on now, else the next to come', () => {
-    const entries = boardEntries([match('Live', at(11)), match('Next', at(15)), match('Early', at(10, 30))], at(12))
-    const items = flattenGroups(groupEntries(entries, collator))
-    expect(items.map((item) => item.kind)).toEqual(['header', 'entry', 'header', 'entry', 'header', 'entry'])
-    expect(nowItemIndex(items, at(12))).toBe(0)
-    const upcoming = flattenGroups(groupEntries(boardEntries([match('Next', at(15))], at(12)), collator))
-    expect(nowItemIndex(upcoming, at(12))).toBe(0)
-    expect(nowItemIndex([], at(12))).toBe(-1)
+  it('runs quiet hours on under one heading until a line of cards is full, so no line holds one card and three gaps', () => {
+    const entries = boardEntries(
+      [match('A', local(13)), match('B', local(14, 30)), match('C', local(14, 45)), match('D', local(15, 45)), ...['E', 'F', 'G', 'H', 'I'].map((home) => match(home, local(19)))],
+      local(12)
+    )
+    const sections = boardSections(entries, local(12), collator, 4)
+    expect(spans(sections)).toEqual(['13-15', '19-19'])
+    expect(sections[0]).toMatchObject({ from: local(13), to: local(15, 45) })
+    expect(homes(sections[0])).toEqual(['A', 'B', 'C', 'D'])
+    // Three columns: the fourth quiet game starts the next section, which runs on into the evening.
+    expect(spans(boardSections(entries, local(12), collator, 3))).toEqual(['13-14', '15-19'])
+    // The last section keeps what is left, however few.
+    expect(spans(boardSections(boardEntries([match('Late', local(23))], local(12)), local(12), collator, 4))).toEqual(['23-23'])
   })
 
-  it('lays a kick-off\'s games two abreast across its competitions, under one heading for the hour', () => {
+  it('orders an hour Turkey → Europe’s cups → big leagues → the rest, then by kick-off, competition and home side', () => {
     const entries = boardEntries(
-      [match('A', at(15)), match('B', at(15)), match('C', at(15), { league: 'Premier League' }), match('Later', at(17))],
-      at(12)
+      [
+        match('Persib', local(19), { league: 'Liga 1', leagueCountry: 'id' }),
+        match('Arsenal', local(19), { league: 'Premier League', leagueCountry: 'gb' }),
+        match('Roma', local(19, 45), { league: 'UEFA Europa League' }),
+        match('Fenerbahçe', local(19, 30)),
+        match('Alanya', local(19, 30))
+      ],
+      local(12)
     )
-    const items = flattenGroups(groupEntries(entries, collator), 2)
-    expect(items.map((item) => (item.kind === 'header' ? `header${item.byTime ? ' by time' : ''}` : item.entries.map((entry) => entry.match.home).join('+')))).toEqual([
-      'header by time',
-      'A+B',
-      'C',
-      'header by time',
-      'Later'
+    expect(homes(boardSections(entries, local(12), collator, 4)[0])).toEqual(['Alanya', 'Fenerbahçe', 'Roma', 'Arsenal', 'Persib'])
+  })
+
+  it('lists the replays on air apart from those to come', () => {
+    const entries = boardEntries(
+      [match('Tape', local(11, 30), { tag: 'replay' }), match('Later', local(18), { tag: 'replay' })],
+      local(12)
+    )
+    expect(spans(boardSections(filterEntries(entries, 'replays', null, everyDay), local(12), collator, 2))).toEqual(['onAir', '18-18'])
+  })
+
+  it('lays each section out as its heading and lines of cards, and jumps to what is on now', () => {
+    const entries = boardEntries([match('Live', local(11)), ...['A', 'B', 'C', 'D', 'E'].map((home) => match(home, local(15)))], local(12))
+    const items = flattenSections(boardSections(entries, local(12), collator, 4), 4)
+    expect(items.map((item) => (item.kind === 'header' ? `[${item.section.kind}]` : item.entries.map((entry) => entry.match.home).join('+')))).toEqual([
+      '[live]',
+      'Live',
+      '[time]',
+      'A+B+C+D',
+      'E'
     ])
-    expect(flattenGroups(groupEntries(entries, collator)).filter((item) => item.kind === 'header')).toHaveLength(3)
+    expect(nowItemIndex(items, local(12))).toBe(0)
+    const upcoming = flattenSections(boardSections(boardEntries([match('Next', local(15))], local(12)), local(12), collator, 4), 4)
+    expect(nowItemIndex(upcoming, local(12))).toBe(0)
+    expect(nowItemIndex([], local(12))).toBe(-1)
+  })
+})
+
+describe('a card', () => {
+  it('says live with its clock, still to come, or a replay with when its game aired', () => {
+    const [live, next] = boardEntries([match('Live', at(11), { clock: { minute: 67, added: false } }), match('Next', at(15))], at(12))
+    expect(live && posterState(live)).toEqual({ kind: 'live', clock: { minute: 67, added: false } })
+    expect(next && posterState(next)).toEqual({ kind: 'upcoming' })
+    const [tape] = boardEntries([match('Tape', at(11), { tag: 'replay', airedAt: at(9) })], at(12))
+    expect(tape && posterState(tape)).toEqual({ kind: 'recorded', tag: 'replay', aired: { at: at(9), earlierDay: false } })
+  })
+
+  it('puts a side’s letters on its plate when it has no crest', () => {
+    expect(teamInitials('Real Madrid')).toBe('RM')
+    expect(teamInitials('Galatasaray')).toBe('GAL')
+    expect(teamInitials('İstanbul Başakşehir')).toBe('İB')
+    expect(teamInitials('Paris Saint-Germain')).toBe('PSG')
+    expect(teamInitials('Miami')).toBe('MIA')
+    expect(teamInitials('Kasımpaşa')).toBe('KAS')
+    expect(teamInitials('İstanbulspor')).toBe('İST')
   })
 })
 
@@ -159,18 +226,5 @@ describe('the order of a kick-off slot', () => {
     expect(competitionRank('Premier League', 'kz')).toBe(3)
     expect(competitionRank('FA Cup', 'th')).toBe(3)
     expect(competitionRank('Liga Nusantara', 'id')).toBe(3)
-  })
-
-  it('keeps every game, the slot’s competitions in that order', () => {
-    const entries = boardEntries(
-      [
-        match('Persib', at(19), { league: 'Liga 1', leagueCountry: 'id' }),
-        match('Arsenal', at(19), { league: 'Premier League', leagueCountry: 'gb' }),
-        match('Roma', at(19), { league: 'UEFA Europa League' }),
-        match('Fenerbahçe', at(19))
-      ],
-      at(12)
-    )
-    expect(groupEntries(entries, collator).map((group) => group.league)).toEqual(['Süper Lig', 'UEFA Europa League', 'Premier League', 'Liga 1'])
   })
 })

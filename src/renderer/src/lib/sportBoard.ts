@@ -2,8 +2,9 @@ import type { Match, Sport } from '@shared/types'
 
 /*
  * The Sport page's list: every game of the day on the provider's channels (decisions 2026-12-17: games the
- * provider does not carry are not shown), each on all its channels. Grouped by kick-off and competition,
- * filtered by sport, day and the page's chips, and laid out flat for a windowed list.
+ * provider does not carry are not shown), each once on all its channels (main sportDay.ts mergeSameGames).
+ * Filtered by sport, day and the page's chips, in sections (on now, then by kick-off hour) laid out as lines of
+ * cards for a windowed list.
  */
 
 /**
@@ -22,26 +23,6 @@ type EntryBase = {
   live: boolean
 }
 export type BoardEntry = EntryBase & { match: Match }
-
-export type BoardGroup = {
-  key: string
-  start: number
-  league: string
-  country: string | null
-  /** Where the competition comes in its kick-off slot (competitionRank). */
-  rank: number
-  live: boolean
-  entries: BoardEntry[]
-}
-
-/**
- * A heading, or one line of games: one game, or side by side as many as the list has columns. In one column a
- * heading is a competition's ("13:00 · Süper Lig"); in two it is the kick-off's alone (`byTime`), as the TVs' rows
- * are hours, and each game names its own competition.
- */
-export type BoardItem =
-  | { kind: 'header'; key: string; group: BoardGroup; byTime?: boolean }
-  | { kind: 'entry'; key: string; entries: BoardEntry[] }
 
 /** A game shown again, or its highlights. */
 export const isRecorded = (match: Match): boolean => match.tag === 'replay' || match.tag === 'highlights'
@@ -136,69 +117,137 @@ export function competitionRank(league: string, region: string | null): number {
 
 
 /**
- * The entries by kick-off and competition, in kick-off order, a slot's competitions by competitionRank;
- * within a group by home side. A channel's ten games of a day are ten rows.
+ * The card's measures in the design's px (P2 · Saha çizgileri), times the card unit --sk: the field 150, the body
+ * 14 + names 2 x 20 + 2 + 10 + competition 15 + 10 + button 34 + 16 = 141, the 1 px border twice; 18 between two
+ * cards and two lines; a section's heading.
  */
-export function groupEntries(entries: readonly BoardEntry[], collator: Intl.Collator): BoardGroup[] {
-  const groups = new Map<string, BoardGroup>()
-  for (const entry of entries) {
-    const key = `${entry.start}|${entry.league.toLocaleLowerCase('tr')}|${entry.country ?? ''}`
-    const group = groups.get(key)
-    if (group) {
-      group.entries.push(entry)
-      group.live ||= entry.live
-    } else
-      groups.set(key, {
-        key,
-        start: entry.start,
-        league: entry.league,
-        country: entry.country,
-        rank: competitionRank(entry.league, entry.country),
-        live: entry.live,
-        entries: [entry]
-      })
-  }
-  const byHome = (a: BoardEntry, b: BoardEntry): number => collator.compare(a.match.home, b.match.home)
-  return [...groups.values()]
-    .map((group) => ({ ...group, entries: [...group.entries].sort(byHome) }))
-    .sort((a, b) => a.start - b.start || a.rank - b.rank || collator.compare(a.league, b.league))
+export const POSTER = { field: 150, body: 141, height: 293, gap: 18, heading: 64 } as const
+
+/** The card unit in px: the design's px up to a 1440 window, growing with the page's --u past it (1.33 at 1920). */
+export const posterUnit = (unit: number): number => Math.max(1, (unit * 1920) / 1440)
+
+/** The list's columns at a window width: four from 1440, three from 1200 (a 1280 window), two below. */
+export function boardColumns(windowWidth: number): number {
+  if (windowWidth >= 1440) return 4
+  if (windowWidth >= 1200) return 3
+  return 2
 }
 
-/** The groups as one flat list of headers and rows, for the windowed list. */
-export function flattenGroups(groups: readonly BoardGroup[], columns = 1): BoardItem[] {
+/**
+ * A part of the list under one heading spanning the width: the games on now ("Şimdi canlı"), the replays on air
+ * ("Şimdi yayında"), or games still to come from [from] to [to] (one kick-off hour, or a few quiet hours together).
+ */
+export type BoardSection = {
+  key: string
+  kind: 'live' | 'onAir' | 'time'
+  /** The first and the last kick-off in it. */
+  from: number
+  to: number
+  entries: BoardEntry[]
+}
+
+/** A heading, or one line of cards: as many as the list has columns, the section's last line what is left. */
+export type BoardItem = { kind: 'header'; key: string; section: BoardSection } | { kind: 'row'; key: string; entries: BoardEntry[] }
+
+/** The clock hour a time falls in, in the viewer's time zone. */
+const hourOf = (time: number): number => {
+  const date = new Date(time)
+  date.setMinutes(0, 0, 0)
+  return date.getTime()
+}
+
+/**
+ * The entries as the list's sections (decisions 2026-12-20, P2 cards): what is on now first (games live, or in the
+ * replays' view the replays already on air), then the rest by kick-off hour. An hour with fewer games than a line has
+ * cards runs on with the next hours under one heading ("13:00 – 15:45") until a line is full, so no heading stands
+ * over a line of one card and three gaps; each card shows its own kick-off. Within a section by hour, then
+ * Turkey → Europe's cups → big leagues → the rest (competitionRank), then kick-off, competition and home side.
+ */
+export function boardSections(entries: readonly BoardEntry[], now: number, collator: Intl.Collator, columns: number): BoardSection[] {
   const across = Math.max(1, Math.floor(columns))
-  /* Side by side, a kick-off's competitions run on together (in their rank order): one game per competition, the usual case, would leave every right-hand column empty. */
-  const blocks = across === 1 ? groups : byKickOff(groups)
-  return blocks.flatMap((group): BoardItem[] => {
-    const lines: BoardItem[] = [across === 1 ? { kind: 'header', key: `h|${group.key}`, group } : { kind: 'header', key: `h|${group.key}`, group, byTime: true }]
-    for (let i = 0; i < group.entries.length; i += across) {
-      const entries = group.entries.slice(i, i + across)
-      lines.push({ kind: 'entry', key: entries.map((entry) => entry.key).join('+'), entries })
+  const rank = new Map(entries.map((entry) => [entry, competitionRank(entry.league, entry.country)]))
+  const order = (a: BoardEntry, b: BoardEntry): number =>
+    hourOf(a.start) - hourOf(b.start) ||
+    (rank.get(a) ?? 3) - (rank.get(b) ?? 3) ||
+    a.start - b.start ||
+    collator.compare(a.league, b.league) ||
+    collator.compare(a.match.home, b.match.home)
+  const onNow = (entry: BoardEntry): boolean => entry.live || (isRecorded(entry.match) && entry.start <= now)
+  const section = (kind: BoardSection['kind'], list: BoardEntry[]): BoardSection => {
+    const from = Math.min(...list.map((entry) => entry.start))
+    return { key: kind === 'time' ? `t|${from}` : kind, kind, from, to: Math.max(...list.map((entry) => entry.start)), entries: list }
+  }
+
+  const sections: BoardSection[] = []
+  const current = entries.filter(onNow)
+  if (current.length) {
+    const live = current.some((entry) => entry.live)
+    sections.push(section(live ? 'live' : 'onAir', [...current].sort((a, b) => (rank.get(a) ?? 3) - (rank.get(b) ?? 3) || order(a, b))))
+  }
+
+  const hours = new Map<number, BoardEntry[]>()
+  for (const entry of entries) {
+    if (onNow(entry)) continue
+    const hour = hourOf(entry.start)
+    const list = hours.get(hour)
+    if (list) list.push(entry)
+    else hours.set(hour, [entry])
+  }
+  let pending: BoardEntry[] = []
+  for (const hour of [...hours.keys()].sort((a, b) => a - b)) {
+    pending.push(...(hours.get(hour) ?? []))
+    if (pending.length >= across) {
+      sections.push(section('time', pending.sort(order)))
+      pending = []
+    }
+  }
+  if (pending.length) sections.push(section('time', pending.sort(order)))
+  return sections
+}
+
+/** The sections as one flat list of headings and lines of cards, for the windowed list. */
+export function flattenSections(sections: readonly BoardSection[], columns: number): BoardItem[] {
+  const across = Math.max(1, Math.floor(columns))
+  return sections.flatMap((section): BoardItem[] => {
+    const lines: BoardItem[] = [{ kind: 'header', key: `h|${section.key}`, section }]
+    for (let i = 0; i < section.entries.length; i += across) {
+      const entries = section.entries.slice(i, i + across)
+      lines.push({ kind: 'row', key: entries.map((entry) => entry.key).join('+'), entries })
     }
     return lines
   })
 }
 
-/** Consecutive groups of one kick-off as one, keeping their order. */
-function byKickOff(groups: readonly BoardGroup[]): BoardGroup[] {
-  const out: BoardGroup[] = []
-  for (const group of groups) {
-    const last = out.at(-1)
-    if (last && last.start === group.start) {
-      last.entries.push(...group.entries)
-      last.live ||= group.live
-    } else {
-      out.push({ ...group, key: `t|${group.start}`, league: '', country: null, entries: [...group.entries] })
-    }
-  }
-  return out
+/** The heading "now" jumps to: what is on now, else the first still to come; -1 for none. */
+export function nowItemIndex(items: readonly BoardItem[], now: number): number {
+  const current = items.findIndex((item) => item.kind === 'header' && item.section.kind !== 'time')
+  if (current >= 0) return current
+  return items.findIndex((item) => item.kind === 'header' && item.section.to >= now)
 }
 
-/** The header "now" jumps to: the first group with a game on, else the first still to come; -1 for none. */
-export function nowItemIndex(items: readonly BoardItem[], now: number): number {
-  const live = items.findIndex((item) => item.kind === 'header' && item.group.live)
-  if (live >= 0) return live
-  return items.findIndex((item) => item.kind === 'header' && item.group.start >= now)
+/** What a card says in its middle, under the score or the kick-off. */
+export type PosterState =
+  | { kind: 'live'; clock: Match['clock'] }
+  | { kind: 'upcoming' }
+  | { kind: 'recorded'; tag: 'replay' | 'highlights'; aired: { at: number; earlierDay: boolean } | null }
+
+/** A card's state: live with its minute, still to come, or a replay (or highlights) with when the game aired. */
+export function posterState(entry: BoardEntry): PosterState {
+  const { match } = entry
+  if (match.tag === 'replay' || match.tag === 'highlights') return { kind: 'recorded', tag: match.tag, aired: airedOf(match) }
+  if (entry.live) return { kind: 'live', clock: match.clock }
+  return { kind: 'upcoming' }
+}
+
+/** A side's letters on its plate when there is no crest: "Real Madrid" RM, "Galatasaray" GAL, "Miami" MIA. */
+export function teamInitials(name: string): string {
+  const words = name
+    .replace(/[^\p{L}\p{N} ]+/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  const letters = words.length > 1 ? words.slice(0, 3).map((word) => [...word][0] ?? '').join('') : [...(words[0] ?? '')].slice(0, 3).join('')
+  // Turkish capitals only for a Turkish name: "Miami" is MIA, "Kasımpaşa" KAS, "İstanbulspor" İST.
+  return letters.toLocaleUpperCase(/[çğıİöşüÇĞÖŞÜ]/.test(name) ? 'tr' : 'en')
 }
 
 /** Where each item starts, and after the last one the list's whole height. */
