@@ -1,4 +1,5 @@
 import type { Channel, EpgEntry, Match, MatchClock, Sport } from '../shared/types'
+import { isUefaClubCup } from './competitions'
 import type { FeedFixture } from './fixtureFeed'
 import { detectSport, parseFixture } from './fixtures'
 import { type NearIndex, nearIndex, pairedWords, withAliases, withNearWords } from './teamAliases'
@@ -607,6 +608,25 @@ function namesShort(home: Side, away: Side, team: Team): boolean {
 }
 
 /**
+ * A UEFA club cup game the complete football list does not have, though it lists that hour's games:
+ * an old one shown again (tabii Spor airs "LASK - Fenerbahçe | UEFA Şampiyonlar Ligi Grup Maçları" on a
+ * Sunday). Every game of the Champions, Europa and Conference League is in the list, under names the guide's
+ * pair with, so one it lacks is not played then. Not when the title says it is live, nor for youth or women's
+ * sides (their cups are less sure to be listed), nor past the list's last kick-off (tomorrow not read yet).
+ */
+export function oldCupGame(match: Pick<Match, 'start' | 'league'>, marked: boolean, sport: Sport, said: TeamKind, footballUntil: number): boolean {
+  return (
+    sport === 'football' &&
+    !marked &&
+    !said.youth &&
+    !said.women &&
+    !said.reserve &&
+    match.start <= footballUntil &&
+    isUefaClubCup(match.league)
+  )
+}
+
+/**
  * The guide's matches checked against the feed.
  *
  * One the feed also has is dropped when the feed's copy was placed on a channel or the game is over, and
@@ -616,7 +636,8 @@ function namesShort(home: Side, away: Side, team: Team): boolean {
  * holds yesterday's games for it, as channels repeat them the next day under the old title. One of whose sides plays another game that day is a replay too. And one the
  * feed has no game for, though it lists every game of the sport and knows a side of it, is not called live
  * unless its own title says so: it is listed, as the channel does show it, but an old game under its old
- * title is the likeliest. Sides the feed has never heard of (a friendly, a panel's own fixtures) are the
+ * title is the likeliest. A UEFA club cup game the feed lacks at an hour it covers is a replay
+ * (oldCupGame). Sides the feed has never heard of (a friendly, a panel's own fixtures) are the
  * guide's to tell. A match a list of the games to be played puts on its channel (listed) is kept as it is.
  *
  * A guide entry of no known sport that the feed does not know is left out once the football feed answered,
@@ -634,6 +655,12 @@ export function checkGuideMatches(
   const placed = new Set(feedMatches.map((feed) => `${feed.start}|${feed.home}`))
   const footballRead = fixtures.some((fixture) => fixture.sport === 'football')
   const complete = new Set(fixtures.filter((fixture) => fixture.id.startsWith(COMPLETE_FEED)).map((fixture) => fixture.sport))
+  // The latest kick-off of the complete football list: up to it, the feed holds every game of the big cups.
+  const footballUntil = fixtures.reduce(
+    (latest, fixture) =>
+      fixture.sport === 'football' && fixture.id.startsWith(COMPLETE_FEED) ? Math.max(latest, fixture.start) : latest,
+    -Infinity
+  )
   const kept: Match[] = []
   for (const { match: listed, known: sportNamed, kind, marked, listed: onList } of guideMatches) {
     /* The mobile reading of a guide match: a sport it does not name is null. */
@@ -747,7 +774,7 @@ export function checkGuideMatches(
         ({ fixture, kind }) => fixture.sport === sport && sameKind(kind, said) && Math.abs(fixture.start - match.start) <= restOf(sport)
       )
     const knows = (side: Side): boolean => [...side].some((word) => known.has(word))
-    if (busy) kept.push(replay())
+    if (busy || oldCupGame(match, match.marked, sport, said, footballUntil)) kept.push(replay())
     else if (complete.has(sport) && !match.marked && (knows(home) || knows(away)))
       kept.push({ ...listed, live: false, clock: null, tag: match.tag === 'live' ? 'scheduled' : match.tag })
     else kept.push(listed)

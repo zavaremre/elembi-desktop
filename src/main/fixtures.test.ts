@@ -123,6 +123,36 @@ describe('parseFixture', () => {
     })
   })
 
+  it('reads the mark a part beside the sides carries, as the feed writes a replay after the last bar', () => {
+    // tabii Spor, 2026-12-20 18:20: the feed marked it a replay; the mark sat after the competition.
+    const title = asReplayTitle('LASK - Fenerbahçe | UEFA Şampiyonlar Ligi Grup Maçları')
+    expect(parseFixture(title)).toEqual({
+      league: 'UEFA Şampiyonlar Ligi Grup Maçları',
+      home: 'LASK',
+      away: 'Fenerbahçe',
+      tag: 'replay'
+    })
+    expect(parseFixture('Canlı | Arsenal - Chelsea | Premier League')).toMatchObject({ away: 'Chelsea', tag: 'live' })
+    // The sides' own mark leads: a live game whose competition part says "Tekrar" is not taken for one.
+    expect(parseFixture('Arsenal - Chelsea CANLI | Premier League')).toMatchObject({ tag: 'live' })
+  })
+
+  it('takes the competition from a heading glued to the home side', () => {
+    expect(parseFixture('UEFA ŞAMPİYONLAR LİGİ FUTBOL KARŞILAŞMASI LENS - BODO/GLIMT')).toMatchObject({
+      league: 'UEFA ŞAMPİYONLAR LİGİ',
+      home: 'LENS'
+    })
+    expect(parseFixture('UEFA ŞAMPİYONLAR LİGİ FUTBOL KARŞILAŞMASI VILLAREAL - SABAH')).toMatchObject({
+      league: 'UEFA ŞAMPİYONLAR LİGİ',
+      home: 'VILLAREAL',
+      away: 'SABAH'
+    })
+    expect(
+      parseFixture('TRENDYOL 1.LİG FUTBOL KARŞILAŞMASI 19.HAFTA MUĞLASPOR KULÜBÜ - KEÇTAŞ ANKARA KEÇİÖRENGÜCÜ')
+    ).toMatchObject({ league: 'TRENDYOL 1.LİG' })
+    expect(parseFixture('Futbol KarşılaşmasıInter - Genoa')).toMatchObject({ league: null, home: 'Inter' })
+  })
+
   it('reads a condensed "90in30" game as a replay', () => {
     expect(parseFixture('90in30: Atletico Mineiro (BRA) - Boca Juniors (ARG), CONMEBOL Sudamericana (Finale)')).toMatchObject({
       home: 'Atletico Mineiro',

@@ -101,6 +101,15 @@ const SAYS_MATCH = /ma[çc][ıi]|kar[şs][ıi]la[şs]|match|spiel|partido|partit
 /** "90in30": a whole game cut to half an hour, shown after it was played. */
 const CONDENSED = /^\s*90\s*in\s*30\s*:\s*/i
 const TEAM_MAX = 26
+/** The competition such a heading opens with: "UEFA ŞAMPİYONLAR LİGİ" of "… FUTBOL KARŞILAŞMASI". */
+const HEADING_COMPETITION =
+  /^(.*?)\s*(?:fu(?:t|ß|ss)bol|basketbol|voleybol|hentbol)?\s*(?:kar[şs][ıi]la[şs]mas[ıi]|m[üu]sabakas[ıi])/iu
+
+/** The competition a heading glued to the home side names, when it names one. */
+function headingCompetition(side: string): string | null {
+  const named = tidy(HEADING_COMPETITION.exec(side)?.[1] ?? '')
+  return /\p{L}{3}/u.test(named) && named.length <= 44 ? named : null
+}
 
 export interface ParsedFixture {
   league: string | null
@@ -145,13 +154,11 @@ export function parseFixture(rawTitle: string, description = ''): ParsedFixture 
   if (!title || /haber|bülten|bulten|gündem|gundem|basın|program rehberi/i.test(title)) return null
   if (MAGAZINE.test(title)) return null
 
-  let tag: FixtureTag = 'scheduled'
-  for (const marker of MARKERS) {
-    if (marker.re.test(title)) {
-      tag = marker.tag
-      break
-    }
-  }
+  // The side part's own mark first; else one the other parts carry: "LASK - Fenerbahçe | UEFA Şampiyonlar Ligi
+  // Grup Maçları / Tekrar" is the game shown again (the sports feed's replay mark lands after the last bar).
+  const marker =
+    MARKERS.find((each) => each.re.test(title)) ?? (title === whole ? undefined : MARKERS.find((each) => each.re.test(whole)))
+  let tag: FixtureTag = marker?.tag ?? 'scheduled'
   if (CONDENSED.test(title)) tag = 'replay'
 
   const leagueMatch = LEAGUE_PREFIX.exec(title)
@@ -203,6 +210,7 @@ export function parseFixture(rawTitle: string, description = ''): ParsedFixture 
     parts = [tight[1] ?? '', tight[2] ?? '']
   }
   league ??= beside && beside.length <= 44 ? tidy(beside) || null : null
+  league ??= headingCompetition(parts[0])
 
   const home = capitalise(trimSide(parts[0].replace(GLUED_MATCHDAY, '').replace(GLUED_HEADING, '')))
   const away = trimSide(parts[1])

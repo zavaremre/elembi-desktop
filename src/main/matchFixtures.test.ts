@@ -436,6 +436,54 @@ describe('checkGuideMatches', () => {
     expect(check([friendly], feed, [], now)).toEqual([listed])
   })
 
+  describe('a European cup game the complete football list lacks', () => {
+    // 2026-12-20, a Sunday: tabii Spor airs an old Champions League game at 18:20 Istanbul; the day's list
+    // (api-sports, complete) has no LASK or Fenerbahçe football game, but games up to 23:00.
+    const sunday = (hour: number, minute = 0): number => Date.UTC(2026, 11, 20, hour, minute)
+    const list: FeedFixture[] = [
+      { ...fixture(['Lens'], ['Reipertswiller'], sunday(20)), id: 'apisports:football:1' },
+      { ...fixture(['Fenerbahce'], ['Turk Telekom'], sunday(14, 30)), id: 'apisports:basketball:2', sport: 'basketball' }
+    ]
+    const tabii = (home: string, away: string, start: number, league: string): GuideEntry => ({
+      ...guideMatch(home, away, start),
+      channelName: 'TABii SPOR',
+      league,
+      live: false,
+      tag: 'scheduled'
+    })
+    const lask = tabii('LASK', 'Fenerbahçe', sunday(15, 20), 'UEFA Şampiyonlar Ligi Grup Maçları')
+
+    it('is the game shown again', () => {
+      const [checked] = check([lask], list, [], sunday(15))
+      expect(checked).toMatchObject({ home: 'LASK', away: 'Fenerbahçe', live: false, tag: 'replay' })
+    })
+
+    it('is the game itself when the list has it at its kick-off', () => {
+      const tonight = [...list, { ...fixture(['LASK Linz'], ['Fenerbahce'], sunday(15, 30)), id: 'apisports:football:3' }]
+      const [checked] = check([lask], tonight, [], sunday(15))
+      expect(checked).toMatchObject({ tag: 'scheduled', verified: true })
+    })
+
+    it('stays a game when its title says live, or the list has not reached its hour', () => {
+      const said = { ...lask, marked: true }
+      expect(check([said], list, [], sunday(15))[0]).not.toMatchObject({ tag: 'replay' })
+      const tomorrow = { ...lask, start: sunday(15, 20) + 24 * 3600_000, stop: sunday(17) + 24 * 3600_000 }
+      expect(check([tomorrow], list, [], sunday(15))[0]).not.toMatchObject({ tag: 'replay' })
+    })
+
+    it('leaves the other competitions and the youth cups as they were', () => {
+      const cup = tabii('Lask', 'Sturm Graz', sunday(15, 20), 'ÖFB Cup')
+      expect(check([cup], list, [], sunday(15))[0]).not.toMatchObject({ tag: 'replay' })
+      const league = tabii('Galatasaray', 'Göztepe', sunday(15, 20), 'Trendyol Süper Lig')
+      expect(check([league], list, [], sunday(15))[0]).not.toMatchObject({ tag: 'replay' })
+      const youth = {
+        ...tabii('LASK U19', 'Fenerbahçe U19', sunday(15, 20), 'UEFA Youth League'),
+        kind: { women: false, youth: true, reserve: false }
+      }
+      expect(check([youth], list, [], sunday(15))[0]).not.toMatchObject({ tag: 'replay' })
+    })
+  })
+
   it('drops the guide copy of a game the feed placed on a channel', () => {
     const feed = [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45))]
     const placed = [{ ...guideMatch('Bayern Munich', 'Arsenal', at(19, 45)), verified: true }]
