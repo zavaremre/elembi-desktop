@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from './config'
 import { getJson } from './http'
+import { movieGenreIds } from '../shared/genres'
 import { parseTitle, sameTitle } from '../shared/title'
 import type { ArtworkRequest, TitleFacts } from '../shared/types'
 
@@ -19,27 +20,9 @@ interface CacheRow {
   at: number
 }
 
-/*
- * Series carry TMDB's TV genres, a few of which fold two movie genres into
- * one. Home's genre rows are the movie list, so a series is read as both
- * halves; the TV-only ones (news, talk, reality, soap) have no row to join.
- */
-const TV_TO_MOVIE: Record<number, number[]> = {
-  10759: [28, 12],
-  10765: [878, 14],
-  10768: [10752],
-  10762: [10751]
-}
-const TV_ONLY = new Set([10763, 10764, 10766, 10767])
-
+/* Series carry TMDB's TV genres; Home's genre rows are the movie list, so a series is read as both halves. */
 function movieGenres(kind: ArtworkRequest['kind'], ids: number[]): number[] {
-  if (kind === 'vod') return ids
-  const out = new Set<number>()
-  for (const id of ids) {
-    if (TV_ONLY.has(id)) continue
-    for (const mapped of TV_TO_MOVIE[id] ?? [id]) out.add(mapped)
-  }
-  return [...out]
+  return movieGenreIds(kind === 'vod' ? 'movie' : 'tv', ids)
 }
 
 let cache: Record<string, CacheRow> | null = null

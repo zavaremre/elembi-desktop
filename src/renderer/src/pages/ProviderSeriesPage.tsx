@@ -3,11 +3,12 @@ import { useT } from '@/i18n'
 import { EpisodeList } from '@/components/EpisodeList'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { PersonCard } from '@/components/PersonCard'
-import { PosterCard } from '@/components/PosterCard'
+import { RelatedRow } from '@/components/RelatedRow'
 import { Row } from '@/components/Row'
 import { TitleStage } from '@/components/TitleStage'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { useAsync } from '@/hooks/useAsync'
+import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSeries'
@@ -27,9 +28,13 @@ interface ProviderSeriesPageProps {
   onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
   favorites: Favorites
   onOpenTmdb: (item: TmdbItem) => void
+  /** A provider entry in a related row (category, catalogue fill): opens the provider's page. */
+  onOpenVod: (item: VodItem) => void
   onPerson: (person: { id: number; name: string }) => void
   /** Only titles the provider carries are offered as related watching. */
   isPlayable: (item: TmdbItem) => boolean
+  /** The catalogue the related rows are matched against and filled from. */
+  catalogue: RelatedCatalogue
 }
 
 /**
@@ -63,10 +68,20 @@ function playTarget(seasons: ProviderSeason[], progress: Progress[]): { season: 
  * A series' page as the TV draws it (apps/tv-android detail/SeriesScreen.kt), with the poster at the right as on a
  * film's page (Emre, 2026-12-20: "Afiş gelmiyor"): the facts line, the logo, the score and genres, the plot, Play (or where the viewer
  * left off) and the heart; then "Episodes" with the seasons as one sideways row of chips and the season's
- * episodes one under another as on the phones, then the cast and the similar and recommended titles the
- * provider has.
+ * episodes one under another as on the phones, then the cast and the related rows the provider has titles for
+ * (useRelatedRows: the creator's other series, the channel, the provider category, the similar series).
  */
-export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, onOpenTmdb, onPerson, isPlayable }: ProviderSeriesPageProps): React.JSX.Element {
+export function ProviderSeriesPage({
+  item,
+  progress,
+  onPlayEpisodes,
+  favorites,
+  onOpenTmdb,
+  onOpenVod,
+  onPerson,
+  isPlayable,
+  catalogue
+}: ProviderSeriesPageProps): React.JSX.Element {
   const t = useT()
   const view = useProviderSeries(item)
   const seasons = view.data?.seasons ?? []
@@ -90,6 +105,7 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
   const seriesWords = `${tmdb?.title ?? ''} ${item.name}`
   const shares = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
   const detail = full.data
+  const related = useRelatedRows(detail, item, catalogue, progress, isPlayable)
 
   const queueOf = (seasonNumber: number): EpisodeTarget[] =>
     (seasons.find((season) => season.season === seasonNumber)?.episodes ?? []).map((episode) => ({
@@ -122,9 +138,6 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
     target && target.resumed
       ? t('series.episode', { season: target.season, episode: seasons.find((s) => s.season === target.season)?.episodes[target.index]?.num ?? 1 })
       : t('season.playFirst')
-  const related = (list: TmdbItem[]): TmdbItem[] => list.filter(isPlayable).filter((entry) => entry.id !== tmdb?.id)
-  const similar = related(detail?.similar ?? [])
-  const recommendations = related(detail?.recommendations ?? [])
 
   return (
     <main className="pb-[calc(var(--u)*96)]">
@@ -213,20 +226,9 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
             ))}
           </Row>
         ) : null}
-        {similar.length > 0 ? (
-          <Row title={t('detail.similar')} meta={t('detail.inProvider', { n: similar.length })}>
-            {similar.map((entry) => (
-              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} kind={entry.kind} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
-            ))}
-          </Row>
-        ) : null}
-        {recommendations.length > 0 ? (
-          <Row title={t('detail.recommended')} meta={t('detail.inProvider', { n: recommendations.length })}>
-            {recommendations.map((entry) => (
-              <PosterCard key={entry.id} title={entry.title} image={poster(entry.poster)} kind={entry.kind} rating={entry.rating} meta={entry.year} onOpen={() => onOpenTmdb(entry)} />
-            ))}
-          </Row>
-        ) : null}
+        {related.map((row) => (
+          <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenTmdb} onOpenVod={onOpenVod} />
+        ))}
       </div>
     </main>
   )

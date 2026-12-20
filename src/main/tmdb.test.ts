@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * list is read in Turkish too (Turkish panels list "Interstellar" as "Yıldızlararası"), in Turkish nothing more.
  */
 let tmdbLang = 'en-US'
+let discoverPages = 1
 const asked: URL[] = []
 
 vi.mock('./i18n', () => ({ t: (key: string) => key, uiLang: () => (tmdbLang.startsWith('en') ? 'en' : 'tr') }))
@@ -39,6 +40,9 @@ vi.mock('./http', () => ({
         id: 1,
         title: lang.startsWith('tr') ? 'Bir Film' : 'A Film',
         original_title: 'A Film',
+        genres: [{ id: 28, name: 'Action' }, { id: 878, name: 'Science Fiction' }],
+        keywords: { keywords: Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `k${i + 1}` })) },
+        production_companies: [{ id: 420, name: 'Marvel Studios' }, { id: 5, name: 'Columbia Pictures' }],
         credits: {
           crew: [
             ...['Mark Fergus', 'Hawk Ostby', 'Art Marcum', 'Matt Holloway'].map((name, i) => ({ id: 100 + i, name, job: 'Screenplay' })),
@@ -48,6 +52,29 @@ vi.mock('./http', () => ({
         translations: { translations: [{ iso_639_1: 'tr', data: { title: 'Bir Film' } }] },
         similar: { results: [film(157336, lang)] },
         recommendations: { results: [film(27205, lang), film(872585, lang)] }
+      }
+    }
+    if (url.pathname.endsWith('/tv/2')) {
+      return {
+        id: 2,
+        name: 'A Series',
+        networks: [{ id: 49, name: 'HBO' }],
+        created_by: [{ id: 66633, name: 'Vince Gilligan' }]
+      }
+    }
+    if (url.pathname.startsWith('/3/discover/')) {
+      const page = Number(url.searchParams.get('page'))
+      const ids = page === 1 ? [157336, 27205] : [872585, 27205]
+      return { total_pages: discoverPages, results: ids.map((id) => film(id, lang)) }
+    }
+    if (url.pathname.endsWith('/tv_credits')) {
+      return {
+        crew: [
+          { id: 1396, name: lang.startsWith('tr') ? 'Breaking Bad' : 'Breaking Bad', poster_path: '/bb.jpg', job: 'Creator', popularity: 50 },
+          { id: 60059, name: lang.startsWith('tr') ? 'Better Call Saul' : 'Better Call Saul', poster_path: '/bcs.jpg', job: 'Creator', popularity: 80 },
+          { id: 1396, name: 'Breaking Bad', poster_path: '/bb.jpg', job: 'Executive Producer', popularity: 50 },
+          { id: 999, name: 'Some Show', poster_path: '/s.jpg', job: 'Writer', popularity: 99 }
+        ]
       }
     }
     throw new Error(`unexpected ${url.pathname}`)
@@ -96,6 +123,77 @@ describe('tmdb rows matched against a Turkish catalogue', () => {
     expect(detail.alternativeTitles).toContain('Bir Film')
     expect(detail.similar.map((item) => item.catalogueTitle)).toEqual(['Yıldızlararası'])
     expect(detail.recommendations.map((item) => item.catalogueTitle)).toEqual(['Başlangıç', undefined])
+  })
+})
+
+describe('a title page’s studio, universe and creator rows', () => {
+  it('reads a studio’s best known films by all of its company records, one page when there is one', async () => {
+    tmdbLang = 'tr-TR'
+    discoverPages = 1
+    const { tmdb } = await import('./tmdb')
+    const films = await tmdb.franchise('movie', { by: 'companies', ids: [420, 7505] })
+    const discover = asked.filter((url) => url.pathname === '/3/discover/movie')
+    expect(discover).toHaveLength(1)
+    expect(discover[0].searchParams.get('with_companies')).toBe('420|7505')
+    expect(discover[0].searchParams.get('sort_by')).toBe('vote_count.desc')
+    expect(films.map((item) => item.id)).toEqual([157336, 27205])
+  })
+
+  it('reads a second page when TMDB has one, each title once, in Turkish too in English', async () => {
+    tmdbLang = 'en-US'
+    discoverPages = 5
+    const { tmdb } = await import('./tmdb')
+    const films = await tmdb.franchise('movie', { by: 'keyword', id: 180547 })
+    const discover = asked.filter((url) => url.pathname === '/3/discover/movie')
+    expect(discover.map((url) => [url.searchParams.get('page'), url.searchParams.get('language')])).toEqual([
+      ['1', 'en-US'],
+      ['1', 'tr-TR'],
+      ['2', 'en-US'],
+      ['2', 'tr-TR']
+    ])
+    expect(discover[0].searchParams.get('with_keywords')).toBe('180547')
+    expect(films.map((item) => [item.id, item.catalogueTitle])).toEqual([
+      [157336, 'Yıldızlararası'],
+      [27205, 'Başlangıç'],
+      [872585, undefined]
+    ])
+  })
+
+  it('reads a channel’s series by its networks and asks nothing for a bad query', async () => {
+    tmdbLang = 'tr-TR'
+    discoverPages = 1
+    const { tmdb } = await import('./tmdb')
+    await tmdb.franchise('tv', { by: 'networks', ids: [49, 3186] })
+    expect(asked.find((url) => url.pathname === '/3/discover/tv')?.searchParams.get('with_networks')).toBe('49|3186')
+    asked.length = 0
+    expect(await tmdb.franchise('movie', { by: 'companies', ids: [] })).toEqual([])
+    expect(await tmdb.franchise('movie', { by: 'companies', ids: Array.from({ length: 9 }, (_, i) => i + 1) })).toEqual([])
+    expect(asked.filter((url) => url.pathname.includes('/discover/'))).toHaveLength(0)
+  })
+
+  it('lists the series someone created, best known first, each once', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    const series = await tmdb.creatorSeries(66633)
+    expect(series.map((item) => [item.id, item.kind])).toEqual([
+      [60059, 'tv'],
+      [1396, 'tv']
+    ])
+  })
+
+  it('gives the page every genre and keyword id, a film’s companies and a series’ channels and creators', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    const film = await tmdb.full('movie', 1)
+    expect(film.genreIds).toEqual([28, 878])
+    expect(film.keywords).toHaveLength(18)
+    expect(film.keywordIds).toHaveLength(20)
+    expect(film.companies).toEqual([{ id: 420, name: 'Marvel Studios' }, { id: 5, name: 'Columbia Pictures' }])
+    expect(film.tvNetworks).toEqual([])
+    const series = await tmdb.full('tv', 2)
+    expect(series.tvNetworks).toEqual([{ id: 49, name: 'HBO' }])
+    expect(series.creators).toEqual([{ id: 66633, name: 'Vince Gilligan' }])
+    expect(series.companies).toEqual([])
   })
 })
 

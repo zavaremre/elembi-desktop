@@ -7,6 +7,7 @@ import type {
   DiscoverResult,
   EpgEntry,
   Favorite,
+  FranchiseQuery,
   Genre,
   LineHealth,
   CastSearch,
@@ -58,6 +59,8 @@ const api = {
     genres: () => call<Genre[]>('tmdb:genres'),
     collection: (id: number) => call<TmdbItem[]>('tmdb:collection', id),
     directorFilms: (personId: number) => call<TmdbItem[]>('tmdb:directorFilms', personId),
+    franchise: (kind: MediaKind, query: FranchiseQuery) => call<TmdbItem[]>('tmdb:franchise', kind, query),
+    creatorSeries: (personId: number) => call<TmdbItem[]>('tmdb:creatorSeries', personId),
     trendingPeople: () => call<TrendingPerson[]>('tmdb:trendingPeople'),
     watchProviders: () => call<WatchProvider[]>('tmdb:watchProviders'),
     search: (q: string) => call<TmdbItem[]>('tmdb:search', q),
@@ -142,6 +145,8 @@ const api = {
   },
   store: {
     progress: () => call<Progress[]>('store:progress'),
+    /** Keys of the titles watched to the end, which progress() leaves out: a film series' "Sıradaki" needs them. */
+    finished: () => call<string[]>('store:finished'),
     saveProgress: (p: Omit<Progress, 'updated'>) => call<Progress[]>('store:saveProgress', p),
     forgetProgress: (key: string) => call<Progress[]>('store:forgetProgress', key),
     markWatched: (key: string) => call<Progress[]>('store:markWatched', key),

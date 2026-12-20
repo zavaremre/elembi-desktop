@@ -48,6 +48,10 @@ export interface TmdbItem {
   year: string | null
   rating: number
   genres: string[]
+  /** TMDB's genre ids in the title's own kind (a series' TV genres), for ranking related titles. */
+  genreIds?: number[]
+  /** "2002-05-01", or a series' first air date: orders a film series by release. */
+  releaseDate?: string | null
   runtime?: number | null
   seasons?: number | null
 }
@@ -346,6 +350,21 @@ export interface Keyword {
   name: string
 }
 
+/** A company, a TV network or a person TMDB names with its id. */
+export interface NamedRef {
+  id: number
+  name: string
+}
+
+/**
+ * What a studio, universe or network row is read from (renderer lib/related/franchise.ts picks it): TMDB's
+ * discover by a universe keyword, by a studio's companies or by a channel's networks, best known first.
+ */
+export type FranchiseQuery =
+  | { by: 'keyword'; id: number }
+  | { by: 'companies'; ids: number[] }
+  | { by: 'networks'; ids: number[] }
+
 export interface SeasonSummary {
   number: number
   name: string
@@ -388,6 +407,16 @@ export interface TmdbDetail extends TmdbItem {
   watch: WatchOptions
   /** The series a film belongs to, when TMDB groups it into one. */
   collection: { id: number; name: string } | null
+  /** Every genre id of the title (genreIds above holds them all here), for ranking related titles. */
+  genreIds: number[]
+  /** Every keyword id (keywords holds the first 18 for display): a universe keyword may come later. */
+  keywordIds: number[]
+  /** A film's production companies with their ids, for its studio row. */
+  companies: NamedRef[]
+  /** A series' channels or platforms with their ids, for its network row. */
+  tvNetworks: NamedRef[]
+  /** Who created a series (TMDB's created_by), for "Yaratıcının diğer dizileri". */
+  creators: NamedRef[]
 }
 
 /** 'dub' = Turkish audio, 'sub' = original audio with subtitles. */

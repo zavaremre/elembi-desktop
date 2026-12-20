@@ -33,6 +33,7 @@ import { usePlayback } from './hooks/usePlayback'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders } from './hooks/useReminders'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
+import type { RelatedCatalogue } from './hooks/useRelatedRows'
 import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
 import { splitTitleYear } from '@shared/title'
@@ -315,6 +316,9 @@ export function App(): React.JSX.Element {
     () => [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])],
     [data.vod.data, data.providerSeries.data]
   )
+
+  /* What a title page's related rows are matched against and filled from: the catalogue already loaded. */
+  const relatedCatalogue: RelatedCatalogue = { index: data.providerIndex, pool: catalogue, facts: data.genreRails.facts }
 
   /**
    * Nothing plays straight from a card. A series opens its episode list and a
@@ -601,11 +605,13 @@ export function App(): React.JSX.Element {
               playVod(match)
             }}
             onOpenItem={openDetail}
+            onOpenVod={openVod}
             onKeyword={openKeyword}
             onPerson={openPerson}
             onPlayEpisodes={playback.playEpisodeList}
             progress={playback.progress}
             isPlayable={data.isPlayable}
+            catalogue={relatedCatalogue}
             versions={providerMatchState.kind === 'found' && providerMatchState.item.kind === 'vod' ? filmVersions(providerMatchState.item, data.vod.data ?? []) : []}
             onManualSearch={(title) => {
               setPaletteQuery(title)
@@ -663,8 +669,10 @@ export function App(): React.JSX.Element {
             onPlayEpisodes={playback.playEpisodeList}
             progress={playback.progress}
             onOpenTmdb={openDetail}
+            onOpenVod={openVod}
             onPerson={openPerson}
             isPlayable={data.isPlayable}
+            catalogue={relatedCatalogue}
           />
         ) : providerMovie ? (
           <ProviderMoviePage

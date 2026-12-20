@@ -5,7 +5,7 @@ import { FavoriteButton } from './FavoriteButton'
 import { TitleStage, VersionCards } from './TitleStage'
 import { NoticeCard } from './NoticeCard'
 import { PersonCard } from './PersonCard'
-import { PosterCard } from './PosterCard'
+import { RelatedRow } from './RelatedRow'
 import { SeasonEpisodes } from './SeasonEpisodes'
 import { Row } from './Row'
 import { TitleDetails } from './TitleDetails'
@@ -17,9 +17,7 @@ import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
 import type { Keyword, Progress, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
-import { useCollection } from '@/hooks/useCollection'
-import { useDirectorFilms } from '@/hooks/useDirectorFilms'
-import { directorRow } from '@/lib/directorFilms'
+import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 
 interface DetailPageProps {
   detail: TmdbDetail | null
@@ -31,12 +29,16 @@ interface DetailPageProps {
   favorites: Favorites
   onPlay: (match: VodItem) => void
   onOpenItem: (item: TmdbItem) => void
+  /** A provider entry in a related row (category, catalogue fill): opens the provider's page. */
+  onOpenVod: (item: VodItem) => void
   onKeyword: (keyword: Keyword) => void
   onPerson: (person: { id: number; name: string }) => void
   onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
   progress: Progress[]
   /** Only titles the provider carries are offered as related watching. */
   isPlayable: (item: TmdbItem) => boolean
+  /** The catalogue the related rows are matched against and filled from. */
+  catalogue: RelatedCatalogue
   onManualSearch: (title: string) => void
   /** The provider's copies of the film (4K, dubbed, subtitled), as the TV's "Versions". */
   versions: VodItem[]
@@ -46,8 +48,9 @@ interface DetailPageProps {
  * A title's page as the TV draws it (apps/tv-android detail/FilmScreen.kt and SeriesScreen.kt): TMDB's
  * backdrop behind the page, the facts line, the title's logo, the score and genres, the plot, the
  * provider's versions of a film, Play, Trailer and the heart, and a film's poster at the right; a series
- * has no poster and its episodes follow as a row. Then the film series, the cast and the similar and
- * recommended titles the provider has, each a row.
+ * has no poster and its episodes follow as a row. Then the related rows the provider has titles for
+ * (useRelatedRows): the film series, the cast, the director's films or the creator's series, the studio,
+ * the provider category and the similar titles.
  */
 export function DetailPage({
   detail,
@@ -58,11 +61,13 @@ export function DetailPage({
   favorites,
   onPlay,
   onOpenItem,
+  onOpenVod,
   onKeyword,
   onPerson,
   onPlayEpisodes,
   progress,
   isPlayable,
+  catalogue,
   onManualSearch,
   versions
 }: DetailPageProps): React.JSX.Element {
@@ -70,18 +75,16 @@ export function DetailPage({
   const [trailerOpen, setTrailerOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [picked, setPicked] = useState<number | null>(null)
+  const found = match.kind === 'found' ? match.item : null
   /*
-   * The series this film belongs to, kept to what the provider actually has —
-   * listing a sequel that cannot be opened is worse than not mentioning it.
+   * The related rows, kept to what the provider actually has: listing a sequel that cannot be opened is worse
+   * than not mentioning it.
    *
    * Called before the loading branch below, not after: a hook that runs on only
    * some renders changes the hook count between them, which React treats as a
    * fatal error — and the page simply did not open.
    */
-  const collection = useCollection(detail?.collection?.id ?? null)
-  /* A film's director's other films; a series has creators, not one director, and gets no such row. */
-  const director = detail && detail.kind === 'movie' ? (detail.directors.find((person) => person.job === 'Director') ?? null) : null
-  const directorFilms = useDirectorFilms(director?.id ?? null)
+  const related = useRelatedRows(detail, found, catalogue, progress, isPlayable)
 
   if (loading || !detail) {
     return (
@@ -103,14 +106,8 @@ export function DetailPage({
     )
   }
 
-  const series = (collection.data ?? []).filter(isPlayable)
-
-  const byDirector = director ? directorRow(directorFilms.data ?? [], detail.id, isPlayable) : []
-  const similar = detail.similar.filter(isPlayable).filter((item) => item.id !== detail.id)
-  const recommendations = detail.recommendations.filter(isPlayable).filter((item) => item.id !== detail.id)
   const tv = detail.kind === 'tv'
   const runtime = tv ? dur(detail.episodeRuntime, t) : dur(detail.runtime, t)
-  const found = match.kind === 'found' ? match.item : null
   /* The copy Play opens: this page's own until another version is picked (FilmScreen.kt). */
   const chosen = versions.find((version) => version.id === picked) ?? found
   const watchedShare = (() => {
@@ -119,10 +116,9 @@ export function DetailPage({
   })()
   const resuming = watchedShare > 0 && watchedShare < 0.95
   const credit = !tv && detail.directors.length ? detail.directors.filter((d) => d.job === 'Director') : []
-  const posterCards = (list: TmdbItem[]): React.JSX.Element[] =>
-    list.map((item) => (
-      <PosterCard key={item.id} title={item.title} image={poster(item.poster)} kind={item.kind} rating={item.rating} meta={item.year} onOpen={() => onOpenItem(item)} />
-    ))
+  const relatedRow = (row: (typeof related)[number]): React.JSX.Element => (
+    <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
+  )
 
   return (
     <main className="pb-[calc(var(--u)*96)]">
@@ -243,13 +239,9 @@ export function DetailPage({
       ) : null}
 
       {/* What the TV's title page adds under the head (TitleExtras.kt): the film series first, the cast,
-          then the similar and recommended titles the provider has. */}
+          then the other related rows the provider has titles for, in useRelatedRows' order. */}
       <div className="pt-[calc(var(--u)*48)]">
-        {series.length > 1 && detail.collection ? (
-          <Row title={detail.collection.name} meta={t('detail.inProvider', { n: series.length })}>
-            {posterCards(series)}
-          </Row>
-        ) : null}
+        {related.filter((row) => row.kind === 'collection').map(relatedRow)}
 
         {detail.cast.length > 0 ? (
           <Row title={t('detail.castTitle')} meta={t('detail.cast', { n: detail.cast.length })}>
@@ -266,23 +258,7 @@ export function DetailPage({
           </Row>
         ) : null}
 
-        {byDirector.length > 0 && director ? (
-          <Row title={t('detail.directorFilms')} meta={director.name}>
-            {posterCards(byDirector)}
-          </Row>
-        ) : null}
-
-        {similar.length > 0 ? (
-          <Row title={t('detail.similar')} meta={t('detail.inProvider', { n: similar.length })}>
-            {posterCards(similar)}
-          </Row>
-        ) : null}
-
-        {recommendations.length > 0 ? (
-          <Row title={t('detail.recommended')} meta={t('detail.inProvider', { n: recommendations.length })}>
-            {posterCards(recommendations)}
-          </Row>
-        ) : null}
+        {related.filter((row) => row.kind !== 'collection').map(relatedRow)}
       </div>
 
       <TitleDetails open={detailsOpen} detail={detail} onClose={() => setDetailsOpen(false)} onPerson={onPerson} />

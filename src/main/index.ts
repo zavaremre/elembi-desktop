@@ -26,6 +26,7 @@ import type {
   ArtworkRequest,
   DiscoverFilters,
   Favorite,
+  FranchiseQuery,
   MediaKind,
   SubtitleSync,
   SubtitleTrackInfo
@@ -225,6 +226,11 @@ function registerIpc(): void {
   on('tmdb:genres', () => tmdb.genres())
   on('tmdb:collection', (id: number) => tmdb.collection(id))
   on('tmdb:directorFilms', (personId: number) => tmdb.directorFilms(personId))
+  on('tmdb:franchise', (kind: MediaKind, query: FranchiseQuery) => {
+    if (typeof query !== 'object' || query === null) throw new Error('Invalid franchise query')
+    return tmdb.franchise(kind, query)
+  })
+  on('tmdb:creatorSeries', (personId: number) => tmdb.creatorSeries(personId))
   on('tmdb:trendingPeople', () => tmdb.trendingPeople())
   on('tmdb:watchProviders', () => tmdb.watchProviders())
   on('tmdb:search', (q: string) => tmdb.search(q))
@@ -318,6 +324,7 @@ function registerIpc(): void {
 
   /* local state */
   on('store:progress', () => store.progress())
+  on('store:finished', () => store.finished())
   on('store:saveProgress', (p: Parameters<typeof store.saveProgress>[0]) => store.saveProgress(p))
   on('store:forgetProgress', (key: unknown) => {
     if (typeof key !== 'string') throw new Error('Invalid progress key')

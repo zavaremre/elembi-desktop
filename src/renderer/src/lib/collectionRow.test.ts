@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import type { TmdbItem } from '@shared/types'
+import { collectionRow, collectionTitle, orderCollection, type WatchState } from './collectionRow'
+
+const part = (id: number, releaseDate: string | null, year: string | null = releaseDate?.slice(0, 4) ?? null): TmdbItem => ({
+  id,
+  kind: 'movie',
+  title: `Film ${id}`,
+  overview: '',
+  poster: '/p.jpg',
+  backdrop: null,
+  rating: 7,
+  year,
+  releaseDate,
+  genres: []
+})
+
+/* Spider-Man (2002), 2 (2004), 3 (2007), as TMDB lists the series (not in release order). */
+const spiderMan = [part(559, '2007-05-01'), part(557, '2002-05-01'), part(558, '2004-06-25')]
+const all = (): boolean => true
+const none = (): WatchState => 'none'
+const states = (map: Record<number, WatchState>) => (item: TmdbItem): WatchState => map[item.id] ?? 'none'
+
+describe('collectionTitle', () => {
+  it('names a series "… Serisi" in Turkish whatever TMDB calls it', () => {
+    expect(collectionTitle('Örümcek Adam [Seri]', 'tr')).toBe('Örümcek Adam Serisi')
+    expect(collectionTitle('Oyuncak Hikayesi Koleksiyonu', 'tr')).toBe('Oyuncak Hikayesi Serisi')
+    expect(collectionTitle('Spider-Man Collection', 'tr')).toBe('Spider-Man Serisi')
+    expect(collectionTitle('Örümcek Adam (Yenilmezler) [Seri]', 'tr')).toBe('Örümcek Adam (Yenilmezler) Serisi')
+    expect(collectionTitle('Harry Potter Serisi', 'tr')).toBe('Harry Potter Serisi')
+  })
+
+  it('keeps TMDB’s name in English', () => {
+    expect(collectionTitle('Spider-Man Collection', 'en')).toBe('Spider-Man Collection')
+  })
+})
+
+describe('orderCollection', () => {
+  it('orders by release date, a film not out yet last, ties in TMDB’s order', () => {
+    const list = [part(4, null, null), part(3, '2004-06-25'), part(1, '2002-05-01'), part(2, '2002-05-01'), part(5, null, '2003')]
+    expect(orderCollection(list).map((item) => item.id)).toEqual([1, 2, 5, 3, 4])
+  })
+})
+
+describe('collectionRow', () => {
+  it('lists the series’ other films the provider has, in release order, without the page’s own', () => {
+    const row = collectionRow(spiderMan, 558, all, none)
+    expect(row.items.map((item) => item.id)).toEqual([557, 559])
+    expect(row.nextId).toBeNull()
+  })
+
+  it('leaves out what the provider does not have', () => {
+    const row = collectionRow(spiderMan, 557, (item) => item.id !== 558, none)
+    expect(row.items.map((item) => item.id)).toEqual([559])
+  })
+
+  it('puts the next film first, marked, once the page’s film is watched (Spider-Man → Spider-Man 2)', () => {
+    const row = collectionRow(spiderMan, 557, all, states({ 557: 'finished' }))
+    expect(row.items.map((item) => item.id)).toEqual([558, 559])
+    expect(row.nextId).toBe(558)
+  })
+
+  it('does the same when the page’s film was left half way', () => {
+    expect(collectionRow(spiderMan, 557, all, states({ 557: 'started' })).nextId).toBe(558)
+  })
+
+  it('skips a next film already watched, and one the provider does not have', () => {
+    expect(collectionRow(spiderMan, 557, all, states({ 557: 'finished', 558: 'finished' })).nextId).toBe(559)
+    expect(collectionRow(spiderMan, 557, (item) => item.id !== 558, states({ 557: 'finished' })).nextId).toBe(559)
+  })
+
+  it('has no next film for the last of the series, a film not started, or a film outside the list', () => {
+    expect(collectionRow(spiderMan, 559, all, states({ 559: 'finished' })).nextId).toBeNull()
+    expect(collectionRow(spiderMan, 557, all, states({ 558: 'started' })).nextId).toBeNull()
+    expect(collectionRow(spiderMan, 1, all, states({ 1: 'finished' })).items).toHaveLength(3)
+  })
+})

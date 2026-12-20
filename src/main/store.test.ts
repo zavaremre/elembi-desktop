@@ -34,3 +34,21 @@ describe('the recent channels', () => {
     expect(store.recentChannels()).toEqual([])
   })
 })
+
+describe('the titles watched to the end', () => {
+  const row = (key: string, position: number) => ({ key, kind: 'vod' as const, id: 1, url: 'u', title: key, position, duration: 100 })
+
+  it('lists them for a film series’ "Sıradaki", while progress keeps only the unfinished', () => {
+    store.saveProgress(row('vod:1', 40))
+    store.saveProgress(row('vod:2', 96))
+    store.saveProgress(row('vod:3', 100))
+    expect(store.finished().sort()).toEqual(['vod:2', 'vod:3'])
+    expect(store.progress().map((entry) => entry.key)).toEqual(['vod:1'])
+  })
+
+  it('counts a title marked watched', () => {
+    store.saveProgress(row('vod:4', 10))
+    store.markWatched('vod:4')
+    expect(store.finished()).toContain('vod:4')
+  })
+})

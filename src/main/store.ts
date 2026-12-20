@@ -16,6 +16,9 @@ interface Shape {
   recentChannels?: { account: string; rows: RecentChannel[] }
 }
 
+/** Watched this far, a title counts as seen to the end: it leaves progress() and joins finished(). */
+const FINISHED_SHARE = 0.96
+
 /** As on the phones and TVs: the last three channels stand beside the half-watched titles. */
 const RECENT_CHANNEL_LIMIT = 3
 
@@ -55,8 +58,17 @@ function write(): void {
 export const store = {
   progress(): Progress[] {
     return read()
-      .progress.filter((p) => p.duration > 0 && p.position / p.duration < 0.96)
+      .progress.filter((p) => p.duration > 0 && p.position / p.duration < FINISHED_SHARE)
       .sort((a, b) => b.updated - a.updated)
+  },
+  /**
+   * Keys of the titles watched to the end ("vod:123"), which progress() leaves out of "Son izlediklerin". A film
+   * page's series row reads them to put the next film first; only the last 60 titles played are kept, as above.
+   */
+  finished(): string[] {
+    return read()
+      .progress.filter((p) => p.duration > 0 && p.position / p.duration >= FINISHED_SHARE)
+      .map((p) => p.key)
   },
   saveProgress(p: Omit<Progress, 'updated'>): Progress[] {
     const s = read()

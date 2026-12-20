@@ -3,6 +3,7 @@ import { getJson } from './http'
 import type {
   DiscoverFilters,
   DiscoverResult,
+  FranchiseQuery,
   Genre,
   TitleHit,
   Keyword,
@@ -127,8 +128,10 @@ function toItem(r: RawItem, kindHint: MediaKind, gmap: Map<string, string>): Tmd
     poster: r.poster_path ?? null,
     backdrop: r.backdrop_path ?? null,
     year: date ? date.slice(0, 4) : null,
+    releaseDate: date || null,
     rating: Math.round((r.vote_average ?? 0) * 10) / 10,
-    genres: (r.genre_ids ?? []).map((id) => gmap.get(`${kind}:${id}`)).filter(Boolean).slice(0, 3) as string[]
+    genres: (r.genre_ids ?? []).map((id) => gmap.get(`${kind}:${id}`)).filter(Boolean).slice(0, 3) as string[],
+    genreIds: r.genre_ids ?? []
   }
 }
 
@@ -191,9 +194,10 @@ interface RawFull extends RawItem {
   homepage?: string
   genres?: { id: number; name: string }[]
   production_countries?: { iso_3166_1?: string; name: string }[]
-  production_companies?: { name: string }[]
+  production_companies?: { id: number; name: string }[]
   spoken_languages?: { iso_639_1: string; name?: string; english_name?: string }[]
-  networks?: { name: string }[]
+  networks?: { id: number; name: string }[]
+  created_by?: { id: number; name: string }[]
   seasons?: { season_number: number; name: string; episode_count: number; air_date: string | null; poster_path: string | null; overview: string }[]
   images?: { logos?: RawLogo[]; posters?: RawLogo[] }
   credits?: {
@@ -225,6 +229,15 @@ interface RawFull extends RawItem {
 
 /** How many of the cast the details sheet lists. */
 const FULL_CAST_MAX = 60
+/**
+ * TMDB's similar and recommended titles kept from the page's answer: its whole first page, since the related rows
+ * keep only what the provider has and rank them again (lib/related/similarRank.ts). Nothing more is asked for.
+ */
+const RELATED_CANDIDATES = 20
+/** Pages of a studio's, universe's or network's titles read for its row: TMDB's forty best known at most. */
+const FRANCHISE_PAGES = 2
+/** Ids a franchise query may carry: a studio's few companies or a channel's few networks, never a list. */
+const FRANCHISE_IDS_MAX = 8
 /** The crew a page's credit line names, the director first (a series has creators instead). */
 const DIRECTOR_JOBS = ['Director', 'Creator', 'Screenplay', 'Writer']
 /** The crew the details sheet names, in the order the phones' facts list them (TitleFacts.tsx). */
@@ -380,7 +393,9 @@ export const tmdb = {
    *
    * Release order rather than TMDB's own: a viewer looking at the second film
    * wants to see where it sits, and the list is short enough that sorting it
-   * properly costs nothing.
+   * properly costs nothing. The page orders them again the same way
+   * (lib/related/collectionRow.ts orderCollection), so a cached answer from an
+   * older build cannot put them out of order.
    */
   async collection(id: number): Promise<TmdbItem[]> {
     type Parts = { parts?: RawItem[] }
@@ -393,8 +408,64 @@ export const tmdb = {
     const parts = (res.parts ?? [])
       .filter((part) => part.poster_path)
       .map((part) => toItem(part, 'movie', map))
-      .sort((a, b) => (a.year ?? '9999').localeCompare(b.year ?? '9999'))
+      /* An unreleased part has no date yet and goes last. */
+      .sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'))
     return withCatalogueTitles(parts, turkish?.parts, 'movie')
+  },
+
+  /**
+   * A studio's, a universe's or a channel's titles, best known first (vote count, so a studio's shorts and
+   * films not out yet stay behind its features), for a title page's studio or network row. Two pages at most,
+   * the second only when there is one; in another language than Turkish each is read in Turkish too, for the
+   * names the panel uses. Kept half a day: the page filters them to what the provider has.
+   */
+  async franchise(kind: MediaKind, query: FranchiseQuery): Promise<TmdbItem[]> {
+    type Page = { results?: RawItem[]; total_pages?: number }
+    const ttl = 12 * 3600_000
+    const ids = (query.by === 'keyword' ? [query.id] : query.ids).filter((id) => Number.isInteger(id) && id > 0)
+    if ((kind !== 'movie' && kind !== 'tv') || ids.length === 0 || ids.length > FRANCHISE_IDS_MAX) return []
+    const field = query.by === 'keyword' ? 'with_keywords' : query.by === 'companies' ? 'with_companies' : 'with_networks'
+    /* "|" is TMDB's "any of": a studio filed under several company records (Marvel Studios, Marvel Entertainment). */
+    const params = { sort_by: 'vote_count.desc', include_adult: 'false', [field]: ids.join('|') }
+    const read = (page: number): Promise<[Page, Page | null]> =>
+      Promise.all([
+        call<Page>(`/discover/${kind}`, { ...params, page }, ttl),
+        inCatalogueLanguage<Page>(`/discover/${kind}`, { ...params, page }, ttl)
+      ])
+    const [{ map }, first] = await Promise.all([genres(), read(1)])
+    const pages = [first]
+    if ((first[0].total_pages ?? 1) > 1 && FRANCHISE_PAGES > 1) pages.push(await read(2).catch(() => [{}, null] as [Page, null]))
+    const seen = new Set<number>()
+    const items = pages
+      .flatMap(([page]) => page.results ?? [])
+      .filter((row) => row.poster_path && !seen.has(row.id) && seen.add(row.id))
+      .map((row) => toItem(row, kind, map))
+    return withCatalogueTitles(
+      items,
+      pages.flatMap(([, turkish]) => turkish?.results ?? []),
+      kind
+    )
+  },
+
+  /**
+   * The series someone created, best known first, for a series page's "Yaratıcının diğer dizileri": one request a
+   * creator (two in another language than Turkish), kept half a day, as directorFilms is for a film's director.
+   */
+  async creatorSeries(personId: number): Promise<TmdbItem[]> {
+    type Credits = { crew?: (RawItem & { job?: string; popularity?: number })[] }
+    if (!Number.isInteger(personId) || personId <= 0) return []
+    const ttl = 12 * 3600_000
+    const [{ map }, res, turkish] = await Promise.all([
+      genres(),
+      call<Credits>(`/person/${personId}/tv_credits`, {}, ttl),
+      inCatalogueLanguage<Credits>(`/person/${personId}/tv_credits`, {}, ttl)
+    ])
+    const seen = new Set<number>()
+    const series = (res.crew ?? [])
+      .filter((row) => row.job === 'Creator' && row.poster_path && !seen.has(row.id) && seen.add(row.id))
+      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+      .map((row) => toItem(row, 'tv', map))
+    return withCatalogueTitles(series, turkish?.crew, 'tv')
   },
 
   /**
@@ -694,13 +765,19 @@ export const tmdb = {
       collection: r.belongs_to_collection
         ? { id: r.belongs_to_collection.id, name: r.belongs_to_collection.name }
         : null,
+      genreIds: (r.genres ?? []).map((g) => g.id),
+      keywordIds: keywordList.map((keyword) => keyword.id),
+      /* From the same answer: the studio row picks a franchise studio among them, the network row a channel. */
+      companies: kind === 'movie' ? (r.production_companies ?? []).map((c) => ({ id: c.id, name: c.name })) : [],
+      tvNetworks: kind === 'tv' ? (r.networks ?? []).map((n) => ({ id: n.id, name: n.name })) : [],
+      creators: (r.created_by ?? []).map((person) => ({ id: person.id, name: person.name })),
       similar: withCatalogueTitles(
-        (r.similar?.results ?? []).filter((x) => x.poster_path).slice(0, 14).map((x) => toItem(x, kind, map)),
+        (r.similar?.results ?? []).filter((x) => x.poster_path).slice(0, RELATED_CANDIDATES).map((x) => toItem(x, kind, map)),
         turkish?.similar?.results,
         kind
       ),
       recommendations: withCatalogueTitles(
-        (r.recommendations?.results ?? []).filter((x) => x.poster_path).slice(0, 14).map((x) => toItem(x, kind, map)),
+        (r.recommendations?.results ?? []).filter((x) => x.poster_path).slice(0, RELATED_CANDIDATES).map((x) => toItem(x, kind, map)),
         turkish?.recommendations?.results,
         kind
       ),
