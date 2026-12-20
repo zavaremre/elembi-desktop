@@ -239,8 +239,11 @@ export function App(): React.JSX.Element {
   const pageCatalogue = catalogueLists ? catalogueState(catalogueLists) : null
   const pageCause = problemCause({ line, online, catalogueError: pageCatalogue?.error ?? null, now: Date.now() })
   const problem = problemMode(pageCause, pageCatalogue)
-  /* The empty page that said "no internet" loads what it lacks once the network is back: the page's own reload, from the saved copies first. */
-  useBackOnline(problem === 'page' && pageCause?.kind === 'offline', () => data.reload(false))
+  /*
+   * The empty page that said "no internet" loads what it lacks once the network is back (the page's own reload, from
+   * the saved copies first), at most once in ten minutes and never while the line is held.
+   */
+  const reloadedAt = useBackOnline(problem === 'page' && pageCause?.kind === 'offline', line, () => data.reload(false))
   const storedFavorites = useFavorites()
   /*
    * Every heart says what it did, as on the phones: the title's poster and name, and "Geri al" to put it
@@ -573,7 +576,7 @@ export function App(): React.JSX.Element {
 
         {problem === 'page' ? (
           <PageProblem
-            input={{ line, online, catalogueError: pageCatalogue?.error ?? null }}
+            input={{ line, online, catalogueError: pageCatalogue?.error ?? null, reloadedAt }}
             actions={{ update: updateDetails, retryLine, refresh }}
           />
         ) : detailRef ? (

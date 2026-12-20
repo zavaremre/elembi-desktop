@@ -568,6 +568,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'line.hint.held': 'Your password may have changed; you can try again in {n} min',
   'problem.offline.title': 'No internet connection',
   'problem.offline.body': 'The page loads by itself once you are back online.',
+  'problem.offline.bodyRetry': 'Once you are back online, you can try again.',
   'problem.offline.notice': 'The saved catalogue is open. Watching needs a connection.',
   'problem.blocked.title': 'The provider is blocking us for now',
   'problem.unreachable.title': 'The provider cannot be reached',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { useNow } from '@/hooks/useNow'
 import { countdown } from '@/lib/fmt'
@@ -21,7 +21,9 @@ const KEEP_FOCUS = 'input, textarea, select, [contenteditable="true"], [role="di
  * The one notice that stands in for a page with nothing to show (decision 2026-12-20, "bir neden, bir mesaj"): the
  * phones' stacked notice, larger, in the middle of the window, instead of an error card per row and a notice at the
  * bottom. Its title and text are one polite live region, filled after the first frame so it is heard, and heard
- * once: the countdown and the buttons stay out of it. Focus goes to the strong button when it appears.
+ * once: the countdown and the buttons stay out of it. Focus goes to the card itself when it appears, never to a
+ * button: an Enter or Space pressed for something else as the window comes forward, or Space to scroll, must not press
+ * "Bilgileri güncelle" (a test window once opened setup that way). The next Tab reaches the strong button.
  */
 export function PageProblem({ input, actions }: PageProblemProps): React.JSX.Element | null {
   const t = useT()
@@ -30,6 +32,7 @@ export function PageProblem({ input, actions }: PageProblemProps): React.JSX.Ele
   const card = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
   const seen = useRef(false)
+  const titleId = useId()
 
   /* A live region announces what is added to it, not what it was born with. */
   useEffect(() => {
@@ -42,12 +45,12 @@ export function PageProblem({ input, actions }: PageProblemProps): React.JSX.Ele
     if (!box || !kind) return
     const active = document.activeElement
     const busyElsewhere = active instanceof HTMLElement && active.closest(KEEP_FOCUS) !== null
-    /* First shown: the strong button. A later change of cause (a pause running out) only when focus was nowhere or here. */
+    /* First shown: the card. A later change of cause (a pause running out) only when focus was nowhere. */
     const free = !active || active === document.body || box.contains(active)
     const first = !seen.current
     seen.current = true
-    if (busyElsewhere || (!first && !free)) return
-    box.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    if (busyElsewhere || (!first && !free) || box.contains(active)) return
+    box.focus({ preventScroll: true })
   }, [kind])
 
   if (!cause) return null
@@ -61,10 +64,12 @@ export function PageProblem({ input, actions }: PageProblemProps): React.JSX.Ele
 
   return (
     <main className="shell grid min-h-[calc(100vh-var(--header))] place-items-center px-[var(--pad)] pt-[calc(var(--u)*24)] pb-[var(--header)]">
-      <div ref={card} className="fadeup w-full">
+      {/* Focusable only by script, with no ring: it holds focus without being a control. */}
+      <div ref={card} tabIndex={-1} role="region" aria-labelledby={titleId} className="fadeup w-full outline-none focus-visible:outline-none">
         <NoticeCard
           layout="page"
           live
+          titleId={titleId}
           icon={view.icon}
           title={ready ? t(view.title) : null}
           message={ready ? ('key' in view.body ? t(view.body.key) : view.body.text) : null}

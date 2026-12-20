@@ -571,6 +571,7 @@ export const tr = {
   /* One cause, one message: the big notice that stands in for an empty page, and the one calm line for rows gone for one reason. */
   'problem.offline.title': 'İnternet bağlantısı yok',
   'problem.offline.body': 'Bağlantı gelince sayfa kendiliğinden yüklenir.',
+  'problem.offline.bodyRetry': 'Bağlantı gelince yeniden deneyebilirsin.',
   'problem.offline.notice': 'Kayıtlı katalog açık. İzlemek için bağlantı gerekiyor.',
   'problem.blocked.title': 'Sağlayıcı geçici olarak engelledi',
   'problem.unreachable.title': 'Sağlayıcıya ulaşılamıyor',

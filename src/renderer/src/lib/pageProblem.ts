@@ -11,8 +11,8 @@ import type { NoticeIcon } from '@/components/NoticeCard'
 
 /** Why the page cannot show what it should, most pressing first. */
 export type ProblemCause =
-  /* The computer itself is offline: everything else follows from it, and it lifts by itself. */
-  | { kind: 'offline' }
+  /* The computer itself is offline: everything else follows from it. `reloads`: the page loads by itself once back. */
+  | { kind: 'offline'; reloads: boolean }
   /* The login was cut twice in a row; waitMs is what is left of the pause, 0 once the panel may be asked. */
   | { kind: 'credentials'; waitMs: number }
   | { kind: 'badCredentials' }
@@ -32,11 +32,29 @@ export interface ProblemInput {
   catalogueError: string | null
   /** TMDB's failure, given only when the page would otherwise be empty because of it. */
   tmdbError?: string | null
+  /** When the page last reloaded by itself on a reconnect (mayReloadOnReconnect), null if never. */
+  reloadedAt?: number | null
   now: number
 }
 
-export function problemCause({ line, online, catalogueError, tmdbError = null, now }: ProblemInput): ProblemCause | null {
-  if (!online) return { kind: 'offline' }
+/** At most one reload by itself on a reconnect in this long: a Wi-Fi that drops and comes back must not repeat it. */
+export const RECONNECT_RELOAD_EVERY_MS = 10 * 60_000
+
+/**
+ * Whether the empty page that said "no internet" may load by itself now that the network is back (the page's own
+ * reload: a login and the lists). Never while the line is held or the details are suspect (a pause, a block, cut
+ * logins, a refused password): the gate would hold it or the panel would cut the same login again. At most once in
+ * RECONNECT_RELOAD_EVERY_MS: a panel's firewall reads a login and six lists on every flap as a bot. Otherwise the
+ * page keeps its "Tekrar dene".
+ */
+export function mayReloadOnReconnect({ line, now, reloadedAt = null }: { line: LineHealth; now: number; reloadedAt?: number | null }): boolean {
+  if (line.hint === 'credentials' || line.state === 'badCredentials') return false
+  if ((line.state === 'blocked' || line.state === 'unreachable') && line.until > now) return false
+  return reloadedAt === null || now - reloadedAt >= RECONNECT_RELOAD_EVERY_MS
+}
+
+export function problemCause({ line, online, catalogueError, tmdbError = null, reloadedAt = null, now }: ProblemInput): ProblemCause | null {
+  if (!online) return { kind: 'offline', reloads: mayReloadOnReconnect({ line, now, reloadedAt }) }
   const held = line.state === 'blocked' || line.state === 'unreachable'
   const left = held ? Math.max(0, line.until - now) : 0
   /* Cut logins point at the details whatever pause came with them, and the hint stays past the pause. */
@@ -98,8 +116,14 @@ export interface ProblemView {
 export function problemView(cause: ProblemCause): ProblemView {
   switch (cause.kind) {
     case 'offline':
-      /* Nothing to press: the page loads by itself once the connection is back. */
-      return { icon: 'offline', title: 'problem.offline.title', body: { key: 'problem.offline.body' }, waitMs: 0, actions: [] }
+      /* Nothing to press while offline; it says whether the page will load by itself or keep its "Tekrar dene" once back. */
+      return {
+        icon: 'offline',
+        title: 'problem.offline.title',
+        body: { key: cause.reloads ? 'problem.offline.body' : 'problem.offline.bodyRetry' },
+        waitMs: 0,
+        actions: []
+      }
     case 'credentials':
       return {
         icon: 'lock',

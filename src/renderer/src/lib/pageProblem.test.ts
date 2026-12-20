@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { catalogueState, problemCause, problemMode, problemView, rowsProblem, type ProblemInput } from './pageProblem'
+import {
+  catalogueState,
+  mayReloadOnReconnect,
+  problemCause,
+  problemMode,
+  problemView,
+  RECONNECT_RELOAD_EVERY_MS,
+  rowsProblem,
+  type ProblemInput
+} from './pageProblem'
 
 const NOW = 1_800_000_000_000
 const base: ProblemInput = { line: { state: 'ok' }, online: true, catalogueError: null, now: NOW }
@@ -10,8 +19,9 @@ describe('problemCause: one cause, the most pressing', () => {
   })
 
   it('puts no internet before anything the line says, since everything else follows from it', () => {
-    expect(problemCause({ ...base, online: false, line: { state: 'unreachable', until: NOW + 60_000, hint: 'credentials' } })).toEqual({ kind: 'offline' })
-    expect(problemCause({ ...base, online: false, catalogueError: 'x' })).toEqual({ kind: 'offline' })
+    expect(problemCause({ ...base, online: false, line: { state: 'unreachable', until: NOW + 60_000, hint: 'credentials' } })).toEqual({ kind: 'offline', reloads: false })
+    expect(problemCause({ ...base, online: false, catalogueError: 'x' })).toEqual({ kind: 'offline', reloads: true })
+    expect(problemCause({ ...base, online: false, reloadedAt: NOW - 60_000 })).toEqual({ kind: 'offline', reloads: false })
   })
 
   it('names cut logins whatever pause came with them, and keeps them past the pause', () => {
@@ -37,6 +47,30 @@ describe('problemCause: one cause, the most pressing', () => {
     expect(problemCause({ ...base, tmdbError: 'tmdb' })).toEqual({ kind: 'tmdb', message: 'tmdb' })
     expect(problemCause({ ...base, tmdbError: 'tmdb', catalogueError: 'panel' })).toEqual({ kind: 'failed', message: 'panel' })
     expect(problemCause({ ...base, tmdbError: 'tmdb', line: { state: 'ok', hint: 'credentials' } })?.kind).toBe('credentials')
+  })
+})
+
+describe('mayReloadOnReconnect: the reload by itself on a reconnect is rare and never against a held line', () => {
+  const ok = { state: 'ok' } as const
+
+  it('reloads the first time, then not again for ten minutes however often the network flaps', () => {
+    expect(mayReloadOnReconnect({ line: ok, now: NOW })).toBe(true)
+    expect(mayReloadOnReconnect({ line: ok, now: NOW + 5_000, reloadedAt: NOW })).toBe(false)
+    expect(mayReloadOnReconnect({ line: ok, now: NOW + RECONNECT_RELOAD_EVERY_MS - 1, reloadedAt: NOW })).toBe(false)
+    expect(mayReloadOnReconnect({ line: ok, now: NOW + RECONNECT_RELOAD_EVERY_MS, reloadedAt: NOW })).toBe(true)
+  })
+
+  it('never reloads during a pause, a block, after cut logins or a refused password', () => {
+    expect(mayReloadOnReconnect({ line: { state: 'unreachable', until: NOW + 1 }, now: NOW })).toBe(false)
+    expect(mayReloadOnReconnect({ line: { state: 'blocked', until: NOW + 600_000 }, now: NOW })).toBe(false)
+    expect(mayReloadOnReconnect({ line: { state: 'ok', hint: 'credentials' }, now: NOW })).toBe(false)
+    expect(mayReloadOnReconnect({ line: { state: 'unreachable', until: NOW - 1, hint: 'credentials' }, now: NOW })).toBe(false)
+    expect(mayReloadOnReconnect({ line: { state: 'badCredentials' }, now: NOW })).toBe(false)
+  })
+
+  it('may reload once a pause has run out', () => {
+    expect(mayReloadOnReconnect({ line: { state: 'unreachable', until: NOW }, now: NOW })).toBe(true)
+    expect(mayReloadOnReconnect({ line: { state: 'blocked', until: NOW - 1 }, now: NOW })).toBe(true)
   })
 })
 
@@ -108,7 +142,9 @@ describe('problemView: the words and buttons for each cause', () => {
   })
 
   it('has nothing to press offline or for TMDB, which both come back by themselves', () => {
-    expect(problemView({ kind: 'offline' })).toMatchObject({ icon: 'offline', title: 'problem.offline.title', actions: [] })
+    expect(problemView({ kind: 'offline', reloads: true })).toMatchObject({ icon: 'offline', title: 'problem.offline.title', body: { key: 'problem.offline.body' }, actions: [] })
+    /* No promise it cannot keep: when it will not load by itself, it says "Tekrar dene" waits for the connection. */
+    expect(problemView({ kind: 'offline', reloads: false }).body).toEqual({ key: 'problem.offline.bodyRetry' })
     expect(problemView({ kind: 'tmdb', message: 'Afiş ve özetler şu an getirilemiyor' })).toMatchObject({
       icon: 'alert',
       title: 'problem.tmdb.title',

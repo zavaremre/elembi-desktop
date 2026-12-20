@@ -26,7 +26,7 @@ const input = (over: Partial<Parameters<typeof PageProblem>[0]['input']> = {}): 
 })
 
 describe('PageProblem', () => {
-  it('says cut logins once, big, with both buttons, the countdown out of the live region and focus on the strong button', () => {
+  it('says cut logins once, big, with both buttons, the countdown out of the live region and focus on the card', () => {
     const update = vi.fn()
     const retry = vi.fn()
     render(
@@ -39,7 +39,11 @@ describe('PageProblem', () => {
     expect(region.textContent).toBe('line.hint.titleline.hint.body')
     expect(screen.getByRole('heading', { level: 1, name: 'line.hint.title' })).toBeTruthy()
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['line.update', 'common.retry'])
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'line.update' }))
+    const card = screen.getByRole('region', { name: 'line.hint.title' })
+    expect(document.activeElement).toBe(card)
+    expect(card.tabIndex).toBe(-1)
+    /* The next Tab: the first control inside the card is the strong one. */
+    expect(card.querySelector('button')?.textContent).toBe('line.update')
     const again = screen.getByRole('button', { name: 'common.retry' }) as HTMLButtonElement
     expect(again.disabled).toBe(true)
     expect(screen.getByText('line.hint.wait:1:30')).toBeTruthy()
@@ -57,22 +61,40 @@ describe('PageProblem', () => {
     expect(update).toHaveBeenCalledOnce()
   })
 
-  it('holds "Tekrar dene" through an outage’s pause, then offers it and moves focus to it when focus was nowhere', () => {
+  it('holds "Tekrar dene" through an outage’s pause, then offers it, leaving focus on the card', () => {
     const refresh = vi.fn()
     render(<PageProblem input={input({ line: { state: 'unreachable', until: NOW + 5_000 }, catalogueError: 'held' })} actions={{ refresh }} />)
     expect(screen.getByRole('heading', { name: 'problem.unreachable.title' })).toBeTruthy()
     const held = screen.getByRole('button', { name: 'common.retry' }) as HTMLButtonElement
     expect(held.disabled).toBe(true)
-    expect(document.activeElement).toBe(document.body)
+    const card = screen.getByRole('region', { name: 'problem.unreachable.title' })
+    expect(document.activeElement).toBe(card)
 
     act(() => void vi.advanceTimersByTime(5_000))
     expect(screen.getByRole('heading', { name: 'toast.failed' })).toBeTruthy()
     expect(screen.getByText('problem.waitOver')).toBeTruthy()
     const retry = screen.getByRole('button', { name: 'common.retry' }) as HTMLButtonElement
     expect(retry.disabled).toBe(false)
-    expect(document.activeElement).toBe(retry)
+    expect(document.activeElement).toBe(card)
     fireEvent.click(retry)
     expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('lets no Enter or Space press a button when it opens: focus is on the card, not on "Bilgileri güncelle"', () => {
+    const update = vi.fn()
+    const retry = vi.fn()
+    render(<PageProblem input={input({ line: { state: 'ok', hint: 'credentials' } })} actions={{ update, retryLine: retry, refresh: vi.fn() }} />)
+    const focused = document.activeElement as HTMLElement
+    expect(focused.tagName).not.toBe('BUTTON')
+    expect(focused).toBe(screen.getByRole('region', { name: 'line.hint.title' }))
+    for (const key of ['Enter', ' ']) {
+      fireEvent.keyDown(focused, { key })
+      fireEvent.keyUp(focused, { key })
+      /* A focused div has no action for either key: what a browser would press is the focused button, and there is none. */
+      fireEvent.click(document.activeElement as HTMLElement)
+    }
+    expect(update).not.toHaveBeenCalled()
+    expect(retry).not.toHaveBeenCalled()
   })
 
   it('does not take focus from a field someone is typing in', () => {
@@ -97,7 +119,8 @@ describe('PageProblem', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     cleanup()
     render(<PageProblem input={input({ online: false, line: { state: 'ok', hint: 'credentials' } })} actions={{ update: vi.fn(), retryLine: vi.fn() }} />)
-    expect(screen.getByRole('status').textContent).toBe('problem.offline.titleproblem.offline.body')
+    /* Cut logins: it will not load by itself once back, so it does not promise to. */
+    expect(screen.getByRole('status').textContent).toBe('problem.offline.titleproblem.offline.bodyRetry')
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 

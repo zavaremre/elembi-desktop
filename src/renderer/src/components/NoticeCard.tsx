@@ -41,6 +41,8 @@ interface NoticeCardProps {
    * them (a countdown) and the buttons stay out of it.
    */
   live?: boolean
+  /** The title's id (`page` only), for the region that holds the card. */
+  titleId?: string
 }
 
 const GLYPHS: Record<NoticeIcon, ReactNode> = {
@@ -154,7 +156,8 @@ export function NoticeCard({
   closeLabel,
   className = '',
   layout = 'row',
-  live = false
+  live = false,
+  titleId
 }: NoticeCardProps): React.JSX.Element {
   if (layout === 'page') {
     return (
@@ -164,7 +167,7 @@ export function NoticeCard({
         <NoticeGlyph icon={icon} busy={busy} size="page" />
         <div role={live ? 'status' : undefined} aria-atomic={live ? true : undefined} className="flex flex-col items-center">
           {title ? (
-            <h1 className="mt-[max(20px,calc(var(--u)*32))] max-w-[26ch] text-[max(21px,calc(var(--u)*38))] leading-[1.2] font-bold text-balance text-tx">{title}</h1>
+            <h1 id={titleId} className="mt-[max(20px,calc(var(--u)*32))] max-w-[26ch] text-[max(21px,calc(var(--u)*38))] leading-[1.2] font-bold text-balance text-tx">{title}</h1>
           ) : null}
           {message ? (
             <div className="mt-[max(10px,calc(var(--u)*16))] max-w-[44ch] text-[max(15px,calc(var(--u)*22))] leading-[1.5] font-medium text-pretty text-tx2">
