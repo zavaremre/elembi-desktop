@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayTitle, splitTitleYear, titleWithoutYear } from './title'
+import { cleanReleaseName, displayTitle, splitTitleYear, titleWithoutYear } from './title'
 
 describe('splitTitleYear', () => {
   it('takes the year the provider puts at the end of a name', () => {
@@ -57,5 +57,13 @@ describe('displayTitle', () => {
     expect(displayTitle("Charlotte's Web")).toEqual({ title: "Charlotte's Web", year: null })
     expect(displayTitle('The Blacklist ( Kara Liste )')).toEqual({ title: 'The Blacklist ( Kara Liste )', year: null })
     expect(displayTitle('S.W.A.T.2017.S01E01.1080p')).toEqual({ title: 'S.W.A.T.', year: 2017 })
+  })
+})
+
+describe('cleanReleaseName', () => {
+  it('takes release detail out wherever it stands', () => {
+    expect(cleanReleaseName('Show.S01E01.Pilot.1080p.WEB-DL.x264-GRP')).toBe('Show Pilot')
+    expect(cleanReleaseName('Name [1080p] - TR')).toBe('Name')
+    expect(cleanReleaseName('S.W.A.T. 2x03')).toBe('S.W.A.T. 2x03')
   })
 })

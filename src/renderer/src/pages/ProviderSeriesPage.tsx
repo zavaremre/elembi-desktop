@@ -14,6 +14,7 @@ import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSerie
 import { score } from '@/lib/fmt'
 import { backdrop, logo, poster } from '@/lib/img'
 import { episodeStill, titlePoster } from '@/lib/seriesArt'
+import { episodeName } from '@shared/episodes'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
@@ -75,8 +76,18 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
   const current = picked ?? target?.season ?? seasons[0]?.season ?? 1
   const episodes = seasons.find((season) => season.season === current)?.episodes ?? []
   const full = useAsync(async () => (tmdb ? window.elembi.tmdb.full('tv', tmdb.id) : null), [tmdb?.id])
-  const tmdbSeason = useAsync(async () => (tmdb ? window.elembi.tmdb.season(tmdb.id, current).catch(() => null) : null), [tmdb?.id, current])
-  const named = new Map((tmdbSeason.data?.episodes ?? []).map((episode) => [episode.number, episode]))
+  /* Tagged with what it answers: useAsync keeps the last answer while the next is read, and the season before's
+     names and stills must not dress this season's rows meanwhile. */
+  const tmdbSeason = useAsync(
+    async () => (tmdb ? { id: tmdb.id, season: current, detail: await window.elembi.tmdb.season(tmdb.id, current).catch(() => null) } : null),
+    [tmdb?.id, current]
+  )
+  const seasonAnswer = tmdbSeason.data && tmdbSeason.data.id === tmdb?.id && tmdbSeason.data.season === current ? tmdbSeason.data : null
+  const seasonPending = Boolean(tmdb) && !seasonAnswer
+  const seasonFacts = seasonAnswer?.detail ?? null
+  const named = new Map((seasonFacts?.episodes ?? []).map((episode) => [episode.number, episode]))
+  /* TMDB's and the panel's names: either may lead a panel's episode title ("Simpsonlar S01E01"). */
+  const seriesWords = `${tmdb?.title ?? ''} ${item.name}`
   const shares = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
   const detail = full.data
 
@@ -84,7 +95,12 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
     (seasons.find((season) => season.season === seasonNumber)?.episodes ?? []).map((episode) => ({
       url: episode.url,
       title: item.name,
-      sub: `${t('episode.seasonEpisode', { season: seasonNumber, episode: episode.num })}${episode.title ? ` · ${episode.title}` : ''}`,
+      sub: [
+        t('episode.seasonEpisode', { season: seasonNumber, episode: episode.num }),
+        episodeName(episode, seasonNumber === current ? named.get(episode.num)?.name : null, seriesWords)
+      ]
+        .filter(Boolean)
+        .join(' · '),
       image: episode.still ?? item.cover,
       episodeId: episode.id,
       season: seasonNumber,
@@ -160,7 +176,7 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
         onSeason={setPicked}
         seriesTitle={tmdb?.title || item.name}
         loading={view.loading}
-        stillsPending={tmdbSeason.loading}
+        stillsPending={seasonPending}
         error={view.error}
         empty={t('season.noList')}
         episodes={episodes.map((episode, index) => {
@@ -170,8 +186,8 @@ export function ProviderSeriesPage({ item, progress, onPlayEpisodes, favorites, 
             key: String(episode.id),
             number: episode.num,
             code: [t('season.episodeShort', { n: episode.num }), facts?.runtime ? t('time.m', { m: facts.runtime }) : null].filter(Boolean).join(' · '),
-            /* TMDB's name first: panels often title episodes "Series S01E03". */
-            title: facts?.name || episode.title || t('season.episode', { n: episode.num }),
+            /* TMDB's name first; a panel title that only repeats the number ("Series S01E03") reads "3. Bölüm". */
+            title: episodeName(episode, facts?.name, seriesWords) ?? t('season.episode', { n: episode.num }),
             /* Every episode listed here plays at the provider, so nothing is said in place of a missing plot. */
             note: facts?.overview || (share > 0 && share < WATCHED ? t('season.resumeNote') : ''),
             still: episodeStill(facts?.still, episode.still),

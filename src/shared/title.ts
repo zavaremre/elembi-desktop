@@ -194,6 +194,30 @@ export function displayTitle(raw: string): { title: string; year: number | null 
 }
 
 /**
+ * Ported from elembi-mobile packages/core title.ts (cleanReleaseName).
+ *
+ * A release name with every piece of release detail taken out wherever it stands, for an episode's name
+ * ("Show.S01E01.Pilot.1080p.WEB-DL" reads "Show Pilot"): an episode's own words often follow its SxxEyy
+ * marker, which displayTitle would cut along with the tags. Episode markers go too (the caption above says
+ * the number). Trailing quality and dub tags and separators left at the ends are dropped.
+ */
+export function cleanReleaseName(raw: string): string {
+  const name = undot(raw.replace(/_+/g, ' ').trim()).replace(BRACKET, (whole, inner: string) => {
+    const words = inner.split(/[\s,]+/).filter(Boolean)
+    return words.length > 0 && words.every((word) => isReleaseTag(word) || TRAILING_TAG.test(word)) ? ' ' : whole
+  })
+  let words = name.split(/\s+/).filter((word) => word && !isReleaseTag(word))
+  while (words.length > 1 && TRAILING_TAG.test((words.at(-1) ?? '').replace(EDGE_SEPARATORS, ''))) {
+    words = words.slice(0, -1)
+  }
+  return words
+    .join(' ')
+    .replace(/\s*([-–—|])(?:\s*[-–—|])+\s*/g, ' $1 ')
+    .replace(/\s+/g, ' ')
+    .replace(EDGE_SEPARATORS, '')
+}
+
+/**
  * A provider's name as it is shown (displayTitle): without the year it often carries ("Sprite Fright (2021)"
  * shows as "Sprite Fright"), and that year for a meta line. A name that is only a year is kept as it is.
  */
