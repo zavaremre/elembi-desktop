@@ -225,6 +225,8 @@ interface RawFull extends RawItem {
 
 /** How many of the cast the details sheet lists. */
 const FULL_CAST_MAX = 60
+/** The crew a page's credit line names, the director first (a series has creators instead). */
+const DIRECTOR_JOBS = ['Director', 'Creator', 'Screenplay', 'Writer']
 /** The crew the details sheet names, in the order the phones' facts list them (TitleFacts.tsx). */
 const CREW_JOBS = ['Creator', 'Director', 'Screenplay', 'Writer', 'Novel', 'Story', 'Producer', 'Original Music Composer', 'Director of Photography']
 
@@ -664,8 +666,13 @@ export const tmdb = {
       releaseDate: r.release_date || r.first_air_date || null,
       languages: (r.spoken_languages ?? []).map((language) => languageName(language)).filter((name) => name !== ''),
       studios: (r.production_companies ?? []).map((company) => company.name).slice(0, 6),
+      /*
+       * The director first: TMDB lists the crew in its own order, and four writers ahead of him (Iron Man) left the
+       * page with no "Yönetmen" line and no director's row once the list was cut to four.
+       */
       directors: (r.credits?.crew ?? [])
-        .filter((c) => ['Director', 'Creator', 'Writer', 'Screenplay'].includes(c.job ?? ''))
+        .filter((c) => DIRECTOR_JOBS.includes(c.job ?? ''))
+        .sort((a, b) => DIRECTOR_JOBS.indexOf(a.job ?? '') - DIRECTOR_JOBS.indexOf(b.job ?? ''))
         .slice(0, 4)
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
       trailerKey: trailer?.key ?? null,

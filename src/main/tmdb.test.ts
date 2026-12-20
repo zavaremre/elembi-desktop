@@ -39,6 +39,12 @@ vi.mock('./http', () => ({
         id: 1,
         title: lang.startsWith('tr') ? 'Bir Film' : 'A Film',
         original_title: 'A Film',
+        credits: {
+          crew: [
+            ...['Mark Fergus', 'Hawk Ostby', 'Art Marcum', 'Matt Holloway'].map((name, i) => ({ id: 100 + i, name, job: 'Screenplay' })),
+            { id: 15277, name: 'Jon Favreau', job: 'Director' }
+          ]
+        },
         translations: { translations: [{ iso_639_1: 'tr', data: { title: 'Bir Film' } }] },
         similar: { results: [film(157336, lang)] },
         recommendations: { results: [film(27205, lang), film(872585, lang)] }
@@ -90,5 +96,15 @@ describe('tmdb rows matched against a Turkish catalogue', () => {
     expect(detail.alternativeTitles).toContain('Bir Film')
     expect(detail.similar.map((item) => item.catalogueTitle)).toEqual(['Yıldızlararası'])
     expect(detail.recommendations.map((item) => item.catalogueTitle)).toEqual(['Başlangıç', undefined])
+  })
+})
+
+describe('a film page’s credit line', () => {
+  it('names the director first, so four writers listed ahead of him (Iron Man) do not push him off it', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    const film = await tmdb.full('movie', 1)
+    expect(film.directors[0]).toEqual({ id: 15277, name: 'Jon Favreau', job: 'Director' })
+    expect(film.directors).toHaveLength(4)
   })
 })
