@@ -1,4 +1,4 @@
-import { describeFailure, describeStatus, isRefusedAnswer, ProviderError, statusKind } from './httperror'
+import { describeFailure, describeStatus, isRefusedAnswer, ProviderError, statusDetail, statusKind } from './httperror'
 import { panelFetch, readPanelBody } from './panelFetch'
 import { isProviderUrl, withProvider } from './ratelimit'
 
@@ -72,12 +72,16 @@ export async function getJson<T>(
           }
         }
         if (!res.ok) {
+          /* The viewer reads the reason; the code goes to the log (and, for the panel, the line's record). */
           const message = describeStatus(url, res.status, provider)
-          throw provider ? new ProviderError(message, statusKind(res.status, isAccountCheck(url))) : new Error(message)
+          const detail = statusDetail(url, res.status, provider)
+          if (provider) throw new ProviderError(message, statusKind(res.status, isAccountCheck(url)), false, detail)
+          console.warn(`[http] ${detail}`)
+          throw new Error(message)
         }
         const body: unknown = provider ? await readPanelBody(url, () => res.json()) : await res.json()
         /* A refusal dressed as an answer stops the line at once, as a 401 does. */
-        if (provider && isRefusedAnswer(url, body)) throw new ProviderError(describeStatus(url, 401, true), 'auth')
+        if (provider && isRefusedAnswer(url, body)) throw new ProviderError(describeStatus(url, 401, true), 'auth', false, 'auth 0 in an answer')
         return body as T
       } finally {
         clearTimeout(t)

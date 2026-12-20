@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { where?: string }) => (vars?.where ? `${key}@${vars.where}` : key) }))
 vi.mock('./ratelimit', () => ({ isProviderUrl: (url: string) => url.startsWith('http://saved-panel') }))
 
-const { describeFailure, describeStatus, failureDetail, isRefusedAnswer, networkKind, statusKind } = await import('./httperror')
+const { describeFailure, describeStatus, failureDetail, isRefusedAnswer, networkKind, statusDetail, statusKind } = await import('./httperror')
 
 /* What Node's fetch throws: "fetch failed", with the system's reason on the cause. */
 const fetchFailed = (code: string): Error => {
@@ -70,20 +70,40 @@ describe('failureDetail', () => {
 
 describe('describeStatus', () => {
   it('reads a refusal from a panel being checked as the panel’s', () => {
-    expect(describeStatus('http://new-panel/player_api.php', 401, true)).toBe('err.http.auth (HTTP 401)')
+    expect(describeStatus('http://new-panel/player_api.php', 401, true)).toBe('err.http.auth')
   })
 
   it('calls only TMDB’s own refusal a TMDB problem', () => {
-    expect(describeStatus('https://api.themoviedb.org/3/movie/1', 401)).toBe('err.http.tmdbKey (HTTP 401)')
-    expect(describeStatus('https://sports-feed.example.workers.dev/day/2026-12-17', 401)).toBe('err.http.serviceRefused (HTTP 401)')
+    expect(describeStatus('https://api.themoviedb.org/3/movie/1', 401)).toBe('err.http.tmdbKey')
+    expect(describeStatus('https://sports-feed.example.workers.dev/day/2026-12-17', 401)).toBe('err.http.serviceRefused')
     expect(describeFailure('https://sports-feed.example.workers.dev/x', fetchFailed('ECONNREFUSED'))).toBe(
       'err.net.refused@err.where.service'
     )
-    expect(describeStatus('https://notthemoviedb.org/3/x', 401)).toBe('err.http.serviceRefused (HTTP 401)')
+    expect(describeStatus('https://notthemoviedb.org/3/x', 401)).toBe('err.http.serviceRefused')
   })
 
   it('names a 403 as the firewall’s block, not a wrong password', () => {
-    expect(describeStatus('http://saved-panel/player_api.php', 403)).toBe('err.http.blocked (HTTP 403)')
+    expect(describeStatus('http://saved-panel/player_api.php', 403)).toBe('err.http.blocked')
+  })
+
+  it('never puts a status code in what the viewer reads', () => {
+    for (const status of [400, 401, 402, 403, 404, 429, 500, 503]) {
+      expect(describeStatus('http://saved-panel/player_api.php?action=get_vod_streams', status, true)).not.toMatch(/HTTP|\d{3}/)
+      expect(describeStatus('https://api.themoviedb.org/3/movie/popular', status)).not.toMatch(/HTTP|\d{3}/)
+    }
+  })
+})
+
+describe('statusDetail', () => {
+  it('keeps the code and what was asked for the log, never the address or the credentials', () => {
+    const panel = statusDetail('http://panel.example.net:8080/player_api.php?username=someone&password=secret&action=get_vod_streams', 404, true)
+    expect(panel).toBe('HTTP 404 panel player_api.php action=get_vod_streams')
+    const login = statusDetail('http://panel.example.net:8080/player_api.php?username=someone&password=secret', 403, true)
+    expect(login).toBe('HTTP 403 panel player_api.php')
+    for (const text of [panel, login]) expect(text).not.toMatch(/someone|secret|example|8080/)
+    expect(statusDetail('https://api.themoviedb.org/3/movie/popular?page=2', 401)).toBe('HTTP 401 TMDB /3/movie/popular')
+    expect(statusDetail('https://sports-feed.example.workers.dev/day/2026-12-17', 503)).toBe('HTTP 503 service /day/2026-12-17')
+    expect(statusDetail('not a url', 500)).toBe('HTTP 500')
   })
 })
 

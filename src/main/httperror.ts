@@ -11,7 +11,8 @@ export { ProviderError } from './lineHealth'
  * subscriber's username on screen. What a viewer needs to know is whether the
  * address is wrong, the subscription is over, or the panel has shut them out,
  * because each of those is a different thing to do about it. The status code is
- * kept at the end so a report still carries enough to diagnose.
+ * not shown (decision 2026-12-20: no technical codes on screen); statusDetail
+ * says it in the log and in the line's record instead.
  */
 
 /**
@@ -148,10 +149,29 @@ function isTmdbUrl(url: string): boolean {
   }
 }
 
-/** A readable explanation for a response that came back with a failing status. */
+/** A readable explanation for a response that came back with a failing status, without the status itself. */
 export function describeStatus(url: string, status: number, provider = isProviderUrl(url)): string {
-  const reason = provider ? providerReason(status) : isTmdbUrl(url) ? tmdbReason(status) : t('err.http.serviceRefused')
-  return `${reason} (HTTP ${status})`
+  return provider ? providerReason(status) : isTmdbUrl(url) ? tmdbReason(status) : t('err.http.serviceRefused')
+}
+
+/**
+ * The status the viewer is no longer shown, for the log and the line's record (line-health.json cause.detail): who
+ * answered, the code and what was asked. Never the address or the query: a panel's carries the username and password,
+ * so of a panel's path only its last part (player_api.php, xmltv.php) and the action are kept.
+ */
+export function statusDetail(url: string, status: number, provider = isProviderUrl(url)): string {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return `HTTP ${status}`
+  }
+  if (provider) {
+    const action = parsed.searchParams.get('action')
+    const file = parsed.pathname.split('/').pop() ?? ''
+    return [`HTTP ${status}`, 'panel', file, action ? `action=${action}` : ''].filter(Boolean).join(' ')
+  }
+  return `HTTP ${status} ${isTmdbUrl(url) ? 'TMDB' : 'service'} ${parsed.pathname}`
 }
 
 /**

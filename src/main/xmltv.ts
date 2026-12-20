@@ -5,7 +5,7 @@ import { config, savedAccount } from './config'
 import { decodeXmlText, parseXmltvTime } from './fixtures'
 import type { EpgEntry } from '../shared/types'
 import { withProvider } from './ratelimit'
-import { describeStatus, ProviderError, statusKind } from './httperror'
+import { describeStatus, ProviderError, statusDetail, statusKind } from './httperror'
 import { panelFetch, readPanelBody } from './panelFetch'
 
 const PROGRAMME_RE = /<programme\s+start="([^"]+)"\s+stop="([^"]+)"\s+channel="([^"]*)"[^>]*>([\s\S]*?)<\/programme>/g
@@ -93,7 +93,9 @@ async function download(): Promise<Guide> {
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
     try {
       const res = await panelFetch(url, { signal: controller.signal })
-      if (!res.ok) throw new ProviderError(describeStatus(url.toString(), res.status, true), statusKind(res.status, false))
+      if (!res.ok) {
+        throw new ProviderError(describeStatus(url.toString(), res.status, true), statusKind(res.status, false), false, statusDetail(url.toString(), res.status, true))
+      }
       return await readPanelBody(url, () => res.text())
     } finally {
       clearTimeout(timer)
