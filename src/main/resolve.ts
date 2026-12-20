@@ -66,6 +66,7 @@ async function readLink(link: string): Promise<ResolveResult> {
   try {
     const res = await panelFetch(link, { signal: controller.signal })
     if (!res.ok) {
+      res.discard()
       return { credentials: null, error: t('resolve.badStatus', { status: res.status }) }
     }
 

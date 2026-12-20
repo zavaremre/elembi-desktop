@@ -60,7 +60,7 @@ export async function getJson<T>(
       const ctrl = new AbortController()
       const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15_000)
       try {
-        let res: Pick<Response, 'ok' | 'status' | 'json'>
+        let res: Pick<Response, 'ok' | 'status' | 'json'> & { discard?: () => void }
         if (provider) {
           /* Nothing coming back at all reads differently from a refusal; panelFetch names which it was. */
           res = await panelFetch(url, { headers: opts.headers, signal: ctrl.signal })
@@ -72,6 +72,8 @@ export async function getJson<T>(
           }
         }
         if (!res.ok) {
+          /* Nothing reads a failed answer's page; left unread, it kept the panel's one connection (panelFetch.ts). */
+          res.discard?.()
           /* The viewer reads the reason; the code goes to the log (and, for the panel, the line's record). */
           const message = describeStatus(url, res.status, provider)
           const detail = statusDetail(url, res.status, provider)

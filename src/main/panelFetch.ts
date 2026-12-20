@@ -16,12 +16,55 @@ import { panelRequestHeaders } from './userAgent'
  * single socket a request that fails on a reused connection is followed by one on a new connection, so a socket
  * the network forgot while it sat idle can be told apart from a panel that drops us: node:http marks the request
  * itself (`reusedSocket`). An idle socket is closed after IDLE_SOCKET_MS, well before a home router forgets it.
+ *
+ * That one socket must never stay taken. node:http hands it back only once an answer's body has been read to its end,
+ * and reports a request aborted while it waited for a socket only once it gets one. So an answer nobody read (the HTML
+ * page of a 502 in front of a panel, as Cloudflare sends) kept the socket for as long as the server kept the
+ * connection open, and every later request waited in the agent's queue with its timeout never firing, holding the gate
+ * (2026-12-20: a login answered 502 left Home loading for minutes, no list ever sent). Hence: a failed answer is
+ * discarded (`discard`), an answer still unread when the next request starts is ended, and a timeout settles the
+ * request at once, whether or not it ever had a socket.
  */
 
 const IDLE_SOCKET_MS = 30_000
 
 const agentOptions = { keepAlive: true, maxSockets: 1, maxFreeSockets: 1, timeout: IDLE_SOCKET_MS }
 const agents = { http: new http.Agent(agentOptions), https: new https.Agent(agentOptions) }
+
+/*
+ * Answers whose body has not been read to its end; each holds its connection. Requests never overlap (withProvider
+ * runs one at a time and holds the gate until the body is read), so one still here when the next request starts has
+ * been left by its caller and is ended then.
+ */
+const unread = new Set<IncomingMessage>()
+/* Answers a reader has started on (text, json, body): ended early, they are cut, never read away under that reader. */
+const reading = new WeakSet<IncomingMessage>()
+
+/*
+ * Ends an answer that was not read to its end. One already here in full (a 502's page) is read away, so the connection
+ * stays for the next request, one connection as before; one still on its way is cut with its connection, and the next
+ * request opens a fresh one rather than waiting for the rest.
+ */
+function endAnswer(res: IncomingMessage): void {
+  unread.delete(res)
+  if (res.readableEnded || res.destroyed) return
+  if (!res.complete || reading.has(res)) {
+    res.destroy()
+    return
+  }
+  /* Unpiped first: a gzip answer is piped into its unpacker, which stops taking it once its buffer is full. */
+  res.unpipe()
+  res.resume()
+}
+
+function closeUnread(): void {
+  for (const res of [...unread]) endAnswer(res)
+}
+
+/* node:http's own words for an aborted request, so the line's record reads the same whichever side noticed first. */
+function abortError(): Error {
+  return Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR' })
+}
 
 /** What callers read from an answer; the parts of fetch's Response the app uses. */
 export interface PanelResponse {
@@ -32,6 +75,8 @@ export interface PanelResponse {
   readonly body: ReadableStream<Uint8Array>
   text(): Promise<string>
   json(): Promise<unknown>
+  /** Gives the answer up unread (a failed status nobody reads), so its connection is not left taken. */
+  discard(): void
 }
 
 export interface PanelInit {
@@ -45,6 +90,8 @@ function decoded(res: IncomingMessage): Readable {
   const unpack = encoding === 'gzip' ? createGunzip() : encoding === 'deflate' ? createInflate() : null
   if (!unpack) return res
   res.on('error', (error) => unpack.destroy(error))
+  /* A reader that stops early (the opening of a playlist) closes the unpacker only; the answer under it is ended too. */
+  unpack.on('close', () => endAnswer(res))
   return res.pipe(unpack)
 }
 
@@ -56,6 +103,7 @@ function answer(res: IncomingMessage): PanelResponse {
   }
   const status = res.statusCode ?? 0
   const text = async (): Promise<string> => {
+    reading.add(res)
     const chunks: Buffer[] = []
     for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array))
     return Buffer.concat(chunks).toString('utf8')
@@ -65,10 +113,12 @@ function answer(res: IncomingMessage): PanelResponse {
     ok: status >= 200 && status < 300,
     headers,
     get body() {
+      reading.add(res)
       return Readable.toWeb(stream) as ReadableStream<Uint8Array>
     },
     text,
-    json: async () => JSON.parse(await text()) as unknown
+    json: async () => JSON.parse(await text()) as unknown,
+    discard: () => endAnswer(res)
   }
 }
 
@@ -78,8 +128,26 @@ export function panelFetch(url: string | URL, init: PanelInit = {}): Promise<Pan
   const href = target.toString()
   const secure = target.protocol === 'https:'
   const lines = panelRequestHeaders(target.host, init.headers)
+  closeUnread()
   return new Promise((resolve, reject) => {
     let answered = false
+    const { signal } = init
+    const fail = (error: unknown, stale: boolean): void => {
+      if (answered) return
+      answered = true
+      signal?.removeEventListener('abort', onAbort)
+      reject(new ProviderError(describeFailure(href, error, true), networkKind(error), stale, failureDetail(error, stale ? 'reused' : 'new')))
+    }
+    /*
+     * Settled here rather than by node:http's own error, which waits for the request to have a socket: a request still
+     * queued for one when its time ran out never failed, and the gate it held never opened. node:http destroys the
+     * request as well, so nothing of it reaches the panel later.
+     */
+    const onAbort = (): void => fail(abortError(), false)
+    if (signal?.aborted) {
+      onAbort()
+      return
+    }
     const request = (secure ? https : http).request(
       {
         protocol: target.protocol,
@@ -88,25 +156,31 @@ export function panelFetch(url: string | URL, init: PanelInit = {}): Promise<Pan
         path: `${target.pathname}${target.search}`,
         method: 'GET',
         agent: secure ? agents.https : agents.http,
-        signal: init.signal,
+        signal,
         /* Host is the first line panelRequestHeaders gives; node:http must not add a second. */
         setHost: false,
         headers: lines.flat()
       },
       (res) => {
+        if (answered) {
+          /* Answered after it had already timed out: nobody will read this one. */
+          res.destroy()
+          return
+        }
         answered = true
+        signal?.removeEventListener('abort', onAbort)
+        unread.add(res)
+        res.once('close', () => unread.delete(res))
         /* After the answer began, a failure belongs to the body: the reader sees it. */
         request.on('error', (error) => res.destroy(error))
         resolve(answer(res))
       }
     )
     request.on('error', (error) => {
-      if (answered) return
-      const kind = networkKind(error)
       /* Cut before any answer on a socket kept from an earlier one: the network forgot it, the panel said nothing. */
-      const stale = kind === 'connectionReset' && request.reusedSocket
-      reject(new ProviderError(describeFailure(href, error, true), kind, stale, failureDetail(error, stale ? 'reused' : 'new')))
+      fail(error, networkKind(error) === 'connectionReset' && request.reusedSocket)
     })
+    signal?.addEventListener('abort', onAbort, { once: true })
     request.end()
   })
 }

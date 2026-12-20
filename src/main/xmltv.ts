@@ -94,6 +94,7 @@ async function download(): Promise<Guide> {
     try {
       const res = await panelFetch(url, { signal: controller.signal })
       if (!res.ok) {
+        res.discard()
         throw new ProviderError(describeStatus(url.toString(), res.status, true), statusKind(res.status, false), false, statusDetail(url.toString(), res.status, true))
       }
       return await readPanelBody(url, () => res.text())
