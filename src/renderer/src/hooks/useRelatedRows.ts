@@ -52,9 +52,19 @@ export function useRelatedRows(
   const lang = useLang()
   const kind = detail?.kind ?? 'movie'
   const film = detail?.kind === 'movie'
+  /*
+   * Read with a fallback: a main process older than this page (npm run dev reloads the window but keeps the main
+   * process running) answers without these fields, and the page must still open, only with fewer rows.
+   */
+  const genreIds = detail?.genreIds ?? []
   const director = film ? (detail.directors.find((person) => person.job === 'Director') ?? null) : null
-  const creator = detail?.kind === 'tv' ? (detail.creators[0] ?? null) : null
-  const source = detail ? franchiseSource(detail, lang) : null
+  const creator = detail?.kind === 'tv' ? (detail.creators?.[0] ?? null) : null
+  const source = detail
+    ? franchiseSource(
+        { kind: detail.kind, keywordIds: detail.keywordIds ?? [], companies: detail.companies ?? [], tvNetworks: detail.tvNetworks ?? [] },
+        lang
+      )
+    : null
 
   const collection = useCollection(film ? (detail.collection?.id ?? null) : null)
   const directorFilms = useDirectorFilms(director?.id ?? null)
@@ -72,7 +82,7 @@ export function useRelatedRows(
     return name ? { name, titles: categoryTitles(catalogue.pool, name, own.kind) } : null
   }, [own, ownKey, copies, catalogue.pool])
   const fill = useMemo(
-    () => (detail ? catalogueFill(catalogue.pool, catalogue.facts, { kind: detail.kind, genreIds: detail.genreIds }) : []),
+    () => (detail ? catalogueFill(catalogue.pool, catalogue.facts, { kind: detail.kind, genreIds: detail.genreIds ?? [] }) : []),
     [detail, catalogue.pool, catalogue.facts]
   )
 
@@ -113,7 +123,7 @@ export function useRelatedRows(
     person: settled(film ? directorFilms : creatorSeries),
     franchise: settled(franchise),
     category: category?.titles ?? [],
-    similar: rankSimilar(detail, detail.recommendations, detail.similar),
+    similar: rankSimilar({ id: detail.id, kind: detail.kind, year: detail.year, genreIds }, detail.recommendations, detail.similar),
     fill,
     isPlayable,
     providerKeyOf
