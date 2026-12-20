@@ -22,6 +22,7 @@ import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
 import { adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent } from './lib/adult'
 import { isHeroHeld } from './lib/heroPause'
+import { bentoCollection, bentoListView, isBentoCollection, parseBentoCollection, talkedAbout, type BentoCollection } from './lib/bentoLists'
 import { useAsync } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
 import { useHomeData } from './hooks/useHomeData'
@@ -46,8 +47,8 @@ import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
 import type { Channel, DiscoverFilters, Favorite, Genre, Keyword, Match, Progress, TmdbItem, VodItem } from '@shared/types'
 
-/* Keys, not text: this table is built once, outside any language. */
-const COLLECTION_TITLES: Record<CollectionId, Key> = {
+/* Keys, not text: this table is built once, outside any language. The bento's lists carry their own words. */
+const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection>, Key> = {
   'top-rated': 'row.topRated',
   'now-playing': 'row.nowPlaying',
   'airing-today': 'row.todayOnAir',
@@ -446,8 +447,33 @@ export function App(): React.JSX.Element {
     ...playableSeries.slice(0, PALETTE_HINT_SERIES)
   ].map((item) => item.title)
 
+  /*
+   * "Çok konuşulanlar" on the Films and Series bento and the list it opens: this week's trending titles at the
+   * provider (Search's popular searches read the same cached list), TMDB's popular ones where the week has too few.
+   */
+  const trendingAtProvider = data.trending.data ?? []
+  const talked = {
+    movie: talkedAbout(trendingAtProvider.filter((item) => item.kind === 'movie'), data.movies.data ?? []),
+    tv: talkedAbout(trendingAtProvider.filter((item) => item.kind === 'tv'), data.series.data ?? [])
+  }
+  const talkedLoading = { movie: data.movies.loading || data.trending.loading, tv: data.series.loading || data.trending.loading }
+
+  /* A bento tile's list: built from the lists the Films and Series pages already hold, so it asks nobody. */
+  const bentoList = parseBentoCollection(collection)
   const listView = ((): ListView | null => {
-    if (collection) {
+    if (bentoList) {
+      return bentoListView(
+        bentoList.list,
+        bentoList.kind,
+        {
+          talked,
+          topRated: data.topRated,
+          catalogue: { movie: data.vod.data ?? [], tv: data.providerSeries.data ?? [] }
+        },
+        t
+      )
+    }
+    if (collection && !isBentoCollection(collection)) {
       if (collection === 'provider-vod') {
         return { kind: 'provider', title: t(COLLECTION_TITLES[collection]), meta: t('row.meta.titles', { n: data.vod.data?.length ?? 0 }), items: data.vod.data ?? [] }
       }
@@ -456,7 +482,12 @@ export function App(): React.JSX.Element {
     return null
   })()
 
-  const listLoading = collection === 'provider-vod' ? data.vod.loading : collectionList.loading
+  const listLoading = ((): boolean => {
+    if (bentoList?.list === 'trending') return talkedLoading[bentoList.kind]
+    if (bentoList?.list === 'best-rated') return bentoList.kind === 'movie' ? data.vod.loading : data.providerSeries.loading
+    if (bentoList) return false
+    return collection === 'provider-vod' ? data.vod.loading : collectionList.loading
+  })()
 
   const browser =
     !collection && !providerSeries && !providerMovie && (section === 'movies' || section === 'series')
@@ -622,13 +653,14 @@ export function App(): React.JSX.Element {
               providerScope
                 ? undefined
                 : {
-                    popular: section === 'movies' ? (data.movies.data ?? []) : (data.series.data ?? []),
+                    talked: section === 'movies' ? talked.movie : talked.tv,
                     topRated: section === 'movies' ? data.topRated.movie : data.topRated.tv,
                     progress: playback.progress,
-                    loading: section === 'movies' ? data.movies.loading : data.series.loading,
+                    loading: section === 'movies' ? talkedLoading.movie : talkedLoading.tv,
                     /* Play on the newest title: a film plays, a series opens its page (Bento.kt). */
                     onPlay: (item) => (item.kind === 'series' ? openVod(item) : playVod(item)),
-                    onOpenTmdb: openDetail
+                    onOpenTmdb: openDetail,
+                    onOpenList: (list) => go({ collection: bentoCollection(list, section === 'movies' ? 'movie' : 'tv') })
                   }
             }
           />

@@ -4,9 +4,10 @@ import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { poster } from '@/lib/img'
 import type { TmdbItem, VodItem } from '@shared/types'
 
+/** caption: a small line over the title, as a bento tile labels its list ("Çok konuşulanlar"). */
 export type ListView =
-  | { kind: 'tmdb'; title: string; meta?: string; items: TmdbItem[] }
-  | { kind: 'provider'; title: string; meta?: string; items: VodItem[] }
+  | { kind: 'tmdb'; caption?: string; title: string; meta?: string; items: TmdbItem[] }
+  | { kind: 'provider'; caption?: string; title: string; meta?: string; items: VodItem[] }
 
 interface ListPageProps {
   view: ListView
@@ -16,7 +17,7 @@ interface ListPageProps {
   onPlayVod: (item: VodItem) => void
 }
 
-/** One grid page shared by the showcase collections. */
+/** One grid page shared by the showcase collections and the Films and Series bento's lists, laid out as their grid. */
 export function ListPage({
   view,
   loading,
@@ -32,13 +33,17 @@ export function ListPage({
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
   const tmdbItems = view.kind === 'tmdb' ? view.items.filter(isPlayable) : []
   const count = view.kind === 'tmdb' ? tmdbItems.length : view.items.length
-  const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[clamp(14px,1.05vw,20px)] gap-y-7'
+  /* The Films and Series grid's measures (ProviderBrowser), so a list opened from their bento reads as part of them. */
+  const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[calc(var(--u)*35)] gap-y-[calc(var(--u)*32)]'
 
   return (
-    <main className="shell px-[var(--pad)] pt-6 pb-24">
-      <div className="flex items-baseline gap-4 pb-6">
-        <h1 className="page-title">{view.title}</h1>
-        {view.meta ? <span className="text-[14.5px] font-medium text-tx3 tabular-nums">{view.meta}</span> : null}
+    <main className="shell px-[var(--pad)] pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
+      <div className="flex flex-col gap-[calc(var(--u)*6)] pb-[calc(var(--u)*24)]">
+        {view.caption ? <p className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/70">{view.caption}</p> : null}
+        <div className="flex flex-wrap items-end gap-x-[calc(var(--u)*16)] gap-y-1">
+          <h1 className="page-title">{view.title}</h1>
+          {view.meta ? <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">{view.meta}</span> : null}
+        </div>
       </div>
 
       {loading ? (

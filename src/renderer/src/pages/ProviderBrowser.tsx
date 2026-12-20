@@ -11,6 +11,7 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderFilter, type ProviderSort } from '@/hooks/useProviderFilter'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { buildProviderIndex } from '@/lib/providerIndex'
+import type { BentoList } from '@/lib/bentoLists'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import { poster } from '@/lib/img'
 import type { Channel, NowNext, Progress, TmdbItem, VodItem } from '@shared/types'
@@ -28,7 +29,16 @@ interface ProviderBrowserProps {
   /** Opens scoped to a platform's categories, as the platform cards do. */
   categories?: string[]
   /** The bento's sources; without them (a platform's page) the page has no bento. */
-  bento?: { popular: TmdbItem[]; topRated: TmdbItem[]; progress: Progress[]; loading: boolean; onPlay: (item: VodItem) => void; onOpenTmdb: (item: TmdbItem) => void }
+  bento?: {
+    talked: TmdbItem[]
+    topRated: TmdbItem[]
+    progress: Progress[]
+    loading: boolean
+    onPlay: (item: VodItem) => void
+    onOpenTmdb: (item: TmdbItem) => void
+    /** Opens the list a many-title tile previews, on its own page. */
+    onOpenList: (list: BentoList) => void
+  }
   onRetry: () => void
 }
 
@@ -120,17 +130,14 @@ export function ProviderBrowser({
           <TitleBento
             items={filter.shown.filter(isVod)}
             series={dataset.kind === 'series'}
-            popular={bento.popular}
+            talked={bento.talked}
             topRated={bento.topRated}
             progress={bento.progress}
             loading={loading || bento.loading}
             onOpenVod={onPlayVod}
             onPlayVod={bento.onPlay}
             onOpenTmdb={bento.onOpenTmdb}
-            onTopRated={() => {
-              filter.setSort('rating')
-              toGrid()
-            }}
+            onOpenList={bento.onOpenList}
             onAll={toGrid}
           />
         </div>

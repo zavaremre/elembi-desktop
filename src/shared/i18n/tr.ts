@@ -123,6 +123,8 @@ export const tr = {
   'bento.new': 'Yeni eklendi',
   'bento.popular': 'Çok konuşulanlar',
   'bento.popularNote': 'Bu hafta TMDB’de en popüler',
+  'bento.popularTitle': 'Bu hafta herkes bunları izliyor',
+  'bento.atProvider': 'sağlayıcında {n}',
   'bento.today': 'Bugün için önerimiz',
   'bento.tmdbScore': "TMDB'de ★ {score}",
   'bento.topRated': 'En yüksek puanlılar',

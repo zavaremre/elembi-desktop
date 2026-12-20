@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { useT } from '@/i18n'
 import { useAsync } from '@/hooks/useAsync'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { catalogueBestRated, type BentoList } from '@/lib/bentoLists'
 import { matchTmdb } from '@/lib/providerTmdb'
 import { backdrop, logo, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
@@ -10,11 +11,9 @@ import { TitleArt } from './TitleArt'
 import { TitleTone } from './TitleTone'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
-/** The fanned posters of "Everyone's watching" (Bento.kt: 120 x 180 from 120 in, 70 apart, -8°, 0°, 8°). */
+/** The fanned posters of "Çok konuşulanlar" (Bento.kt: 120 x 180 from 120 in, 70 apart, -8°, 0°, 8°). */
 const FAN = [-8, 0, 8]
 const RANKED = 4
-/** A provider rating of 10 is noise more often than a masterpiece (TitleBrowserPage.kt NOISY_RATING). */
-const NOISY_RATING = 9.95
 /** The provider's best rated looked at when TMDB cannot vouch for four (TOP_CANDIDATES). */
 const TOP_CANDIDATES = 24
 
@@ -25,8 +24,8 @@ interface TitleBentoProps {
   /** The provider's films or series, the page's own list. */
   items: VodItem[]
   series: boolean
-  /** TMDB's popular titles of the kind that the provider carries. */
-  popular: TmdbItem[]
+  /** This week's talked-about titles of the kind that the provider carries, with posters (bentoLists talkedAbout). */
+  talked: TmdbItem[]
   /** TMDB's best rated titles of the kind that the provider carries. */
   topRated: TmdbItem[]
   /** What was started on this computer, so the pick is something new. */
@@ -36,8 +35,8 @@ interface TitleBentoProps {
   /** The big tile's Play: a film plays, a series opens its page. */
   onPlayVod: (item: VodItem) => void
   onOpenTmdb: (item: TmdbItem) => void
-  /** The best-rated tile sorts the grid below by rating, as on the TV. */
-  onTopRated: () => void
+  /** A tile that previews several titles opens the whole list it previews ("Çok konuşulanlar", the best rated). */
+  onOpenList: (list: BentoList) => void
   /** "For you" with nothing honest to offer opens the whole grid. */
   onAll: () => void
 }
@@ -53,27 +52,27 @@ const LEAD_SCRIMS = {
 /**
  * The Films and Series pages' "öne çıkanlar", as the TV draws it (apps/tv-android browse/Bento.kt): always
  * four columns by two rows of 280. The newest title large over columns one and two with its logo, rating,
- * plot, Play and Details; "Everyone's watching" with three fanned posters and the day's pick beside it; the
- * best rated under those. A tile with nothing to show keeps its cell as a still block.
+ * plot, Play and Details; "Çok konuşulanlar" with three fanned posters and the day's pick beside it; the
+ * best rated under those. A tile with nothing to show keeps its cell as a still block. A tile that shows
+ * several titles is the way into their list and is named after it; a tile about one title opens that title.
  */
-export function TitleBento({ items, series, popular, topRated, progress, loading, onOpenVod, onPlayVod, onOpenTmdb, onTopRated, onAll }: TitleBentoProps): React.JSX.Element {
+export function TitleBento({ items, series, talked, topRated, progress, loading, onOpenVod, onPlayVod, onOpenTmdb, onOpenList, onAll }: TitleBentoProps): React.JSX.Element {
   const t = useT()
+  const fanIds = { caption: useId(), note: useId() }
+  const rankedIds = { title: useId(), note: useId() }
   const lead = useMemo(() => items.reduce<VodItem | null>((best, item) => (!best || item.added > best.added ? item : best), null), [items])
   /* An adult title is never sent to TMDB (mobile 851e2df). */
   const tmdb = useAsync(async () => (lead && !lead.adult ? matchTmdb(lead.name, series ? 'tv' : 'movie') : null), [lead?.kind, lead?.id])
   const detail = tmdb.data ?? null
 
-  const fan = popular.filter((item) => item.poster).slice(0, FAN.length)
+  /* The list the tile opens, in TMDB's order: its first three are the fanned posters. */
+  const fan = talked.slice(0, FAN.length)
   const started = new Set(progress.map((entry) => entry.title.toLocaleLowerCase('tr')))
   const fresh = (title: string): boolean => !started.has(title.toLocaleLowerCase('tr'))
 
   /* Without TMDB's votes for four titles, the catalogue's own best rated stand in, its tens left out. */
   const providerRated = useMemo(
-    () =>
-      items
-        .filter((item) => item.id !== lead?.id && (item.rating ?? 0) > 0 && (item.rating ?? 0) < NOISY_RATING)
-        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-        .slice(0, TOP_CANDIDATES),
+    () => catalogueBestRated(items.filter((item) => item.id !== lead?.id), TOP_CANDIDATES),
     [items, lead?.id]
   )
   const providerArt = useProviderPosters(providerRated)
@@ -180,18 +179,23 @@ export function TitleBento({ items, series, popular, topRated, progress, loading
         <div className={`${cell} col-span-2 row-span-2`} aria-hidden="true" />
       )}
 
-      {/* 2 · what TMDB says is popular this week, fanned. */}
+      {/* 2 · this week's talked-about titles, fanned: the way into the whole list, named after it. */}
       {fan.length > 0 && !loading ? (
         <button
           type="button"
-          onClick={() => onOpenTmdb(fan[0])}
-          aria-label={`${t('bento.popular')}: ${fan[0].title}`}
+          onClick={() => onOpenList('trending')}
+          aria-label={t('bento.popularTitle')}
+          aria-describedby={`${fanIds.caption} ${fanIds.note}`}
           className={`${tile} flex flex-col justify-start bg-[linear-gradient(135deg,#2a1d17_0%,var(--color-surf)_100%)]`}
         >
           <span className="relative z-2 flex flex-col gap-[calc(var(--u)*6)] px-[calc(var(--u)*28)] pt-[calc(var(--u)*26)]">
-            <span className={label}>{t('bento.popular')}</span>
-            <span className={tileTitle}>{fan[0].title}</span>
-            <span className={`${note} text-white/55`}>{t('bento.popularNote')}</span>
+            <span id={fanIds.caption} className={label}>
+              {t('bento.popular')}
+            </span>
+            <span className="line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-[1.15] font-bold tracking-[-0.02em]">{t('bento.popularTitle')}</span>
+            <span id={fanIds.note} className={`${note} text-white/55`}>
+              {t('bento.popularNote')} · {t('bento.atProvider', { n: talked.length })}
+            </span>
           </span>
           {fan.map((item, i) => (
             <img
@@ -233,13 +237,23 @@ export function TitleBento({ items, series, popular, topRated, progress, loading
         <div className={cell} aria-hidden="true" />
       )}
 
-      {/* 4 · the best rated, over columns three and four: the tile sorts the grid by rating. */}
+      {/* 4 · the best rated, over columns three and four: the way into their whole list. */}
       {ranked.length > 0 && !loading ? (
-        <button type="button" onClick={onTopRated} aria-label={t('bento.topRated')} className={`${tile} col-span-2 flex items-center gap-[calc(var(--u)*28)] px-[calc(var(--u)*28)] py-[calc(var(--u)*24)]`}>
+        <button
+          type="button"
+          onClick={() => onOpenList(byTmdb ? 'top-rated' : 'best-rated')}
+          aria-label={t('bento.topRated')}
+          aria-describedby={`${rankedIds.title} ${rankedIds.note}`}
+          className={`${tile} col-span-2 flex items-center gap-[calc(var(--u)*28)] px-[calc(var(--u)*28)] py-[calc(var(--u)*24)]`}
+        >
           <span className="flex w-[calc(var(--u)*170)] flex-none flex-col gap-[calc(var(--u)*6)]">
             <span className={label}>{t('bento.topRated')}</span>
-            <span className="line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]">{t(byTmdb ? 'bento.topRatedTitle' : 'bento.inCatalogue')}</span>
-            <span className={`${note} text-white/55`}>{t(byTmdb ? 'bento.topRatedNote' : 'bento.providerScoreNote')}</span>
+            <span id={rankedIds.title} className="line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]">
+              {t(byTmdb ? 'bento.topRatedTitle' : 'bento.inCatalogue')}
+            </span>
+            <span id={rankedIds.note} className={`${note} text-white/55`}>
+              {t(byTmdb ? 'bento.topRatedNote' : 'bento.providerScoreNote')}
+            </span>
           </span>
           <span className="flex min-w-0 flex-1 justify-center gap-[calc(var(--u)*16)]">
             {ranked.map((item) => (

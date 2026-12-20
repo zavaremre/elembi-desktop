@@ -1,18 +1,25 @@
 import { useAsync, type AsyncState } from './useAsync'
+import type { BentoCollection } from '@/lib/bentoLists'
 import type { TmdbItem } from '@shared/types'
 
-export type CollectionId = 'top-rated' | 'now-playing' | 'airing-today' | 'provider-vod'
+/** A showcase collection; the bento's lists are built from what the app already holds (lib/bentoLists). */
+export type CollectionId = 'top-rated' | 'now-playing' | 'airing-today' | 'provider-vod' | BentoCollection
 
-const LOADERS: Record<Exclude<CollectionId, 'provider-vod'>, () => Promise<TmdbItem[]>> = {
+/** The collections fetched from TMDB when opened. */
+type FetchedCollection = 'top-rated' | 'now-playing' | 'airing-today'
+
+const LOADERS: Record<FetchedCollection, () => Promise<TmdbItem[]>> = {
   'top-rated': () => window.elembi.tmdb.topRated('movie'),
   'now-playing': () => window.elembi.tmdb.nowPlaying(),
   'airing-today': () => window.elembi.tmdb.airingToday()
 }
 
-/** Fetches the list behind a showcase collection when it is opened. */
+const isFetched = (id: CollectionId): id is FetchedCollection => id in LOADERS
+
+/** Fetches the list behind a showcase collection when it is opened; the others ask nothing. */
 export function useCollectionList(id: CollectionId | null): AsyncState<TmdbItem[]> {
   return useAsync(async () => {
-    if (!id || id === 'provider-vod') return []
+    if (!id || !isFetched(id)) return []
     return LOADERS[id]()
   }, [id])
 }
