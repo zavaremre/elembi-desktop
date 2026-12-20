@@ -101,3 +101,28 @@ describe('copyKey', () => {
     expect(groupCopies([vod(1, 'Dune (2021)', 'A'), vod(2, 'Dune 4K (2021)', 'B')]).get(copyKey(vod(0, 'Dune (2021)', '')))?.map((item) => item.id)).toEqual([1, 2])
   })
 })
+
+describe('film series categories', () => {
+  it('makes no row for a category holding every film series', () => {
+    for (const name of [
+      'SERI FILMLER (BOXSET)',
+      'TR | Seri Filmler',
+      'Boxset Filmler',
+      'Box Set',
+      'Film Serileri',
+      'Film Koleksiyonları',
+      'Movie Collections',
+      'Saga',
+      'Trilogy',
+      'Üçlemeler'
+    ]) {
+      expect(isMeaningfulCategory(name), name).toBe(false)
+    }
+    expect(pickCategory(['SERI FILMLER (BOXSET)', '4K UHD'])).toBeNull()
+  })
+
+  it('still keeps a named series or brand', () => {
+    expect(isMeaningfulCategory('Marvel Serisi')).toBe(true)
+    expect(isMeaningfulCategory('Harry Potter Koleksiyonu')).toBe(true)
+  })
+})

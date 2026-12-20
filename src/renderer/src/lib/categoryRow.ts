@@ -44,7 +44,11 @@ const NOISE = new Set([
   'film', 'filmler', 'filmleri', 'filmi', 'movie', 'movies', 'vod', 'sinema', 'cinema', 'dizi', 'diziler',
   'dizileri', 'series', 'show', 'shows', 'tv', 'kategori', 'category', 'tüm', 'tum', 'bütün', 'butun', 'all',
   'hepsi', 'diğer', 'diger', 'other', 'others', 'genel', 'general', 'karışık', 'karisik', 'mix', 'mixed', 'arşiv',
-  'arsiv', 'archive', 'liste', 'list', 'koleksiyon', 'koleksiyonu', 'collection', 've', 'and', 'ile', 'the'
+  'arsiv', 'archive', 'liste', 'list', 'koleksiyon', 'koleksiyonu', 'collection',
+  'collections', 'koleksiyonlar', 'koleksiyonları', 'koleksiyonlari',
+  /* series of films: a box of every series, not one ("SERI FILMLER (BOXSET)") */
+  'boxset', 'boxsets', 'box', 'set', 'seri', 'serisi', 'seriler', 'serileri', 'saga', 'sagas', 'trilogy', 'trilogies',
+  'üçleme', 'ucleme', 'üçlemeler', 'uclemeler', 've', 'and', 'ile', 'the'
 ])
 
 /** Whether a provider category says something about its titles (see NOISE): only such a category makes a row. */
@@ -54,7 +58,11 @@ export function isMeaningfulCategory(name: string): boolean {
     .replace(/['’`]/g, '')
     .split(/[^\p{L}\p{N}+]+/u)
     .filter(Boolean)
-  return words.some((word) => word.length > 1 && !/^\d+$/.test(word) && !NOISE.has(word))
+  /* A capital I lower-cases to a dotless ı under Turkish rules ("SERI FILMLER" reads "serı fılmler"): the word with
+     ı read as i counts too. */
+  return words.some(
+    (word) => word.length > 1 && !/^\d+$/.test(word) && !NOISE.has(word) && !NOISE.has(word.replace(/ı/g, 'i'))
+  )
 }
 
 /** The category the row is read from: the first meaningful one among the title's copies' categories, or null. */
