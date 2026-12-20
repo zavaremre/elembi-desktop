@@ -7,6 +7,7 @@ import { matchTmdb } from '@/lib/providerTmdb'
 import { backdrop, logo, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
+import { Art } from './Art'
 import { TitleArt } from './TitleArt'
 import { TitleTone } from './TitleTone'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
@@ -41,18 +42,19 @@ interface TitleBentoProps {
   onAll: () => void
 }
 
-const LEAD_SCRIMS = {
-  /* Films (P04): the poster dimmed under the page's colour as the ground. */
-  poster: 'linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .6) 50%, rgb(8 9 11 / .1) 100%)',
-  /* Series (P06): TMDB's backdrop full-bleed and sharp. */
-  backdrop:
-    'linear-gradient(to top, rgb(8 9 11 / .6) 0%, rgb(8 9 11 / 0) 40%), linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .6) 45%, rgb(8 9 11 / .1) 75%)'
-}
+/*
+ * The big tile's ground (board P04, Apple TV TvBentoFeature, the title page's TitleStage): the poster blurred
+ * across the tile, so behind the words it reads as the poster's colours rather than as a picture, darkened
+ * from the left and the foot under the copy.
+ */
+const LEAD_BLUR = 'blur(calc(var(--u) * 60))'
+const LEAD_SHADE =
+  'linear-gradient(to top, rgb(8 9 11 / .6) 0%, rgb(8 9 11 / 0) 40%), linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .6) 45%, rgb(8 9 11 / .1) 75%)'
 
 /**
  * The Films and Series pages' "öne çıkanlar", as the TV draws it (apps/tv-android browse/Bento.kt): always
- * four columns by two rows of 280. The newest title large over columns one and two with its logo, rating,
- * plot, Play and Details; "Çok konuşulanlar" with three fanned posters and the day's pick beside it; the
+ * four columns by two rows of 280. The newest title large over columns one and two, its poster blurred behind
+ * and sharp at the right, with its logo, rating, plot, Play and Details; "Çok konuşulanlar" with three fanned posters and the day's pick beside it; the
  * best rated under those. A tile with nothing to show keeps its cell as a still block. A tile that shows
  * several titles is the way into their list and is named after it; a tile about one title opens that title.
  */
@@ -105,7 +107,6 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const note = 'text-[max(12px,calc(var(--u)*16))] font-medium'
 
   const leadPoster = poster(detail?.poster, 'w500') ?? lead?.cover ?? null
-  const leadBackdrop = series ? backdrop(detail?.backdrop, 'w1280') : null
   const leadLogo = logo(detail?.logo)
   const leadTitle = detail?.title || (lead ? titleWithoutYear(lead.name) : '')
   const meta = [
@@ -125,31 +126,27 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
       {/* 1 · the newest title, over columns one and two. */}
       {lead && !tmdb.loading ? (
         <div className={`${cell} col-span-2 row-span-2`}>
-          {leadBackdrop ? (
-            <>
-              <img src={leadBackdrop} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
-              <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: LEAD_SCRIMS.backdrop }} />
-            </>
-          ) : (
-            <>
-              {leadPoster ? (
-                <img src={leadPoster} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-[1.2] object-cover opacity-45" />
-              ) : lead ? (
-                <span className="absolute inset-0 opacity-60">
-                  <TitleTone name={lead.name} />
-                </span>
-              ) : null}
-              <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: LEAD_SCRIMS.poster }} />
-              <span className="absolute top-1/2 right-[calc(var(--u)*48)] h-[calc(var(--u)*390)] w-[calc(var(--u)*260)] -translate-y-1/2 overflow-hidden rounded-[var(--radius-poster)] bg-surf2 shadow-[0_24px_48px_rgba(0,0,0,.5)]">
-                {leadPoster ? (
-                  <img src={leadPoster} alt="" className="h-full w-full object-cover" />
-                ) : lead ? (
-                  <TitleArt name={lead.name} kind={series ? 'series' : 'vod'} />
-                ) : null}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            {leadPoster ? (
+              <img
+                src={leadPoster}
+                alt=""
+                draggable={false}
+                className="absolute inset-0 h-full w-full object-cover"
+                style={{ filter: LEAD_BLUR, opacity: 0.75, transform: 'scale(1.2)' }}
+              />
+            ) : (
+              <span className="absolute inset-0 opacity-60">
+                <TitleTone name={lead.name} />
               </span>
-            </>
-          )}
-          <div className="absolute bottom-[calc(var(--u)*36)] left-[calc(var(--u)*40)] flex w-[min(calc(var(--u)*440),70%)] flex-col gap-[calc(var(--u)*14)]">
+            )}
+            <span className="absolute inset-0" style={{ backgroundImage: LEAD_SHADE }} />
+          </div>
+          <span className="absolute top-1/2 right-[calc(var(--u)*48)] h-[calc(var(--u)*390)] w-[calc(var(--u)*260)] -translate-y-1/2 overflow-hidden rounded-[var(--radius-poster)] shadow-[0_24px_48px_rgba(0,0,0,.5)]">
+            <Art src={leadPoster} alt="" shape="box" flat className="h-full w-full" fallback={<TitleArt name={lead.name} kind={series ? 'series' : 'vod'} />} />
+          </span>
+          {/* The copy keeps clear of the poster at the right, down to the window's narrowest. */}
+          <div className="absolute bottom-[calc(var(--u)*36)] left-[calc(var(--u)*40)] flex w-[min(calc(var(--u)*440),calc(100%-var(--u)*372))] flex-col gap-[calc(var(--u)*14)]">
             <span className={label}>{t(series ? 'bento.newSeries' : 'bento.new')}</span>
             <span className="flex h-[calc(var(--u)*110)] items-end">
               {leadLogo ? (

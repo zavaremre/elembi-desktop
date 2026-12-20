@@ -116,4 +116,19 @@ describe('TitleBento', () => {
     expect(handlers.onOpenList).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['a film', false],
+    ['a series', true]
+  ])('lays the newest title’s poster blurred behind %s, and sharp at the right', async (_, series) => {
+    mount({ series })
+    const play = await screen.findByRole('button', { name: 'Oynat' })
+    const lead = play.closest('.col-span-2') as HTMLElement
+    const pictures = [...lead.querySelectorAll('img')]
+    const ground = pictures.find((img) => img.style.filter.includes('blur'))
+    expect(ground?.getAttribute('src')).toBe('https://panel.example/c102.jpg')
+    expect(ground?.style.transform).toBe('scale(1.2)')
+    expect(pictures.filter((img) => img.getAttribute('src') === 'https://panel.example/c102.jpg')).toHaveLength(2)
+    expect(pictures.some((img) => img.getAttribute('src')?.includes('/b'))).toBe(false)
+  })
+
 })
