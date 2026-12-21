@@ -1,6 +1,6 @@
 import type { TmdbDetail, VodItem } from '@shared/types'
 
-import { parseTitle, titleKeys, type ParsedTitle } from '@shared/title'
+import { nameVariants, parseTitle, titleKeys, withoutLanguageMark, type ParsedTitle } from '@shared/title'
 
 export type ParsedName = ParsedTitle
 
@@ -15,21 +15,29 @@ export { titleKeys }
 
 const CATALOGUE_PREFIX = /^\s*\d{1,4}\s*[-.]\s*/
 const COMPOUND_SPLIT = /\s+-\s+/
+/** More sides than this is a list of names, not one title's two names. */
+const MAX_SIDES = 3
 
 /**
- * Provider names are often "Turkish Title - English Title", so each side is
- * offered as its own candidate while the year stays read from the whole name.
+ * Provider names are often "Turkish Title - English Title" or "Turkish Title (English Title) (2026)", so each
+ * name is offered as its own candidate while the year stays read from the whole name. A language mark before
+ * the name ("(de) Tidewalker (2018)", a German category's copies) is dropped for a candidate of its own.
  */
 export function candidateVariants(raw: string): ParsedName[] {
   const whole = parseTitle(raw)
-  const segments = raw.replace(CATALOGUE_PREFIX, '').split(COMPOUND_SPLIT)
-  if (segments.length < 2 || segments.length > 3) return [whole]
+  const unmarked = withoutLanguageMark(raw)
+  const name = unmarked ?? raw
+  const dashed = name.replace(CATALOGUE_PREFIX, '').split(COMPOUND_SPLIT)
+  const bracketed = nameVariants(name)
+  const sides = [unmarked ?? '', ...(dashed.length >= 2 && dashed.length <= MAX_SIDES ? dashed : [])]
+  if (bracketed.length <= MAX_SIDES) sides.push(...bracketed)
 
   const variants = [whole]
-  for (const segment of segments) {
-    const parsed = parseTitle(segment)
-    if (parsed.tokens.length === 0) continue
-    if (parsed.title === whole.title) continue
+  const seen = new Set([whole.title])
+  for (const side of sides) {
+    const parsed = parseTitle(side)
+    if (parsed.tokens.length === 0 || seen.has(parsed.title)) continue
+    seen.add(parsed.title)
     variants.push({ ...parsed, year: parsed.year ?? whole.year })
   }
   return variants

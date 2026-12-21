@@ -14,8 +14,10 @@ interface ProviderMoviePageProps {
   progress: Progress[]
   onPlay: () => void
   favorites: Favorites
-  /** Hands the page over to the TMDB detail as soon as the title is recognised. */
-  onResolved: (item: TmdbItem) => void
+  /** The provider's films, for another copy of this film TMDB knows by its name when it does not know this one's. */
+  catalogue: VodItem[]
+  /** Hands the page over to the TMDB detail as soon as the title is recognised; this entry stays the one played. */
+  onResolved: (tmdb: TmdbItem, entry: VodItem) => void
 }
 
 /**
@@ -34,16 +36,17 @@ export function ProviderMoviePage({
   progress,
   onPlay,
   favorites,
+  catalogue,
   onResolved
 }: ProviderMoviePageProps): React.JSX.Element {
   const t = useT()
-  const view = useProviderMovie(item)
+  const view = useProviderMovie(item, catalogue)
   const tmdb = view.data
 
   /* An effect, not a render-time call: handing over is a navigation. */
   useEffect(() => {
-    if (tmdb) onResolved(tmdb)
-  }, [tmdb, onResolved])
+    if (tmdb) onResolved(tmdb, item)
+  }, [tmdb, item, onResolved])
   const watched = progress.find((row) => row.key === `vod:${item.id}`)
   const ratio = watched && watched.duration > 0 ? watched.position / watched.duration : 0
 
@@ -90,7 +93,7 @@ export function ProviderMoviePage({
             ) : null}
           </>
         }
-        footer={!view.loading && !tmdb ? <p className="text-[max(13px,calc(var(--u)*17))] font-medium text-white/55">{t('provider.unknownTitle')}</p> : null}
+        footer={!view.loading && !view.error && !tmdb ? <p className="text-[max(13px,calc(var(--u)*17))] font-medium text-white/55">{t('provider.unknownTitle')}</p> : null}
       />
     </main>
   )

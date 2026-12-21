@@ -171,6 +171,9 @@ export function App(): React.JSX.Element {
   const providerMatchState = ((): ProviderMatchState => {
     if (!detail.data || detail.loading) return { kind: 'searching' }
     if (!isReleased(detail.data)) return { kind: 'unreleased', status: detail.data.status }
+    /* Opened from a provider film: that copy is the one this page plays. */
+    const entry = detailRef?.entry
+    if (entry && entry.kind === (detail.data.kind === 'tv' ? 'series' : 'vod')) return { kind: 'found', item: entry }
     if (data.providerIndex.size === 0 && providerLoading) return { kind: 'searching' }
     const titles = [detail.data.title, detail.data.originalTitle, ...detail.data.alternativeTitles]
     const found = data.providerIndex.find(
@@ -290,8 +293,8 @@ export function App(): React.JSX.Element {
    * this one, so back belongs to whatever the film was clicked from.
    */
   const handoverToTmdb = useCallback(
-    (item: TmdbItem): void => {
-      stackReplace({ detailRef: { kind: item.kind, id: item.id }, providerMovie: null })
+    (item: TmdbItem, entry: VodItem): void => {
+      stackReplace({ detailRef: { kind: item.kind, id: item.id, entry }, providerMovie: null })
     },
     /* stack itself is a fresh object every render, so depending on it would make
        this callback change every render and re-fire the handover effect. */
@@ -679,6 +682,7 @@ export function App(): React.JSX.Element {
             favorites={favorites}
             item={providerMovie}
             progress={playback.progress}
+            catalogue={data.vod.data ?? []}
             onPlay={() => playVod(providerMovie)}
             onResolved={handoverToTmdb}
           />

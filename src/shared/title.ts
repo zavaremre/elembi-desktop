@@ -89,6 +89,44 @@ export function sameTitle(a: ParsedTitle, b: ParsedTitle): boolean {
   return left.some((key) => right.has(key))
 }
 
+/**
+ * A dash with a space on either side separates a panel's two names ("Neighbours -Yakın Komşular"); "Spider-Man"
+ * keeps its own.
+ */
+const NAME_SEPARATOR = /\s+[-–|]\s*|\s*[-–|]\s+/
+/** A second name in brackets after the first: "The Greylist ( Gri Liste )". A year in brackets is not one. */
+const BRACKETED_NAME = /^(.*?)\s*\(\s*([^()]*?[^\d\s()][^()]*?)\s*\)\s*$/
+/** What follows the year in a panel name is tags and numbering ("(2010) [Tr-En] 1 --13"). */
+const FROM_YEAR = /[([]\s*(?:19|20)\d{2}\s*[)\]].*$/
+
+/**
+ * Ported from elembi-mobile packages/core title.ts (nameVariants), so every app reads a two-name entry alike.
+ *
+ * The names inside a bilingual panel entry such as "013-Yolculuk - Wayfarer (2010) [Tr-En] 1 --13" or
+ * "Gümüşün Sesi (Voice of the Silver) (2026)": each side on its own, cut before the year. Empty when the entry
+ * carries one name.
+ */
+export function nameVariants(raw: string): string[] {
+  const names = raw.replace(FROM_YEAR, '').trim()
+  const bracketed = BRACKETED_NAME.exec(names)
+  const sides = bracketed ? [bracketed[1] ?? '', bracketed[2] ?? ''] : names.split(NAME_SEPARATOR)
+  if (sides.length < 2) return []
+  return sides.map((side) => side.trim()).filter((side) => parseTitle(side).tokens.length > 0)
+}
+
+/*
+ * A language a panel writes before a dubbed copy's name, as its German category does: "(de) Tidewalker (2018)",
+ * "[TR] Inception". Only at the very start and only a two-letter code, so "(500) Days of Summer" keeps its own.
+ */
+const LEADING_LANGUAGE = /^\s*[([]\s*(?:de|en|tr|fr|es|it|ru|ar|nl|pl|pt)\s*[)\]]\s*/i
+
+/** The name without a leading language mark, or null when it has none. */
+export function withoutLanguageMark(raw: string): string | null {
+  if (!LEADING_LANGUAGE.test(raw)) return null
+  const rest = raw.replace(LEADING_LANGUAGE, '')
+  return rest.trim() ? rest : null
+}
+
 /*
  * A year the provider puts at the end of a name, as "(2021)", "[2021]" or "- 2021". A bare trailing number is
  * left alone: "Blade Runner 2049" and "1917" are titles, not years.

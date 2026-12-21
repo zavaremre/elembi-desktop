@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanReleaseName, displayTitle, splitTitleYear, titleWithoutYear } from './title'
+import { cleanReleaseName, displayTitle, nameVariants, splitTitleYear, titleWithoutYear, withoutLanguageMark } from './title'
 
 describe('splitTitleYear', () => {
   it('takes the year the provider puts at the end of a name', () => {
@@ -65,5 +65,41 @@ describe('cleanReleaseName', () => {
     expect(cleanReleaseName('Show.S01E01.Pilot.1080p.WEB-DL.x264-GRP')).toBe('Show Pilot')
     expect(cleanReleaseName('Name [1080p] - TR')).toBe('Name')
     expect(cleanReleaseName('S.W.A.T. 2x03')).toBe('S.W.A.T. 2x03')
+  })
+})
+
+/* Same cases as elembi-mobile packages/core title.test.ts, plus the desktop's provider shape. */
+describe('nameVariants', () => {
+  it('splits a bilingual entry and cuts each side before the year', () => {
+    expect(nameVariants('013-Yolculuk - Wayfarer (2010) [Tr-En] 1 --13')).toEqual(['013-Yolculuk', 'Wayfarer'])
+  })
+
+  it('splits a name with the other one bracketed, or set after a one-sided dash', () => {
+    expect(nameVariants('The Greylist ( Gri Liste )')).toEqual(['The Greylist', 'Gri Liste'])
+    expect(nameVariants('Open Field (Kendini Göğe Bırak)')).toEqual(['Open Field', 'Kendini Göğe Bırak'])
+    expect(nameVariants('Neighbours -Yakın Komşular (1994)')).toEqual(['Neighbours', 'Yakın Komşular'])
+  })
+
+  it('reads the local name and the original one of "Local (Original) (Year)"', () => {
+    expect(nameVariants('Gümüşün Sesi (Voice of the Silver) (2026)')).toEqual(['Gümüşün Sesi', 'Voice of the Silver'])
+    expect(nameVariants('Firar 2: İzmir (Breakout 2)')).toEqual(['Firar 2: İzmir', 'Breakout 2'])
+  })
+
+  it('leaves single names and hyphenated words alone', () => {
+    expect(nameVariants('Iron-Fox: No Way Back (2021)')).toEqual([])
+    expect(nameVariants('Inception (2010)')).toEqual([])
+  })
+})
+
+describe('withoutLanguageMark', () => {
+  it('drops a language a panel writes before a dubbed copy', () => {
+    expect(withoutLanguageMark('(de) Tidewalker (2018)')).toBe('Tidewalker (2018)')
+    expect(withoutLanguageMark('[TR] Inception')).toBe('Inception')
+  })
+
+  it('leaves names without one, and a bracket that is the title', () => {
+    expect(withoutLanguageMark('Tidewalker (2018)')).toBeNull()
+    expect(withoutLanguageMark('(500) Days of Summer')).toBeNull()
+    expect(withoutLanguageMark('(de)')).toBeNull()
   })
 })
