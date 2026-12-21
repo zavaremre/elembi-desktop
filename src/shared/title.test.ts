@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanReleaseName, displayTitle, nameVariants, splitTitleYear, titleWithoutYear, withoutLanguageMark } from './title'
+import { cleanReleaseName, displayTitle, nameVariants, splitTitleYear, titleWithoutYear } from './title'
 
 describe('splitTitleYear', () => {
   it('takes the year the provider puts at the end of a name', () => {
@@ -85,21 +85,21 @@ describe('nameVariants', () => {
     expect(nameVariants('Firar 2: İzmir (Breakout 2)')).toEqual(['Firar 2: İzmir', 'Breakout 2'])
   })
 
+  it('cuts a language mark after the year off a single name', () => {
+    expect(nameVariants('Glasmond (2022) DE')).toEqual(['Glasmond'])
+    expect(nameVariants('The Paper Harbour (2022) - DE')).toEqual(['The Paper Harbour'])
+    expect(nameVariants('Nightwell (2022) TR-EN-DE-PL')).toEqual(['Nightwell'])
+  })
+
+  it('tries a name without the language mark before it', () => {
+    expect(nameVariants('(de) Tidewalker (2018)')).toEqual(['Tidewalker'])
+    expect(nameVariants('(De) Oliver Quill 1 (2001)')).toEqual(['Oliver Quill 1'])
+    expect(nameVariants('(de) Velvet Comet')).toEqual(['Velvet Comet'])
+    expect(nameVariants('(500) Days of Summer (2009)')).toEqual([])
+  })
+
   it('leaves single names and hyphenated words alone', () => {
     expect(nameVariants('Iron-Fox: No Way Back (2021)')).toEqual([])
     expect(nameVariants('Inception (2010)')).toEqual([])
-  })
-})
-
-describe('withoutLanguageMark', () => {
-  it('drops a language a panel writes before a dubbed copy', () => {
-    expect(withoutLanguageMark('(de) Tidewalker (2018)')).toBe('Tidewalker (2018)')
-    expect(withoutLanguageMark('[TR] Inception')).toBe('Inception')
-  })
-
-  it('leaves names without one, and a bracket that is the title', () => {
-    expect(withoutLanguageMark('Tidewalker (2018)')).toBeNull()
-    expect(withoutLanguageMark('(500) Days of Summer')).toBeNull()
-    expect(withoutLanguageMark('(de)')).toBeNull()
   })
 })

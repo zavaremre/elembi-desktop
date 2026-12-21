@@ -561,11 +561,17 @@ export const tmdb = {
         logo: `${IMG}/w154${row.logo_path}`
       }))
   },
-  async search(q: string): Promise<TmdbItem[]> {
+  /**
+   * `language` ("de-DE") searches in another language than the interface's, for a provider film listed only
+   * under its German name in a German category (renderer lib/providerTmdb.ts): TMDB then answers with its
+   * German titles, which are what that name matches.
+   */
+  async search(q: string, language?: string): Promise<TmdbItem[]> {
     if (!q.trim()) return []
+    const lang = typeof language === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(language) ? language : undefined
     const [{ map }, res] = await Promise.all([
       genres(),
-      call<{ results: RawItem[] }>('/search/multi', { query: q, include_adult: 'false' }, 5 * 60_000)
+      call<{ results: RawItem[] }>('/search/multi', { query: q, include_adult: 'false', language: lang }, 5 * 60_000)
     ])
     return (res.results ?? [])
       .filter((r) => (r.media_type === 'movie' || r.media_type === 'tv') && (r.poster_path || r.backdrop_path))

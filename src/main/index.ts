@@ -233,7 +233,7 @@ function registerIpc(): void {
   on('tmdb:creatorSeries', (personId: number) => tmdb.creatorSeries(personId))
   on('tmdb:trendingPeople', () => tmdb.trendingPeople())
   on('tmdb:watchProviders', () => tmdb.watchProviders())
-  on('tmdb:search', (q: string) => tmdb.search(q))
+  on('tmdb:search', (q: string, language?: string) => tmdb.search(q, language))
   on('tmdb:searchTitles', (q: string) => tmdb.searchTitles(q))
   on('tmdb:searchPeople', (q: string) => tmdb.searchPeople(q))
   on('tmdb:detail', (kind: MediaKind, id: number) => tmdb.detail(kind, id))

@@ -96,35 +96,39 @@ export function sameTitle(a: ParsedTitle, b: ParsedTitle): boolean {
 const NAME_SEPARATOR = /\s+[-–|]\s*|\s*[-–|]\s+/
 /** A second name in brackets after the first: "The Greylist ( Gri Liste )". A year in brackets is not one. */
 const BRACKETED_NAME = /^(.*?)\s*\(\s*([^()]*?[^\d\s()][^()]*?)\s*\)\s*$/
+/**
+ * A language mark before a name, "(de) Tidewalker" or "[TR] Film": two letters of a language a provider marks its
+ * copies with. "(500) Days of Summer" keeps its number.
+ */
+export const LEADING_LANGUAGE_MARK = /^\s*[([]\s*(tr|en|de|fr|es|it|ru|ar|nl|pl|pt)\s*[)\]]\s*/i
 /** What follows the year in a panel name is tags and numbering ("(2010) [Tr-En] 1 --13"). */
 const FROM_YEAR = /[([]\s*(?:19|20)\d{2}\s*[)\]].*$/
 
 /**
- * Ported from elembi-mobile packages/core title.ts (nameVariants), so every app reads a two-name entry alike.
+ * Ported from elembi-mobile packages/core title.ts (nameVariants), so every app reads a panel's names alike.
  *
  * The names inside a bilingual panel entry such as "013-Yolculuk - Wayfarer (2010) [Tr-En] 1 --13" or
- * "Gümüşün Sesi (Voice of the Silver) (2026)": each side on its own, cut before the year. Empty when the entry
- * carries one name.
+ * "Gümüşün Sesi (Voice of the Silver) (2026)": each side on its own, cut before the year. A single name
+ * followed by a language mark after its year ("Glasmond (2022) DE", "Nightwell (2022) TR-EN-DE-PL", a German
+ * category's way) is that name alone: the mark read as part of the title and TMDB never matched it. A name
+ * with a mark before it ("(de) Tidewalker (2018)") gives the name without it, and its own sides. Empty when the
+ * entry carries one name and nothing to cut.
  */
 export function nameVariants(raw: string): string[] {
+  const marked = LEADING_LANGUAGE_MARK.exec(raw)
+  if (marked) {
+    const rest = raw.slice(marked[0].length)
+    const names = [rest.replace(FROM_YEAR, '').trim(), ...nameVariants(rest)]
+    return [...new Set(names)].filter((name) => parseTitle(name).tokens.length > 0)
+  }
   const names = raw.replace(FROM_YEAR, '').trim()
   const bracketed = BRACKETED_NAME.exec(names)
   const sides = bracketed ? [bracketed[1] ?? '', bracketed[2] ?? ''] : names.split(NAME_SEPARATOR)
-  if (sides.length < 2) return []
+  if (sides.length < 2) {
+    const cut = parseTitle(names)
+    return cut.tokens.length > 0 && cut.title !== parseTitle(raw).title ? [names] : []
+  }
   return sides.map((side) => side.trim()).filter((side) => parseTitle(side).tokens.length > 0)
-}
-
-/*
- * A language a panel writes before a dubbed copy's name, as its German category does: "(de) Tidewalker (2018)",
- * "[TR] Inception". Only at the very start and only a two-letter code, so "(500) Days of Summer" keeps its own.
- */
-const LEADING_LANGUAGE = /^\s*[([]\s*(?:de|en|tr|fr|es|it|ru|ar|nl|pl|pt)\s*[)\]]\s*/i
-
-/** The name without a leading language mark, or null when it has none. */
-export function withoutLanguageMark(raw: string): string | null {
-  if (!LEADING_LANGUAGE.test(raw)) return null
-  const rest = raw.replace(LEADING_LANGUAGE, '')
-  return rest.trim() ? rest : null
 }
 
 /*

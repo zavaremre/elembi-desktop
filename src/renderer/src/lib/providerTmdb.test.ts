@@ -26,10 +26,12 @@ function stubTmdb(known: Record<string, TmdbItem[]>, failing = false): { searche
   const searches: string[] = []
   vi.stubGlobal('elembi', {
     tmdb: {
-      search: async (query: string): Promise<TmdbItem[]> => {
-        searches.push(query)
+      /* A search in another language is keyed "de-DE:query", as TMDB answers it with that language's titles. */
+      search: async (query: string, language?: string): Promise<TmdbItem[]> => {
+        const key = language ? `${language}:${query}` : query
+        searches.push(key)
         if (failing) throw new Error('fetch failed')
-        return known[query] ?? []
+        return known[key] ?? []
       },
       detail: async (_kind: string, id: number): Promise<TmdbItem> => {
         const hit = Object.values(known).flat().find((item) => item.id === id)
@@ -109,13 +111,13 @@ describe('filmTwins', () => {
     const twin = film(2, 'Unknown Cut - Voice of the Silver (2026)', 'Aksiyon')
     const pool = [page, twin, film(3, 'Unknown Cut (2019)'), film(4, 'Die Silberstimme (Unknown Cut) (2026)', 'Aksiyon')]
     /* id 3 is another year; id 4 carries the same name, which would ask TMDB the same thing. */
-    expect(filmTwins(page, pool)).toEqual([twin])
+    expect(filmTwins(page, pool)).toEqual([{ item: twin, language: null }])
   })
 
   it('needs both years for a one-word name, and skips series and adult entries', () => {
     const oda = film(10, 'Oda (2015)')
     const pool = [oda, film(11, 'Oda - Room'), film(12, 'Oda (2015)', 'X', { kind: 'series', name: 'Oda - The Room (2015)' }), film(13, 'Oda - Room (2015)', 'X', { adult: true }), film(14, 'The Room - Oda (2015)')]
-    expect(filmTwins(oda, pool).map((item) => item.id)).toEqual([14])
+    expect(filmTwins(oda, pool).map((twin) => twin.item.id)).toEqual([14])
   })
 
   it('asks about a few at most', () => {
@@ -124,13 +126,57 @@ describe('filmTwins', () => {
   })
 })
 
+describe('filmTwins by cover and language', () => {
+  it('finds a differently named copy by a cover few entries share, with the language its category names', () => {
+    const page = film(1, 'Halamın Kayığı (2022)', 'Yerli Filmler', { cover: 'http://x/kayik.jpg' })
+    const german = film(2, 'Das Ruderboot meiner Tante (2022)', 'SPIELFILME DEUTSCH', { cover: 'http://x/kayik.jpg' })
+    const other = film(3, 'Başka Film (2019)', 'Yerli Filmler', { cover: 'http://x/kayik.jpg' })
+    expect(filmTwins(page, [page, german, other])).toEqual([{ item: german, language: 'de-DE' }])
+  })
+
+  it("leaves a provider's placeholder cover alone", () => {
+    const pool = Array.from({ length: 6 }, (_, index) => film(index + 1, `Film ${index} (2024)`, 'A', { cover: 'http://x/none.jpg' }))
+    expect(filmTwins(pool[0], pool)).toEqual([])
+  })
+})
+
 describe('matchFilm', () => {
+  it("searches a German category's copy in German after its names miss in Turkish", async () => {
+    const kayik = { ...tmdbFilm(41, 'Halamın Kayığı', '2022'), originalTitle: 'Halamın Kayığı' } as TmdbItem
+    const page = film(1, 'Das Ruderboot meiner Tante (2022)', 'SPIELFILME DEUTSCH')
+    const { searches } = stubTmdb({ 'de-DE:das ruderboot meiner tante': [{ ...kayik, title: 'Das Ruderboot meiner Tante' }] })
+    expect((await matchFilm(page, [page]))?.id).toBe(41)
+    expect(searches).toEqual(['das ruderboot meiner tante', 'de-DE:das ruderboot meiner tante'])
+  })
+
+  it('reads a language mark after the year off the name', async () => {
+    const glasmond = tmdbFilm(42, 'Glasmond', '2022')
+    const page = film(1, 'Glasmond (2022) DE', 'Drama')
+    stubTmdb({ glasmond: [glasmond] })
+    expect(await matchFilm(page, [page])).toBe(glasmond)
+  })
+
+  it('does not search again for a category in the interface language', async () => {
+    const page = film(1, 'Bilinmeyen Film (2020)', '[TR] Filmler')
+    const { searches } = stubTmdb({})
+    await matchFilm(page, [page])
+    expect(searches).toEqual(['bilinmeyen film'])
+  })
+
+  it("borrows a cover twin's TMDB entry and keeps the twin's language", async () => {
+    const kayik = tmdbFilm(41, 'Halamın Kayığı', '2022')
+    const page = film(1, 'Der Ruderer aus Istanbul (2022)', 'Drama', { cover: 'http://x/kayik.jpg' })
+    const twin = film(2, 'Halamın Kayığı (2022)', 'Yerli Filmler', { cover: 'http://x/kayik.jpg' })
+    stubTmdb({ 'halamin kayigi': [kayik] })
+    expect(await matchFilm(page, [page, twin])).toBe(kayik)
+  })
+
   it('uses a twin\'s TMDB entry when this copy\'s name is unknown', async () => {
     const page = film(1, 'Die Silberstimme (2026)', 'SPIELFILME DEUTSCH')
     const twin = film(2, 'Die Silberstimme - Voice of the Silver (2026)', 'Aksiyon')
     const { searches } = stubTmdb({ 'voice of the silver': [SILVER] })
     expect(await matchFilm(page, [page, twin])).toBe(SILVER)
-    expect(searches).toEqual(['die silberstimme', 'die silberstimme voice of the silver', 'voice of the silver'])
+    expect(searches).toEqual(['die silberstimme', 'de-DE:die silberstimme', 'die silberstimme voice of the silver', 'voice of the silver'])
   })
 
   it('answers null when TMDB knows none of the copies, and throws when TMDB could not be reached', async () => {

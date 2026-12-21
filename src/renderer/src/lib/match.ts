@@ -1,6 +1,6 @@
 import type { TmdbDetail, VodItem } from '@shared/types'
 
-import { nameVariants, parseTitle, titleKeys, withoutLanguageMark, type ParsedTitle } from '@shared/title'
+import { nameVariants, parseTitle, titleKeys, type ParsedTitle } from '@shared/title'
 
 export type ParsedName = ParsedTitle
 
@@ -21,16 +21,14 @@ const MAX_SIDES = 3
 /**
  * Provider names are often "Turkish Title - English Title" or "Turkish Title (English Title) (2026)", so each
  * name is offered as its own candidate while the year stays read from the whole name. A language mark before
- * the name ("(de) Tidewalker (2018)", a German category's copies) is dropped for a candidate of its own.
+ * the name ("(de) Tidewalker (2018)") or after its year ("Glasmond (2022) DE") is dropped for a candidate of its own
+ * (nameVariants).
  */
 export function candidateVariants(raw: string): ParsedName[] {
   const whole = parseTitle(raw)
-  const unmarked = withoutLanguageMark(raw)
-  const name = unmarked ?? raw
-  const dashed = name.replace(CATALOGUE_PREFIX, '').split(COMPOUND_SPLIT)
-  const bracketed = nameVariants(name)
-  const sides = [unmarked ?? '', ...(dashed.length >= 2 && dashed.length <= MAX_SIDES ? dashed : [])]
-  if (bracketed.length <= MAX_SIDES) sides.push(...bracketed)
+  const dashed = raw.replace(CATALOGUE_PREFIX, '').split(COMPOUND_SPLIT)
+  const named = nameVariants(raw)
+  const sides = [...(dashed.length >= 2 && dashed.length <= MAX_SIDES ? dashed : []), ...(named.length <= MAX_SIDES ? named : [])]
 
   const variants = [whole]
   const seen = new Set([whole.title])

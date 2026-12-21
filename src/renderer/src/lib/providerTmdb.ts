@@ -1,5 +1,5 @@
 import { candidateVariants, parseName } from './match'
-import { titleKeys } from '@shared/title'
+import { entriesLanguage, MAX_TWINS, titleTwins, type TwinEntry } from '@shared/titleTwins'
 import type { MediaKind, TmdbItem, VodItem } from '@shared/types'
 
 /**
@@ -32,17 +32,25 @@ export interface TmdbLookup {
  * Used for artwork and an overview, so an exact title match is required — a near
  * miss here would dress a page with the wrong film.
  */
-export async function lookupTmdb(name: string, kind: MediaKind, asked = new Set<string>()): Promise<TmdbLookup> {
+export async function lookupTmdb(
+  name: string,
+  kind: MediaKind,
+  asked = new Set<string>(),
+  language?: string
+): Promise<TmdbLookup> {
   const variants = candidateVariants(name)
-  /* A text already searched for another copy of the film had no match; asking again changes nothing. */
-  const queries = [...new Set(variants.map((variant) => variant.title).filter(Boolean))].filter((query) => !asked.has(query))
+  /* A text already searched (in this language) for another copy of the film had no match; asking again changes nothing. */
+  const askedKey = (query: string): string => `${language ?? ''}|${query}`
+  const queries = [...new Set(variants.map((variant) => variant.title).filter(Boolean))].filter(
+    (query) => !asked.has(askedKey(query))
+  )
   if (queries.length === 0) return { item: null, failed: false }
 
   const year = variants.find((variant) => variant.year)?.year ?? null
   let answered = false
   for (const query of queries) {
-    asked.add(query)
-    const results = await window.elembi.tmdb.search(query).then(
+    asked.add(askedKey(query))
+    const results = await window.elembi.tmdb.search(query, language).then(
       (found) => {
         answered = true
         return found
@@ -74,59 +82,70 @@ export async function matchTmdb(name: string, kind: MediaKind): Promise<TmdbItem
   return (await lookupTmdb(name, kind)).item
 }
 
-/** At most this many other names of the same film are asked about, so a page costs a few TMDB searches. */
-export const MAX_TWINS = 3
+/* The interface searches in Turkish or English already; a category in either needs no second search. */
+const INTERFACE_LANGUAGES = ['tr', 'en']
+
+/**
+ * One copy's TMDB entry: by its names, then, when those miss and its category (or its own "(de)" mark) names
+ * its titles in another language ("SPIELFILME DEUTSCH" → de-DE), by the same names searched in that language, whose
+ * titles TMDB then answers with (elembi-mobile core tmdb.ts findMatch's titleLanguage). A German-only name such
+ * as "Das Ruderboot meiner Tante" never matches TMDB's Turkish or English titles.
+ */
+async function lookupCopy(name: string, language: string | null, asked: Set<string>): Promise<TmdbLookup> {
+  const first = await lookupTmdb(name, 'movie', asked)
+  if (first.item || !language || INTERFACE_LANGUAGES.includes(language.slice(0, 2))) return first
+  const local = await lookupTmdb(name, 'movie', asked, language)
+  return { item: local.item, failed: first.failed || local.failed }
+}
+
+const twinEntry = (item: VodItem, coverUses: Map<string, number>): TwinEntry => ({
+  name: item.name,
+  cover: item.cover,
+  group: item.group,
+  coverUses: item.cover ? (coverUses.get(item.cover) ?? 0) : 0
+})
 
 /**
  * Other entries of the same film in the catalogue, under names that read differently: the provider lists a
  * film in several categories (a German one, a genre, a 4K one) and names the copies its own way, so TMDB may
- * know the film by one copy's name and not another's. Same kind, the same title key in one of their names and
- * the same year when both carry one; a key of one word also needs both years, as a single short name matches
- * too much without it. Adult entries never go to TMDB, so they are never offered.
+ * know the film by one copy's name and not another's. The rules are elembi-mobile core's titleTwins (shared/
+ * titleTwins.ts): the same title read alike with agreeing years, or the same cover few entries share. Copies
+ * under the film's own name ask TMDB the same thing and are left out; adult entries never go to TMDB. Each twin
+ * comes with the language its entries name it in. Read from the catalogue already loaded: no panel request.
  */
-export function filmTwins(film: VodItem, pool: VodItem[], limit = MAX_TWINS): VodItem[] {
-  const own = candidateVariants(film.name)
-  const ownYear = own.find((variant) => variant.year)?.year ?? null
-  const ownKeys = new Map<string, number>()
-  for (const variant of own) for (const key of titleKeys(variant)) ownKeys.set(key, variant.tokens.length)
-  const seenNames = new Set([parseName(film.name).title])
-
-  const twins: VodItem[] = []
-  for (const other of pool) {
-    if (twins.length >= limit) break
-    if (other.id === film.id || other.kind !== film.kind || other.adult) continue
-    const whole = parseName(other.name).title
-    /* The same name asks TMDB the same thing and gets the same answer. */
-    if (seenNames.has(whole)) continue
-    const variants = candidateVariants(other.name)
-    const year = variants.find((variant) => variant.year)?.year ?? null
-    if (ownYear !== null && year !== null && ownYear !== year) continue
-    const shared = variants.some((variant) =>
-      titleKeys(variant).some((key) => {
-        const words = ownKeys.get(key)
-        if (words === undefined) return false
-        return words > 1 || (ownYear !== null && year !== null)
-      })
-    )
-    if (!shared) continue
-    seenNames.add(whole)
-    twins.push(other)
-  }
-  return twins
+export function filmTwins(film: VodItem, pool: VodItem[], limit = MAX_TWINS): { item: VodItem; language: string | null }[] {
+  const films = pool.filter((item) => item.kind === film.kind && !item.adult)
+  const coverUses = new Map<string, number>()
+  for (const item of films) if (item.cover) coverUses.set(item.cover, (coverUses.get(item.cover) ?? 0) + 1)
+  const ownName = film.name.toLowerCase()
+  const own = [film, ...films.filter((item) => item.id !== film.id && item.name.toLowerCase() === ownName)]
+  const entries = films.filter((item) => item.name.toLowerCase() !== ownName)
+  const names = titleTwins(
+    own.map((item) => twinEntry(item, coverUses)),
+    entries.map((item) => twinEntry(item, coverUses)),
+    limit
+  )
+  return names.flatMap((name) => {
+    const copies = entries.filter((item) => item.name === name)
+    return copies.length > 0 ? [{ item: copies[0], language: entriesLanguage(copies) }] : []
+  })
 }
 
 /**
- * The TMDB entry for a provider film, from its own name first and then from the other copies of the same film
- * in the catalogue. Throws when TMDB could not be asked at all, so the page waits and asks again instead of
- * saying TMDB does not know the film.
+ * The TMDB entry for a provider film, from its own names first (in its category's language too) and then from
+ * the other copies of the same film in the catalogue. Throws when TMDB could not be asked at all, so the page
+ * waits and asks again instead of saying TMDB does not know the film.
  */
 export async function matchFilm(film: VodItem, pool: VodItem[]): Promise<TmdbItem | null> {
   const asked = new Set<string>()
-  const first = await lookupTmdb(film.name, 'movie', asked)
+  const ownName = film.name.toLowerCase()
+  const own = [film, ...pool.filter((item) => item.id !== film.id && item.kind === film.kind && item.name.toLowerCase() === ownName)]
+  const first = await lookupCopy(film.name, entriesLanguage(own), asked)
   if (first.item) return first.item
   let failed = first.failed
+  /* One after another, never at once: each twin is a TMDB search or two, and the first match ends it. */
   for (const twin of filmTwins(film, pool)) {
-    const found = await lookupTmdb(twin.name, 'movie', asked)
+    const found = await lookupCopy(twin.item.name, twin.language, asked)
     if (found.item) return found.item
     failed ||= found.failed
   }
