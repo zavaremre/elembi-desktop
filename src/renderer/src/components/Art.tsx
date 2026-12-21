@@ -5,6 +5,11 @@ type Shape = 'poster' | 'still' | 'fill' | 'box'
 
 interface ArtProps {
   src: string | null | undefined
+  /** Larger copies of the same picture, so a wide stage on a 2x screen gets enough pixels (`sizes` says how wide it is drawn). */
+  srcSet?: string
+  sizes?: string
+  /** On screen at once and the largest picture on the page (the home hero): asked for first, not lazily. */
+  priority?: boolean
   alt: string
   shape?: Shape
   contain?: boolean
@@ -32,7 +37,7 @@ interface ArtProps {
 const SHAPE: Record<Shape, string> = { poster: 'poster', still: 'still', fill: 'absolute inset-0', box: '' }
 
 /** Key art with a colour-matched loading skeleton and the pointer-driven specular sheen. */
-export function Art({ src, alt, shape = 'poster', contain, anchor, flat, className = '', fallback, onError, children }: ArtProps): React.JSX.Element {
+export function Art({ src, srcSet, sizes, priority, alt, shape = 'poster', contain, anchor, flat, className = '', fallback, onError, children }: ArtProps): React.JSX.Element {
   const [ready, setReady] = useState(false)
   /* Kept by its address, so a card handed a new picture tries it rather than staying on the fallback. */
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
@@ -45,8 +50,11 @@ export function Art({ src, alt, shape = 'poster', contain, anchor, flat, classNa
       {src && !missing ? (
         <img
           src={src}
+          srcSet={srcSet}
+          sizes={srcSet ? sizes : undefined}
           alt={alt}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
           decoding="async"
           draggable={false}
           className={`${ready ? 'ready' : ''} ${contain ? 'contain' : ''} ${anchor === 'top' ? 'anchor-top' : ''}`}

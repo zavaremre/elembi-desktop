@@ -4,7 +4,8 @@ import { useHeroRotation } from '@/hooks/useHeroRotation'
 import { Art } from './Art'
 import { TitleTone } from './TitleTone'
 import { dur, score } from '@/lib/fmt'
-import { backdrop, logo } from '@/lib/img'
+import { backdropSet, logoSet } from '@/lib/img'
+import { LOGO_DEFAULT_RATIO, heroLogoBox } from '@/lib/heroLogo'
 import type { HeroSlide } from '@/lib/heroSlides'
 
 interface HeroProps {
@@ -34,19 +35,32 @@ function shortened(text: string): string {
   return end + 1 >= SENTENCE_MIN ? head.slice(0, end + 1) : `${text.slice(0, OVERVIEW_CUT).trimEnd()}…`
 }
 
-/* The TV's scrims in the page's colour (HomeHero.kt): across from the left where the copy sits, and up from
-   the foot, where the picture has fully given way to the page by the hero's last pixel. The foot's fade is long
-   and eased so the picture melts into the page rather than ending on a line. The TV's light band behind the
-   header is left out, as on the phones (Emre, 2026-12-20): the capsule and the round buttons carry their own
-   ground, and the "elembi" mark sits in the left scrim's solid part. */
+/* The scrims in the page's colour (HomeHero.kt): across from the left where the copy sits, and up from the foot,
+   where the picture has fully given way to the page by the card's last pixel. The foot's fade is long and eased so
+   the picture melts into the page rather than ending on a line. Inside the card the left one is lighter than the
+   TV's full-window one (solid to 26 %): a solid band there would hide the card's own rounded left edge
+   (Emre, 2026-12-21: the hero sits inside a rounded card, the picture filling it edge to edge). */
 const SCRIMS = [
   'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11) 4%, rgb(8 9 11 / .78) 14%, rgb(8 9 11 / .4) 28%, rgb(8 9 11 / .12) 40%, rgb(8 9 11 / 0) 52%)',
-  'linear-gradient(to right, rgb(8 9 11) 0%, rgb(8 9 11) 26%, rgb(8 9 11 / .5) 40%, rgb(8 9 11 / 0) 62%)'
+  'linear-gradient(to right, rgb(8 9 11 / .9) 0%, rgb(8 9 11 / .78) 22%, rgb(8 9 11 / .45) 40%, rgb(8 9 11 / 0) 64%)'
 ].join(', ')
 
+/* How wide the card is drawn, for the browser to pick a backdrop with enough pixels: the content width (the
+   window less the gutters, at most 1840 px). */
+const CARD_SIZES = 'min(87.5vw, 1840px)'
+/* The logo's widest: 480 board px (one board px being 1/1920 of the window, up to 1 px), and never over a quarter
+   of the window, which keeps it under about 30 % of the card at 1024. */
+const LOGO_SIZES = 'min(25vw, 480px)'
+
+/** The picture a slide draws: the provider's cover when TMDB does not know the title, else TMDB's backdrop in sizes. */
+function slideArt(item: HeroSlide): { src: string | null; srcSet?: string } {
+  if (item.cover) return { src: item.cover }
+  return backdropSet(item.backdrop) ?? { src: null }
+}
+
 /**
- * The home hero as the TV draws it (apps/tv-android home/HomeHero.kt): TMDB's backdrop across the whole
- * window, running on under the first row and fading out there, the title's logo art (its name when TMDB
+ * The home hero (apps/tv-android home/HomeHero.kt) as a card within the page's content width, under the header:
+ * rounded corners clipping the picture, which melts into the page at its foot, the title's logo art (its name when TMDB
  * has none), one meta line with the rating in gold, the overview in three lines, Play and Details, and at
  * the right "3 / 10", the line of dots and the two arrows. Slides turn every 7.6 s and hold while the
  * pointer or focus is on the hero, and while Home is out of sight.
@@ -54,15 +68,22 @@ const SCRIMS = [
 export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }: HeroProps): React.JSX.Element {
   const t = useT()
   const [held, setHeld] = useState(false)
+  /* The logo's shape (width / height), read from the file once it loads: its box depends on it (heroLogoBox). */
+  const [logoShape, setLogoShape] = useState<{ src: string; ratio: number } | null>(null)
   const { index, step } = useHeroRotation({ count: items.length, running: !held && !paused, slide, onSlide })
 
   const item = items[index]
-  const height = 'h-[min(calc(var(--u)*840),84vh)]'
+  /* The card ends where the full-window hero used to (840 board px or 84 % of the window, header included), so
+     the first row stays where it was. */
+  const height = 'h-[calc(min(calc(var(--u)*840),84vh)-var(--header))]'
+  const card = `relative mx-[var(--pad)] ${height} shrink-0`
+  /* The copy's inset from the card's edge. */
+  const inset = 'px-[max(28px,calc(var(--u)*64))]'
 
   if (loading || !item) {
     return (
-      <section aria-busy="true" className={`relative -mt-[var(--header)] ${height} shrink-0`}>
-        <div className="flex h-full flex-col justify-end gap-[calc(var(--u)*18)] px-[var(--pad)] pb-[calc(var(--u)*118)]">
+      <section aria-busy="true" className={card}>
+        <div className={`flex h-full flex-col justify-end gap-[calc(var(--u)*18)] ${inset} pb-[calc(var(--u)*118)]`}>
           <span className="h-[calc(var(--u)*96)] w-[calc(var(--u)*420)] rounded-full bg-surf" />
           <span className="h-[calc(var(--u)*20)] w-[calc(var(--u)*300)] rounded-full bg-surf" />
           <span className="h-[calc(var(--u)*22)] w-[calc(var(--u)*680)] max-w-full rounded-full bg-surf" />
@@ -72,7 +93,14 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
     )
   }
 
-  const art = logo(item.logo)
+  const art = logoSet(item.logo)
+  const shapeKnown = art !== null && logoShape?.src === art.src
+  const logoBox = heroLogoBox(shapeKnown ? logoShape.ratio : LOGO_DEFAULT_RATIO)
+  const picture = slideArt(item)
+  /* Only the next slide is fetched ahead, so its sharp picture is there when it turns; no other slide is asked for. */
+  const next = items.length > 1 ? items[(index + 1) % items.length] : null
+  const nextPicture = next ? slideArt(next) : null
+  const nextLogo = next ? logoSet(next.logo) : null
   const meta = [
     item.year,
     item.kind === 'tv' ? null : dur(item.runtime, t),
@@ -85,28 +113,63 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
     <section
       aria-roledescription="carousel"
       aria-label={t('hero.region')}
-      className={`relative -mt-[var(--header)] ${height} shrink-0`}
+      className={card}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      {/* The art fades out by the hero's own foot, so the first row ("Son izlediklerin") starts below it on the page's ground. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      {/* The art fades out by the card's own foot, so the first row ("Son izlediklerin") starts below it on the page's ground. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[var(--radius-bento)]"
+      >
         <div key={item.id} className="fadein absolute inset-0">
-          <Art src={item.cover ?? backdrop(item.backdrop, 'w1280')} alt="" shape="fill" flat fallback={<TitleTone name={item.title} />} />
+          <Art
+            src={picture.src}
+            srcSet={picture.srcSet}
+            sizes={CARD_SIZES}
+            priority
+            alt=""
+            shape="fill"
+            flat
+            fallback={<TitleTone name={item.title} />}
+          />
         </div>
         <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
       </div>
+      {nextPicture?.src ? (
+        <img
+          key={`next-${next?.id}`}
+          src={nextPicture.src}
+          srcSet={nextPicture.srcSet}
+          sizes={nextPicture.srcSet ? CARD_SIZES : undefined}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="hidden"
+        />
+      ) : null}
+      {nextLogo ? (
+        <img key={`next-logo-${next?.id}`} src={nextLogo.src} srcSet={nextLogo.srcSet} sizes={LOGO_SIZES} alt="" aria-hidden="true" className="hidden" />
+      ) : null}
 
-      <div className="relative z-3 flex h-full flex-col justify-end px-[var(--pad)] pb-[calc(var(--u)*94)]">
+      <div className={`relative z-3 flex h-full flex-col justify-end ${inset} pb-[calc(var(--u)*88)]`}>
         <div key={item.id} className="fadein mb-[calc(var(--u)*24)] w-[min(calc(var(--u)*820),100%)]">
           {art ? (
             <img
-              src={art}
+              src={art.src}
+              srcSet={art.srcSet}
+              sizes={LOGO_SIZES}
               alt={item.title}
               draggable={false}
-              className="block h-auto max-h-[calc(var(--u)*225)] w-auto max-w-[calc(var(--u)*610)] object-contain object-left"
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget
+                if (naturalWidth > 0 && naturalHeight > 0) setLogoShape({ src: art.src, ratio: naturalWidth / naturalHeight })
+              }}
+              /* Hidden until its shape is known, so a logo never shows at the wrong size and then jumps. */
+              className={`block max-w-[25vw] object-contain object-left-bottom ${shapeKnown ? '' : 'opacity-0'}`}
+              style={{ width: `calc(var(--u) * ${logoBox.width})`, height: `calc(var(--u) * ${logoBox.height})` }}
             />
           ) : (
             <h1
