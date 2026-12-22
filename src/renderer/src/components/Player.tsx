@@ -315,7 +315,7 @@ export function Player({
           <CastScreen cast={cast} title={shownTitle} sub={target.sub} image={target.image} onBackHere={backHere} />
         ) : (
           <div className="absolute inset-x-0 top-0 grid aspect-video place-items-center bg-ink">
-            <span className="mono text-[11px] tracking-[0.08em] text-acc uppercase">{cast.status.device ?? t('cast.mini')}</span>
+            <span className="mono text-12 tracking-[0.08em] text-acc uppercase">{cast.status.device ?? t('cast.mini')}</span>
           </div>
         )
       ) : null}
@@ -333,7 +333,7 @@ export function Player({
 
       {isLive ? (
         <span
-          className={`mono absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-[6px] bg-live px-2 py-1 text-[10px] font-semibold tracking-[0.08em] text-white transition-opacity ${
+          className={`mono absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-[6px] bg-live px-2 py-1 text-12 font-semibold tracking-[0.08em] text-white transition-opacity ${
             full && !controls.controlsVisible ? 'opacity-0' : 'opacity-100'
           }`}
         >
@@ -382,7 +382,7 @@ export function Player({
       ) : null}
 
       {full && showStats ? (
-        <div className="mono absolute top-14 left-3 z-10 rounded-[10px] border border-line bg-ink/75 px-3 py-2 text-[11px] text-tx2 backdrop-blur-sm">
+        <div className="mono absolute top-14 left-3 z-10 rounded-[10px] border border-line bg-ink/75 px-3 py-2 text-12 text-tx2 backdrop-blur-sm">
           <div>{t('player.statsQuality', { level: engine.stats.level })}</div>
           {/* Only HLS declares one; a remuxed or direct file has no bitrate to show, rather than "0 kbps". */}
           {engine.stats.bitrate > 0 ? <div>{t('player.bitrate', { n: Math.round(engine.stats.bitrate / 1000) })}</div> : null}
@@ -524,24 +524,24 @@ export function Player({
                 </label>
               </div>
 
-              <span className="mono ml-2 text-[12px] text-tx2">
+              <span className="mono ml-2 text-12 text-tx2">
                 {isLive ? t('player.live') : `${tc(controls.time)} / ${tc(controls.duration)}`}
               </span>
 
               <div className="mx-3 min-w-0 flex-1">
-                <div className="truncate text-[13.5px] font-bold">{shownTitle}</div>
-                {target.sub ? <div className="mono truncate text-[11px] text-tx3">{target.sub}</div> : null}
+                <div className="truncate text-14 font-bold">{shownTitle}</div>
+                {target.sub ? <div className="mono truncate text-12 text-tx3">{target.sub}</div> : null}
               </div>
 
               {engine.audioTracks.length > 0 || engine.subtitleTracks.length > 0 ? (
-                <span className="mono mr-1 flex shrink-0 items-center gap-1.5 text-[10px] tracking-[0.06em] text-tx3 uppercase">
+                <span className="mono mr-1 flex shrink-0 items-center gap-1.5 text-12 tracking-[0.06em] text-tx3 uppercase">
                   {engine.audioTracks.length > 0 ? <span>{t('player.tracks', { n: engine.audioTracks.length })}</span> : null}
                   {engine.subtitleTracks.length > 0 ? <span className="text-acc">{t('player.subtitleCount', { n: engine.subtitleTracks.length })}</span> : null}
                 </span>
               ) : null}
 
               {!isLive && controls.speed !== 1 ? (
-                <span className="mono rounded-[6px] bg-acc/15 px-1.5 py-0.5 text-[11px] text-acc">{controls.speed}×</span>
+                <span className="mono rounded-[6px] bg-acc/15 px-1.5 py-0.5 text-12 text-acc">{controls.speed}×</span>
               ) : null}
 
               <div className="relative">
@@ -649,7 +649,7 @@ export function Player({
 
             </div>
 
-            <div className="mono mt-2 flex flex-wrap gap-4 text-[10px] text-tx3">
+            <div className="mono mt-2 flex flex-wrap gap-4 text-12 text-tx3">
               <span>{t('player.key.play')}</span>
               <span>{t('key.seek10')}</span>
               <span>{t('key.seek5')}</span>
@@ -682,8 +682,8 @@ export function Player({
             </svg>
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-bold">{shownTitle}</div>
-            {target.sub ? <div className="mono truncate text-[10.5px] text-tx3">{target.sub}</div> : null}
+            <div className="truncate text-12 font-bold">{shownTitle}</div>
+            {target.sub ? <div className="mono truncate text-12 text-tx3">{target.sub}</div> : null}
           </div>
           <IconButton label="Tam ekrana al" onClick={() => onMode('full')}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

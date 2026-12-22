@@ -50,7 +50,7 @@ export function PlatformCard({ name, count, logo, categories, layout = 'rail', o
           />
         ) : (
           /* No mark to show, so the name becomes one. */
-          <span className="px-2 text-center text-[max(13px,calc(var(--u)*20))] leading-tight font-semibold">{name}</span>
+          <span className="px-2 text-center text-16 leading-tight font-semibold">{name}</span>
         )}
       </span>
       <span className="card-name mt-[calc(var(--u)*13.33)]">{name}</span>

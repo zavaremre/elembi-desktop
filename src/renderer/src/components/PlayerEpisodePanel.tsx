@@ -35,7 +35,7 @@ export function PlayerEpisodePanel({
   return (
     <div className="absolute right-0 bottom-12 z-20 flex max-h-[62vh] w-[420px] flex-col overflow-hidden rounded-[16px] border border-white/14 bg-ink2/96 shadow-[0_30px_70px_-22px_rgba(0,0,0,.95)] backdrop-blur-[22px]">
       <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
-        <span className="mono text-[10px] tracking-[0.14em] text-tx3 uppercase">{t('season.episodes')}</span>
+        <span className="mono text-12 tracking-[0.14em] text-tx3 uppercase">{t('season.episodes')}</span>
         <button type="button" onClick={onClose} aria-label={t('win.close')} className="ml-auto grid h-7 w-7 place-items-center rounded-[8px] bg-white/10">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -51,12 +51,12 @@ export function PlayerEpisodePanel({
               type="button"
               onClick={() => onSeason(option.number)}
               aria-current={option.number === season}
-              className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] border px-2.5 text-[11.5px] font-bold ${
+              className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] border px-2.5 text-12 font-bold ${
                 option.number === season ? 'border-acc bg-acc/15 text-acc' : 'border-line bg-white/6 text-tx2 hover:text-tx'
               }`}
             >
               {option.number}. Sezon
-              <span className="mono text-[9.5px] font-normal text-tx3">{option.count}</span>
+              <span className="mono text-12 font-normal text-tx3">{option.count}</span>
             </button>
           ))}
         </div>
@@ -64,9 +64,9 @@ export function PlayerEpisodePanel({
 
       <div className="scroll-list min-h-0 flex-1 p-2">
         {loading ? (
-          <p className="mono px-2 py-4 text-[11px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
+          <p className="mono px-2 py-4 text-12 tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
         ) : list.length === 0 ? (
-          <p className="px-2 py-4 text-[12.5px] text-tx3">{t('player.noEpisodes')}</p>
+          <p className="px-2 py-4 text-12 text-tx3">{t('player.noEpisodes')}</p>
         ) : (
           list.map((episode, index) => {
             const key = `series:${episode.episodeId}`
@@ -89,11 +89,11 @@ export function PlayerEpisodePanel({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-1.5">
-                    <span className="mono text-[11px] text-acc">{String(episode.episode ?? index + 1).padStart(2, '0')}</span>
-                    {playing ? <span className="mono text-[9.5px] tracking-[0.1em] text-acc uppercase">oynuyor</span> : null}
-                    {ratio > 0.95 ? <span className="mono text-[9.5px] tracking-[0.1em] text-score uppercase">izlendi</span> : null}
+                    <span className="mono text-12 text-acc">{String(episode.episode ?? index + 1).padStart(2, '0')}</span>
+                    {playing ? <span className="mono text-12 tracking-[0.1em] text-acc uppercase">oynuyor</span> : null}
+                    {ratio > 0.95 ? <span className="mono text-12 tracking-[0.1em] text-score uppercase">izlendi</span> : null}
                   </div>
-                  <div className="mt-0.5 truncate text-[12.5px] font-semibold">{episode.sub.split(' · ').slice(-1)[0]}</div>
+                  <div className="mt-0.5 truncate text-12 font-semibold">{episode.sub.split(' · ').slice(-1)[0]}</div>
                 </div>
               </button>
             )

@@ -30,13 +30,13 @@ export function LineFullModal({ others, max, onTryAnyway, onDismiss }: LineFullM
         aria-describedby="line-full-body"
         className="w-full max-w-[460px] rounded-[20px] border border-white/12 bg-surf p-7 shadow-[0_40px_90px_-30px_rgba(0,0,0,.95)]"
       >
-        <p aria-hidden="true" className="text-[13px] font-semibold tracking-[0.08em] text-live tabular-nums">
+        <p aria-hidden="true" className="text-14 font-semibold tracking-[0.08em] text-live tabular-nums">
           {others}/{max}
         </p>
-        <h2 id="line-full-title" className="mt-2 text-[22px] font-semibold text-tx">
+        <h2 id="line-full-title" className="mt-2 text-18 font-semibold text-tx">
           {t('lineFull.title')}
         </h2>
-        <p id="line-full-body" className="mt-3 text-[15px] leading-relaxed text-tx2">
+        <p id="line-full-body" className="mt-3 text-16 leading-relaxed text-tx2">
           {t('lineFull.body', { active: others, max })}
         </p>
         <div className="mt-7 flex flex-wrap justify-end gap-3">

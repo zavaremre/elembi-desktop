@@ -12,7 +12,7 @@ export function PersonBiography({ text }: { text: string }): React.JSX.Element {
 
   return (
     <div className="mt-6 max-w-[72ch]">
-      <p className={`text-[15px] leading-[1.65] whitespace-pre-line text-tx2 ${long && !open ? 'line-clamp-6' : ''}`}>
+      <p className={`text-16 leading-[1.65] whitespace-pre-line text-tx2 ${long && !open ? 'line-clamp-6' : ''}`}>
         {text}
       </p>
       {long ? (
@@ -20,7 +20,7 @@ export function PersonBiography({ text }: { text: string }): React.JSX.Element {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="mt-2 text-[13.5px] font-semibold text-tx underline-offset-4 hover:underline"
+          className="mt-2 text-14 font-semibold text-tx underline-offset-4 hover:underline"
         >
           {open ? t('person.less') : t('person.more')}
         </button>

@@ -94,7 +94,7 @@ export function MatchBoard({ entries, filter, now, canJump, badges, reminders, o
       {lead}
 
       {items.length === 0 ? (
-        <p className="px-[var(--pad)] pt-[calc(var(--u)*28)] text-[max(14px,calc(var(--u)*20))] font-medium text-white/55">{t(replays ? 'sport.replays.none' : 'sport.noneFilter')}</p>
+        <p className="px-[var(--pad)] pt-[calc(var(--u)*28)] text-16 font-medium text-white/55">{t(replays ? 'sport.replays.none' : 'sport.noneFilter')}</p>
       ) : (
         <div ref={listRef} role="list" className="relative" style={{ height: offsets.at(-1) ?? 0 }}>
           {items.slice(range[0], range[1]).map((item, index) => {
@@ -103,10 +103,10 @@ export function MatchBoard({ entries, filter, now, canJump, badges, reminders, o
               const { section } = item
               return (
                 <div key={item.key} role="listitem" className="absolute inset-x-0 flex items-end px-[var(--pad)] pb-[calc(var(--sk)*14)]" style={{ top, height: headerHeight }}>
-                  <h3 className="flex w-full min-w-0 items-center gap-[calc(var(--sk)*12)] text-[calc(var(--sk)*20)] leading-[1.2] font-bold tracking-[-0.01em]">
+                  <h3 className="flex w-full min-w-0 items-center gap-[calc(var(--sk)*12)] text-18 leading-[1.2] font-bold tracking-[-0.01em]">
                     {section.kind === 'live' ? <span aria-hidden="true" className="size-[calc(var(--sk)*8)] flex-none rounded-full bg-live" /> : null}
                     <span className="flex-none tabular-nums">{titleOf(section)}</span>
-                    <span className="flex-none text-[calc(var(--sk)*13)] font-semibold tracking-normal text-tx3 tabular-nums">
+                    <span className="flex-none text-14 font-semibold tracking-normal text-tx3 tabular-nums">
                       {t('sport.matchCount', { n: section.entries.length.toLocaleString(locale) })}
                     </span>
                     <span aria-hidden="true" className="h-px min-w-0 flex-1 bg-white/8" />

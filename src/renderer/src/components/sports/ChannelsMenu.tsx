@@ -65,7 +65,7 @@ export function ChannelsMenu({ open, onPlay, onClose }: ChannelsMenuProps): Reac
                 ref.current?.hidePopover()
                 onPlay(open.match, channel.channelId)
               }}
-              className="flex h-[max(40px,calc(var(--u)*52))] w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*14)] px-[calc(var(--u)*14)] text-left text-[max(13px,calc(var(--u)*17))] font-semibold hover:bg-white hover:text-ink focus-visible:bg-white focus-visible:text-ink"
+              className="flex h-[max(40px,calc(var(--u)*52))] w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*14)] px-[calc(var(--u)*14)] text-left text-14 font-semibold hover:bg-white hover:text-ink focus-visible:bg-white focus-visible:text-ink"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="flex-none">
                 <path d="M7 4.5v15l12-7.5z" />

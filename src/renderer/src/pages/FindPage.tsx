@@ -175,14 +175,14 @@ export function FindPage({
             onChange={(event) => setText(event.target.value)}
             placeholder={t('palette.placeholder')}
             aria-label={t('palette.placeholder')}
-            className="h-full min-w-0 flex-1 bg-transparent text-[max(16px,calc(var(--u)*26))] font-medium text-tx outline-none placeholder:text-white/55"
+            className="h-full min-w-0 flex-1 bg-transparent text-18 font-medium text-tx outline-none placeholder:text-white/55"
           />
-          <button type="submit" className="h-[max(40px,calc(var(--u)*64))] rounded-full bg-white/14 px-[calc(var(--u)*20)] text-[max(13px,calc(var(--u)*19))] font-semibold transition-colors hover:bg-white hover:text-ink">
+          <button type="submit" className="h-[max(40px,calc(var(--u)*64))] rounded-full bg-white/14 px-[calc(var(--u)*20)] text-14 font-semibold transition-colors hover:bg-white hover:text-ink">
             {t('search.go')}
           </button>
         </form>
         {query ? (
-          <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/55">
+          <span className="text-14 font-medium text-white/55">
             {found === 0 ? t('search.noneCatalog') : t('search.matches', { n: found })}
           </span>
         ) : null}
@@ -234,7 +234,7 @@ export function FindPage({
                   key={genre.id}
                   type="button"
                   onClick={() => onOpenGenre(genre)}
-                  className="flex h-[max(68px,calc(var(--u)*96))] w-[max(180px,calc(var(--u)*260))] flex-none items-center rounded-[calc(var(--u)*22)] px-[calc(var(--u)*24)] text-left text-[max(14px,calc(var(--u)*21))] font-semibold transition-[transform,box-shadow] duration-150 hover:scale-[1.035] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
+                  className="flex h-[max(68px,calc(var(--u)*96))] w-[max(180px,calc(var(--u)*260))] flex-none items-center rounded-[calc(var(--u)*22)] px-[calc(var(--u)*24)] text-left text-16 font-semibold transition-[transform,box-shadow] duration-150 hover:scale-[1.035] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
                   style={{ backgroundImage: `linear-gradient(135deg, ${GENRE_TONES[i % GENRE_TONES.length]}, var(--color-surf))` }}
                 >
                   {genre.name}

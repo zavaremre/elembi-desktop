@@ -76,7 +76,7 @@ export function PageProblem({ input, actions }: PageProblemProps): React.JSX.Ele
           actions={buttons}
         >
           {view.waitMs > 0 ? (
-            <p className="mt-[max(12px,calc(var(--u)*18))] text-[max(14px,calc(var(--u)*20))] leading-[1.4] font-semibold text-tx">
+            <p className="mt-[max(12px,calc(var(--u)*18))] text-16 leading-[1.4] font-semibold text-tx">
               {/* To the second on screen, by the minute for a screen reader, and never in the live region. */}
               <span className="tabular-nums" aria-hidden="true">
                 {t('line.hint.wait', { time: countdown(view.waitMs) })}

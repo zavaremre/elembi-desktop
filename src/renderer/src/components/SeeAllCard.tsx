@@ -17,7 +17,7 @@ export function SeeAllCard({ title, onClick }: SeeAllCardProps): React.JSX.Eleme
               <path d="m9 6 6 6-6 6" />
             </svg>
           </span>
-          <span className="text-[max(13px,calc(var(--u)*18.67))] font-medium">{t('common.seeAll')}</span>
+          <span className="text-14 font-medium">{t('common.seeAll')}</span>
         </span>
       </span>
     </button>

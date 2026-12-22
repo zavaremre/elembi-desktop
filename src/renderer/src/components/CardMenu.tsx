@@ -101,7 +101,7 @@ export function CardMenu({ label, items, at, onClose }: CardMenuProps): React.JS
             onClose()
             item.run()
           }}
-          className={`flex min-h-[44px] w-full items-center px-[calc(var(--u)*18)] text-left text-[max(13.5px,calc(var(--u)*17))] font-semibold outline-none focus-visible:bg-white focus-visible:text-ink hover:bg-white hover:text-ink ${
+          className={`flex min-h-[44px] w-full items-center px-[calc(var(--u)*18)] text-left text-14 font-semibold outline-none focus-visible:bg-white focus-visible:text-ink hover:bg-white hover:text-ink ${
             item.danger ? 'text-live' : 'text-tx'
           }`}
         >

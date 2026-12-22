@@ -62,7 +62,7 @@ export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, g
   const blurred = posterSrc || stageSrc || undefined
   const settled = !loading && !detailsLoading
   const facts = kicker.filter((part): part is string => Boolean(part))
-  const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-[max(12.5px,calc(var(--u)*17))]'
+  const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-12'
 
   return (
     // As tall as what it holds: a full window's height left a screenful of empty fade under the buttons before
@@ -102,7 +102,7 @@ export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, g
           </div>
         ) : (
           <div className="flex w-[min(calc(var(--u)*940),100%)] min-w-0 flex-col gap-[calc(var(--u)*18)]">
-            {facts.length ? <span className="text-[max(12.5px,calc(var(--u)*17))] font-semibold text-white/55">{facts.join(' · ')}</span> : null}
+            {facts.length ? <span className="text-12 font-semibold text-white/55">{facts.join(' · ')}</span> : null}
             {/* The title's box keeps its height whichever is shown, so nothing moves when the logo arrives. */}
             <span className="flex h-[calc(var(--u)*160)] min-h-[96px] items-center">
               <TitleLogo path={logo} title={title} className="max-h-full max-w-[min(calc(var(--u)*520),100%)] object-contain object-left">
@@ -120,7 +120,7 @@ export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, g
               </span>
             ) : null}
             {plot ? (
-              <p className="line-clamp-4 w-[min(calc(var(--u)*820),100%)] text-[max(14.5px,calc(var(--u)*22))] leading-[1.77] text-white/82">{plot}</p>
+              <p className="line-clamp-4 w-[min(calc(var(--u)*820),100%)] text-16 leading-[1.77] text-white/82">{plot}</p>
             ) : detailsLoading ? (
               <span className="flex flex-col gap-[calc(var(--u)*14)]">
                 <Bar w={780} h={22} />
@@ -165,7 +165,7 @@ export function VersionCards({
 }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-[calc(var(--u)*12)] pt-[calc(var(--u)*10)]">
-      <span className="text-[max(12.5px,calc(var(--u)*17))] font-semibold text-white/55">{heading}</span>
+      <span className="text-12 font-semibold text-white/55">{heading}</span>
       <span className="flex flex-wrap gap-[calc(var(--u)*12)]">
         {versions.map((version) => {
           const chosen = version.id === picked
@@ -179,9 +179,9 @@ export function VersionCards({
                 chosen ? 'bg-white/90' : 'border border-white/30 bg-white/10 hover:bg-white/20'
               }`}
             >
-              <span className={`max-w-full truncate text-[max(13px,calc(var(--u)*18))] font-bold ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
+              <span className={`max-w-full truncate text-14 font-bold ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
               {version.sub ? (
-                <span className={`max-w-full truncate text-[max(11px,calc(var(--u)*14))] font-semibold ${chosen ? 'text-ink/55' : 'text-white/55 group-hover/version:text-white/75'}`}>{version.sub}</span>
+                <span className={`max-w-full truncate text-12 font-semibold ${chosen ? 'text-ink/55' : 'text-white/55 group-hover/version:text-white/75'}`}>{version.sub}</span>
               ) : null}
             </button>
           )

@@ -85,7 +85,7 @@ export function EpisodeRow({ episode, seriesTitle, size, stillPending = false }:
       </span>
 
       <span className="flex max-h-full max-w-[max(420px,calc(var(--u)*1040))] min-w-0 flex-1 flex-col overflow-hidden">
-        <span className="flex min-w-0 items-center gap-[calc(var(--u)*12)] text-[max(12px,calc(var(--u)*17))] leading-[1.3] font-semibold text-white/55 tabular-nums">
+        <span className="flex min-w-0 items-center gap-[calc(var(--u)*12)] text-12 leading-[1.3] font-semibold text-white/55 tabular-nums">
           <span className="truncate">{episode.code}</span>
           {episode.watched ? (
             <span className="flex flex-none items-center gap-[calc(var(--u)*6)] text-score">
@@ -97,10 +97,10 @@ export function EpisodeRow({ episode, seriesTitle, size, stillPending = false }:
           ) : null}
         </span>
         {episode.title ? (
-          <span className="mt-[max(4px,calc(var(--u)*6))] truncate text-[max(16px,calc(var(--u)*26))] leading-[1.25] font-semibold">{episode.title}</span>
+          <span className="mt-[max(4px,calc(var(--u)*6))] truncate text-18 leading-[1.25] font-semibold">{episode.title}</span>
         ) : null}
         {episode.note ? (
-          <span className="mt-[max(4px,calc(var(--u)*8))] line-clamp-3 text-[max(13.5px,calc(var(--u)*19))] leading-[1.4] font-medium text-white/60">{episode.note}</span>
+          <span className="mt-[max(4px,calc(var(--u)*8))] line-clamp-3 text-14 leading-[1.4] font-medium text-white/60">{episode.note}</span>
         ) : null}
       </span>
     </button>

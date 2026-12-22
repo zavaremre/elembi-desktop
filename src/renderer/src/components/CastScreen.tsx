@@ -39,17 +39,17 @@ export function CastScreen({ cast, title, sub, image, onBackHere }: CastScreenPr
           <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
           <path d="M2 20h.01" />
         </svg>
-        <p role="status" aria-live="polite" className="mono mt-4 text-[12px] tracking-[0.08em] text-tx2 uppercase">
+        <p role="status" aria-live="polite" className="mono mt-4 text-12 tracking-[0.08em] text-tx2 uppercase">
           {message}
         </p>
         <h2 className="mt-2 font-disp text-[26px] leading-tight font-extrabold">{title}</h2>
-        {sub ? <p className="mono mt-1 text-[12px] text-tx3">{sub}</p> : null}
-        {failed && status.error ? <p className="mx-auto mt-3 max-w-[46ch] text-[13px] text-tx2">{status.error}</p> : null}
+        {sub ? <p className="mono mt-1 text-12 text-tx3">{sub}</p> : null}
+        {failed && status.error ? <p className="mx-auto mt-3 max-w-[46ch] text-14 text-tx2">{status.error}</p> : null}
 
         {controllable && !status.live && status.duration > 0 ? (
           <div className="mt-8 text-left">
             <PlayerSeekBar time={status.position} duration={status.duration} buffered={0} onSeek={cast.seek} />
-            <div className="mono -mt-1 text-right text-[11px] text-tx3">
+            <div className="mono -mt-1 text-right text-12 text-tx3">
               {tc(status.position)} / {tc(status.duration)}
             </div>
           </div>
@@ -103,7 +103,7 @@ export function CastScreen({ cast, title, sub, image, onBackHere }: CastScreenPr
         <button
           type="button"
           onClick={onBackHere}
-          className="mt-6 rounded-[10px] border border-line bg-white/10 px-4 py-2 text-[13px] font-bold hover:bg-white/16"
+          className="mt-6 rounded-[10px] border border-line bg-white/10 px-4 py-2 text-14 font-bold hover:bg-white/16"
         >
           {t('cast.backHere')}
         </button>

@@ -110,7 +110,7 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
   if (loading && guideMatches.length === 0) {
     return (
       <main aria-busy="true" className="shell px-[var(--pad)] pt-8">
-        <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>
+        <p className="text-14 font-medium text-tx3">{t('search.loading')}</p>
       </main>
     )
   }
@@ -165,7 +165,7 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
             role="tab"
             aria-selected={item.id === tab}
             onClick={() => setTab(item.id)}
-            className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-[max(13.5px,calc(var(--u)*19))] font-semibold whitespace-nowrap transition-colors duration-150 ${
+            className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-14 font-semibold whitespace-nowrap transition-colors duration-150 ${
               item.id === tab ? 'bg-white/18 text-tx' : 'text-white/70 hover:text-tx'
             }`}
           >
@@ -242,10 +242,10 @@ function SportChannelCard({ channel, guide, onPlay }: { channel: Channel; guide:
         <span className="plate h-[max(60px,calc(var(--u)*90))] w-[max(106px,calc(var(--u)*160))] rounded-[calc(var(--u)*12)]">
           <ChannelLogo name={channel.name} logo={channel.logo} size={12} />
         </span>
-        <span className="text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55 tabular-nums">{channel.num}</span>
+        <span className="text-12 font-semibold text-white/55 tabular-nums">{channel.num}</span>
       </span>
       <span className="flex-1" />
-      <span className={`truncate text-[max(13px,calc(var(--u)*18))] font-semibold ${now ? 'text-tx' : 'text-white/55'}`}>{now?.title ?? t('card.noGuide')}</span>
+      <span className={`truncate text-14 font-semibold ${now ? 'text-tx' : 'text-white/55'}`}>{now?.title ?? t('card.noGuide')}</span>
       <span className={`mt-[calc(var(--u)*8)] flex h-[max(3px,calc(var(--u)*4))] overflow-hidden rounded-full bg-white/14 ${now ? '' : 'invisible'}`}>
         <span className="rounded-full bg-live" style={{ width: `${Math.round((guide?.progress ?? 0) * 100)}%` }} />
       </span>
@@ -285,7 +285,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
           <>
             <span className="flex items-center gap-[calc(var(--u)*12)]">
               <span
-                className={`rounded-full px-[calc(var(--u)*12)] py-[calc(var(--u)*5)] text-[max(12px,calc(var(--u)*16))] font-bold tracking-[0.04em] tabular-nums ${
+                className={`rounded-full px-[calc(var(--u)*12)] py-[calc(var(--u)*5)] text-12 font-bold tracking-[0.04em] tabular-nums ${
                   live && !isAwaited ? 'bg-live' : 'bg-white/12'
                 }`}
               >
@@ -293,7 +293,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
                   ? [liveBadge(match.clock, t), match.clock === null || isAwaited ? t('match.kickoff', { time: clock(match.start) }) : null].filter(Boolean).join(' · ')
                   : `${day} ${clock(match.start)}`}
               </span>
-              <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">{competitionOf(match)}</span>
+              <span className="text-14 font-semibold text-white/70">{competitionOf(match)}</span>
             </span>
             <h1 className="clamped-title line-clamp-2 w-[min(calc(var(--u)*820),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
               {match.home}
@@ -308,7 +308,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
               )}
               {match.away}
             </h1>
-            <p className="w-[min(calc(var(--u)*820),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.3] font-medium text-white/70">
+            <p className="w-[min(calc(var(--u)*820),100%)] text-16 leading-[1.3] font-medium text-white/70">
               {[
                 t(live ? 'sport.hero.liveOn' : 'sport.hero.on', { channel: match.channelName }),
                 others.length ? t('sport.hero.alternatives', { n: others.length }) : null
@@ -317,7 +317,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
                 .join(' ')}
             </p>
             {match.description && match.description !== match.league ? (
-              <p className="line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*20))] leading-[1.5] font-medium text-white/70">
+              <p className="line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-16 leading-[1.5] font-medium text-white/70">
                 {match.description}
               </p>
             ) : null}
@@ -345,7 +345,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
         ) : (
           <>
             <h1 className="text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">{t('nav.sports')}</h1>
-            <p className="w-[min(calc(var(--u)*820),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.3] font-medium text-white/70">{empty}</p>
+            <p className="w-[min(calc(var(--u)*820),100%)] text-16 leading-[1.3] font-medium text-white/70">{empty}</p>
           </>
         )}
       </div>

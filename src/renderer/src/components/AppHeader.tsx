@@ -113,7 +113,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
                 onMouseEnter={() => reach(item.id)}
                 onFocus={() => reach(item.id)}
                 onBlur={release}
-                className={`relative z-1 h-[max(34px,calc(var(--u)*53.33))] rounded-full px-[calc(var(--u)*24)] text-[max(13.5px,calc(var(--u)*20))] font-medium tracking-[-0.01em] transition-colors duration-150 ${
+                className={`relative z-1 h-[max(34px,calc(var(--u)*53.33))] rounded-full px-[calc(var(--u)*24)] text-16 font-medium tracking-[-0.01em] transition-colors duration-150 ${
                   reached === item.id ? 'text-ink' : section === item.id ? 'text-tx' : 'text-white/70'
                 }`}
               >
@@ -135,7 +135,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
               </svg>
-              <span className="truncate text-[max(13.5px,calc(var(--u)*20))] font-medium @max-[156px]:hidden">{t('shell.searchField')}</span>
+              <span className="truncate text-16 font-medium @max-[156px]:hidden">{t('shell.searchField')}</span>
             </button>
             <button
               type="button"

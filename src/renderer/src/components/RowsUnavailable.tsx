@@ -19,7 +19,7 @@ export function RowsUnavailable({ titles, message }: RowsUnavailableProps): Reac
   const reason = /[.!?…]$/.test(message) ? message : `${message}.`
   return (
     <div className="px-[var(--pad)] pb-[calc(var(--u)*40)]">
-      <p className="flex max-w-[min(calc(var(--u)*1100),100%)] items-start gap-[max(10px,calc(var(--u)*14))] text-[max(13px,calc(var(--u)*18))] leading-[1.45] font-medium text-tx3">
+      <p className="flex max-w-[min(calc(var(--u)*1100),100%)] items-start gap-[max(10px,calc(var(--u)*14))] text-14 leading-[1.45] font-medium text-tx3">
         <svg
           viewBox="0 0 24 24"
           fill="none"

@@ -56,7 +56,7 @@ export function EpisodeList({ seasons, active, onSeason, episodes, seriesTitle, 
             <NoticeCard layout="stacked" icon="alert" title={t('season.errorTitle')} message={error} />
           </div>
         ) : episodes.length === 0 && !loading ? (
-          <p className="py-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55">{empty ?? t('season.none')}</p>
+          <p className="py-[calc(var(--u)*16)] text-14 font-medium text-white/55">{empty ?? t('season.none')}</p>
         ) : episodes.length === 0 ? (
           <div aria-busy="true" aria-label={t('season.loading')} style={{ marginInline: -size.pad }}>
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (

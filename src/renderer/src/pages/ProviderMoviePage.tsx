@@ -108,7 +108,7 @@ export function ProviderMoviePage({
             ) : null}
           </>
         }
-        footer={!view.loading && !view.error && !tmdb ? <p className="text-[max(13px,calc(var(--u)*17))] font-medium text-white/55">{t('provider.unknownTitle')}</p> : null}
+        footer={!view.loading && !view.error && !tmdb ? <p className="text-14 font-medium text-white/55">{t('provider.unknownTitle')}</p> : null}
       />
     </main>
   )

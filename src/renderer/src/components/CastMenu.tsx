@@ -24,36 +24,36 @@ export function CastMenu({ cast, onPick, onStop }: CastMenuProps): React.JSX.Ele
 
   return (
     <div className="absolute right-0 bottom-12 z-10 w-[272px] overflow-hidden rounded-[14px] border border-white/14 bg-ink2/95 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[20px]">
-      <div className="mono border-b border-line px-3 pt-2.5 pb-2 text-[9.5px] tracking-[0.14em] text-tx3 uppercase">{t('cast.button')}</div>
+      <div className="mono border-b border-line px-3 pt-2.5 pb-2 text-12 tracking-[0.14em] text-tx3 uppercase">{t('cast.button')}</div>
 
       {cast.active ? (
-        <button type="button" onClick={onStop} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[12.5px] text-tx hover:bg-white/8">
+        <button type="button" onClick={onStop} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-12 text-tx hover:bg-white/8">
           {t('cast.stop')}
         </button>
       ) : devices === null ? (
-        <p role="status" className="px-3 py-3 text-[12.5px] text-tx2">
+        <p role="status" className="px-3 py-3 text-12 text-tx2">
           {t('cast.searching')}
         </p>
       ) : cast.denied ? (
         <div className="px-3 py-3">
-          <p className="text-[12.5px] text-tx2">{t('cast.denied')}</p>
+          <p className="text-12 text-tx2">{t('cast.denied')}</p>
           <div className="mt-2.5 flex gap-2">
             <button
               type="button"
               onClick={() => void window.elembi.cast.openNetworkSettings().catch(() => undefined)}
-              className="rounded-[9px] bg-tx px-3 py-1.5 text-[12px] font-bold text-ink hover:opacity-90"
+              className="rounded-[9px] bg-tx px-3 py-1.5 text-12 font-bold text-ink hover:opacity-90"
             >
               {t('cast.openSettings')}
             </button>
-            <button type="button" onClick={search} className="rounded-[9px] border border-line bg-white/10 px-3 py-1.5 text-[12px] font-bold hover:bg-white/16">
+            <button type="button" onClick={search} className="rounded-[9px] border border-line bg-white/10 px-3 py-1.5 text-12 font-bold hover:bg-white/16">
               {t('cast.retry')}
             </button>
           </div>
         </div>
       ) : devices.length === 0 ? (
         <div className="px-3 py-3">
-          <p className="text-[12.5px] text-tx2">{t('cast.none')}</p>
-          <button type="button" onClick={search} className="mt-2.5 rounded-[9px] border border-line bg-white/10 px-3 py-1.5 text-[12px] font-bold hover:bg-white/16">
+          <p className="text-12 text-tx2">{t('cast.none')}</p>
+          <button type="button" onClick={search} className="mt-2.5 rounded-[9px] border border-line bg-white/10 px-3 py-1.5 text-12 font-bold hover:bg-white/16">
             {t('cast.retry')}
           </button>
         </div>
@@ -71,8 +71,8 @@ export function CastMenu({ cast, onPick, onStop }: CastMenuProps): React.JSX.Ele
                   <path d="M8 21h8" />
                 </svg>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12.5px] font-bold text-tx">{device.name}</span>
-                  <span className="mono block truncate text-[10.5px] text-tx3">{t(device.protocol === 'chromecast' ? 'cast.kind.chromecast' : 'cast.kind.dlna')}</span>
+                  <span className="block truncate text-12 font-bold text-tx">{device.name}</span>
+                  <span className="mono block truncate text-12 text-tx3">{t(device.protocol === 'chromecast' ? 'cast.kind.chromecast' : 'cast.kind.dlna')}</span>
                 </span>
               </button>
             </li>
@@ -80,7 +80,7 @@ export function CastMenu({ cast, onPick, onStop }: CastMenuProps): React.JSX.Ele
         </ul>
       )}
 
-      {!cast.active ? <p className="border-t border-line px-3 py-2 text-[10.5px] leading-snug text-tx3">{t('cast.note')}</p> : null}
+      {!cast.active ? <p className="border-t border-line px-3 py-2 text-12 leading-snug text-tx3">{t('cast.note')}</p> : null}
     </div>
   )
 }

@@ -59,7 +59,7 @@ export function PlayerSeekBar({ time, duration, buffered, onSeek }: PlayerSeekBa
             style={{ left: pct(marker) }}
           />
           <span
-            className="mono pointer-events-none absolute -top-7 -translate-x-1/2 rounded-[7px] border border-line bg-ink/90 px-1.5 py-0.5 text-[11px] tabular-nums"
+            className="mono pointer-events-none absolute -top-7 -translate-x-1/2 rounded-[7px] border border-line bg-ink/90 px-1.5 py-0.5 text-12 tabular-nums"
             style={{ left: pct(marker) }}
           >
             {tc(marker)}

@@ -23,7 +23,7 @@ type Probe = { state: 'idle' } | { state: 'testing' } | { state: 'done'; status:
 
 function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <label htmlFor={htmlFor} className="text-[13.5px] font-semibold text-white/65">
+    <label htmlFor={htmlFor} className="text-14 font-semibold text-white/65">
       {children}
     </label>
   )
@@ -33,7 +33,7 @@ type Mode = 'link' | 'fields'
 const MODES: Mode[] = ['link', 'fields']
 
 const INPUT =
-  'h-[52px] w-full rounded-[16px] border border-white/12 bg-white/7 px-[18px] text-[15.5px] font-medium outline-none placeholder:text-tx3 focus:border-white focus:bg-surf2 read-only:text-tx3'
+  'h-[52px] w-full rounded-[16px] border border-white/12 bg-white/7 px-[18px] text-16 font-medium outline-none placeholder:text-tx3 focus:border-white focus:bg-surf2 read-only:text-tx3'
 
 /**
  * First run, and the way back in when a subscription changes.
@@ -176,10 +176,10 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
           <h1 className="mt-3 text-[clamp(34px,3vw,52px)] leading-[1.08] font-bold tracking-[-0.03em] text-balance">
             {passwordOnly ? t('line.updateTitle') : t('setup.title')}
           </h1>
-          <p className="text-[clamp(15.5px,1vw,19px)] leading-[1.5] font-medium text-white/75">
+          <p className="text-16 leading-[1.5] font-medium text-white/75">
             {passwordOnly ? t('line.updateLead') : manual ? t('setup.leadFields') : t('setup.leadLink')}
           </p>
-          {passwordOnly ? null : <p className="text-[14.5px] leading-[1.5] font-medium text-white/60">{t('setup.playerOnly')}</p>}
+          {passwordOnly ? null : <p className="text-14 leading-[1.5] font-medium text-white/60">{t('setup.playerOnly')}</p>}
           <span aria-hidden="true" className="mt-8 flex gap-2">
             {LOGIN_SLIDES.map((src, i) => (
               <span key={src} className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${i === slide ? 'w-8 bg-white' : 'w-1.5 bg-white/35'}`} />
@@ -200,7 +200,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
             <h1 className="text-[26px] leading-[1.1] font-bold tracking-[-0.025em] text-balance">
               {passwordOnly ? t('line.updateTitle') : t('setup.title')}
             </h1>
-            <p className="text-[15px] leading-[1.5] text-tx2">
+            <p className="text-16 leading-[1.5] text-tx2">
               {passwordOnly ? t('line.updateLead') : manual ? t('setup.leadFields') : t('setup.leadLink')}
             </p>
           </div>
@@ -219,7 +219,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                     aria-controls="setup-panel"
                     tabIndex={selected ? 0 : -1}
                     onClick={() => chooseMode(mode)}
-                    className={`h-11 flex-1 rounded-full px-4 text-[15px] transition-colors ${
+                    className={`h-11 flex-1 rounded-full px-4 text-16 transition-colors ${
                       selected ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
                     }`}
                   >
@@ -281,7 +281,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                         onClick={() => setShowPass(!showPass)}
                         aria-pressed={showPass}
                         aria-controls="setup-pass"
-                        className="absolute inset-y-0 right-0 px-4 text-[13.5px] font-semibold text-tx2 hover:text-tx"
+                        className="absolute inset-y-0 right-0 px-4 text-14 font-semibold text-tx2 hover:text-tx"
                       >
                         {showPass ? t('setup.hidePass') : t('setup.showPass')}
                       </button>
@@ -308,10 +308,10 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                   aria-describedby={linkError ? 'setup-link-error' : undefined}
                 />
                 {peek?.host && !linkError ? (
-                  <p className="text-[14px] text-tx2">{t('setup.hostPeek', { host: peek.host })}</p>
+                  <p className="text-14 text-tx2">{t('setup.hostPeek', { host: peek.host })}</p>
                 ) : null}
                 {linkError ? (
-                  <p id="setup-link-error" className="text-[14px] leading-snug text-live">
+                  <p id="setup-link-error" className="text-14 leading-snug text-live">
                     {linkError}
                   </p>
                 ) : null}
@@ -331,7 +331,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                     (probe.status.counts?.series ?? 0)
                   ).toLocaleString(t('locale'))}
                 </span>
-                <span className="text-[16px] font-semibold text-white/70">{t('setup.found')}</span>
+                <span className="text-16 font-semibold text-white/70">{t('setup.found')}</span>
               </div>
               {probe.status.counts ? (
                 <div className="flex flex-col gap-1.5">
@@ -341,7 +341,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                     { key: 'series', label: t('set.seriesCount'), n: probe.status.counts.series }
                   ].map((row) => (
                     <span key={row.key} className="flex h-12 items-center justify-between rounded-[14px] bg-white/6 px-4">
-                      <span className="flex items-center gap-3 text-[15px] font-semibold">
+                      <span className="flex items-center gap-3 text-16 font-semibold">
                         <span className="grid h-6 w-6 place-items-center rounded-full bg-score/18 text-[#6fdc9f]" aria-hidden="true">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                             <path d="m4.5 12.5 5 5 10-11" />
@@ -349,12 +349,12 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
                         </span>
                         {row.label}
                       </span>
-                      <span className="text-[15px] font-semibold text-white/75 tabular-nums">{row.n.toLocaleString(t('locale'))}</span>
+                      <span className="text-16 font-semibold text-white/75 tabular-nums">{row.n.toLocaleString(t('locale'))}</span>
                     </span>
                   ))}
                 </div>
               ) : null}
-              <span className="text-[13.5px] font-medium text-tx3">
+              <span className="text-14 font-medium text-tx3">
                 {[
                   probe.status.message,
                   probe.status.user?.expires ? t('setup.expires', { date: probe.status.user.expires }) : null,
@@ -384,18 +384,18 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
               <button
                 type="submit"
                 disabled={!ready || probe.state === 'testing'}
-                className="btn-primary is-plain h-[52px] flex-1 text-[16px] disabled:bg-white/85"
+                className="btn-primary is-plain h-[52px] flex-1 text-16 disabled:bg-white/85"
               >
                 {probe.state === 'testing' ? t('setup.testing') : t('setup.test')}
               </button>
-              <button type="button" onClick={onSaved} disabled={!connected} className="btn-primary is-plain h-[52px] px-8 text-[16px] disabled:bg-white/10 disabled:text-white/40">
+              <button type="button" onClick={onSaved} disabled={!connected} className="btn-primary is-plain h-[52px] px-8 text-16 disabled:bg-white/10 disabled:text-white/40">
                 {t('setup.start')}
               </button>
             </div>
-            <p className="text-center text-[13.5px] leading-[1.45] text-tx2">{t('setup.storage')}</p>
+            <p className="text-center text-14 leading-[1.45] text-tx2">{t('setup.storage')}</p>
           </div>
 
-          {passwordOnly ? null : <p className="text-[13px] leading-[1.5] text-tx2 min-[1000px]:hidden">{t('setup.playerOnly')}</p>}
+          {passwordOnly ? null : <p className="text-14 leading-[1.5] text-tx2 min-[1000px]:hidden">{t('setup.playerOnly')}</p>}
         </form>
       </div>
       </div>

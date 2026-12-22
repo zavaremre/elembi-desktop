@@ -48,12 +48,12 @@ export function FavoritesPage({ favorites, channels, onOpen, onPlayChannel, isAv
       <div className="px-[var(--pad)] pt-[calc(var(--u)*16)] pb-[calc(var(--u)*20)]">
         <div className="flex items-end gap-[calc(var(--u)*16)]">
           <h1 className="page-title">{t('fav.title')}</h1>
-          <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">
+          <span className="mb-[calc(var(--u)*6)] text-14 font-medium text-white/55 tabular-nums">
             {t('common.count.items', { n: count })}
           </span>
         </div>
         {count === 0 ? (
-          <p className="mt-[calc(var(--u)*24)] max-w-[calc(var(--u)*900)] text-[max(14px,calc(var(--u)*20))] font-medium text-white/70">{t('fav.empty')}</p>
+          <p className="mt-[calc(var(--u)*24)] max-w-[calc(var(--u)*900)] text-16 font-medium text-white/70">{t('fav.empty')}</p>
         ) : null}
       </div>
 

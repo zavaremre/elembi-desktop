@@ -74,7 +74,7 @@ function rateUrl(config: AppConfig | null): string {
 }
 
 const RAIL_ITEM =
-  'flex w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-left text-[max(14.5px,calc(var(--u)*20))] font-semibold transition-colors duration-150 hover:bg-white hover:text-ink focus-visible:bg-white focus-visible:text-ink'
+  'flex w-full items-center gap-[calc(var(--u)*12)] rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] py-[calc(var(--u)*18)] text-left text-16 font-semibold transition-colors duration-150 hover:bg-white hover:text-ink focus-visible:bg-white focus-visible:text-ink'
 
 function OutArrow(): React.JSX.Element {
   return (
@@ -86,7 +86,7 @@ function OutArrow(): React.JSX.Element {
 
 function RailGroup({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*18)] pb-[calc(var(--u)*6)] text-[max(11.5px,calc(var(--u)*15))] font-semibold text-white/55">
+    <div className="px-[calc(var(--u)*22)] pt-[calc(var(--u)*18)] pb-[calc(var(--u)*6)] text-12 font-semibold text-white/55">
       {children}
     </div>
   )
@@ -97,7 +97,7 @@ function RailLink({ href, label, value }: { href: string; label: string; value?:
   return (
     <a href={href} target="_blank" rel="noreferrer" className={`group/link ${RAIL_ITEM}`}>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {value ? <span className="truncate text-[max(12.5px,calc(var(--u)*16))] font-medium text-white/55 group-hover/link:text-ink/60">{value}</span> : null}
+      {value ? <span className="truncate text-12 font-medium text-white/55 group-hover/link:text-ink/60">{value}</span> : null}
       <OutArrow />
     </a>
   )
@@ -120,8 +120,8 @@ function Row({
     /* The TV's row (settings/SettingsParts.kt): a card with 20 px corners, 12 apart. */
     <div className="mb-[calc(var(--u)*12)] flex items-center gap-[calc(var(--u)*20)] rounded-[calc(var(--u)*20)] bg-surf px-[calc(var(--u)*24)] py-[calc(var(--u)*20)] last:mb-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[max(14.5px,calc(var(--u)*20))] font-semibold">{label}</div>
-        {note ? <div className="mt-[calc(var(--u)*4)] text-[max(12px,calc(var(--u)*15))] leading-snug font-medium text-white/55">{note}</div> : null}
+        <div className="text-16 font-semibold">{label}</div>
+        {note ? <div className="mt-[calc(var(--u)*4)] text-12 leading-snug font-medium text-white/55">{note}</div> : null}
       </div>
       {children}
     </div>
@@ -129,14 +129,14 @@ function Row({
 }
 
 function Value({ children, tone }: { children: React.ReactNode; tone?: 'ok' }): React.JSX.Element {
-  return <span className={`shrink-0 text-right text-[max(13px,calc(var(--u)*18))] font-medium tabular-nums ${tone === 'ok' ? 'text-score' : 'text-white/70'}`}>{children}</span>
+  return <span className={`shrink-0 text-right text-14 font-medium tabular-nums ${tone === 'ok' ? 'text-score' : 'text-white/70'}`}>{children}</span>
 }
 
 /** A Value that goes somewhere. Same type and alignment, so a column of rows
     stays a column whether or not a particular value happens to be a link. */
 function ValueLink({ href, children }: { href: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="shrink-0 text-right text-[14.5px] font-medium text-white/65 underline-offset-4 hover:text-tx hover:underline">
+    <a href={href} target="_blank" rel="noreferrer" className="shrink-0 text-right text-14 font-medium text-white/65 underline-offset-4 hover:text-tx hover:underline">
       {children}
     </a>
   )
@@ -144,12 +144,12 @@ function ValueLink({ href, children }: { href: string; children: React.ReactNode
 
 function Group({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="mt-[calc(var(--u)*28)] mb-[calc(var(--u)*12)] text-[max(12px,calc(var(--u)*16))] font-semibold text-white/55 uppercase">{children}</div>
+    <div className="mt-[calc(var(--u)*28)] mb-[calc(var(--u)*12)] text-12 font-semibold text-white/55 uppercase">{children}</div>
   )
 }
 
 const BUTTON =
-  'flex h-[max(34px,calc(var(--u)*46))] shrink-0 items-center rounded-full bg-white/12 px-[calc(var(--u)*22)] text-[max(13px,calc(var(--u)*18))] font-semibold transition-colors hover:bg-white hover:text-ink disabled:opacity-50'
+  'flex h-[max(34px,calc(var(--u)*46))] shrink-0 items-center rounded-full bg-white/12 px-[calc(var(--u)*22)] text-14 font-semibold transition-colors hover:bg-white hover:text-ink disabled:opacity-50'
 
 function Button({ onClick, children, disabled }: { onClick?: () => void; children: React.ReactNode; disabled?: boolean }): React.JSX.Element {
   return (
@@ -186,8 +186,8 @@ function ProviderPane({
 
   return (
     <>
-      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.provider')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.provider.lead')}</p>
+      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.provider')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">{t('set.provider.lead')}</p>
 
       {/* The TV's status card: outlined in green (red when it fails), a tick, the line's state and its date. */}
       <div
@@ -201,8 +201,8 @@ function ProviderPane({
           </svg>
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[max(13px,calc(var(--u)*16))] font-bold">{ok ? t('set.provider.okTitle') : t('set.provider.badTitle')}</div>
-          <div className="text-[max(12px,calc(var(--u)*15))] font-medium text-white/70">
+          <div className="text-14 font-bold">{ok ? t('set.provider.okTitle') : t('set.provider.badTitle')}</div>
+          <div className="text-12 font-medium text-white/70">
             {ok
               ? status?.user?.expires
                 ? t('set.provider.okNote', { date: status.user.expires })
@@ -259,8 +259,8 @@ function LanguagePane({
 }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.language')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.lang.lead')}</p>
+      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.language')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">{t('set.lang.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('set.lang.appLang')} note={t('set.lang.reloadNote')}>
@@ -271,7 +271,7 @@ function LanguagePane({
                 type="button"
                 onClick={() => onLanguage(option.id)}
                 aria-pressed={lang === option.id}
-                className={`h-8 rounded-full px-4 text-[14px] transition-colors ${
+                className={`h-8 rounded-full px-4 text-14 transition-colors ${
                   lang === option.id ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
                 }`}
               >
@@ -282,7 +282,7 @@ function LanguagePane({
         </Row>
       </div>
       {/* The cost is measured, so it is said rather than discovered. */}
-      <p className="mt-3.5 max-w-[60ch] text-[13.5px] leading-relaxed text-tx3">{t('set.lang.cost')}</p>
+      <p className="mt-3.5 max-w-[60ch] text-14 leading-relaxed text-tx3">{t('set.lang.cost')}</p>
 
       <Group>{t('set.lang.artGroup')}</Group>
       <div>
@@ -296,8 +296,8 @@ function LanguagePane({
 function HistoryPane({ t, watchHistory }: { t: Translate; watchHistory: WatchHistoryControls }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.history')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.history.lead')}</p>
+      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.history')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">{t('set.history.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('history.keep')} note={t('history.keepNote')}>
@@ -355,14 +355,14 @@ function UpdatesPane({
 
   return (
     <>
-      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.updates')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.upd.lead')}</p>
+      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.updates')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">{t('set.upd.lead')}</p>
 
       <div className="mt-6 flex items-center gap-4 rounded-[22px] bg-surf p-5">
         <NoticeGlyph icon="update" />
         <div className="min-w-0">
-          <div className="text-[16px] font-semibold">{t('set.upd.current', { version })}</div>
-          <div className="mt-[3px] text-[13.5px] leading-snug text-tx2">{line}</div>
+          <div className="text-16 font-semibold">{t('set.upd.current', { version })}</div>
+          <div className="mt-[3px] text-14 leading-snug text-tx2">{line}</div>
         </div>
         <span className="ml-auto">
           {found?.state === 'ready' ? (
@@ -372,7 +372,7 @@ function UpdatesPane({
                navigation to the system browser, so no new channel is needed. */
             <a
               href={found.url}
-              className="btn-primary h-10 px-4 text-[14px]"
+              className="btn-primary h-10 px-4 text-14"
             >
               {t('set.upd.download')}
             </a>
@@ -389,7 +389,7 @@ function UpdatesPane({
           <Switch label={t('update.check')} isOn={on} onChange={onUpdateCheck} />
         </Row>
       </div>
-      <p className="mt-3.5 max-w-[60ch] text-[13.5px] leading-relaxed text-tx3">
+      <p className="mt-3.5 max-w-[60ch] text-14 leading-relaxed text-tx3">
         {t('set.upd.privacy', { host: UPDATE_HOST })}
       </p>
     </>
@@ -427,8 +427,8 @@ function AdvancedPane({
 
   return (
     <>
-      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.advanced')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.adv.lead')}</p>
+      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.advanced')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">{t('set.adv.lead')}</p>
 
       <Group>{t('set.adv.catalogGroup')}</Group>
       <div>
@@ -443,8 +443,8 @@ function AdvancedPane({
           <div className="mt-3.5 flex items-center gap-3.5 rounded-[18px] bg-surf p-4">
             <NoticeGlyph icon="alert" />
             <div className="min-w-0">
-              <div className="text-[14px] font-bold">{t('set.adv.ffmpegTitle')}</div>
-              <div className="mt-[3px] text-[12.5px] leading-snug text-tx2">{t('set.adv.ffmpegNote')}</div>
+              <div className="text-14 font-bold">{t('set.adv.ffmpegTitle')}</div>
+              <div className="mt-[3px] text-12 leading-snug text-tx2">{t('set.adv.ffmpegNote')}</div>
             </div>
           </div>
         </>
@@ -472,8 +472,8 @@ function AdvancedPane({
 function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): React.JSX.Element {
   return (
     <>
-      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.about')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.about.lead')}</p>
+      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.about')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">{t('set.about.lead')}</p>
 
       <div className="mt-[18px]">
         <Row label={t('set.version')}><Value>{config?.version ?? '—'}</Value></Row>
@@ -489,7 +489,7 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
         </Row>
       </div>
 
-      <p className="mt-6 max-w-[64ch] text-[13px] leading-relaxed text-tx3">
+      <p className="mt-6 max-w-[64ch] text-14 leading-relaxed text-tx3">
         {t('info.about.credit')}
       </p>
     </>
@@ -562,7 +562,7 @@ export function SettingsPanel({
           <RailGroup>{t('set.group.about')}</RailGroup>
           <button type="button" onClick={() => setPane('about')} aria-current={pane === 'about'} className={`${RAIL_ITEM} ${pane === 'about' ? 'bg-white/18' : ''}`}>
             <span className="min-w-0 flex-1">Elembi IPTV</span>
-            <span className="text-[max(12.5px,calc(var(--u)*16))] font-medium text-white/55 tabular-nums">{config.data?.version ?? ''}</span>
+            <span className="text-12 font-medium text-white/55 tabular-nums">{config.data?.version ?? ''}</span>
           </button>
           <RailLink href={rateUrl(config.data)} label={t('set.rate')} />
           <button type="button" onClick={share} className={RAIL_ITEM}>
@@ -583,7 +583,7 @@ export function SettingsPanel({
 
           <div className="min-w-0">
             {status.loading && pane === 'provider' ? (
-              <p className="text-[14px] font-medium text-tx3">{t('set.connecting')}</p>
+              <p className="text-14 font-medium text-tx3">{t('set.connecting')}</p>
             ) : pane === 'provider' ? (
               <ProviderPane t={t} status={status.data} account={account.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} />
             ) : pane === 'language' ? (

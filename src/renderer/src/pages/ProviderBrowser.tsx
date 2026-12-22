@@ -187,7 +187,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
               onChange={(e) => filter.setQuery(e.target.value)}
               onBlur={() => setSearchOpen(false)}
               placeholder={t('browse.searchTitle')}
-              className="h-full w-full rounded-full border border-white/30 bg-white/12 pr-12 pl-[calc(var(--u)*22+26px)] text-[max(14px,calc(var(--u)*21))] font-medium text-tx placeholder:text-white/55 focus:border-white focus:outline-none"
+              className="h-full w-full rounded-full border border-white/30 bg-white/12 pr-12 pl-[calc(var(--u)*22+26px)] text-16 font-medium text-tx placeholder:text-white/55 focus:border-white focus:outline-none"
             />
             {filter.query ? (
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => filter.setQuery('')} aria-label={t('search.clear')} className="absolute right-3 grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-tx">
@@ -242,9 +242,9 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
 
       <div className="px-[var(--pad)]">
         {loading ? (
-          <p className="mt-6 text-[14px] font-medium text-tx3">{t('search.loading')}</p>
+          <p className="mt-6 text-14 font-medium text-tx3">{t('search.loading')}</p>
         ) : filter.total === 0 && viaTmdb.items.length === 0 ? (
-          <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('browse.none')}</p>
+          <p className="mt-6 text-14 font-medium text-tx3">{t('browse.none')}</p>
         ) : (
           <>
             {/* The same grid as every whole list (ListPage): seven posters across at 1440. */}
@@ -270,7 +270,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
             </div>
 
             <div ref={sentinelRef} className="h-px" aria-hidden="true" />
-            <p className="mt-8 text-center text-[13px] font-medium text-tx3">
+            <p className="mt-8 text-center text-14 font-medium text-tx3">
               {hasMore ? t('browse.loadingMore', { n: filter.total - filter.visible.length }) : t('browse.end')}
             </p>
           </>

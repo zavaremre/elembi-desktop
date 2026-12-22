@@ -156,10 +156,10 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
 
   const cell = 'relative overflow-hidden rounded-[var(--radius-bento)] bg-surf'
   const tile = `${cell} block text-left transition-[transform,box-shadow] duration-150 hover:scale-[1.015] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]`
-  const label = 'text-[max(12px,calc(var(--u)*16))] font-semibold text-white/70'
-  const tileTitle = 'line-clamp-1 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]'
-  const wideTitle = 'clamped-title line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-[1.15] font-bold tracking-[-0.02em]'
-  const note = 'text-[max(12px,calc(var(--u)*16))] font-medium'
+  const label = 'text-12 font-semibold text-white/70'
+  const tileTitle = 'line-clamp-1 text-18 leading-tight font-bold tracking-[-0.02em]'
+  const wideTitle = 'clamped-title line-clamp-2 text-18 leading-[1.15] font-bold tracking-[-0.02em]'
+  const note = 'text-12 font-medium'
   const posterFallback = (title: string): React.JSX.Element => <TitleArt name={title} kind={kind} />
 
   const leadPoster = poster(detail?.poster, 'w500') ?? lead?.cover ?? null
@@ -208,9 +208,9 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
                 <span className="clamped-title line-clamp-2 text-[max(26px,calc(var(--u)*44))] leading-[1.08] font-bold tracking-[-0.025em]">{leadTitle}</span>
               </TitleLogo>
             </span>
-            {meta ? <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">{meta}</span> : null}
+            {meta ? <span className="text-14 font-medium text-white/70">{meta}</span> : null}
             {detail?.overview ? (
-              <span className="line-clamp-2 text-[max(13px,calc(var(--u)*19))] leading-[1.77] text-white/78">{detail.overview}</span>
+              <span className="line-clamp-2 text-14 leading-[1.77] text-white/78">{detail.overview}</span>
             ) : null}
             <span className="mt-[calc(var(--u)*8)] flex gap-[calc(var(--u)*12)]">
               <button type="button" onClick={() => onPlayVod(lead)} className="btn-primary">
@@ -310,7 +310,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
         >
           <span className="flex w-[calc(var(--u)*170)] flex-none flex-col gap-[calc(var(--u)*6)]">
             <span className={label}>{t('bento.topRated')}</span>
-            <span id={rankedIds.title} className="line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]">
+            <span id={rankedIds.title} className="line-clamp-2 text-18 leading-tight font-bold tracking-[-0.02em]">
               {t(byTmdb ? 'bento.topRatedTitle' : 'bento.inCatalogue')}
             </span>
             <span id={rankedIds.note} className={`${note} text-white/55`}>
@@ -328,7 +328,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
                   className="h-[calc(var(--u)*174)] w-[calc(var(--u)*116)] rounded-[calc(var(--u)*14)]"
                   fallback={posterFallback(item.title)}
                 />
-                <span className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/85 tabular-nums">★ {score(item.rating, t)}</span>
+                <span className="text-12 font-semibold text-white/85 tabular-nums">★ {score(item.rating, t)}</span>
               </span>
             ))}
           </span>
@@ -343,7 +343,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
         >
           <span className="flex w-[calc(var(--u)*170)] flex-none flex-col gap-[calc(var(--u)*6)]">
             <span className={label}>{t(series ? 'browse.allSeries' : 'browse.allMovies')}</span>
-            <span id={rankedIds.title} className="line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]">
+            <span id={rankedIds.title} className="line-clamp-2 text-18 leading-tight font-bold tracking-[-0.02em]">
               {t('bento.browseAll')}
             </span>
             <span id={rankedIds.note} className={`${note} text-white/55`}>

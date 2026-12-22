@@ -170,7 +170,7 @@ export function NoticeCard({
             <h1 id={titleId} className="mt-[max(20px,calc(var(--u)*32))] max-w-[26ch] text-[max(21px,calc(var(--u)*38))] leading-[1.2] font-bold text-balance text-tx">{title}</h1>
           ) : null}
           {message ? (
-            <div className="mt-[max(10px,calc(var(--u)*16))] max-w-[44ch] text-[max(15px,calc(var(--u)*22))] leading-[1.5] font-medium text-pretty text-tx2">
+            <div className="mt-[max(10px,calc(var(--u)*16))] max-w-[44ch] text-16 leading-[1.5] font-medium text-pretty text-tx2">
               {message}
             </div>
           ) : null}
@@ -196,9 +196,9 @@ export function NoticeCard({
         ) : (
           <NoticeGlyph icon={icon} busy={busy} size="stacked" />
         )}
-        {caption ? <p className="mt-5 text-[13px] font-semibold text-tx2">{caption}</p> : null}
-        <h2 className={`${caption ? 'mt-1.5' : 'mt-5'} max-w-[34ch] text-[18px] leading-6 font-bold text-balance text-tx`}>{title}</h2>
-        {message ? <div className="mt-2 max-w-[42ch] text-[14px] leading-[21px] font-medium text-pretty text-tx2">{message}</div> : null}
+        {caption ? <p className="mt-5 text-14 font-semibold text-tx2">{caption}</p> : null}
+        <h2 className={`${caption ? 'mt-1.5' : 'mt-5'} max-w-[34ch] text-18 leading-6 font-bold text-balance text-tx`}>{title}</h2>
+        {message ? <div className="mt-2 max-w-[42ch] text-14 leading-[21px] font-medium text-pretty text-tx2">{message}</div> : null}
         {children}
         {actions.length ? (
           <div className="mt-6 flex flex-wrap justify-center gap-2.5">
@@ -222,9 +222,9 @@ export function NoticeCard({
           <NoticeGlyph icon={icon} busy={busy} />
         )}
         <div className="min-w-0 flex-1 py-0.5">
-          {caption ? <p className="truncate text-[12.5px] font-semibold text-tx2">{caption}</p> : null}
-          <p className="text-[14.5px] leading-5 font-bold text-tx">{title}</p>
-          {message ? <div className="mt-0.5 text-[13px] leading-[18px] font-medium text-tx2">{message}</div> : null}
+          {caption ? <p className="truncate text-12 font-semibold text-tx2">{caption}</p> : null}
+          <p className="text-14 leading-5 font-bold text-tx">{title}</p>
+          {message ? <div className="mt-0.5 text-14 leading-[18px] font-medium text-tx2">{message}</div> : null}
           {children}
         </div>
         {actions.length === 1 ? <NoticeButton action={actions[0]} strong={false} size="row" /> : null}
@@ -254,9 +254,9 @@ export function NoticeCard({
 }
 
 const BUTTON_SIZE: Record<GlyphSize, string> = {
-  row: 'min-h-9 px-4 text-[13px]',
-  stacked: 'min-h-11 px-6 text-[14px]',
-  page: 'min-h-[max(44px,calc(var(--u)*66))] px-[max(24px,calc(var(--u)*40))] text-[max(15px,calc(var(--u)*21))]'
+  row: 'min-h-9 px-4 text-14',
+  stacked: 'min-h-11 px-6 text-14',
+  page: 'min-h-[max(44px,calc(var(--u)*66))] px-[max(24px,calc(var(--u)*40))] text-16'
 }
 
 function NoticeButton({ action, strong, size }: { action: NoticeAction; strong: boolean; size: GlyphSize }): React.JSX.Element {

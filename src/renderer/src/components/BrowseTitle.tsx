@@ -27,7 +27,7 @@ export function BrowseTitle({ title, mark, count }: BrowseTitleProps): React.JSX
       <div className="flex items-end gap-[calc(var(--u)*16)] px-[var(--pad)]">
         <h1 className="page-title">{title}</h1>
         {count === null ? null : (
-          <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">{count}</span>
+          <span className="mb-[calc(var(--u)*6)] text-14 font-medium text-white/55 tabular-nums">{count}</span>
         )}
       </div>
     )
@@ -42,7 +42,7 @@ export function BrowseTitle({ title, mark, count }: BrowseTitleProps): React.JSX
         <img src={mark.src} alt={title} draggable={false} className="block w-auto object-contain" style={{ height }} />
       </h1>
       {count === null ? null : (
-        <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">{count}</span>
+        <span className="text-14 font-medium text-white/55 tabular-nums">{count}</span>
       )}
     </div>
   )

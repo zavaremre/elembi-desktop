@@ -25,8 +25,8 @@ export function TrailerModal({ youtubeKey, title, onClose }: TrailerModalProps):
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3">
-          <span className="text-[13px] font-semibold text-tx3">{t('detail.trailer')}</span>
-          <span className="truncate text-[13.5px] font-bold">{title}</span>
+          <span className="text-14 font-semibold text-tx3">{t('detail.trailer')}</span>
+          <span className="truncate text-14 font-bold">{title}</span>
           <button type="button" onClick={onClose} aria-label={t('trailer.close')} className="ml-auto grid h-8 w-8 place-items-center rounded-[10px] bg-white/10">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />

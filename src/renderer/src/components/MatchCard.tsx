@@ -45,11 +45,11 @@ function sidesOf(match: Match, badges: Map<string, string>): [Side, Side] {
 
 function Line({ side }: { side: Side }): React.JSX.Element {
   return (
-    <span className={`flex min-w-0 items-center gap-[calc(var(--u)*13.33)] text-[max(13.5px,calc(var(--u)*20))] leading-[1.6] font-medium ${side.behind ? 'text-tx2' : ''}`}>
+    <span className={`flex min-w-0 items-center gap-[calc(var(--u)*13.33)] text-16 leading-[1.6] font-medium ${side.behind ? 'text-tx2' : ''}`}>
       <TeamCrest name={side.name} badge={side.badge} letters={2} className="h-[max(20px,calc(var(--u)*32))] w-[max(20px,calc(var(--u)*32))]" />
       <span className="min-w-0 flex-1 truncate">{side.name}</span>
       {side.goals !== null ? (
-        <span className={`text-[max(15px,calc(var(--u)*22.67))] leading-none font-semibold tabular-nums ${side.behind ? 'text-white/55' : ''}`}>{side.goals}</span>
+        <span className={`text-18 leading-none font-semibold tabular-nums ${side.behind ? 'text-white/55' : ''}`}>{side.goals}</span>
       ) : null}
     </span>
   )
@@ -61,7 +61,7 @@ function Facing({ sides, stacked }: { sides: [Side, Side]; stacked: boolean }): 
   const team = (side: Side): React.JSX.Element => (
     <span className="flex min-w-0 flex-1 flex-col items-center gap-[calc(var(--u)*13.33)]">
       <TeamCrest name={side.name} badge={side.badge} letters={3} className={crest} />
-      <span className={`line-clamp-2 max-w-full text-center text-[max(13.5px,calc(var(--u)*20))] leading-[1.35] font-medium ${side.behind ? 'text-tx2' : ''}`}>{side.name}</span>
+      <span className={`line-clamp-2 max-w-full text-center text-16 leading-[1.35] font-medium ${side.behind ? 'text-tx2' : ''}`}>{side.name}</span>
     </span>
   )
   return (
@@ -98,7 +98,7 @@ export function MatchCard({ match, badges, layout = 'lines', onPlay }: MatchCard
       aria-label={[result, competition, state, match.channelName].join(', ')}
       className="flex h-full w-full min-w-0 flex-col justify-between gap-[calc(var(--u)*8)] rounded-[var(--radius-card)] bg-surf px-[max(14px,calc(var(--u)*26.67))] py-[max(11px,calc(var(--u)*18.67))] text-left transition-colors duration-150 hover:bg-surf2"
     >
-      <span className="flex items-center gap-3 text-[max(12px,calc(var(--u)*17.33))] leading-[1.4] font-medium">
+      <span className="flex items-center gap-3 text-14 leading-[1.4] font-medium">
         <span className="min-w-0 flex-1 truncate text-white/55">{competition}</span>
         <span className={`flex flex-none items-center gap-[calc(var(--u)*8)] tabular-nums ${isAwaited ? 'text-tx2' : 'text-rec'}`}>
           {isAwaited ? null : <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />}
@@ -113,7 +113,7 @@ export function MatchCard({ match, badges, layout = 'lines', onPlay }: MatchCard
       ) : (
         <Facing sides={sides} stacked={layout === 'stacked'} />
       )}
-      <span className="flex items-center gap-3 text-[max(12px,calc(var(--u)*17.33))] leading-[1.4] font-medium text-white/55">
+      <span className="flex items-center gap-3 text-14 leading-[1.4] font-medium text-white/55">
         <span className="min-w-0 flex-1 truncate">{match.channelName}</span>
         {others > 0 ? <span className="flex-none tabular-nums">{t('sport.moreChannels', { n: others })}</span> : null}
       </span>

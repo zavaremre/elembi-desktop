@@ -50,8 +50,8 @@ export function SideSheet({ open, title, note, footer, onClose, children }: Side
         className="glass absolute top-3 right-3 bottom-3 flex w-[min(420px,calc(100vw-24px))] flex-col rounded-[var(--radius-panel)] outline-none"
       >
         <div className="flex items-baseline justify-between gap-3 px-7 pt-7 pb-5">
-          <h2 className="text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
-          {note ? <span className="text-[13.5px] font-medium text-tx3 tabular-nums">{note}</span> : null}
+          <h2 className="text-18 font-bold tracking-[-0.02em]">{title}</h2>
+          {note ? <span className="text-14 font-medium text-tx3 tabular-nums">{note}</span> : null}
         </div>
         <div className="scroll-list flex min-h-0 flex-1 flex-col gap-6 px-7 pb-6">{children}</div>
         {footer ? <div className="flex gap-2.5 border-t border-white/8 px-7 py-5">{footer}</div> : null}

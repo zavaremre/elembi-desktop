@@ -39,12 +39,12 @@ const YEARS = Array.from({ length: CURRENT_YEAR - 1949 }, (_, i) => CURRENT_YEAR
 const GENRES_SHOWN = 7
 
 const SELECT =
-  'h-10 w-full appearance-none rounded-[12px] border border-white/12 bg-white/6 pr-8 pl-3.5 text-[13.5px] font-medium text-tx outline-none focus-visible:border-white/50'
+  'h-10 w-full appearance-none rounded-[12px] border border-white/12 bg-white/6 pr-8 pl-3.5 text-14 font-medium text-tx outline-none focus-visible:border-white/50'
 
 function Section({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="text-[13px] font-semibold text-tx2">{label}</span>
+      <span className="text-14 font-semibold text-tx2">{label}</span>
       {children}
     </div>
   )
@@ -105,7 +105,7 @@ export function FilterSidebar({
         />
       </Section>
 
-      {searching ? <p className="-mt-2 text-[12.5px] leading-snug text-tx2">{t('filter.searchNote')}</p> : null}
+      {searching ? <p className="-mt-2 text-12 leading-snug text-tx2">{t('filter.searchNote')}</p> : null}
 
       {/* While a text search runs these do not apply to what is listed, so they rest out of reach. */}
       <div inert={searching} className={`flex flex-col gap-[22px] transition-opacity ${searching ? 'opacity-40' : ''}`}>
@@ -117,7 +117,7 @@ export function FilterSidebar({
                 return (
                   <label
                     key={`${genre.kind}-${genre.id}`}
-                    className={`flex h-8 cursor-pointer items-center gap-2.5 text-[14px] ${on ? 'text-tx' : 'text-tx2 hover:text-tx'}`}
+                    className={`flex h-8 cursor-pointer items-center gap-2.5 text-14 ${on ? 'text-tx' : 'text-tx2 hover:text-tx'}`}
                   >
                     <input type="checkbox" checked={on} onChange={() => toggleGenre(genre.id)} className="peer sr-only" />
                     <span
@@ -141,7 +141,7 @@ export function FilterSidebar({
                   type="button"
                   onClick={() => setAllGenres((all) => !all)}
                   aria-expanded={allGenres}
-                  className="mt-1 self-start text-[13px] font-semibold text-tx underline-offset-4 hover:underline"
+                  className="mt-1 self-start text-14 font-semibold text-tx underline-offset-4 hover:underline"
                 >
                   {allGenres ? t('filter.fewerGenres') : t('filter.moreGenres', { n: hiddenGenres })}
                 </button>
@@ -237,7 +237,7 @@ export function FilterSidebar({
       </div>
 
 
-      <div className="flex flex-col gap-1.5 text-[12.5px] text-tx2">
+      <div className="flex flex-col gap-1.5 text-12 text-tx2">
         {filteredLocally ? <span>{t('filter.localNote')}</span> : null}
         {filters.keywordIds.length > 0 ? <span>{t('filter.keywordsSelected', { n: filters.keywordIds.length })}</span> : null}
       </div>

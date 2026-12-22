@@ -174,7 +174,7 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, s
             </h1>
           </TitleLogo>
 
-          <p className="mt-[calc(var(--u)*26.67)] flex items-center gap-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18.67))] leading-[1.43] font-medium text-tx">
+          <p className="mt-[calc(var(--u)*26.67)] flex items-center gap-[calc(var(--u)*16)] text-14 leading-[1.43] font-medium text-tx">
             {item.rating > 0 ? (
               <span className="flex flex-none items-center gap-[calc(var(--u)*8)] font-semibold">
                 <svg className="h-[max(12px,calc(var(--u)*18.67))] w-[max(12px,calc(var(--u)*18.67))] text-gold" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -187,7 +187,7 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, s
           </p>
 
           {overview ? (
-            <p className="mt-[calc(var(--u)*13.33)] line-clamp-3 text-[max(13.5px,calc(var(--u)*20))] leading-[1.6] text-white/85">
+            <p className="mt-[calc(var(--u)*13.33)] line-clamp-3 text-16 leading-[1.6] text-white/85">
               {overview}
             </p>
           ) : null}

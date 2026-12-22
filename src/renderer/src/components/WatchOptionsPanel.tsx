@@ -22,7 +22,7 @@ function Provider({ provider }: { provider: WatchProvider }): React.JSX.Element 
       {poster(provider.logo, 'w185') ? (
         <img src={poster(provider.logo, 'w185') ?? ''} alt="" className="h-6 w-6 rounded-[6px] object-cover" loading="lazy" />
       ) : null}
-      <span className="text-[12.5px] font-semibold text-tx2">{provider.name}</span>
+      <span className="text-12 font-semibold text-tx2">{provider.name}</span>
     </span>
   )
 }
@@ -34,17 +34,17 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
 
   return (
     <div className="mt-4 rounded-[14px] border border-line bg-surf/55 p-4">
-      <div className="text-[13px] font-semibold text-tx3">{t('watch.where')}</div>
+      <div className="text-14 font-semibold text-tx3">{t('watch.where')}</div>
 
       {groups.length === 0 ? (
-        <p className="mt-2 text-[13px] text-tx2">
+        <p className="mt-2 text-14 text-tx2">
           {t('watch.none', { region: 'TR' })}
         </p>
       ) : (
         <div className="mt-2.5 flex flex-col gap-2.5">
           {groups.map((group) => (
             <div key={group.key} className="flex flex-wrap items-center gap-2">
-              <span className="w-[96px] shrink-0 text-[13px] font-medium text-tx3">{t(group.label)}</span>
+              <span className="w-[96px] shrink-0 text-14 font-medium text-tx3">{t(group.label)}</span>
               {watch[group.key].map((provider) => (
                 <Provider key={`${group.key}-${provider.id}`} provider={provider} />
               ))}
@@ -57,7 +57,7 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
         <button
           type="button"
           onClick={onManualSearch}
-          className="flex h-9 items-center gap-2 rounded-full bg-white/8 px-4 text-[13.5px] font-semibold hover:bg-white/14"
+          className="flex h-9 items-center gap-2 rounded-full bg-white/8 px-4 text-14 font-semibold hover:bg-white/14"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
@@ -70,12 +70,12 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
             href={watch.link}
             target="_blank"
             rel="noreferrer"
-            className="flex h-9 items-center rounded-full bg-white/8 px-4 text-[13.5px] font-semibold hover:bg-white/14"
+            className="flex h-9 items-center rounded-full bg-white/8 px-4 text-14 font-semibold hover:bg-white/14"
           >
             {t('watch.tmdbAll')}
           </a>
         ) : null}
-        <span className="text-[13px] font-medium text-tx3">{title}</span>
+        <span className="text-14 font-medium text-tx3">{title}</span>
       </div>
     </div>
   )

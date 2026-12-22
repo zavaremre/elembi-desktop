@@ -181,7 +181,7 @@ export function SearchPage({
       >
         {searching ? null : (
           <fieldset>
-            <legend className="mb-2.5 text-[13px] font-semibold text-tx2">{t('filter.sort')}</legend>
+            <legend className="mb-2.5 text-14 font-semibold text-tx2">{t('filter.sort')}</legend>
             <div className="flex flex-wrap gap-2">
               {SORTS.map((option) => (
                 <button key={option.value} type="button" aria-pressed={option.value === filters.sort} onClick={() => onChange({ sort: option.value })} className="chip">
@@ -205,7 +205,7 @@ export function SearchPage({
         <div className="flex items-baseline gap-4">
           <h1 className="page-title">{t('search.title')}</h1>
           {!searching && !discover.loading ? (
-            <span className="text-[14.5px] font-medium text-tx3 tabular-nums">{t('filter.resultCount', { n: visible.length })}</span>
+            <span className="text-14 font-medium text-tx3 tabular-nums">{t('filter.resultCount', { n: visible.length })}</span>
           ) : null}
         </div>
 
@@ -220,7 +220,7 @@ export function SearchPage({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t('search.placeholder')}
-              className="h-full w-full rounded-full border border-white/14 bg-surf2 pr-12 pl-14 text-[clamp(16px,1vw,19px)] font-medium text-tx placeholder:text-tx3 focus:border-white/50 focus:outline-none"
+              className="h-full w-full rounded-full border border-white/14 bg-surf2 pr-12 pl-14 text-16 font-medium text-tx placeholder:text-tx3 focus:border-white/50 focus:outline-none"
             />
             {text ? (
               <button type="button" onClick={() => setText('')} aria-label={t('search.clear')} className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-tx2 hover:bg-white/10 hover:text-tx">
@@ -236,7 +236,7 @@ export function SearchPage({
             </svg>
             {t('browse.filter')}
             {activeFilters > 0 ? (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1.5 text-[11.5px] font-bold text-ink tabular-nums">{activeFilters}</span>
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1.5 text-12 font-bold text-ink tabular-nums">{activeFilters}</span>
             ) : null}
           </button>
         </div>
@@ -252,13 +252,13 @@ export function SearchPage({
 
         {peopleScope ? null : suggestions.keywords.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-semibold text-tx3">{t('search.byKeyword')}</span>
+            <span className="text-14 font-semibold text-tx3">{t('search.byKeyword')}</span>
             {suggestions.keywords.map((keyword) => (
               <button
                 key={keyword.id}
                 type="button"
                 onClick={() => addKeyword(keyword)}
-                className="chip h-8 text-[13px]"
+                className="chip h-8 text-14"
               >
                 {keyword.name}
               </button>
@@ -268,19 +268,19 @@ export function SearchPage({
 
         {suggestions.people.length > 0 && !filters.person && !peopleScope ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-semibold text-tx3">{t('search.byPerson')}</span>
+            <span className="text-14 font-semibold text-tx3">{t('search.byPerson')}</span>
             {suggestions.people.slice(0, PERSON_SUGGESTIONS).map((person) => (
               <button
                 key={person.id}
                 type="button"
                 onClick={() => onOpenPerson({ id: person.id, name: person.name })}
                 title={person.known || undefined}
-                className="chip h-8 pr-3.5 pl-1 text-[13px]"
+                className="chip h-8 pr-3.5 pl-1 text-14"
               >
                 {person.profile ? (
                   <img src={person.profile} alt="" loading="lazy" className="h-6 w-6 rounded-full object-cover" />
                 ) : (
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-surf2 text-[10px] text-tx3">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-surf2 text-12 text-tx3">
                     {person.name.slice(0, 1)}
                   </span>
                 )}
@@ -292,7 +292,7 @@ export function SearchPage({
 
         {filters.person ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-semibold text-tx3">{t('search.person')}</span>
+            <span className="text-14 font-semibold text-tx3">{t('search.person')}</span>
 
             {/* The name travels in the filter, so the chip says who rather than which id. */}
 
@@ -301,7 +301,7 @@ export function SearchPage({
 
               onClick={() => onChange({ person: null, page: 1 })}
 
-              className="chip is-on h-8 text-[13px]"
+              className="chip is-on h-8 text-14"
             >
               {filters.person.name}
 
@@ -314,13 +314,13 @@ export function SearchPage({
 
         {filters.keywordIds.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-semibold text-tx3">{t('search.topics')}</span>
+            <span className="text-14 font-semibold text-tx3">{t('search.topics')}</span>
             {filters.keywordIds.map((id) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => onChange({ keywordIds: filters.keywordIds.filter((k) => k !== id), page: 1 })}
-                className="chip is-on h-8 text-[13px]"
+                className="chip is-on h-8 text-14"
               >
                 #{id}
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
@@ -340,9 +340,9 @@ export function SearchPage({
           />
         ) : searching ? (
           <>
-            <p className="mt-7 text-[14px] font-medium text-tx3">{t('filter.resultCount', { n: found.length })}</p>
+            <p className="mt-7 text-14 font-medium text-tx3">{t('filter.resultCount', { n: found.length })}</p>
             {found.length === 0 ? (
-              <p className="mt-4 text-[14.5px] font-medium text-tx3">{t('search.none')}</p>
+              <p className="mt-4 text-14 font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
                 <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
@@ -383,9 +383,9 @@ export function SearchPage({
                 <NoticeCard layout="stacked" icon="alert" title={t('search.errorTitle')} message={discover.error} />
               </div>
             ) : discover.loading ? (
-              <p className="mt-6 text-[14px] font-medium text-tx3">{t('search.loading')}</p>
+              <p className="mt-6 text-14 font-medium text-tx3">{t('search.loading')}</p>
             ) : visible.length === 0 ? (
-              <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('search.none')}</p>
+              <p className="mt-6 text-14 font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
                 <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
@@ -405,7 +405,7 @@ export function SearchPage({
 
                 <div ref={sentinelRef} className="h-px" aria-hidden="true" />
                 {discover.loadingMore ? (
-                  <p className="mt-8 text-center text-[13px] font-medium text-tx3">{t('search.loading')}</p>
+                  <p className="mt-8 text-center text-14 font-medium text-tx3">{t('search.loading')}</p>
                 ) : stalled && discover.canLoadMore ? (
                   <div className="mt-6 flex justify-center">
                     <button
@@ -421,7 +421,7 @@ export function SearchPage({
                     </button>
                   </div>
                 ) : !discover.canLoadMore ? (
-                  <p className="mt-8 text-center text-[13px] font-medium text-tx3">{t('browse.end')}</p>
+                  <p className="mt-8 text-center text-14 font-medium text-tx3">{t('browse.end')}</p>
                 ) : null}
               </>
             )}

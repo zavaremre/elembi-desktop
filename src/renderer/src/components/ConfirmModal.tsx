@@ -31,10 +31,10 @@ export function ConfirmModal({ title, body, confirmLabel, onConfirm, onCancel }:
         aria-describedby={`${id}-body`}
         className="w-full max-w-[460px] rounded-[20px] border border-white/12 bg-surf p-7 shadow-[0_40px_90px_-30px_rgba(0,0,0,.95)]"
       >
-        <h2 id={`${id}-title`} className="text-[22px] font-semibold text-tx">
+        <h2 id={`${id}-title`} className="text-18 font-semibold text-tx">
           {title}
         </h2>
-        <p id={`${id}-body`} className="mt-3 text-[15px] leading-relaxed text-tx2">
+        <p id={`${id}-body`} className="mt-3 text-16 leading-relaxed text-tx2">
           {body}
         </p>
         <div className="mt-7 flex flex-wrap justify-end gap-3">

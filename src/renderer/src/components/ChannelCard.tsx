@@ -39,12 +39,12 @@ export function ChannelCard({ channel, guide, layout = 'rail', onPlay, onHover }
         <span className="plate h-[calc(var(--u)*90)] min-h-[60px] w-[calc(var(--u)*160)] min-w-[106px] flex-none rounded-[calc(var(--u)*12)]">
           <ChannelLogo name={channel.name} logo={channel.logo} size={14} />
         </span>
-        <span className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/55 tabular-nums">{channel.num}</span>
+        <span className="text-12 font-semibold text-white/55 tabular-nums">{channel.num}</span>
       </span>
-      <span className="mt-[calc(var(--u)*10)] block truncate text-[max(12px,calc(var(--u)*16.5))] font-semibold text-white/70">{channel.name}</span>
+      <span className="mt-[calc(var(--u)*10)] block truncate text-12 font-semibold text-white/70">{channel.name}</span>
       <span className="flex-1" />
-      <span className="block truncate text-[max(14px,calc(var(--u)*20))] font-semibold">{now?.title ?? t('card.noGuide')}</span>
-      {hours ? <span className="mt-[calc(var(--u)*6)] block text-[max(12px,calc(var(--u)*16))] font-medium text-white/55 tabular-nums">{hours}</span> : null}
+      <span className="block truncate text-16 font-semibold">{now?.title ?? t('card.noGuide')}</span>
+      {hours ? <span className="mt-[calc(var(--u)*6)] block text-12 font-medium text-white/55 tabular-nums">{hours}</span> : null}
       <span className={`mt-[calc(var(--u)*14)] flex h-[max(3px,calc(var(--u)*4))] overflow-hidden rounded-full bg-white/10 ${now ? '' : 'invisible'}`}>
         <span className="rounded-full bg-white/70 group-hover/tile:bg-live" style={{ width: `${Math.round((guide?.progress ?? 0) * 100)}%` }} />
       </span>

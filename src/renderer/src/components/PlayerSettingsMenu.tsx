@@ -16,7 +16,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const t = useT()
   return (
     <div className="border-b border-line py-2 last:border-b-0">
-      <div className="mono px-3 pb-1.5 text-[9.5px] tracking-[0.14em] text-tx3 uppercase">{title}</div>
+      <div className="mono px-3 pb-1.5 text-12 tracking-[0.14em] text-tx3 uppercase">{title}</div>
       {children}
     </div>
   )
@@ -27,7 +27,7 @@ function Option({ label, active, onClick }: { label: string; active: boolean; on
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] ${active ? 'text-acc' : 'text-tx2 hover:text-tx'}`}
+      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-12 ${active ? 'text-acc' : 'text-tx2 hover:text-tx'}`}
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${active ? 'bg-acc' : 'bg-transparent'}`} />
       {label}
@@ -72,7 +72,7 @@ export function PlayerSettingsMenu({
                 key={value}
                 type="button"
                 onClick={() => onSpeed(value)}
-                className={`rounded-[7px] px-2 py-1 text-[12px] font-semibold ${speed === value ? 'bg-acc text-ink' : 'bg-white/8 text-tx2 hover:text-tx'}`}
+                className={`rounded-[7px] px-2 py-1 text-12 font-semibold ${speed === value ? 'bg-acc text-ink' : 'bg-white/8 text-tx2 hover:text-tx'}`}
               >
                 {value}×
               </button>

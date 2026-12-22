@@ -149,10 +149,10 @@ export function ListPage({
     <main className="shell px-[var(--pad)] pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
       <div className="flex flex-wrap items-end justify-between gap-x-[calc(var(--u)*24)] gap-y-3 pb-[calc(var(--u)*32)]">
         <div className="flex min-w-0 flex-col gap-[calc(var(--u)*6)]">
-          {view.caption ? <p className="text-[max(12px,calc(var(--u)*16))] font-semibold text-white/70">{view.caption}</p> : null}
+          {view.caption ? <p className="text-12 font-semibold text-white/70">{view.caption}</p> : null}
           <div className="flex flex-wrap items-end gap-x-[calc(var(--u)*16)] gap-y-1">
             <h1 className="page-title">{view.title}</h1>
-            {view.meta ? <span className="mb-[calc(var(--u)*6)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/55 tabular-nums">{view.meta}</span> : null}
+            {view.meta ? <span className="mb-[calc(var(--u)*6)] text-14 font-medium text-white/55 tabular-nums">{view.meta}</span> : null}
           </div>
         </div>
         {view.kind === 'history' && count > 0 ? <ClearHistoryButton className="btn-glass is-plain" onClear={onClearHistory} /> : null}
@@ -165,7 +165,7 @@ export function ListPage({
           ))}
         </div>
       ) : count === 0 ? (
-        <p className="max-w-[calc(var(--u)*900)] text-[max(14px,calc(var(--u)*20))] font-medium text-white/70">
+        <p className="max-w-[calc(var(--u)*900)] text-16 font-medium text-white/70">
           {view.empty ?? t(view.kind === 'tmdb' ? 'list.emptyProvider' : 'list.empty')}
         </p>
       ) : (

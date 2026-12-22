@@ -21,8 +21,8 @@ export function AdultLockedCard({ count, onAsk }: AdultLockedCardProps): React.J
     >
       <span className="text-[max(22px,calc(var(--u)*34))] font-semibold text-live">18+</span>
       <span>
-        <span className="block text-[max(14px,calc(var(--u)*20))] font-semibold">{t('adult.title')}</span>
-        <span className="mt-[calc(var(--u)*6)] block text-[max(12px,calc(var(--u)*16))] font-medium text-white/70">{t('adult.show')}</span>
+        <span className="block text-16 font-semibold">{t('adult.title')}</span>
+        <span className="mt-[calc(var(--u)*6)] block text-12 font-medium text-white/70">{t('adult.show')}</span>
       </span>
     </button>
   )

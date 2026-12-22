@@ -37,14 +37,14 @@ export function NextEpisodeCard({ title, sub, image, seconds, onPlay, onCancel }
         <Art src={image ?? null} alt={title} shape="still" className="rounded-[10px]" />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="mono text-[10px] tracking-[0.14em] text-acc uppercase">{t('episode.next')} · {left}</div>
-        <div className="mt-1 truncate text-[13.5px] font-bold">{title}</div>
-        {sub ? <div className="mono mt-0.5 truncate text-[11px] text-tx3">{sub}</div> : null}
+        <div className="mono text-12 tracking-[0.14em] text-acc uppercase">{t('episode.next')} · {left}</div>
+        <div className="mt-1 truncate text-14 font-bold">{title}</div>
+        {sub ? <div className="mono mt-0.5 truncate text-12 text-tx3">{sub}</div> : null}
         <div className="mt-2.5 flex gap-2">
-          <button type="button" onClick={onPlay} className="h-8 rounded-[9px] bg-tx px-3.5 text-[12.5px] font-bold text-ink">
+          <button type="button" onClick={onPlay} className="h-8 rounded-[9px] bg-tx px-3.5 text-12 font-bold text-ink">
             {t('player.playNow')}
           </button>
-          <button type="button" onClick={onCancel} className="h-8 rounded-[9px] border border-line bg-white/8 px-3.5 text-[12.5px] font-bold">
+          <button type="button" onClick={onCancel} className="h-8 rounded-[9px] border border-line bg-white/8 px-3.5 text-12 font-bold">
             {t('player.cancel')}
           </button>
         </div>

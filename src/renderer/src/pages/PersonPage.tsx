@@ -75,7 +75,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
           <div className="min-w-0 flex-1 md:pt-4">
             <h1 className="text-[clamp(30px,4vw,52px)] leading-[1.05] font-extrabold text-balance">{data?.name || person.name}</h1>
             {lines.length > 0 ? (
-              <dl className="mt-4 grid gap-1.5 text-[14px] tabular-nums">
+              <dl className="mt-4 grid gap-1.5 text-14 tabular-nums">
                 {lines.map((line) => (
                   <div key={line.label} className="flex gap-2">
                     <dt className="font-bold text-tx">{line.label}</dt>
@@ -115,7 +115,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
         {rail(t('nav.movies'), films)}
         {rail(t('nav.series'), series)}
         {data && films.length === 0 && series.length === 0 ? (
-          <p className="px-[var(--pad)] text-[14px] text-tx3">{t('person.none')}</p>
+          <p className="px-[var(--pad)] text-14 text-tx3">{t('person.none')}</p>
         ) : null}
       </div>
     </main>

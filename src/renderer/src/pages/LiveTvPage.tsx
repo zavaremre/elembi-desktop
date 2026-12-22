@@ -108,7 +108,7 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, onPla
   if (loading && channels.length === 0) {
     return (
       <main aria-busy="true" className="shell px-[var(--pad)] pt-8">
-        <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>
+        <p className="text-14 font-medium text-tx3">{t('search.loading')}</p>
       </main>
     )
   }

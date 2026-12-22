@@ -15,7 +15,7 @@ export function Segmented<Value extends string | number>({ label, options, value
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onSelect(option.value)}
-          className={`h-8 rounded-full px-4 text-[13.5px] transition-colors ${
+          className={`h-8 rounded-full px-4 text-14 transition-colors ${
             option.value === value ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
           }`}
         >

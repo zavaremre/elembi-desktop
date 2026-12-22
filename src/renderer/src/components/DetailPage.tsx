@@ -103,7 +103,7 @@ export function DetailPage({
             />
           </div>
         ) : (
-          <p className="text-[14px] font-medium text-tx3">{t('search.loading')}</p>
+          <p className="text-14 font-medium text-tx3">{t('search.loading')}</p>
         )}
       </main>
     )
@@ -141,7 +141,7 @@ export function DetailPage({
         extra={
           <>
             {credit.length ? (
-              <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/55">
+              <span className="text-14 font-medium text-white/55">
                 {t('detail.director')} <span className="text-tx">{credit.map((d) => d.name).join(', ')}</span>
               </span>
             ) : null}
@@ -158,7 +158,7 @@ export function DetailPage({
         actions={
           <>
             {match.kind === 'searching' ? (
-              <span className="flex h-[max(38px,calc(var(--u)*64))] items-center text-[max(13px,calc(var(--u)*18))] font-medium text-white/55">{t('detail.searching')}</span>
+              <span className="flex h-[max(38px,calc(var(--u)*64))] items-center text-14 font-medium text-white/55">{t('detail.searching')}</span>
             ) : chosen ? (
               <button type="button" onClick={() => onPlay(chosen)} className="btn-primary">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -167,12 +167,12 @@ export function DetailPage({
                 {resuming ? t('common.resume') : t('common.play')}
               </button>
             ) : match.kind === 'unreleased' ? (
-              <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-gold/14 px-[calc(var(--u)*24)] text-[max(13px,calc(var(--u)*18))] font-semibold text-gold">
+              <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-gold/14 px-[calc(var(--u)*24)] text-14 font-semibold text-gold">
                 {t('detail.notAired')}
                 {match.status ? ` · ${match.status}` : ''}
               </span>
             ) : (
-              <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-white/10 px-[calc(var(--u)*24)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">
+              <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-white/10 px-[calc(var(--u)*24)] text-14 font-medium text-white/70">
                 {t('detail.noMatch')}
               </span>
             )}

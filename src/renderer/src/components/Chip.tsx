@@ -25,7 +25,7 @@ export function Chip({ label, count, spoken, art = null, mark = null, pressed, o
       aria-pressed={pressed}
       aria-label={spoken}
       onClick={onPress}
-      className={`group/chip flex h-[max(36px,calc(var(--u)*50))] flex-none items-center gap-[calc(var(--u)*10)] rounded-full pr-[calc(var(--u)*18)] text-[max(13.5px,calc(var(--u)*19))] whitespace-nowrap transition-colors duration-150 ${
+      className={`group/chip flex h-[max(36px,calc(var(--u)*50))] flex-none items-center gap-[calc(var(--u)*10)] rounded-full pr-[calc(var(--u)*18)] text-14 whitespace-nowrap transition-colors duration-150 ${
         art ? 'pl-[calc(var(--u)*10)]' : 'pl-[calc(var(--u)*18)]'
       } ${pressed ? 'bg-white font-semibold text-ink' : 'bg-white/10 font-medium text-tx hover:bg-white/20'}`}
     >
@@ -35,7 +35,7 @@ export function Chip({ label, count, spoken, art = null, mark = null, pressed, o
       {count !== undefined ? (
         <span
           aria-hidden="true"
-          className={`text-[max(12px,calc(var(--u)*16))] font-semibold tabular-nums ${pressed ? 'text-ink/55' : 'text-white/55 group-hover/chip:text-white/75'}`}
+          className={`text-12 font-semibold tabular-nums ${pressed ? 'text-ink/55' : 'text-white/55 group-hover/chip:text-white/75'}`}
         >
           {count}
         </span>

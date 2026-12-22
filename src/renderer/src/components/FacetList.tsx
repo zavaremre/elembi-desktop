@@ -42,7 +42,7 @@ export function FacetList<Value extends string | number>({
 
   return (
     <fieldset>
-      <legend className="mb-2.5 flex w-full items-baseline justify-between gap-3 text-[13px] font-semibold text-tx2">
+      <legend className="mb-2.5 flex w-full items-baseline justify-between gap-3 text-14 font-semibold text-tx2">
         {label}
         {note ? <span className="font-medium text-tx3 tabular-nums">{note}</span> : null}
       </legend>
@@ -52,7 +52,7 @@ export function FacetList<Value extends string | number>({
           return (
             <label
               key={option.value ?? 'all'}
-              className={`flex min-h-8 cursor-pointer items-center gap-2.5 py-1 text-[14px] ${isOn ? 'text-tx' : 'text-tx2 hover:text-tx'}`}
+              className={`flex min-h-8 cursor-pointer items-center gap-2.5 py-1 text-14 ${isOn ? 'text-tx' : 'text-tx2 hover:text-tx'}`}
             >
               <input type="radio" name={label} checked={isOn} onChange={() => onSelect(option.value)} className="peer sr-only" />
               <span
@@ -63,7 +63,7 @@ export function FacetList<Value extends string | number>({
               />
               <span className="min-w-0 flex-1 leading-snug">{option.text}</span>
               {option.count === null ? null : (
-                <span className="text-[12.5px] text-tx2 tabular-nums">{option.count.toLocaleString(t('locale'))}</span>
+                <span className="text-12 text-tx2 tabular-nums">{option.count.toLocaleString(t('locale'))}</span>
               )}
             </label>
           )
@@ -73,7 +73,7 @@ export function FacetList<Value extends string | number>({
             type="button"
             onClick={() => setIsExpanded((open) => !open)}
             aria-expanded={isExpanded}
-            className="mt-1 self-start text-[13px] font-semibold text-tx underline-offset-4 hover:underline"
+            className="mt-1 self-start text-14 font-semibold text-tx underline-offset-4 hover:underline"
           >
             {isExpanded ? t('filter.fewerGenres') : t(moreKey, { n: hidden })}
           </button>

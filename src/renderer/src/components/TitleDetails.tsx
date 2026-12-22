@@ -70,17 +70,17 @@ export function TitleDetails({ open, detail, onClose, onPerson }: TitleDetailsPr
       <dl className="flex flex-col">
         {facts.map((fact, index) => (
           <div key={fact.label} className={`grid grid-cols-[minmax(110px,40%)_1fr] gap-3 py-3 ${index > 0 ? 'border-t border-white/8' : ''}`}>
-            <dt className="text-[13.5px] font-medium text-tx3">{fact.label}</dt>
-            <dd className="text-[13.5px] leading-snug font-semibold text-tx">{fact.value}</dd>
+            <dt className="text-14 font-medium text-tx3">{fact.label}</dt>
+            <dd className="text-14 leading-snug font-semibold text-tx">{fact.value}</dd>
           </div>
         ))}
       </dl>
 
       {cast.length > 0 ? (
         <section aria-labelledby="title-details-cast">
-          <h3 id="title-details-cast" className="flex items-baseline gap-2 text-[17px] font-bold tracking-[-0.01em]">
+          <h3 id="title-details-cast" className="flex items-baseline gap-2 text-18 font-bold tracking-[-0.01em]">
             {t('detail.castTitle')}
-            <span className="text-[12.5px] font-medium text-tx3">{t('detail.cast', { n: cast.length })}</span>
+            <span className="text-12 font-medium text-tx3">{t('detail.cast', { n: cast.length })}</span>
           </h3>
           <ul className="mt-2 flex flex-col">
             {cast.map((person, index) => (
@@ -90,8 +90,8 @@ export function TitleDetails({ open, detail, onClose, onPerson }: TitleDetailsPr
                   onClick={() => onPerson({ id: person.id, name: person.name })}
                   className="flex min-h-[44px] w-full items-baseline justify-between gap-3 rounded-[10px] py-2.5 text-left hover:text-white focus-visible:outline-2 focus-visible:outline-white"
                 >
-                  <span className="text-[13.5px] font-semibold">{person.name}</span>
-                  {person.character ? <span className="truncate text-right text-[12.5px] font-medium text-tx3">{person.character}</span> : null}
+                  <span className="text-14 font-semibold">{person.name}</span>
+                  {person.character ? <span className="truncate text-right text-12 font-medium text-tx3">{person.character}</span> : null}
                 </button>
               </li>
             ))}

@@ -36,7 +36,7 @@ export function SortPicker({ fields, value, note, onChange }: SortPickerProps): 
 
   return (
     <fieldset>
-      <legend className="mb-2.5 text-[13px] font-semibold text-tx2">{t('filter.sort')}</legend>
+      <legend className="mb-2.5 text-14 font-semibold text-tx2">{t('filter.sort')}</legend>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className="chip">
@@ -64,7 +64,7 @@ export function SortPicker({ fields, value, note, onChange }: SortPickerProps): 
             onSelect={(direction) => onChange({ field: value.field, direction })}
           />
         ) : null}
-        {note ? <p className="text-[12.5px] leading-snug text-tx3 tabular-nums">{note}</p> : null}
+        {note ? <p className="text-12 leading-snug text-tx3 tabular-nums">{note}</p> : null}
       </div>
     </fieldset>
   )

@@ -53,7 +53,7 @@ export function LineNotice({ health, offline = false, onUpdateDetails, onRetry }
           ]}
         >
           {left > 0 ? (
-            <p className="mt-1 text-[13px] leading-[18px] font-semibold text-tx">
+            <p className="mt-1 text-14 leading-[18px] font-semibold text-tx">
               {/* Read out by the minute, as the block's countdown is. */}
               <span className="tabular-nums" aria-hidden="true">
                 {t('line.hint.wait', { time: countdown(left) })}

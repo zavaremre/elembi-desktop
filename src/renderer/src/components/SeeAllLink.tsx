@@ -14,7 +14,7 @@ export function SeeAllLink({ title, onClick }: SeeAllLinkProps): React.JSX.Eleme
       type="button"
       onClick={onClick}
       aria-label={`${t('common.seeAll')}: ${title}`}
-      className="flex min-h-8 items-center gap-[calc(var(--u)*8)] rounded-full text-[max(13px,calc(var(--u)*18.67))] font-medium whitespace-nowrap text-tx/80 transition-colors duration-150 hover:text-tx"
+      className="flex min-h-8 items-center gap-[calc(var(--u)*8)] rounded-full text-14 font-medium whitespace-nowrap text-tx/80 transition-colors duration-150 hover:text-tx"
     >
       {t('common.seeAll')}
       <svg className="h-[max(12px,calc(var(--u)*18.67))] w-[max(12px,calc(var(--u)*18.67))]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

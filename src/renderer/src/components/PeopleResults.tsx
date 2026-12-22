@@ -15,7 +15,7 @@ export function PeopleResults({ searching, hits, trending, onOpenPerson }: Peopl
   const t = useT()
   if (searching) {
     return hits.length === 0 ? (
-      <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('search.peopleNone')}</p>
+      <p className="mt-6 text-14 font-medium text-tx3">{t('search.peopleNone')}</p>
     ) : (
       <ul className="mt-6 flex flex-wrap gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]" aria-label={t('filter.kind.person')}>
         {hits.map((person) => (
@@ -29,7 +29,7 @@ export function PeopleResults({ searching, hits, trending, onOpenPerson }: Peopl
   const people = trending.data ?? []
   return (
     <>
-      <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('search.peopleHint')}</p>
+      <p className="mt-6 text-14 font-medium text-tx3">{t('search.peopleHint')}</p>
       {people.length > 0 ? (
         <ul className="mt-5 flex flex-wrap gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]" aria-label={t('search.peopleTrending')}>
           {people.map((person) => (

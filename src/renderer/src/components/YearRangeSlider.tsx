@@ -27,9 +27,9 @@ export function YearRangeSlider({ bounds, value, onChange }: YearRangeSliderProp
 
   return (
     <fieldset>
-      <legend className="mb-2.5 flex w-full items-baseline justify-between gap-3 text-[13px] font-semibold text-tx2">
+      <legend className="mb-2.5 flex w-full items-baseline justify-between gap-3 text-14 font-semibold text-tx2">
         {t('filter.year')}
-        <span className="text-[14px] text-tx tabular-nums">{isNarrowed(value) ? yearRangeText(years) : t('filter.allYears')}</span>
+        <span className="text-14 text-tx tabular-nums">{isNarrowed(value) ? yearRangeText(years) : t('filter.allYears')}</span>
       </legend>
       <div className="year-range" style={{ '--from': position(years.from), '--to': position(years.to) } as CSSProperties}>
         {HANDLES.map(({ end, key }) => (
@@ -46,7 +46,7 @@ export function YearRangeSlider({ bounds, value, onChange }: YearRangeSliderProp
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[12.5px] text-tx3 tabular-nums" aria-hidden="true">
+      <div className="mt-1.5 flex justify-between text-12 text-tx3 tabular-nums" aria-hidden="true">
         <span>{bounds.from}</span>
         <span>{bounds.to}</span>
       </div>

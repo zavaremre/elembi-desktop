@@ -79,7 +79,7 @@ export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHe
                 <i className="block h-[max(5px,calc(var(--u)*7))] w-[max(5px,calc(var(--u)*7))] rounded-full bg-white" aria-hidden="true" />
                 {t('match.live')}
               </span>
-              <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">
+              <span className="text-14 font-semibold text-white/70">
                 {channel.name} · {t('live.channelNumber', { n: channel.num })}
               </span>
             </span>
@@ -89,7 +89,7 @@ export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHe
             </h1>
 
             {current ? (
-              <span className="flex items-center gap-[calc(var(--u)*14)] text-[max(13px,calc(var(--u)*18))] font-medium text-white/70 tabular-nums">
+              <span className="flex items-center gap-[calc(var(--u)*14)] text-14 font-medium text-white/70 tabular-nums">
                 {clock(current.start)}
                 <span
                   role="progressbar"
@@ -105,7 +105,7 @@ export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHe
             ) : null}
 
             {description && description !== current?.title ? (
-              <p className="line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.5] font-medium text-white/70">
+              <p className="line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-16 leading-[1.5] font-medium text-white/70">
                 {description}
               </p>
             ) : null}

@@ -55,7 +55,7 @@ export function Row({ title, note, onSeeAll, endCard = false, loading, empty, sk
           ))}
         </div>
       ) : empty ? (
-        <p className="px-[var(--pad)] py-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18))] font-medium text-tx3">{empty}</p>
+        <p className="px-[var(--pad)] py-[calc(var(--u)*16)] text-14 font-medium text-tx3">{empty}</p>
       ) : (
         <div ref={rail.ref} className="scroller">
           {children}
