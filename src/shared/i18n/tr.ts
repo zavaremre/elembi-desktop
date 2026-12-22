@@ -387,7 +387,6 @@ export const tr = {
   'err.playback': 'Oynatma başlatılamadı',
   'err.noEpisodeList': 'Bu dizinin bölüm listesi sağlayıcıdan gelmedi',
   'err.mpegts': 'MPEG-TS akışı bu oynatıcıda açılamıyor. .env dosyasında XTREAM_OUTPUT=hls yapın.',
-  'err.transcoding': "{codec} sesi yerel olarak AAC'ye çevriliyor",
   'track.subtitle': 'Altyazı {n}',
   'episode.seasonEpisode': '{season}. sezon {episode}. bölüm',
   'lang.ar': 'Arapça',

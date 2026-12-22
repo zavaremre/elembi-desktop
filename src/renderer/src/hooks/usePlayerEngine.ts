@@ -60,7 +60,6 @@ export interface PlayerEngine {
   /** True while a local session is being started, before any frame can arrive. */
   preparing: boolean
   error: string | null
-  notice: string | null
   timeline: Timeline | null
   /**
    * Subtitle tracks found inside the file. One at a time rides inside the stream,
@@ -146,7 +145,6 @@ export function usePlayerEngine(
   const [stats, setStats] = useState<EngineStats>({ level: t('quality.auto'), bitrate: 0, dropped: 0, buffer: 0 })
   const [error, setError] = useState<string | null>(null)
   const [lineFull, setLineFull] = useState<LineFull | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [embedded, setEmbedded] = useState<SubtitleTrackInfo[]>([])
   const [embeddedTrack, setEmbeddedTrackState] = useState<number | null>(null)
@@ -274,7 +272,6 @@ export function usePlayerEngine(
     sourceRef.current = url
     setError(null)
     setLineFull(null)
-    setNotice(null)
     setLevels([])
     setAudioTracks([])
     setEmbedded([])
@@ -470,10 +467,6 @@ export function usePlayerEngine(
       setMode('remux')
       setDuration(info.duration)
       setAudioTracks(info.audio.map((track, index) => ({ id: track.order, label: labelFor(track, index, t) })))
-      const unplayable = info.audio.filter((track) => !track.playable)
-      if (unplayable.length > 0) {
-        setNotice(t('err.transcoding', { codec: unplayable[0].codec.toUpperCase() }))
-      }
       /* Same bounds as the controls use for native files: past ten seconds, short of the end. */
       const resume = resumeRef.current ?? 0
       await openLocal(0, resume > 10 && resume < info.duration * FINISHED_RATIO ? resume : 0)
@@ -589,7 +582,6 @@ export function usePlayerEngine(
     stats,
     preparing,
     error,
-    notice,
     timeline,
     embedded,
     embeddedTrack,

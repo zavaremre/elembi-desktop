@@ -385,7 +385,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'err.playback': 'Playback would not start',
   'err.noEpisodeList': 'The provider did not return an episode list for this series',
   'err.mpegts': 'This player cannot open an MPEG-TS stream. Set XTREAM_OUTPUT=hls in .env.',
-  'err.transcoding': '{codec} audio is being converted to AAC locally',
   'track.subtitle': 'Subtitle {n}',
   'episode.seasonEpisode': 'season {season}, episode {episode}',
   'lang.ar': 'Arabic',

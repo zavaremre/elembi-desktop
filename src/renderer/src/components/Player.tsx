@@ -345,12 +345,6 @@ export function Player({
         </span>
       ) : null}
 
-      {full && engine.notice ? (
-        <span className="mono absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-[7px] border border-acc/35 bg-ink/75 px-2.5 py-1 text-[10.5px] text-acc backdrop-blur-sm">
-          {engine.notice}
-        </span>
-      ) : null}
-
       {engine.error ? (
         <div role="alert" className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-ink/80 p-6">
           <NoticeCard
