@@ -27,7 +27,8 @@ const pairOf = (match: Match): string | null => {
  * for what only the provider's guide lists): a showing of two sides that another channel (or the same) began
  * showing an hour and a half before, and had finished by then or three hours before, is the game again. A
  * game the feed placed at its kick-off (verified) or a list of the games to be played names (listed) is the
- * game itself. Each replay says when the game aired where an earlier showing tells.
+ * game itself. Each replay says when the game aired where an earlier showing tells: the game's own, or a replay that
+ * knows it.
  */
 export function markReruns(matches: readonly Match[]): Match[] {
   const byPair = new Map<string, Match[]>()
@@ -41,21 +42,23 @@ export function markReruns(matches: readonly Match[]): Match[] {
   return matches.map((match) => {
     const pair = pairOf(match)
     const others = pair ? (byPair.get(pair) ?? []) : []
-    const earlier = others
-      .filter((other) => {
-        const since = match.start - other.start
-        return (
-          other !== match &&
-          since >= RERUN_AFTER_MS &&
-          (since >= RERUN_LONG_AFTER_MS || other.stop <= match.start + RERUN_OVERLAP_MS)
-        )
-      })
+    const earlier = others.filter((other) => {
+      const since = match.start - other.start
+      return (
+        other !== match &&
+        since >= RERUN_AFTER_MS &&
+        (since >= RERUN_LONG_AFTER_MS || other.stop <= match.start + RERUN_OVERLAP_MS)
+      )
+    })
+    if (!earlier.length) return match
+    // An earlier showing that is itself a replay and does not know when the game aired says nothing of it either.
+    const first = earlier
+      .filter((other) => other.airedAt !== undefined || !matchReplay(other))
       .sort((a, b) => a.start - b.start)[0]
-    if (!earlier) return match
-    const airedAt = earlier.airedAt ?? earlier.start
-    if (matchReplay(match)) return match.airedAt === undefined ? { ...match, airedAt } : match
+    const aired = match.airedAt === undefined && first ? { airedAt: first.airedAt ?? first.start } : {}
+    if (matchReplay(match)) return { ...match, ...aired }
     if (match.verified || match.listed) return match
-    return { ...match, live: false, clock: null, tag: 'replay', airedAt }
+    return { ...match, live: false, clock: null, tag: 'replay', ...aired }
   })
 }
 
@@ -94,6 +97,7 @@ function mergeGame(entries: readonly Match[]): Match {
   const merged: Match = {
     ...lead,
     league: first((match) => match.league) ?? '',
+    sport: first((match) => (match.sport === 'other' ? null : match.sport)) ?? 'other',
     stop: Math.max(...ordered.map((match) => match.stop)),
     score: first((match) => match.score) ?? null,
     homeLogo: first((match) => match.homeLogo) ?? null,
@@ -113,8 +117,8 @@ function mergeGame(entries: readonly Match[]): Match {
  * The day's matches with each game once: entries of the same two sides (either way round, by teamIdentity) whose
  * kick-offs are at most 20 minutes apart, both the game or both a replay, and of a sport that agrees, are one game on
  * all their channels. The feed's entry leads (its kick-off, names, score and clock), then a list's, then the earliest
- * slot; the first league, logos and description any entry has are kept. Order: where each game first came. beIN SPORTS
- * first is preferBroadcasts' to do after this.
+ * slot; the first league, sport, logos and description any entry names are kept. Order: where each game first came.
+ * beIN SPORTS first is preferBroadcasts' to do after this.
  */
 export function mergeSameGames(matches: readonly Match[]): Match[] {
   const games: Match[][] = []

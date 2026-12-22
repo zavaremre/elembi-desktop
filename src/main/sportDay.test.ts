@@ -63,6 +63,23 @@ describe('markReruns', () => {
     expect(marked).toMatchObject({ tag: 'replay', airedAt: at(16) })
     expect(other?.tag).toBe('scheduled')
   })
+
+  it('never takes another replay’s hour for the hour the game aired', () => {
+    // Last weekend's game shown twice today: the first showing is a replay too.
+    const twice = markReruns([game('Kuzey Sports 1', at(9), { tag: 'replay' }), game('Kuzey Sports 2', at(14), { tag: 'replay' })])
+    expect(twice.map((row) => row.airedAt)).toEqual([undefined, undefined])
+    // Unmarked, the second showing is a replay all the same.
+    const [, unmarked] = markReruns([game('Kuzey Sports 1', at(9), { tag: 'replay' }), game('Kuzey Sports 2', at(14))])
+    expect(unmarked?.tag).toBe('replay')
+    expect(unmarked).not.toHaveProperty('airedAt')
+    // One that knows when the game aired tells it, and so does the game itself.
+    const [, , told] = markReruns([
+      game('Kuzey Sports 1', at(9), { tag: 'replay' }),
+      game('Kuzey Sports 1', at(12), { tag: 'replay', airedAt: at(1) }),
+      game('Kuzey Sports 2', at(18), { tag: 'replay' })
+    ])
+    expect(told?.airedAt).toBe(at(1))
+  })
 })
 
 describe('mergeSameGames', () => {
@@ -121,6 +138,9 @@ describe('mergeSameGames', () => {
   it('takes a guide entry of no sport it names for the game of the other channel', () => {
     const merged = mergeSameGames([game(1, 'beIN SPORTS 1', at(20)), game(2, 'Arena Sport 1', at(20), { sport: 'other' })])
     expect(merged).toHaveLength(1)
+    // Whichever leads, the game has the sport one of them names.
+    const [named] = mergeSameGames([game(1, 'Kuzey Sports 1', at(20), { sport: 'other' }), game(2, 'Poyraz Spor', at(20, 5))])
+    expect(named).toMatchObject({ channelId: 1, sport: 'football' })
   })
 
   it('leaves beIN SPORTS first among the merged channels to preferBroadcasts', () => {

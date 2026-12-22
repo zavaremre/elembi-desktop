@@ -65,6 +65,7 @@ export function readGuide(
         known: sport !== null,
         kind: programmeKind(entry.title, entry.description),
         marked: fixture.tag === 'live',
+        shownAgain: fixture.tag === 'replay',
         match: {
           channelId: channel.id,
           channelName: channel.name,

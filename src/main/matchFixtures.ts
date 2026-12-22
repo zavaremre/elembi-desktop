@@ -537,6 +537,10 @@ export type GuideMatch = {
    * that hour, whatever the feed makes of its sides.
    */
   listed?: boolean
+  /** Its title itself says the game is shown again ("/ Tekrar"), rather than a channel's habits telling (readGuide). */
+  shownAgain?: boolean
+  /** Whose own listing it is from (officialSchedule.ts broadcasterOf); none for a panel's guide. */
+  broadcaster?: string
 }
 
 /** Both of a guide match's sides named by a fixture's two, either way round. */
@@ -605,6 +609,21 @@ export function oldCupGame(match: Pick<Match, 'start' | 'league'>, marked: boole
   )
 }
 
+/** A game's two sides as one key, whichever is named first; null when a name holds no word of its own. */
+function pairKey(home: string, away: string): string | null {
+  const sides = [teamIdentity(home), teamIdentity(away)]
+  return sides.every(Boolean) ? sides.sort().join('|') : null
+}
+
+/**
+ * The games each broadcaster's own listings mark as shown again, for the showings of them it left unmarked: null for
+ * a guide's entry, which no broadcaster vouches for.
+ */
+const replayKey = ({ broadcaster, match }: GuideMatch): string | null => {
+  const pair = broadcaster === undefined ? null : pairKey(match.home, match.away)
+  return pair && `${broadcaster}|${pair}`
+}
+
 /**
  * The guide's matches checked against the feed.
  *
@@ -621,7 +640,10 @@ export function oldCupGame(match: Pick<Match, 'start' | 'league'>, marked: boole
  *
  * A guide entry of no known sport that the feed does not know is left out once the football feed answered,
  * unless its own title says it is shown live: real matches of the big leagues are in the feed, and what is
- * left is a programme whose title only looks like one ("Vicky Chakalaka - From Stage to Track").
+ * left is a programme whose title only looks like one ("Vicky Chakalaka - From Stage to Track"). Not so a
+ * broadcaster's own listing that is marked as a replay: last weekend's game is in no list from yesterday to
+ * tomorrow, and it stays a replay, of the sport the feed knows its sides by or of none (never football by
+ * default). Another showing of the two sides by the same broadcaster is that replay too, though not marked.
  */
 export function checkGuideMatches(
   guideMatches: readonly GuideMatch[],
@@ -640,8 +662,23 @@ export function checkGuideMatches(
       fixture.sport === 'football' && fixture.id.startsWith(COMPLETE_FEED) ? Math.max(latest, fixture.start) : latest,
     -Infinity
   )
+  const shownAgain = new Set(guideMatches.filter((each) => each.shownAgain).map(replayKey))
+  /**
+   * The one sport the feed knows both sides by. The feed reaches from yesterday to tomorrow, so a club or a town may
+   * be in it for its other team only: one side tells nothing, and a sport other than football must be all that either
+   * side is known by.
+   */
+  const sportOf = (home: string, away: string, said: TeamKind): Sport | null => {
+    const played = (name: string): Set<Sport> =>
+      new Set((byName.get(teamIdentity(name)) ?? []).filter((team) => sameKind(team.kind, said)).map((team) => team.fixture.sport))
+    const [first, second] = [played(home), played(away)]
+    const [shared, ...more] = [...first].filter((sport) => second.has(sport))
+    if (!shared || more.length) return null
+    return shared === 'football' || (first.size === 1 && second.size === 1) ? shared : null
+  }
   const kept: Match[] = []
-  for (const { match: listed, known: sportNamed, kind, marked, listed: onList } of guideMatches) {
+  for (const guideMatch of guideMatches) {
+    const { match: listed, known: sportNamed, kind, marked, listed: onList } = guideMatch
     /* The mobile reading of a guide match: a sport it does not name is null. */
     const match = { ...listed, sport: sportNamed ? listed.sport : null, kind, marked }
     const said = match.kind ?? PLAIN
@@ -744,7 +781,11 @@ export function checkGuideMatches(
       })
       continue
     }
-    if (!match.sport && footballRead && !match.marked) continue
+    if (!match.sport && footballRead && !match.marked) {
+      const key = replayKey(guideMatch)
+      if (key && shownAgain.has(key)) kept.push({ ...replay(), sport: sportOf(match.home, match.away, said) ?? 'other' })
+      continue
+    }
     // A guide match of no known sport is taken for football, as its clock is.
     const sport = match.sport ?? 'football'
     const busy = [match.home, match.away]

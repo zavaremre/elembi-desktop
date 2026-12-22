@@ -236,6 +236,18 @@ export function channelKey(name: string, country?: string | null): string {
   return own ? `${own}:${channel}` : channel
 }
 
+/**
+ * Whose channel it is: the channel's name (channelKey) up to its first sport word or its number, so a broadcaster's
+ * channels are one ("Kuzey Sports 1", "Kuzey Sports 3" and "Kuzey 2" are all "kuzey"). Another country's keeps its
+ * country in front, and a short name its number ("TV 85").
+ */
+export function broadcasterOf(name: string, country?: string | null): string {
+  const key = channelKey(name, country)
+  const channel = key.slice(key.indexOf(':') + 1)
+  const own = /^(.+?)spor/.exec(channel)?.[1] ?? /^(\D{3,}?)\d+$/.exec(channel)?.[1] ?? channel
+  return key.slice(0, key.length - channel.length) + own
+}
+
 type PanelChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'group' | 'epgId' | 'country'>
 
 /**
@@ -367,7 +379,12 @@ export function officialMatches<C extends PanelChannel>(official: OfficialGuide<
   // The channels' other programmes, the listed games taken out: those are read above.
   const rest = (epgId: string): EpgEntry[] =>
     (official.programmes.get(epgId) ?? []).filter((programme) => !slots.has(`${epgId}|${programme.start}`))
-  return [...listed, ...readGuide(official.channels, rest, now, until, true)]
+  const countries = new Map(official.channels.map((channel) => [channel.id, channel.country]))
+  const own = readGuide(official.channels, rest, now, until, true).map((found) => ({
+    ...found,
+    broadcaster: broadcasterOf(found.match.channelName, countries.get(found.match.channelId))
+  }))
+  return [...listed, ...own]
 }
 
 /** Two matches on a channel that share this much time are one broadcast. */
