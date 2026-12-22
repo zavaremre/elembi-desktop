@@ -13,7 +13,7 @@ import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSeries'
 import { score } from '@/lib/fmt'
-import { backdrop, logo, poster } from '@/lib/img'
+import { backdrop, poster } from '@/lib/img'
 import { episodeStill, titlePoster } from '@/lib/seriesArt'
 import { episodeName } from '@shared/episodes'
 import { splitTitleYear } from '@shared/title'
@@ -145,7 +145,7 @@ export function ProviderSeriesPage({
         stageSrc={view.loading ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
         /* As on a film's page: nothing until TMDB answers, so the provider's cover does not flash before the poster. */
         posterSrc={view.loading ? null : titlePoster(tmdb?.poster, item.cover)}
-        logoSrc={view.loading ? null : logo(tmdb?.logo)}
+        logo={view.loading ? null : tmdb?.logo}
         title={tmdb?.title || title}
         art={{ name: item.name, kind: 'series' }}
         detailsLoading={view.loading}

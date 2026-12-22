@@ -4,11 +4,12 @@ import { useAsync } from '@/hooks/useAsync'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { catalogueBestRated, latestAdditions, type BentoList } from '@/lib/bentoLists'
 import { matchTmdb } from '@/lib/providerTmdb'
-import { backdrop, logo, poster } from '@/lib/img'
+import { backdrop, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
 import { Art } from './Art'
 import { TitleArt } from './TitleArt'
+import { TitleLogo } from './TitleLogo'
 import { TitleTone } from './TitleTone'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
@@ -149,7 +150,6 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const posterFallback = (title: string): React.JSX.Element => <TitleArt name={title} kind={kind} />
 
   const leadPoster = poster(detail?.poster, 'w500') ?? lead?.cover ?? null
-  const leadLogo = logo(detail?.logo)
   const leadTitle = detail?.title || (lead ? titleWithoutYear(lead.name) : '')
   const meta = [
     detail?.rating ? `★ ${score(detail.rating, t)}` : !detail && lead?.rating ? `★ ${score(lead.rating, t)}` : null,
@@ -191,11 +191,9 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
           <div className="absolute bottom-[calc(var(--u)*36)] left-[calc(var(--u)*40)] flex w-[min(calc(var(--u)*440),calc(100%-var(--u)*372))] flex-col gap-[calc(var(--u)*14)]">
             <span className={label}>{t(series ? 'bento.newSeries' : 'bento.new')}</span>
             <span className="flex h-[calc(var(--u)*110)] items-end">
-              {leadLogo ? (
-                <img src={leadLogo} alt={leadTitle} className="max-h-full max-w-full object-contain object-left-bottom" />
-              ) : (
+              <TitleLogo path={detail?.logo} title={leadTitle} className="max-h-full max-w-full object-contain object-left-bottom">
                 <span className="line-clamp-2 text-[max(26px,calc(var(--u)*44))] leading-[1.08] font-bold tracking-[-0.025em]">{leadTitle}</span>
-              )}
+              </TitleLogo>
             </span>
             {meta ? <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">{meta}</span> : null}
             {detail?.overview ? (

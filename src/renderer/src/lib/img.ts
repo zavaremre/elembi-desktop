@@ -9,9 +9,6 @@ export function poster(path: string | null | undefined, size: PosterSize = 'w342
 export function backdrop(path: string | null | undefined, size: StillSize = 'w780'): string | null {
   return path ? `${BASE}/${size}${path}` : null
 }
-export function logo(path: string | null | undefined, size: 'w300' | 'w500' = 'w500'): string | null {
-  return path ? `${BASE}/${size}${path}` : null
-}
 
 /**
  * TMDB's 'original' backdrop is 1920 or 3840 px wide; it is listed as 3840 so the browser takes it
@@ -28,12 +25,15 @@ export function backdropSet(path: string | null | undefined): { src: string; src
   }
 }
 
+const VECTOR_FILE = /\.svg$/i
 
-/** TMDB's original logos run from about 1000 to 4000 px wide; listed at 2000 so a 2x screen takes it over w500. */
-const ORIGINAL_LOGO_W = 2000
-
-/** A title's logo drawn large (the home hero, up to 610 CSS px wide): w500 on a 1x screen, the original file above. */
+/**
+ * A title's logo, drawn up to 520 CSS px wide: w500 on a 1x screen, w1280 above it. TMDB gives both sizes for every
+ * logo, a small one enlarged; its original file can be 7900 px wide and several megabytes. A logo kept as SVG is
+ * asked for as PNG, which TMDB renders at the size asked for.
+ */
 export function logoSet(path: string | null | undefined): { src: string; srcSet: string } | null {
   if (!path) return null
-  return { src: `${BASE}/original${path}`, srcSet: `${BASE}/w500${path} 500w, ${BASE}/original${path} ${ORIGINAL_LOGO_W}w` }
+  const file = path.replace(VECTOR_FILE, '.png')
+  return { src: `${BASE}/w500${file}`, srcSet: `${BASE}/w500${file} 1x, ${BASE}/w1280${file} 2x` }
 }

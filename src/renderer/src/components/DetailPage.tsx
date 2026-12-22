@@ -12,7 +12,7 @@ import { TitleDetails } from './TitleDetails'
 import { TrailerModal } from './TrailerModal'
 import { WatchOptionsPanel } from './WatchOptionsPanel'
 import { dur, score } from '@/lib/fmt'
-import { backdrop, logo, poster } from '@/lib/img'
+import { backdrop, poster } from '@/lib/img'
 import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
@@ -126,7 +126,7 @@ export function DetailPage({
         /* TMDB's backdrop behind the page, the poster only when TMDB has none (TitleHead.kt settle). */
         stageSrc={backdrop(detail.backdrop, 'w1280') ?? poster(detail.poster, 'w500')}
         posterSrc={poster(detail.poster, 'w500')}
-        logoSrc={logo(detail.logo)}
+        logo={detail.logo}
         title={detail.title}
         kicker={[
           tv ? t('hero.kind.tv') : t('hero.kind.movie'),

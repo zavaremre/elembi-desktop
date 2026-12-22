@@ -16,11 +16,17 @@ describe('backdropSet', () => {
 })
 
 describe('logoSet', () => {
-  it('offers w500 and the original file', () => {
-    expect(logoSet('/l.png')).toEqual({
-      src: 'https://image.tmdb.org/t/p/original/l.png',
-      srcSet: 'https://image.tmdb.org/t/p/w500/l.png 500w, https://image.tmdb.org/t/p/original/l.png 2000w'
-    })
+  const ONE_FILE = {
+    src: 'https://image.tmdb.org/t/p/w500/l.png',
+    srcSet: 'https://image.tmdb.org/t/p/w500/l.png 1x, https://image.tmdb.org/t/p/w1280/l.png 2x'
+  }
+
+  it('offers w500, and w1280 for a sharper screen', () => {
+    expect(logoSet('/l.png')).toEqual(ONE_FILE)
+  })
+
+  it('asks for a vector logo as the picture TMDB makes of it', () => {
+    expect(logoSet('/l.svg')).toEqual(ONE_FILE)
   })
 
   it('gives nothing without a path', () => {

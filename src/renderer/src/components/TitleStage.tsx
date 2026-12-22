@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Art } from './Art'
 import { TitleArt } from './TitleArt'
+import { TitleLogo } from './TitleLogo'
 import { TitleTone } from './TitleTone'
 
 interface TitleStageProps {
@@ -8,9 +9,10 @@ interface TitleStageProps {
   stageSrc: string | null
   /** The poster at the right (films and series); null draws the typographic poster once settled. */
   posterSrc?: string | null
-  logoSrc: string | null
+  /** TMDB's path of the title's logo, when it has one. */
+  logo: string | null | undefined
   title: string
-  /** The small line over the title: kind, year, length, category. */
+  /** The small line over the title: kind, year, length. */
   kicker: (string | null | undefined)[]
   /** TMDB's (or the panel's) score, formatted, as the first chip. */
   rating?: string | null
@@ -55,7 +57,7 @@ function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
  * line, the title (TMDB's logo art, else the name in 60 px), the score and genres as chips, the plot in
  * four lines, the page's own block and the actions; the poster stands at the right.
  */
-export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading, art }: TitleStageProps): React.JSX.Element {
+export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading, art }: TitleStageProps): React.JSX.Element {
   const blurred = posterSrc || stageSrc || undefined
   const settled = !loading && !detailsLoading
   const facts = kicker.filter((part): part is string => Boolean(part))
@@ -102,11 +104,9 @@ export function TitleStage({ stageSrc, posterSrc, logoSrc, title, kicker, rating
             {facts.length ? <span className="text-[max(12.5px,calc(var(--u)*17))] font-semibold text-white/55">{facts.join(' · ')}</span> : null}
             {/* The title's box keeps its height whichever is shown, so nothing moves when the logo arrives. */}
             <span className="flex h-[calc(var(--u)*160)] min-h-[96px] items-center">
-              {logoSrc ? (
-                <img src={logoSrc} alt={title} className="max-h-full max-w-[min(calc(var(--u)*520),100%)] object-contain object-left" />
-              ) : (
+              <TitleLogo path={logo} title={title} className="max-h-full max-w-[min(calc(var(--u)*520),100%)] object-contain object-left">
                 <h1 className="line-clamp-2 text-[max(34px,calc(var(--u)*60))] leading-[1.08] font-bold tracking-[-0.03em]">{title}</h1>
-              )}
+              </TitleLogo>
             </span>
             {rating || genres.length ? (
               <span className="flex flex-wrap gap-[calc(var(--u)*10)]">

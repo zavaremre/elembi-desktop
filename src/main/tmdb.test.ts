@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  */
 let tmdbLang = 'en-US'
 let discoverPages = 1
+let logoLanguages: (string | null)[] = []
 const asked: URL[] = []
 
 vi.mock('./i18n', () => ({ t: (key: string) => key, uiLang: () => (tmdbLang.startsWith('en') ? 'en' : 'tr') }))
@@ -60,6 +61,8 @@ vi.mock('./http', () => ({
         id: 2,
         name: 'A Series',
         networks: [{ id: 49, name: 'HBO' }],
+        /* In TMDB's own order, which is not the interface's. */
+        images: { logos: logoLanguages.map((language) => ({ iso_639_1: language, file_path: `/${language ?? 'none'}.png` })) },
         created_by: [{ id: 66633, name: 'Vince Gilligan' }]
       }
     }
@@ -97,6 +100,26 @@ describe('genre names', () => {
     expect((await tmdb.genres()).map(({ name }) => name)).toEqual(['Dram', 'Dram'])
     tmdbLang = 'en-US'
     expect((await tmdb.genres()).map(({ name }) => name)).toEqual(['Drama', 'Drama'])
+  })
+})
+
+describe('a title’s logo', () => {
+  const logosFor = async (lang: string, languages: (string | null)[]): Promise<(string | null | undefined)[]> => {
+    tmdbLang = lang
+    logoLanguages = languages
+    vi.resetModules()
+    const { tmdb } = await import('./tmdb')
+    /* The hero's answer and the title page's. */
+    return [(await tmdb.detail('tv', 2)).logo, (await tmdb.full('tv', 2)).logo]
+  }
+
+  it('is the Turkish one in the Turkish interface, wherever TMDB lists it, else the English one', async () => {
+    expect(await logosFor('tr-TR', ['en', null, 'en', 'tr'])).toEqual(['/tr.png', '/tr.png'])
+    expect(await logosFor('tr-TR', [null, 'en'])).toEqual(['/en.png', '/en.png'])
+  })
+
+  it('is the English one in the English interface', async () => {
+    expect(await logosFor('en-US', ['tr', null, 'en'])).toEqual(['/en.png', '/en.png'])
   })
 })
 

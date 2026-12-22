@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { useHeroRotation } from '@/hooks/useHeroRotation'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Art } from './Art'
+import { TitleLogo } from './TitleLogo'
 import { TitleTone } from './TitleTone'
 import { dur, score } from '@/lib/fmt'
 import { backdropSet, logoSet } from '@/lib/img'
@@ -54,8 +55,6 @@ const SCRIMS = [
    picture is as wide as its height asks for (747 board px). */
 const FULL_SIZES = 'min(90vw, 1840px)'
 const NARROW_SIZES = 'min(70vw, 1328px)'
-/* The logo's widest: 400 board px (heroLogo.ts), one board px being 1/1920 of the window and at most 1 px. */
-const LOGO_SIZES = 'max(240px, min(21vw, 400px))'
 
 /** The picture a slide draws: the provider's cover when TMDB does not know the title, else TMDB's backdrop in sizes. */
 function slideArt(item: HeroSlide): { src: string | null; srcSet?: string } {
@@ -76,7 +75,7 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, s
   /* Nothing turns by itself with less motion asked for, so there is nothing to pause. */
   const isStill = useMediaQuery('(prefers-reduced-motion: reduce)')
   /* The logo's shape (width / height), read from the file once it loads: its box depends on it (heroLogoBox). */
-  const [logoShape, setLogoShape] = useState<{ src: string; ratio: number } | null>(null)
+  const [logoShape, setLogoShape] = useState<{ path: string; ratio: number } | null>(null)
   const { index, step } = useHeroRotation({ count: items.length, running: !held && !paused && !stopped, slide, onSlide })
 
   const item = items[index]
@@ -99,9 +98,8 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, s
     )
   }
 
-  const art = logoSet(item.logo)
-  const shapeKnown = art !== null && logoShape?.src === art.src
-  const logoBox = heroLogoBox(shapeKnown ? logoShape.ratio : LOGO_DEFAULT_RATIO)
+  const shape = logoShape?.path === item.logo ? logoShape : null
+  const logoBox = heroLogoBox(shape?.ratio ?? LOGO_DEFAULT_RATIO)
   const picture = slideArt(item)
   /* Only the next slide is fetched ahead, so its sharp picture is there when it turns; no other slide is asked for. */
   const next = items.length > 1 ? items[(index + 1) % items.length] : null
@@ -155,34 +153,26 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, s
         />
       ) : null}
       {nextLogo ? (
-        <img key={`next-logo-${next?.id}`} src={nextLogo.src} srcSet={nextLogo.srcSet} sizes={LOGO_SIZES} alt="" aria-hidden="true" className="hidden" />
+        <img key={`next-logo-${next?.id}`} src={nextLogo.src} srcSet={nextLogo.srcSet} alt="" aria-hidden="true" className="hidden" />
       ) : null}
 
       <div className={`relative z-3 flex h-full flex-col justify-end ${inset}`}>
         <div key={item.id} className="fadein mb-[calc(var(--u)*29.33)] w-[min(max(400px,calc(var(--u)*613.33)),100%)]">
-          {art ? (
-            <img
-              src={art.src}
-              srcSet={art.srcSet}
-              sizes={LOGO_SIZES}
-              alt={item.title}
-              draggable={false}
-              onLoad={(event) => {
-                const { naturalWidth, naturalHeight } = event.currentTarget
-                if (naturalWidth > 0 && naturalHeight > 0) setLogoShape({ src: art.src, ratio: naturalWidth / naturalHeight })
-              }}
-              /* Hidden until its shape is known, so a logo never shows at the wrong size and then jumps. */
-              className={`block object-contain object-left-bottom ${shapeKnown ? '' : 'opacity-0'}`}
-              style={{ width: `calc(var(--u) * ${logoBox.width})`, height: `calc(var(--u) * ${logoBox.height})` }}
-            />
-          ) : (
+          <TitleLogo
+            path={item.logo}
+            title={item.title}
+            onShape={(path, ratio) => setLogoShape({ path, ratio })}
+            /* Hidden until its shape is known, so a logo never shows at the wrong size and then jumps. */
+            className={`block object-contain object-left-bottom ${shape ? '' : 'opacity-0'}`}
+            style={{ width: `calc(var(--u) * ${logoBox.width})`, height: `calc(var(--u) * ${logoBox.height})` }}
+          >
             <h1
               className="line-clamp-2 leading-[1.12] font-semibold tracking-[-0.025em]"
               style={{ fontSize: `max(26px, calc(var(--u) * ${titleSize}))` }}
             >
               {item.title}
             </h1>
-          )}
+          </TitleLogo>
 
           <p className="mt-[calc(var(--u)*26.67)] flex items-center gap-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18.67))] leading-[1.43] font-medium text-tx">
             {item.rating > 0 ? (

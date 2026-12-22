@@ -22,13 +22,13 @@ const slide = (id: number): HeroSlide => ({
   genres: ['Drama']
 } as unknown as HeroSlide)
 
-function Harness(): React.JSX.Element {
+function Harness({ logo = null }: { logo?: string | null }): React.JSX.Element {
   const [index, setIndex] = useState(0)
   const [stopped, setStopped] = useState(false)
   return (
     <LanguageProvider lang="tr">
       <Hero
-        items={[slide(1), slide(2), slide(3)]}
+        items={[slide(1), slide(2), slide(3)].map((item) => ({ ...item, logo }))}
         loading={false}
         onPlay={() => {}}
         onOpen={() => {}}
@@ -76,6 +76,13 @@ describe('Hero', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Öne çıkanları sürdür' }))
     advance(HERO_ROTATE_MS)
     expect(screen.getByText('3 / 3')).toBeTruthy()
+  })
+
+  it('shows the name when the logo cannot be drawn', () => {
+    render(<Harness logo="/title.svg" />)
+    expect(screen.queryByRole('heading')).toBeNull()
+    fireEvent.error(screen.getByRole('img', { name: 'Title 1' }))
+    expect(screen.getByRole('heading', { name: 'Title 1' })).toBeTruthy()
   })
 
   it('has nothing to pause with reduced motion, and the arrows still work', () => {

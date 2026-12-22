@@ -5,7 +5,7 @@ import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { TitleStage } from '@/components/TitleStage'
 import { useProviderMovie } from '@/hooks/useProviderMovie'
 import { dur, score } from '@/lib/fmt'
-import { backdrop, logo, poster } from '@/lib/img'
+import { backdrop, poster } from '@/lib/img'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
@@ -60,7 +60,7 @@ export function ProviderMoviePage({
         /* Nothing until TMDB answers: showing the provider cover first and swapping to the poster
            afterwards reads as a flicker. */
         posterSrc={view.loading ? null : (poster(tmdb?.poster, 'w500') ?? item.cover)}
-        logoSrc={view.loading ? null : logo(tmdb?.logo)}
+        logo={view.loading ? null : tmdb?.logo}
         title={title}
         art={{ name: item.name, kind: 'vod' }}
         detailsLoading={view.loading}
