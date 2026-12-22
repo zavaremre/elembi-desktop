@@ -27,7 +27,7 @@ export function ProviderPosterGrid({ items, note, isMixed, favorites, onOpen }: 
   const [shown, setShown] = useState(PAGE_SIZE)
   const visible = items.slice(0, shown)
   const hasMore = shown < items.length
-  const sentinelRef = useInfiniteScroll({ onMore: () => setShown((count) => count + PAGE_SIZE), enabled: hasMore })
+  const sentinelRef = useInfiniteScroll({ onMore: () => setShown((count) => count + PAGE_SIZE), enabled: hasMore, drawn: shown })
   const { paths, resolved } = useProviderPosters(visible)
 
   const noteFor = (item: VodItem): string => {

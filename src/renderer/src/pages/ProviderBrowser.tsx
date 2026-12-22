@@ -97,7 +97,7 @@ export function ProviderBrowser({
   /* Nothing until the lookup answers, so the card never swaps artwork. */
   const artworkFor = (key: string, cover: string | null): string | null =>
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
-  const sentinelRef = useInfiniteScroll({ onMore: filter.showMore, enabled: hasMore && !loading })
+  const sentinelRef = useInfiniteScroll({ onMore: filter.showMore, enabled: hasMore && !loading, drawn: filter.visible.length })
 
   /* Every category as a pill in one sideways row, as on the TV. */
   const chips = filter.categories

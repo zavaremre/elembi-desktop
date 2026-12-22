@@ -103,7 +103,7 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, onPla
     [sections, group]
   )
   const hasMore = group !== null && shown < listed.length
-  const sentinelRef = useInfiniteScroll({ onMore: () => setShown((n) => n + PAGE_SIZE), enabled: hasMore })
+  const sentinelRef = useInfiniteScroll({ onMore: () => setShown((n) => n + PAGE_SIZE), enabled: hasMore, drawn: shown })
 
   if (loading && channels.length === 0) {
     return (
