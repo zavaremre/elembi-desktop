@@ -46,9 +46,11 @@ export function useRailScroll(): RailScroll {
       return
     }
 
+    let atStart = true
     const measure = (): void => {
       const max = node.scrollWidth - node.clientWidth
-      setCanLeft(node.scrollLeft > EPSILON)
+      atStart = node.scrollLeft <= EPSILON
+      setCanLeft(!atStart)
       setCanRight(max > EPSILON && node.scrollLeft < max - EPSILON)
     }
 
@@ -80,8 +82,14 @@ export function useRailScroll(): RailScroll {
     }
     watchChildren()
 
-    /* Cards arrive after the data does, and each one widens the content. */
+    /*
+     * Cards arrive after the data does, and each one widens the content. A card that arrives in front of the
+     * first one (the last channel, joining the titles) would leave the rail on its second card: after a change
+     * the browser snaps back to the card it was resting on, wherever that one now stands. A rail nobody has
+     * moved stays at its start.
+     */
     const content = new MutationObserver(() => {
+      if (atStart) node.scrollLeft = 0
       watchChildren()
       schedule()
     })

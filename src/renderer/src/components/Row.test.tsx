@@ -71,6 +71,27 @@ describe('Row', () => {
     expect(arrow('İleri').disabled).toBe(true)
   })
 
+  it('stays at its start when a card arrives in front, and where the viewer left it otherwise', async () => {
+    Object.assign(layout, { scrollWidth: 2000, clientWidth: 1000 })
+    const rail = mount()
+    /* As a browser does it: after a change the rail snaps back to the card it was resting on. */
+    const arriveInFront = async (): Promise<void> => {
+      rail.insertBefore(document.createElement('span'), rail.firstChild)
+      rail.scrollLeft += 329
+      await act(async () => {})
+    }
+    await arriveInFront()
+    expect(rail.scrollLeft).toBe(0)
+
+    vi.useFakeTimers()
+    rail.scrollLeft = 500
+    fireEvent.scroll(rail)
+    act(() => vi.runAllTimers())
+    vi.useRealTimers()
+    await arriveInFront()
+    expect(rail.scrollLeft).toBe(829)
+  })
+
   it('jumps instead of sliding when the system asks for less motion', () => {
     Object.assign(layout, { scrollWidth: 2000, clientWidth: 1000 })
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
