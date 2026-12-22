@@ -4,7 +4,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { catalogueBestRated, latestAdditions, type BentoList } from '@/lib/bentoLists'
-import { matchTmdb } from '@/lib/providerTmdb'
+import { knownTmdb, matchTmdb } from '@/lib/providerTmdb'
 import { backdrop, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
@@ -81,8 +81,13 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const groups = useTitleGroups()
 
   const lead = useMemo(() => items.reduce<VodItem | null>((best, item) => (!best || item.added > best.added ? item : best), null), [items])
-  /* An adult title is never sent to TMDB (mobile 851e2df). */
-  const tmdb = useAsync(async () => (lead && !lead.adult ? matchTmdb(lead.name, series ? 'tv' : 'movie') : null), [lead?.kind, lead?.id])
+  /* Not asked again when its TMDB number is learnt meanwhile: the tile would blink. */
+  const tmdb = useAsync(async () => {
+    /* An adult title is never sent to TMDB (mobile 851e2df). */
+    if (!lead || lead.adult) return null
+    const media = series ? 'tv' : 'movie'
+    return (await knownTmdb(media, groups.tmdbIdOf(lead))) ?? matchTmdb(lead.name, media)
+  }, [lead?.kind, lead?.id])
   const detail = tmdb.data ?? null
   const kind = series ? 'series' : 'vod'
 

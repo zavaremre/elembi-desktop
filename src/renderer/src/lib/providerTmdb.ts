@@ -82,6 +82,15 @@ export async function matchTmdb(name: string, kind: MediaKind): Promise<TmdbItem
   return (await lookupTmdb(name, kind)).item
 }
 
+/**
+ * The title's TMDB entry by its number, once the catalogue's lookup knows it (TitleGroups.tmdbIdOf): one request, and
+ * the same title in either language, where a Turkish name is not found among TMDB's English ones. Null when the
+ * number is not known or did not answer; the name is then looked up as before.
+ */
+export async function knownTmdb(kind: MediaKind, tmdbId: number | null): Promise<TmdbItem | null> {
+  return tmdbId === null ? null : window.elembi.tmdb.detail(kind, tmdbId).catch(() => null)
+}
+
 /* The interface searches in Turkish or English already; a category in either needs no second search. */
 const INTERFACE_LANGUAGES = ['tr', 'en']
 

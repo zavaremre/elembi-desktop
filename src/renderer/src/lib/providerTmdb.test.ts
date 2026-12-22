@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { candidateVariants } from './match'
 import { buildProviderIndex } from './providerIndex'
-import { filmTwins, lookupTmdb, matchFilm } from './providerTmdb'
+import { filmTwins, knownTmdb, lookupTmdb, matchFilm } from './providerTmdb'
 import type { TmdbItem, VodItem } from '@shared/types'
 
 const film = (id: number, name: string, group = 'Filmler', extra: Partial<VodItem> = {}): VodItem => ({
@@ -101,6 +101,18 @@ describe('lookupTmdb', () => {
     expect(await lookupTmdb('Gümüşün Sesi (Voice of the Silver) (2026)', 'movie')).toEqual({ item: null, failed: true })
     stubTmdb({})
     expect(await lookupTmdb('Gümüşün Sesi (Voice of the Silver) (2026)', 'movie')).toEqual({ item: null, failed: false })
+  })
+})
+
+describe('knownTmdb', () => {
+  it('asks for a known title by its number, and leaves the name to answer when it cannot', async () => {
+    const detail = vi.fn(async (): Promise<TmdbItem> => SILVER)
+    vi.stubGlobal('elembi', { tmdb: { detail } })
+    expect(await knownTmdb('movie', 90)).toBe(SILVER)
+    expect(detail).toHaveBeenCalledExactlyOnceWith('movie', 90)
+    expect(await knownTmdb('movie', null)).toBeNull()
+    detail.mockRejectedValueOnce(new Error('offline'))
+    expect(await knownTmdb('movie', 90)).toBeNull()
   })
 })
 

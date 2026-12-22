@@ -5,6 +5,7 @@ import { LanguageProvider } from '@/i18n'
 import { TitleBento } from './TitleBento'
 import { TitleGroupsContext } from '@/hooks/useTitleGroups'
 import { buildTitleGroups } from '@/lib/titleGroups'
+import { catalogueKey } from '@shared/catalogueKey'
 import type { ArtworkRequest, TmdbItem, VodItem } from '@shared/types'
 
 const film = (id: number, title: string, rating = 8): TmdbItem => ({
@@ -135,6 +136,23 @@ describe('TitleBento', () => {
     expect(ground?.style.transform).toBe('scale(1.2)')
     expect(pictures.filter((img) => img.getAttribute('src') === 'https://panel.example/c102.jpg')).toHaveLength(2)
     expect(pictures.some((img) => img.getAttribute('src')?.includes('/b'))).toBe(false)
+  })
+
+  it('names the newest title by its TMDB number, whatever language the provider names it in', async () => {
+    const search = vi.fn(async (): Promise<TmdbItem[]> => [])
+    const detail = vi.fn(async (_kind: string, id: number) => film(id, 'The Newest Film'))
+    vi.stubGlobal('elembi', { ...window.elembi, tmdb: { search, detail } })
+    const facts = new Map([[catalogueKey(ITEMS[2]), { tmdbId: 77, genres: [], year: null, budget: null }]])
+    render(
+      <LanguageProvider lang="en">
+        <TitleGroupsContext.Provider value={buildTitleGroups(ITEMS, facts)}>
+          <TitleBento items={ITEMS} series={false} talked={[]} topRated={[]} progress={[]} loading={false} onOpenVod={vi.fn()} onPlayVod={vi.fn()} onOpenTmdb={vi.fn()} onOpenList={vi.fn()} onAll={vi.fn()} />
+        </TitleGroupsContext.Provider>
+      </LanguageProvider>
+    )
+    expect(await screen.findByText('The Newest Film')).toBeTruthy()
+    expect(detail).toHaveBeenCalledWith('movie', 77)
+    expect(search).not.toHaveBeenCalled()
   })
 
   describe('with nothing from TMDB', () => {
