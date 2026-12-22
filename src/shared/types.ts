@@ -586,6 +586,27 @@ export interface ArtworkRequest {
   year?: number | null
 }
 
+/** What is known about one title of the catalogue, for the Films and Series pages. */
+export interface CatalogueFact {
+  /** TMDB's genre ids, the TV list's for a series; empty when TMDB does not know the title. Null while it is not looked up. */
+  genres: number[] | null
+  /** TMDB's year, else the one the provider's name carries. */
+  year: number | null
+  /** Dollars; 0 when there is no figure, null while it was not asked. */
+  budget: number | null
+}
+
+/** `off` without a TMDB key; `paused` while a failed lookup rests before the next try. */
+export type CatalogueFactsState = 'off' | 'active' | 'paused'
+
+export interface CatalogueFactsUpdate {
+  /** The whole catalogue rather than what changed since the last update. */
+  isFull: boolean
+  /** By catalogueKey. */
+  facts: Record<string, CatalogueFact>
+  state: CatalogueFactsState
+}
+
 /** What TMDB says about a provider entry it matched with confidence. */
 export interface TitleFacts {
   poster: string | null

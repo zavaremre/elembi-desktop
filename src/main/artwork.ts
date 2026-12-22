@@ -1,146 +1,60 @@
 import { app } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { ArtworkRequest, CatalogueFactsUpdate, TitleFacts, VodItem } from '../shared/types'
+import { createCatalogueFacts, type CatalogueFacts } from './catalogueFacts'
 import { config } from './config'
-import { getJson } from './http'
-import { movieGenreIds } from '../shared/genres'
-import { parseTitle, sameTitle } from '../shared/title'
-import type { ArtworkRequest, TitleFacts } from '../shared/types'
+import { createFactsStore } from './factsStore'
+import { isNoSuchThing } from './httperror'
+import { createPacedPool, type Priority } from './pacedPool'
+import { createTitleFacts, type TitleFactsService } from './titleFacts'
+import { filmBudget, type AskTmdb } from './titleLookup'
+import { askTmdb } from './tmdb'
 
-const BASE = 'https://api.themoviedb.org/3'
+/** At once, and at most some 33 a second in all: TMDB asks for no more than about 40. */
 const CONCURRENCY = 6
-const HIT_TTL_MS = 30 * 24 * 3600_000
-const MISS_TTL_MS = 7 * 24 * 3600_000
-const YEAR_TOLERANCE = 1
+const SPACING_MS = 30
 
-interface CacheRow {
-  poster: string | null
-  /** TMDB movie genre ids. Absent on rows cached before genres were kept. */
-  genres?: number[]
-  at: number
+const pool = createPacedPool({ concurrency: CONCURRENCY, spacingMs: SPACING_MS })
+const ask =
+  (priority: Priority): AskTmdb =>
+  (path, params) =>
+    pool.run(() => askTmdb(path, params), priority)
+
+const isEnabled = (): boolean => Boolean(config().TMDB_TOKEN || config().TMDB_KEY)
+
+interface Artwork {
+  titles: TitleFactsService
+  catalogue: CatalogueFacts
 }
 
-/* Series carry TMDB's TV genres; Home's genre rows are the movie list, so a series is read as both halves. */
-function movieGenres(kind: ArtworkRequest['kind'], ids: number[]): number[] {
-  return movieGenreIds(kind === 'vod' ? 'movie' : 'tv', ids)
-}
+let artwork: Artwork | null = null
+const listeners: ((update: CatalogueFactsUpdate) => void)[] = []
 
-let cache: Record<string, CacheRow> | null = null
-const file = (): string => join(app.getPath('userData'), 'artwork.json')
-
-function read(): Record<string, CacheRow> {
-  if (cache) return cache
-  try {
-    cache = existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as Record<string, CacheRow>) : {}
-  } catch {
-    cache = {}
-  }
-  return cache
-}
-
-function persist(): void {
-  try {
-    writeFileSync(file(), JSON.stringify(read()))
-  } catch {
-    /* a failed cache write must not break the listing */
-  }
-}
-
-interface RawResult {
-  poster_path?: string | null
-  title?: string
-  name?: string
-  original_title?: string
-  original_name?: string
-  release_date?: string
-  first_air_date?: string
-  genre_ids?: number[]
-}
-
-/**
- * Looks the title up on TMDB and keeps what it found only on a confident
- * match, so a near miss never replaces the provider's own artwork with the
- * wrong film or files it under the wrong genre.
- */
-async function lookup(request: ArtworkRequest): Promise<TitleFacts> {
-  const { TMDB_TOKEN, TMDB_KEY, TMDB_LANG } = config()
-  const wanted = parseTitle(request.name)
-  if (wanted.tokens.length === 0) return { poster: null, genres: [] }
-
-  const url = new URL(`${BASE}/search/${request.kind === 'series' ? 'tv' : 'movie'}`)
-  url.searchParams.set('query', wanted.title)
-  url.searchParams.set('language', TMDB_LANG)
-  url.searchParams.set('include_adult', 'false')
-  if (!TMDB_TOKEN && TMDB_KEY) url.searchParams.set('api_key', TMDB_KEY)
-
-  const year = request.year ?? wanted.year
-  const body = await getJson<{ results?: RawResult[] }>(url.toString(), {
-    headers: TMDB_TOKEN ? { Authorization: `Bearer ${TMDB_TOKEN}`, accept: 'application/json' } : { accept: 'application/json' },
-    ttl: 6 * 3600_000,
-    timeout: 12_000
-  }).catch(() => null)
-
-  /* A match with a poster wins; one without still says which genres the
-     title belongs to, which is all the genre rows need. */
-  let bare: RawResult | null = null
-  for (const result of body?.results ?? []) {
-    const candidates = [result.title, result.name, result.original_title, result.original_name].filter(Boolean) as string[]
-    if (!candidates.some((candidate) => sameTitle(parseTitle(candidate), wanted))) continue
-
-    const date = result.release_date || result.first_air_date || ''
-    const resultYear = date ? Number(date.slice(0, 4)) : null
-    if (year && resultYear && Math.abs(resultYear - year) > YEAR_TOLERANCE) continue
-    if (result.poster_path) {
-      return { poster: result.poster_path, genres: movieGenres(request.kind, result.genre_ids ?? []) }
+/** Made at the first use, when the profile folder is settled (migrate.ts, --user-data-dir). */
+function open(): Artwork {
+  if (artwork) return artwork
+  const folder = app.getPath('userData')
+  /* The file of 0.14.0 and older, one entry for a provider's number and rewritten whole at each lookup. */
+  void rm(join(folder, 'artwork.json'), { force: true }).catch(() => undefined)
+  const store = createFactsStore(join(folder, 'title-facts.jsonl'))
+  const titles = createTitleFacts({ store, ask, language: () => config().TMDB_LANG, isEnabled })
+  const catalogue = createCatalogueFacts({
+    store,
+    look: (request) => titles.look(request, 'background'),
+    /* A film TMDB has taken down since has no budget to wait for. */
+    askBudget: (tmdbId) =>
+      filmBudget(tmdbId, ask('background')).catch((error: unknown) => {
+        if (isNoSuchThing(error)) return 0
+        throw error
+      }),
+    isEnabled,
+    push: (update) => {
+      for (const listener of listeners) listener(update)
     }
-    bare ??= result
-  }
-  return { poster: null, genres: bare ? movieGenres(request.kind, bare.genre_ids ?? []) : [] }
-}
-
-/**
- * Answers each request from the cache where it can and asks TMDB for the
- * rest. With needGenres, a row cached before genres were kept counts as
- * missing, so it is looked up once more and keeps them from then on.
- */
-async function resolve(requests: ArtworkRequest[], needGenres: boolean): Promise<Record<string, TitleFacts>> {
-  const store = read()
-  /*
-   * The language belongs in the key. TMDB returns the poster for the language
-   * asked for, so the same title has different key art in Turkish and English —
-   * cached under one key, switching the interface left the old posters on
-   * screen. Keeping both means switching back costs nothing.
-   */
-  const lang = config().TMDB_LANG.slice(0, 2)
-  const keyOf = (request: ArtworkRequest): string => `${request.key}@${lang}`
-  const now = Date.now()
-  const out: Record<string, TitleFacts> = {}
-  const pending: ArtworkRequest[] = []
-
-  for (const request of requests) {
-    const row = store[keyOf(request)]
-    const ttl = row?.poster ? HIT_TTL_MS : MISS_TTL_MS
-    const fresh = row && now - row.at < ttl && (!needGenres || row.genres)
-    if (fresh) out[request.key] = { poster: row.poster, genres: row.genres ?? [] }
-    else pending.push(request)
-  }
-
-  let index = 0
-  let changed = false
-  await Promise.all(
-    Array.from({ length: Math.min(CONCURRENCY, pending.length) }, async () => {
-      while (index < pending.length) {
-        const request = pending[index++]
-        const facts = await lookup(request).catch((): TitleFacts => ({ poster: null, genres: [] }))
-        store[keyOf(request)] = { ...facts, at: Date.now() }
-        out[request.key] = facts
-        changed = true
-      }
-    })
-  )
-
-  if (changed) persist()
-  return out
+  })
+  artwork = { titles, catalogue }
+  return artwork
 }
 
 /**
@@ -148,12 +62,21 @@ async function resolve(requests: ArtworkRequest[], needGenres: boolean): Promise
  * measured, some are 600x900 and others 320x240 thumbnails that look terrible in
  * a 2:3 frame — so a matched TMDB poster is preferred when one exists.
  */
-export async function posters(requests: ArtworkRequest[]): Promise<Record<string, string | null>> {
-  const facts = await resolve(requests, false)
-  return Object.fromEntries(Object.entries(facts).map(([key, row]) => [key, row.poster]))
-}
+export const posters = (requests: ArtworkRequest[]): Promise<Record<string, string | null>> => open().titles.posters(requests)
 
 /** The poster and the TMDB movie genres of each entry, for Home's genre rows. */
-export function titleFacts(requests: ArtworkRequest[]): Promise<Record<string, TitleFacts>> {
-  return resolve(requests, true)
+export const titleFacts = (requests: ArtworkRequest[]): Promise<Record<string, TitleFacts>> => open().titles.titleFacts(requests)
+
+/** Hands the filler a list the page was just given; the list itself goes on unchanged. */
+export function offerCatalogue(kind: VodItem['kind'], items: VodItem[]): VodItem[] {
+  open().catalogue.offer(kind, items)
+  return items
+}
+
+export const catalogueFacts = (): Promise<CatalogueFactsUpdate> => open().catalogue.snapshot()
+
+export const wantBudgets = (): void => open().catalogue.wantBudgets()
+
+export function onCatalogueFacts(listener: (update: CatalogueFactsUpdate) => void): void {
+  listeners.push(listener)
 }

@@ -154,6 +154,25 @@ export function describeStatus(url: string, status: number, provider = isProvide
   return provider ? providerReason(status) : isTmdbUrl(url) ? tmdbReason(status) : t('err.http.serviceRefused')
 }
 
+/** A service other than the panel answered, and not with what was asked. */
+export class AnswerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+    this.name = 'AnswerError'
+  }
+}
+
+/** Answers about the caller or the moment rather than about what was asked: signed out, refused, timed out, too many. */
+const TRY_LATER = new Set([401, 403, 408, 429])
+
+/** Whether the service took the question and has nothing for it, so that asking again would change nothing. */
+export function isNoSuchThing(error: unknown): boolean {
+  return error instanceof AnswerError && error.status >= 400 && error.status < 500 && !TRY_LATER.has(error.status)
+}
+
 /**
  * The status the viewer is no longer shown, for the log and the line's record (line-health.json cause.detail): who
  * answered, the code and what was asked. Never the address or the query: a panel's carries the username and password,

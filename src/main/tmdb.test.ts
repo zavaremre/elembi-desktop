@@ -33,6 +33,7 @@ vi.mock('./http', () => ({
     asked.push(url)
     const lang = url.searchParams.get('language') ?? ''
     if (url.pathname.includes('/genre/')) return { genres: [{ id: 18, name: lang.startsWith('tr') ? 'Dram' : 'Drama' }] }
+    if (url.pathname.endsWith('/search/movie')) return { results: [] }
     if (url.pathname.endsWith('/movie_credits'))
       return { crew: [157336, 27205, 872585].map((id) => ({ ...film(id, lang), job: 'Director', popularity: id })) }
     if (url.pathname.endsWith('/movie/1')) {
@@ -96,6 +97,16 @@ describe('genre names', () => {
     expect((await tmdb.genres()).map(({ name }) => name)).toEqual(['Dram', 'Dram'])
     tmdbLang = 'en-US'
     expect((await tmdb.genres()).map(({ name }) => name)).toEqual(['Drama', 'Drama'])
+  })
+})
+
+describe('askTmdb', () => {
+  it('sends the language it is given and no region, whose release dates are not the film’s own year', async () => {
+    tmdbLang = 'tr-TR'
+    const { askTmdb } = await import('./tmdb')
+    await askTmdb('/search/movie', { query: 'silver harbour', language: 'en-US' })
+    expect(asked[0].searchParams.get('language')).toBe('en-US')
+    expect(asked[0].searchParams.has('region')).toBe(false)
   })
 })
 

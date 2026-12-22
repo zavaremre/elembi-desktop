@@ -1,4 +1,4 @@
-import { describeFailure, describeStatus, isRefusedAnswer, ProviderError, statusDetail, statusKind } from './httperror'
+import { AnswerError, describeFailure, describeStatus, isRefusedAnswer, ProviderError, statusDetail, statusKind } from './httperror'
 import { panelFetch, readPanelBody } from './panelFetch'
 import { isProviderUrl, withProvider } from './ratelimit'
 
@@ -79,7 +79,7 @@ export async function getJson<T>(
           const detail = statusDetail(url, res.status, provider)
           if (provider) throw new ProviderError(message, statusKind(res.status, isAccountCheck(url)), false, detail)
           console.warn(`[http] ${detail}`)
-          throw new Error(message)
+          throw new AnswerError(message, res.status)
         }
         const body: unknown = provider ? await readPanelBody(url, () => res.json()) : await res.json()
         /* A refusal dressed as an answer stops the line at once, as a 401 does. */
@@ -93,7 +93,8 @@ export async function getJson<T>(
       const data = provider
         ? await withProvider(request, { background: opts.background, checking: Boolean(opts.provider), accountCheck: isAccountCheck(url) })
         : await request()
-      cache.set(url, { at: Date.now(), ttl, data })
+      /* An answer that is stale at once (ttl 0) is not kept: the catalogue's thousands of lookups would stay in memory. */
+      if (ttl > 0) cache.set(url, { at: Date.now(), ttl, data })
       return data
     } finally {
       inflight.delete(url)

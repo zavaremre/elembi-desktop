@@ -63,6 +63,18 @@ describe('getJson against a panel that cuts its answers', () => {
 })
 
 describe('getJson for anything but the panel', () => {
+  it('keeps no answer asked for with ttl 0, but still sends one request for two callers at once', async () => {
+    const fetched = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+    vi.stubGlobal('fetch', fetched)
+    const { getJson } = await import('./http')
+    const ask = (): Promise<unknown> => getJson('https://api.themoviedb.org/3/search/movie?query=a', { ttl: 0 })
+    await Promise.all([ask(), ask()])
+    expect(fetched).toHaveBeenCalledTimes(1)
+    await ask()
+    expect(fetched).toHaveBeenCalledTimes(2)
+    vi.unstubAllGlobals()
+  })
+
   it('sends TMDB its own headers (the Bearer token) through fetch, never through the panel client', async () => {
     const seen: { authorization?: string; agent?: string }[] = []
     const tmdb = createServer((request, response) => {

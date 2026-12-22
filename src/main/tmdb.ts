@@ -47,6 +47,16 @@ async function call<T>(path: string, params?: Record<string, string | number | u
 }
 
 /**
+ * One question of the catalogue's lookups (titleLookup.ts), whose answer they keep themselves. Without a region: with
+ * one, TMDB gives the year a film opened there instead of its own, and the match by year fails.
+ */
+export function askTmdb<T>(path: string, params?: Record<string, string>): Promise<T> {
+  const address = new URL(url(path, params))
+  address.searchParams.delete('region')
+  return getJson<T>(address.toString(), { headers: headers(), ttl: 0, timeout: 12_000 })
+}
+
+/**
  * The same answer in the panel's language, read only for its titles (catalogueTitles.ts): null when TMDB is
  * asked in Turkish already, so a Turkish interface sends nothing more. When it fails the row matches by the
  * interface language's names alone, as before, which is no reason to fail the page.

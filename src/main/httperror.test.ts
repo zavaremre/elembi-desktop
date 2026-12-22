@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { where?: string }) => (vars?.where ? `${key}@${vars.where}` : key) }))
 vi.mock('./ratelimit', () => ({ isProviderUrl: (url: string) => url.startsWith('http://saved-panel') }))
 
-const { describeFailure, describeStatus, failureDetail, isRefusedAnswer, networkKind, statusDetail, statusKind } = await import('./httperror')
+const { AnswerError, describeFailure, describeStatus, failureDetail, isNoSuchThing, isRefusedAnswer, networkKind, statusDetail, statusKind } = await import('./httperror')
 
 /* What Node's fetch throws: "fetch failed", with the system's reason on the cause. */
 const fetchFailed = (code: string): Error => {
@@ -91,6 +91,14 @@ describe('describeStatus', () => {
       expect(describeStatus('http://saved-panel/player_api.php?action=get_vod_streams', status, true)).not.toMatch(/HTTP|\d{3}/)
       expect(describeStatus('https://api.themoviedb.org/3/movie/popular', status)).not.toMatch(/HTTP|\d{3}/)
     }
+  })
+})
+
+describe('isNoSuchThing', () => {
+  it('tells a question with no answer from one to ask again later', () => {
+    expect([404, 422].map((status) => isNoSuchThing(new AnswerError('', status)))).toEqual([true, true])
+    expect([401, 403, 408, 429, 500, 503].some((status) => isNoSuchThing(new AnswerError('', status)))).toBe(false)
+    expect(isNoSuchThing(new Error('offline'))).toBe(false)
   })
 })
 

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppConfig,
   ArtworkRequest,
+  CatalogueFactsUpdate,
   Channel,
   DiscoverFilters,
   DiscoverResult,
@@ -134,7 +135,18 @@ const api = {
   },
   art: {
     posters: (requests: ArtworkRequest[]) => call<Record<string, string | null>>('art:posters', requests),
-    facts: (requests: ArtworkRequest[]) => call<Record<string, TitleFacts>>('art:facts', requests)
+    facts: (requests: ArtworkRequest[]) => call<Record<string, TitleFacts>>('art:facts', requests),
+    /** What TMDB is known to say about every title of the catalogue; what is found later comes through onChanged. */
+    catalogue: () => call<CatalogueFactsUpdate>('art:catalogue'),
+    onChanged: (listener: (update: CatalogueFactsUpdate) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, update: CatalogueFactsUpdate): void => listener(update)
+      ipcRenderer.on('art:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('art:changed', handler)
+      }
+    },
+    /** Asks for the films' budgets, which are not looked up before somebody orders by them. */
+    wantBudgets: () => call<boolean>('art:wantBudgets')
   },
   teams: {
     badges: (names: string[]) => call<Record<string, string | null>>('teams:badges', names)

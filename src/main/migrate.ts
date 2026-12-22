@@ -18,7 +18,6 @@ const LEGACY_NAMES = ['akis', 'Akış']
 const OWN_FILES = [
   'config.json',
   'state.json',
-  'artwork.json',
   'catalog-channels.json',
   'catalog-vod.json',
   'catalog-series.json',

@@ -7,7 +7,7 @@ import { tmdb } from './tmdb'
 import { openLocalSubtitle } from './subtitles'
 import { teamBadges } from './teams'
 import { available as ffmpegAvailable, probe, startHls, stopHls } from './transcode'
-import { posters, titleFacts } from './artwork'
+import { catalogueFacts, offerCatalogue, onCatalogueFacts, posters, titleFacts, wantBudgets } from './artwork'
 import { captureShots } from './devshots'
 import { devProfilePath, migrateUserData } from './migrate'
 import { holdAccount, onSecondCopy } from './instanceLock'
@@ -260,8 +260,9 @@ function registerIpc(): void {
   on('iptv:epg', (id: number, limit?: number) => xtream.epg(id, limit))
   on('iptv:guide', (id: number, limit?: number) => xtream.epg(id, limit, false))
   on('iptv:matches', () => xtream.matches())
-  on('iptv:vod', () => xtream.vod())
-  on('iptv:series', () => xtream.series())
+  /* The lists the pages ask for anyway also go to the genre filler, which asks TMDB and never the panel. */
+  on('iptv:vod', async () => offerCatalogue('vod', await xtream.vod()))
+  on('iptv:series', async () => offerCatalogue('series', await xtream.series()))
   on('iptv:seriesInfo', (id: number) => xtream.seriesInfo(id))
   /* A stream carries the same password: while the line is held, it is not handed out to be refused again. */
   const streamUrl = (url: () => string): string => {
@@ -309,6 +310,11 @@ function registerIpc(): void {
   /* artwork */
   on('art:posters', (requests: ArtworkRequest[]) => posters(requests))
   on('art:facts', (requests: ArtworkRequest[]) => titleFacts(requests))
+  on('art:catalogue', () => catalogueFacts())
+  on('art:wantBudgets', () => {
+    wantBudgets()
+    return true
+  })
 
   /* team badges */
   on('teams:badges', (names: string[]) => teamBadges(names))
@@ -504,6 +510,9 @@ if (!app.requestSingleInstanceLock()) {
     setRequestHeaders()
     onLineHealth((health) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('line:health', health)
+    })
+    onCatalogueFacts((update) => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('art:changed', update)
     })
     onCastStatus((status) => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('cast:status', status)
