@@ -94,10 +94,12 @@ export function PosterCard({
         <div aria-hidden={drawn || undefined} className={`card-name mt-[calc(var(--u)*16)] ${drawn ? 'invisible' : ''}`}>{name}</div>
         <div className="card-meta mt-[calc(var(--u)*2.67)]">
           {rating ? (
-            <span className="mr-[0.45em]">
+            <span className="mr-[0.2em]">
               <span className="mr-[0.15em] text-[0.85em] text-gold" aria-hidden="true">★</span> <span className="font-semibold text-tx2">{score(rating, t)}</span>
             </span>
           ) : null}
+          {/* The space is read aloud as well: without it a score and a year are one number. */}
+          {rating && meta ? ' ' : null}
           {meta}
           {rating || meta ? null : '\u00a0'}
         </div>
