@@ -33,12 +33,20 @@ export interface RelatedRowView {
   cards: RelatedCard[]
 }
 
+export interface RelatedRows {
+  rows: RelatedRowView[]
+  /** TMDB's lists are being read for the first time: the page keeps the rows' place meanwhile. */
+  isLoading: boolean
+}
+
 /**
  * A title page's related rows (lib/relatedRows.ts says which and why), with their titles in the interface's
  * language. Called before any loading branch: `detail` is null until TMDB answers, and nothing is asked then.
  * TMDB requests: the film series (a film in one), the director's films or the creator's series, and the studio's,
  * universe's or channel's titles (when it has a brand, lib/franchise.ts); the similar titles come with the detail
- * and the category and the catalogue fill cost nothing.
+ * and the category and the catalogue fill cost nothing. The rows come together once every list has answered, as on
+ * the phones: a title stands in the first row it fits, so a list that came late would move cards between rows. A
+ * list TMDB refused is left out and asked again quietly (TITLE_LIST_RETRY); its row joins the others then.
  */
 export function useRelatedRows(
   detail: TmdbDetail | null,
@@ -47,7 +55,7 @@ export function useRelatedRows(
   catalogue: RelatedCatalogue,
   progress: readonly Progress[],
   isPlayable: (item: TmdbItem) => boolean
-): RelatedRowView[] {
+): RelatedRows {
   const t = useT()
   const lang = useLang()
   const kind = detail?.kind ?? 'movie'
@@ -84,12 +92,13 @@ export function useRelatedRows(
     [detail, catalogue.pool, catalogue.facts]
   )
 
-  if (!detail) return []
-
+  if (!detail) return { rows: [], isLoading: false }
   /* An answer kept from the page before is not this page's: useAsync holds it while the next one loads. */
-  const settled = <T,>(state: { data: T[] | null; loading: boolean }): T[] => (state.loading ? [] : (state.data ?? []))
+  if ([collection, directorFilms, creatorSeries, franchise].some((list) => list.loading)) return { rows: [], isLoading: true }
+
+  const seriesFilms = collection.data ?? []
   /* A series' film is also looked for by its number after the first film's name ("Felekten Bir Gece 2"). */
-  const partNames = collectionPartNames(settled(collection))
+  const partNames = collectionPartNames(seriesFilms)
   const entries = new Map<string, VodItem | null>()
   const providerEntryOf = (item: TmdbItem): VodItem | null => {
     if (own && item.id === detail.id) return own
@@ -127,14 +136,9 @@ export function useRelatedRows(
   const rows = buildRelatedRows({
     current: detail,
     ownKey: own && groups.keyOf(own),
-    collection: collectionRow(
-      settled(collection),
-      detail.id,
-      playable,
-      watchState
-    ),
-    person: settled(film ? directorFilms : creatorSeries),
-    franchise: settled(franchise),
+    collection: collectionRow(seriesFilms, detail.id, playable, watchState),
+    person: (film ? directorFilms : creatorSeries).data ?? [],
+    franchise: franchise.data ?? [],
     category: category?.titles ?? [],
     similar: rankSimilar({ id: detail.id, kind: detail.kind, year: detail.year, genreIds }, detail.recommendations, detail.similar),
     fill,
@@ -143,7 +147,7 @@ export function useRelatedRows(
     providerKeyOf
   })
 
-  return rows.map((row) => {
+  const views = rows.map((row): RelatedRowView => {
     const inProvider = t('detail.inProvider', { n: row.cards.length })
     switch (row.kind) {
       case 'collection':
@@ -163,4 +167,5 @@ export function useRelatedRows(
         return { ...row, title: t(film ? 'detail.similarFilms' : 'detail.similarSeries'), meta: inProvider }
     }
   })
+  return { rows: views, isLoading: false }
 }

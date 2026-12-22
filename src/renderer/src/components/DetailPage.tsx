@@ -6,6 +6,7 @@ import { TitleStage, VersionCards } from './TitleStage'
 import { NoticeCard } from './NoticeCard'
 import { PersonCard } from './PersonCard'
 import { RelatedRow } from './RelatedRow'
+import { RelatedRowsPending } from './RelatedRowsPending'
 import { SeasonEpisodes } from './SeasonEpisodes'
 import { Row } from './Row'
 import { TitleDetails } from './TitleDetails'
@@ -19,7 +20,7 @@ import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
 import { copyLeftOff, isUnfinished, versionCards, watchedShare } from '@/lib/versions'
 import type { Keyword, Progress, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
-import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
+import { useRelatedRows, type RelatedCatalogue, type RelatedRowView } from '@/hooks/useRelatedRows'
 
 interface DetailPageProps {
   detail: TmdbDetail | null
@@ -116,7 +117,7 @@ export function DetailPage({
   const resuming = !tv && isUnfinished(share)
   const heart: FavoriteTitle = { kind: tv ? 'tmdb-tv' : 'tmdb-movie', id: detail.id, entry: found }
   const credit = !tv && detail.directors.length ? detail.directors.filter((d) => d.job === 'Director') : []
-  const relatedRow = (row: (typeof related)[number]): React.JSX.Element => (
+  const relatedRow = (row: RelatedRowView): React.JSX.Element => (
     <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
   )
 
@@ -229,7 +230,7 @@ export function DetailPage({
       {/* What the TV's title page adds under the head (TitleExtras.kt): the film series first, the cast,
           then the other related rows the provider has titles for, in useRelatedRows' order. */}
       <div className="pt-[calc(var(--u)*48)]">
-        {related.filter((row) => row.kind === 'collection').map(relatedRow)}
+        {related.rows.filter((row) => row.kind === 'collection').map(relatedRow)}
 
         {detail.cast.length > 0 ? (
           <Row title={t('detail.castTitle')} note={t('detail.cast', { n: detail.cast.length })}>
@@ -246,7 +247,8 @@ export function DetailPage({
           </Row>
         ) : null}
 
-        {related.filter((row) => row.kind !== 'collection').map(relatedRow)}
+        {related.isLoading ? <RelatedRowsPending kind={detail.kind} /> : null}
+        {related.rows.filter((row) => row.kind !== 'collection').map(relatedRow)}
       </div>
 
       <TitleDetails open={detailsOpen} detail={detail} onClose={() => setDetailsOpen(false)} onPerson={onPerson} />

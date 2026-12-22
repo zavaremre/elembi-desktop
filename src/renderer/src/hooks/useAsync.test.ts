@@ -35,6 +35,16 @@ describe('useAsync', () => {
     expect(fn).toHaveBeenCalledTimes(2)
   })
 
+  it('leaves the state as it was during a quiet retry, so its placeholder does not come back', async () => {
+    const fn = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error('refused')).mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useAsync(fn, [], { retryAfterMs: 1000, quietRetry: true }))
+    expect(result.current.loading).toBe(true)
+    await settle()
+    await act(async () => vi.advanceTimersByTime(1000))
+    expect(fn).toHaveBeenCalledTimes(2)
+    expect(result.current).toEqual({ data: null, error: 'refused', loading: false })
+  })
+
   it('never retries a call that did not ask for it, as the panel’s do not', async () => {
     const fn = vi.fn<() => Promise<string>>().mockRejectedValue(new Error('held'))
     const { result } = renderHook(() => useAsync(fn, []))

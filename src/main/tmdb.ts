@@ -49,6 +49,14 @@ async function call<T>(path: string, params?: Record<string, string | number | u
 }
 
 /**
+ * What a title's page asks for: in the shared queue ahead of Home's rows and the filler. Asked on top of them, the
+ * sum went over what TMDB takes just after a start and it refused the page's lists: the director's row was missing.
+ */
+function callForTitle<T>(path: string, params: Record<string, string | number | undefined>, ttl: number): Promise<T> {
+  return tmdbPool.asker('title').run(() => call<T>(path, params, ttl))
+}
+
+/**
  * One question of the catalogue's lookups (titleLookup.ts), whose answer they keep themselves. Without a region: with
  * one, TMDB gives the year a film opened there instead of its own, and the match by year fails.
  */
@@ -65,7 +73,7 @@ export function askTmdb<T>(path: string, params?: Record<string, string>): Promi
  */
 async function inCatalogueLanguage<T>(path: string, params: Record<string, string | number | undefined>, ttl: number): Promise<T | null> {
   if (speaksCatalogueLanguage(config().TMDB_LANG)) return null
-  return call<T>(path, { ...params, language: CATALOGUE_LANG }, ttl).catch(() => null)
+  return callForTitle<T>(path, { ...params, language: CATALOGUE_LANG }, ttl).catch(() => null)
 }
 
 /* ── genre lookup ─────────────────────────────── */
@@ -421,7 +429,7 @@ export const tmdb = {
     const ttl = 12 * 3600_000
     const [{ map }, res, turkish] = await Promise.all([
       genres(),
-      call<Parts>(`/collection/${id}`, {}, ttl),
+      callForTitle<Parts>(`/collection/${id}`, {}, ttl),
       inCatalogueLanguage<Parts>(`/collection/${id}`, {}, ttl)
     ])
     const parts = (res.parts ?? [])
@@ -448,7 +456,7 @@ export const tmdb = {
     const params = { sort_by: 'vote_count.desc', include_adult: 'false', [field]: ids.join('|') }
     const read = (page: number): Promise<[Page, Page | null]> =>
       Promise.all([
-        call<Page>(`/discover/${kind}`, { ...params, page }, ttl),
+        callForTitle<Page>(`/discover/${kind}`, { ...params, page }, ttl),
         inCatalogueLanguage<Page>(`/discover/${kind}`, { ...params, page }, ttl)
       ])
     const [{ map }, first] = await Promise.all([genres(), read(1)])
@@ -476,7 +484,7 @@ export const tmdb = {
     const ttl = 12 * 3600_000
     const [{ map }, res, turkish] = await Promise.all([
       genres(),
-      call<Credits>(`/person/${personId}/tv_credits`, {}, ttl),
+      callForTitle<Credits>(`/person/${personId}/tv_credits`, {}, ttl),
       inCatalogueLanguage<Credits>(`/person/${personId}/tv_credits`, {}, ttl)
     ])
     const seen = new Set<number>()
@@ -498,7 +506,7 @@ export const tmdb = {
     /* In another language the list is read in Turkish too: "Interstellar" is "Yıldızlararası" at the panel. */
     const [{ map }, res, turkish] = await Promise.all([
       genres(),
-      call<Credits>(`/person/${personId}/movie_credits`, {}, ttl),
+      callForTitle<Credits>(`/person/${personId}/movie_credits`, {}, ttl),
       inCatalogueLanguage<Credits>(`/person/${personId}/movie_credits`, {}, ttl)
     ])
     const seen = new Set<number>()
@@ -691,7 +699,7 @@ export const tmdb = {
     const ttl = 3 * 3600_000
     const [{ map }, r, turkish] = await Promise.all([
       genres(),
-      call<RawFull>(
+      callForTitle<RawFull>(
         `/${kind}/${id}`,
         {
           append_to_response:

@@ -4,10 +4,11 @@ import { EpisodeList } from '@/components/EpisodeList'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { PersonCard } from '@/components/PersonCard'
 import { RelatedRow } from '@/components/RelatedRow'
+import { RelatedRowsPending } from '@/components/RelatedRowsPending'
 import { Row } from '@/components/Row'
 import { TitleStage, VersionCards } from '@/components/TitleStage'
 import type { Favorites } from '@/hooks/useFavorites'
-import { useAsync } from '@/hooks/useAsync'
+import { TITLE_LIST_RETRY, useAsync } from '@/hooks/useAsync'
 import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import type { EpisodeSource } from '@/hooks/usePlayback'
@@ -100,7 +101,7 @@ export function ProviderSeriesPage({
   const isPickedThere = seasons.some((season) => season.season === picked)
   const current = (isPickedThere ? picked : target?.season) ?? seasons[0]?.season ?? 1
   const episodes = seasons.find((season) => season.season === current)?.episodes ?? []
-  const full = useAsync(async () => (tmdb ? window.elembi.tmdb.full('tv', tmdb.id) : null), [tmdb?.id])
+  const full = useAsync(async () => (tmdb ? window.elembi.tmdb.full('tv', tmdb.id) : null), [tmdb?.id], TITLE_LIST_RETRY)
   /* Tagged with what it answers: useAsync keeps the last answer while the next is read, and the season before's
      names and stills must not dress this season's rows meanwhile. */
   const tmdbSeason = useAsync(
@@ -245,7 +246,8 @@ export function ProviderSeriesPage({
             ))}
           </Row>
         ) : null}
-        {related.map((row) => (
+        {related.isLoading || (tmdb && full.loading) ? <RelatedRowsPending kind="tv" /> : null}
+        {related.rows.map((row) => (
           <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenTmdb} onOpenVod={onOpenVod} />
         ))}
       </div>

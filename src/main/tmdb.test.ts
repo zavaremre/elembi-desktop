@@ -294,6 +294,21 @@ describe('a title page’s studio, universe and creator rows', () => {
   })
 })
 
+describe('what a title’s page asks for', () => {
+  it('waits in the shared queue ahead of the filler, so that the sum stays under what TMDB takes', async () => {
+    tmdbLang = 'en-US'
+    const { tmdbPool } = await import('./tmdbPool')
+    const { tmdb } = await import('./tmdb')
+    const asker = vi.spyOn(tmdbPool, 'asker')
+    await tmdb.full('movie', 1)
+    await tmdb.directorFilms(525)
+    await tmdb.creatorSeries(66633)
+    /* Each in English and in Turkish. */
+    expect(asker.mock.calls).toEqual(Array.from({ length: 6 }, () => ['title']))
+    asker.mockRestore()
+  })
+})
+
 describe('a film page’s credit line', () => {
   it('names the director first, so four writers listed ahead of him (Iron Man) do not push him off it', async () => {
     tmdbLang = 'tr-TR'
