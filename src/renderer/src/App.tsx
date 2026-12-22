@@ -31,6 +31,7 @@ import { useAsync, type AsyncState } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
 import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
+import { usePageScroll } from './hooks/usePageScroll'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders } from './hooks/useReminders'
 import { useWatchHistory } from './hooks/useWatchHistory'
@@ -132,6 +133,7 @@ export function App(): React.JSX.Element {
   })
   const { section, collection, detailRef, providerSeries, providerMovie, providerScope, filters, person } = stack.view
   const { replace: stackReplace } = stack
+  usePageScroll(pageRef, stack.visit)
   /* Titles the provider does not carry are hidden by default. */
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
@@ -202,17 +204,17 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const toTop = (): void => pageRef.current?.scrollTo({ top: 0 })
+  /*
+   * Back returns to the same place on these pages. The others (Films, Live TV, search, sport) start their category,
+   * tab or words afresh each time they open, so the old place would be somewhere else in another list.
+   */
+  const comesBackAsLeft =
+    Boolean(detailRef || providerSeries || providerMovie || person || collection) || section === 'home' || section === 'favorites'
 
-  const go = (patch: Parameters<typeof stack.go>[0]): void => {
-    stack.go(patch)
-    toTop()
-  }
+  const go = (patch: Parameters<typeof stack.go>[0]): void =>
+    stack.go(patch, comesBackAsLeft ? (pageRef.current?.scrollTop ?? 0) : 0)
 
-  const back = (): void => {
-    stack.back()
-    toTop()
-  }
+  const { back } = stack
 
   const toast = useToast()
   /*
@@ -610,8 +612,9 @@ export function App(): React.JSX.Element {
                * that replaces this view rather than stacking on top of it.
                */
               if (match.kind === 'series') {
-                back()
-                openVod(match)
+                const open = (): void => stack.swap({ detailRef: null, providerSeries: match, providerMovie: null })
+                if (match.adult) adultGate.request(open)
+                else open()
                 return
               }
               playVod(match)

@@ -19,40 +19,68 @@ export interface View {
   person: { id: number; name: string } | null
 }
 
+/** One showing of a page: which one it is, and how far down it should stand. */
+export interface Visit {
+  /** Changes with every step forward or back, so a page opened again counts as a new showing. */
+  id: number
+  /** 0 for a page just opened; going back, where the page was left. */
+  scroll: number
+}
+
 export interface ViewStack {
   view: View
+  visit: Visit
   canGoBack: boolean
-  /** Pushes the current view and applies the patch. */
-  go: (patch: Partial<View>) => void
+  /** Pushes the current view, left at `leftAt` px down its page, and applies the patch. */
+  go: (patch: Partial<View>, leftAt?: number) => void
   back: () => void
+  /** Puts another page in this one's place: Back from it goes to where this one was opened from. */
+  swap: (patch: Partial<View>) => void
   /** In-place update that is not a navigation step, e.g. changing a filter. */
   replace: (patch: Partial<View>) => void
+}
+
+interface Step {
+  view: View
+  scroll: number
+}
+
+interface StackState {
+  view: View
+  past: Step[]
+  visit: Visit
 }
 
 const HISTORY_LIMIT = 24
 
 /** Navigation history for the whole app, so one back control serves every page. */
 export function useViewStack(initial: View): ViewStack {
-  const [view, setView] = useState<View>(initial)
-  const [past, setPast] = useState<View[]>([])
+  /* One state, changed from what it was, so two steps taken in one click both count. */
+  const [state, setState] = useState<StackState>({ view: initial, past: [], visit: { id: 0, scroll: 0 } })
 
-  const go = useCallback(
-    (patch: Partial<View>): void => {
-      setPast((history) => [...history, view].slice(-HISTORY_LIMIT))
-      setView((current) => ({ ...current, ...patch }))
-    },
-    [view]
-  )
-
-  const back = useCallback((): void => {
-    if (past.length === 0) return
-    setView(past[past.length - 1])
-    setPast(past.slice(0, -1))
-  }, [past])
-
-  const replace = useCallback((patch: Partial<View>): void => {
-    setView((current) => ({ ...current, ...patch }))
+  const go = useCallback((patch: Partial<View>, leftAt = 0): void => {
+    setState(({ view, past, visit }) => ({
+      view: { ...view, ...patch },
+      past: [...past, { view, scroll: leftAt }].slice(-HISTORY_LIMIT),
+      visit: { id: visit.id + 1, scroll: 0 }
+    }))
   }, [])
 
-  return { view, canGoBack: past.length > 0, go, back, replace }
+  const back = useCallback((): void => {
+    setState((current) => {
+      const last = current.past.at(-1)
+      if (!last) return current
+      return { view: last.view, past: current.past.slice(0, -1), visit: { id: current.visit.id + 1, scroll: last.scroll } }
+    })
+  }, [])
+
+  const swap = useCallback((patch: Partial<View>): void => {
+    setState(({ view, past, visit }) => ({ view: { ...view, ...patch }, past, visit: { id: visit.id + 1, scroll: 0 } }))
+  }, [])
+
+  const replace = useCallback((patch: Partial<View>): void => {
+    setState((current) => ({ ...current, view: { ...current.view, ...patch } }))
+  }, [])
+
+  return { view: state.view, visit: state.visit, canGoBack: state.past.length > 0, go, back, swap, replace }
 }
