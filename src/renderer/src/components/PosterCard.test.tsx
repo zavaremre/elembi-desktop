@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LanguageProvider } from '@/i18n'
 import { PosterCard } from './PosterCard'
 
@@ -37,5 +37,23 @@ describe('PosterCard', () => {
     fireEvent.error(picture)
     expect(screen.getByRole('img', { name: 'Night Train' }).tagName).toBe('DIV')
     expect(screen.getByText('Night Train', { selector: 'div' }).className).toContain('invisible')
+  })
+
+  it('says what it is in a mixed row, and in which language', () => {
+    mount({ image: 'https://image.example/poster.jpg', badge: 'Dizi', audio: 'dub' })
+    expect(screen.getByText('Dizi').className).toContain('card-badge')
+    expect(screen.getByText('Dublaj').className).toContain('card-badge')
+  })
+
+  it('has a heart only where the title can be kept, and the heart does not open the card', () => {
+    const onOpen = vi.fn()
+    const onToggleFavorite = vi.fn()
+    mount({ onOpen, onToggleFavorite, favorite: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Favorilere ekle' }))
+    expect(onToggleFavorite).toHaveBeenCalledTimes(1)
+    expect(onOpen).not.toHaveBeenCalled()
+    cleanup()
+    mount()
+    expect(screen.queryByRole('button', { name: 'Favorilere ekle' })).toBeNull()
   })
 })

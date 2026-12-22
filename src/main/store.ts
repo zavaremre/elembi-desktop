@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keepsWatchHistory, savedAccount } from './config'
+import { isFinished } from '../shared/watched'
 import type { Favorite, Progress, RecentChannel, SubtitleSync, WatchHistory } from '../shared/types'
 
 /** A progress row as kept on disk. */
@@ -22,9 +23,6 @@ interface Shape {
   recentChannels?: { account: string; rows: RecentChannel[] }
 }
 
-/** Watched this far, a title counts as seen to the end: it leaves progress() and joins finished(). */
-const FINISHED_SHARE = 0.96
-
 /** As on the phones and TVs: the last three channels stand beside the half-watched titles. */
 const RECENT_CHANNEL_LIMIT = 3
 
@@ -33,8 +31,6 @@ const CHANNEL_HISTORY_LIMIT = 20
 
 /** How many titles are remembered, finished ones included. */
 const PROGRESS_LIMIT = 60
-
-const isFinished = (row: Progress): boolean => row.duration > 0 && row.position / row.duration >= FINISHED_SHARE
 
 /**
  * A finished mark the viewer made rather than the player. A row from before this was noted counts as one when it

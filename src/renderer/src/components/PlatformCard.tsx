@@ -33,7 +33,7 @@ export function PlatformCard({ name, count, logo, categories, layout = 'rail', o
       type="button"
       onClick={onClick}
       aria-label={t('card.platform', { name, count })}
-      className={`block text-left ${layout === 'rail' ? 'w-[max(118px,calc(var(--u)*213.33))]' : 'w-full'}`}
+      className={`block text-left ${layout === 'rail' ? 'w-[var(--platform-w)]' : 'w-full'}`}
     >
       <span
         className="lift grid h-[max(66px,calc(var(--u)*117.33))] w-full place-items-center overflow-hidden rounded-[var(--radius-card)] bg-surf"

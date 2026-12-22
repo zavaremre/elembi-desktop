@@ -85,6 +85,7 @@
        half watched 309 (four), a channel or a match a little under that. */
     --poster-w: max(118px, calc(var(--u) * 224));
     --recent-w: max(220px, calc(var(--u) * 412));
+    --platform-w: max(118px, calc(var(--u) * 213.33));
     --wide-w: max(200px, calc(var(--u) * 316));
     /* Between two cards of a row, and between two sections (20 and 56 px at 1440). */
     --rail-gap: calc(var(--u) * 26.67);

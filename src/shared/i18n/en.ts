@@ -46,7 +46,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'home.platforms': 'Platforms',
-  'home.platforms.meta': '{n} {n|category|categories}',
+  'home.platforms.count': '{n} {n|platform|platforms}',
   'home.platforms.tagline': 'Whatever the provider carries',
   'home.fresh': 'Recently Added',
   'home.liveMatches': 'Live matches now',
@@ -241,6 +241,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'person.errorBody': 'Check your connection and try again.',
   'card.personWorks': '{name} filmography',
   'card.noGuide': 'No guide for this channel',
+  'card.watched': 'Watched',
   'sport.all': 'All',
   'sport.football': 'Football',
   'sport.basketball': 'Basketball',
@@ -849,6 +850,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'history.clearTitle': 'Clear your watch history?',
   'history.clearBody': 'Where you left off and what you watched last are removed from this device. Your favourites and searches stay. This cannot be undone.',
   'history.clearConfirm': 'Clear',
+  'history.empty': 'Nothing watched yet. The channels you open and the titles you watch appear here.',
+  'history.emptyOff': 'Watch history is off. Turn it on in Settings and what you watch appears here.',
   'history.cleared': 'Watch history cleared',
   'history.clearFailed': 'Could not clear the watch history. Try again.',
   'settings.adultNote': "Your provider's adult sections show only after you confirm you are over 18.",

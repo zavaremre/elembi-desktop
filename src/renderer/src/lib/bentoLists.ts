@@ -97,8 +97,10 @@ export interface BentoSources {
   catalogue: { movie: VodItem[]; tv: VodItem[] }
 }
 
+type BentoListView = Extract<ListView, { kind: 'tmdb' | 'provider' }>
+
 /** The list page a bento tile opens, with the same words as the tile. */
-export function bentoListView(list: BentoList, kind: MediaKind, sources: BentoSources, t: Translate): ListView {
+export function bentoListView(list: BentoList, kind: MediaKind, sources: BentoSources, t: Translate): BentoListView {
   if (list === 'trending') {
     const items = sources.talked[kind]
     return {

@@ -1,9 +1,10 @@
 import { useAsync, type AsyncState } from './useAsync'
 import type { BentoCollection } from '@/lib/bentoLists'
+import type { HomeList } from '@/lib/homeLists'
 import type { TmdbItem } from '@shared/types'
 
-/** A showcase collection; the bento's lists are built from what the app already holds (lib/bentoLists). */
-export type CollectionId = 'top-rated' | 'now-playing' | 'airing-today' | 'provider-vod' | BentoCollection
+/** A showcase collection; the bento's and the home rows' lists are built from what the app already holds (lib/bentoLists, lib/homeLists). */
+export type CollectionId = 'top-rated' | 'now-playing' | 'airing-today' | 'provider-vod' | BentoCollection | HomeList
 
 /** The collections fetched from TMDB when opened. */
 type FetchedCollection = 'top-rated' | 'now-playing' | 'airing-today'

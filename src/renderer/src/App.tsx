@@ -23,12 +23,14 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { AdultConsentModal } from './components/AdultConsentModal'
 import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
-import { adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent } from './lib/adult'
+import { adultIndex, historyWithoutAdult, isAdultFavorite, isAdultProgress } from './lib/adult'
 import { isHeroHeld } from './lib/heroPause'
+import { homeListView, isHomeList, type HomeList } from './lib/homeLists'
 import { catalogueState, problemCause, problemMode } from './lib/pageProblem'
 import { bentoCollection, bentoListView, isBentoCollection, parseBentoCollection, talkedAbout, type BentoCollection } from './lib/bentoLists'
 import { useAsync, type AsyncState } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
+import { useHistoryList } from './hooks/useHistoryList'
 import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
 import { usePageScroll } from './hooks/usePageScroll'
@@ -37,8 +39,11 @@ import { useReminders } from './hooks/useReminders'
 import { useWatchHistory } from './hooks/useWatchHistory'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
 import type { RelatedCatalogue } from './hooks/useRelatedRows'
+import type { RecentActions } from './components/RecentCards'
 import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
+import { categorySizes, platformShelves } from './lib/platforms'
+import { recentEntries } from './lib/recent'
 import { splitTitleYear } from '@shared/title'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
@@ -54,8 +59,8 @@ import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
 import type { Channel, DiscoverFilters, Favorite, Genre, Keyword, Match, Progress, TmdbItem, VodItem } from '@shared/types'
 
-/* Keys, not text: this table is built once, outside any language. The bento's lists carry their own words. */
-const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection>, Key> = {
+/* Keys, not text: this table is built once, outside any language. The bento's and the home rows' lists carry their own words. */
+const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection | HomeList>, Key> = {
   'top-rated': 'row.topRated',
   'now-playing': 'row.nowPlaying',
   'airing-today': 'row.todayOnAir',
@@ -314,10 +319,21 @@ export function App(): React.JSX.Element {
     () => adultIndex({ channels: data.allChannels.data ?? [], vod: data.allVod.data ?? [], series: data.allSeries.data ?? [] }),
     [data.allChannels.data, data.allVod.data, data.allSeries.data]
   )
-  const shownProgress = adultConfirmed ? playback.progress : playback.progress.filter((item) => !isAdultProgress(item, adult))
-  const shownRecentChannels = adultConfirmed
-    ? playback.recentChannels
-    : playback.recentChannels.filter((entry) => !isAdultRecent(entry, adult))
+  /* Watched lately: the unfinished titles and the last channels, as Home's row has them. */
+  const recentHistory = useMemo(
+    () => historyWithoutAdult({ titles: playback.progress, channels: playback.recentChannels }, adult, adultConfirmed),
+    [playback.progress, playback.recentChannels, adult, adultConfirmed]
+  )
+  const recent = useMemo(
+    () => recentEntries(recentHistory.channels, data.channels.data ?? [], recentHistory.titles),
+    [recentHistory, data.channels.data]
+  )
+  /* The page behind that row's "See all": what was watched to the end as well. */
+  const fullHistory = useHistoryList(collection === 'history', recentHistory)
+  const watched = useMemo(() => {
+    const shown = historyWithoutAdult(fullHistory, adult, adultConfirmed)
+    return recentEntries(shown.channels, data.channels.data ?? [], shown.titles)
+  }, [fullHistory, adult, adultConfirmed, data.channels.data])
   const shownFavorites: Favorites = adultConfirmed
     ? favorites
     : { ...favorites, rows: favorites.rows.filter((row) => !isAdultFavorite(row, adult)) }
@@ -326,6 +342,12 @@ export function App(): React.JSX.Element {
   const catalogue = useMemo(
     () => [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])],
     [data.vod.data, data.providerSeries.data]
+  )
+
+  /* The TV's platforms (core platformShelves): one card per service, films and series together. */
+  const platforms = useMemo(
+    () => platformShelves(categorySizes(catalogue), data.watchProviders.data ?? [], data.channels.data ?? []),
+    [catalogue, data.watchProviders.data, data.channels.data]
   )
 
   /* What a title page's related rows are matched against and filled from: the catalogue already loaded. */
@@ -358,6 +380,15 @@ export function App(): React.JSX.Element {
     else playback.playProgress(item)
   }
 
+  const recentActions: RecentActions = {
+    onPlayProgress: playProgress,
+    onPlayChannel: playChannel,
+    onOpenVod: openVod,
+    onForgetProgress: playback.forgetProgress,
+    onMarkWatched: playback.markWatched,
+    onForgetRecentChannel: playback.forgetRecentChannel
+  }
+
   const goSection = (next: Section): void => {
     /* Tapping Settings again closes it rather than doing nothing. */
     if (next === 'settings' && section === 'settings' && stack.canGoBack) {
@@ -373,6 +404,17 @@ export function App(): React.JSX.Element {
   /** Someone's own page: portraits, biography and what they played in. */
   const openPerson = (next: { id: number; name: string }): void =>
     go({ person: next, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
+
+  /** A platform's films and series on one page, from its card on Home or on the page of all of them. */
+  const openPlatform = (name: string, categories: string[]): void =>
+    go({
+      section: 'series',
+      person: null,
+      collection: null,
+      detailRef: null,
+      providerSeries: null, providerMovie: null,
+      providerScope: { name, categories }
+    })
 
   /** Genre tiles and keyword chips both land on the search page with filters applied. */
   const openGenre = (genre: Genre): void =>
@@ -397,6 +439,11 @@ export function App(): React.JSX.Element {
 
   /** Row headings route to the page that holds the full list. */
   const seeAll = (target: SeeAllTarget): void => {
+    /* The lists the app already holds open over Home, which Back returns to where it was. */
+    if (isHomeList(target)) {
+      go({ collection: target })
+      return
+    }
     if (target === 'favorites' || target === 'live-matches') {
       go({
         section: target === 'favorites' ? 'favorites' : 'sports',
@@ -534,6 +581,20 @@ export function App(): React.JSX.Element {
         t
       )
     }
+    if (isHomeList(collection)) {
+      return homeListView(
+        collection,
+        {
+          watched,
+          isHistoryKept: watchHistory.isKept,
+          platforms,
+          vod: data.vod.data ?? [],
+          series: data.providerSeries.data ?? [],
+          people: data.people.data ?? []
+        },
+        t
+      )
+    }
     if (collection && !isBentoCollection(collection)) {
       if (collection === 'provider-vod') {
         return { kind: 'provider', title: t(COLLECTION_TITLES[collection]), meta: t('row.meta.titles', { n: data.vod.data?.length ?? 0 }), items: data.vod.data ?? [] }
@@ -547,6 +608,10 @@ export function App(): React.JSX.Element {
     if (bentoList?.list === 'trending') return talkedLoading[bentoList.kind]
     if (bentoList?.list === 'best-rated' || bentoList?.list === 'latest') return bentoList.kind === 'movie' ? data.vod.loading : data.providerSeries.loading
     if (bentoList) return false
+    if (collection === 'people') return data.people.loading
+    if (collection === 'platforms' || collection === 'new-titles') return providerLoading
+    if (collection === 'new-episodes') return data.providerSeries.loading
+    if (collection === 'history') return data.channels.loading
     return collection === 'provider-vod' ? data.vod.loading : collectionList.loading
   })()
 
@@ -705,7 +770,7 @@ export function App(): React.JSX.Element {
           <LiveTvPage
             channels={data.allChannels.data ?? []}
             favorites={shownFavorites}
-            recentChannels={shownRecentChannels}
+            recentChannels={recentHistory.channels}
             loading={data.allChannels.loading}
             onPlay={playChannel}
           />
@@ -766,7 +831,22 @@ export function App(): React.JSX.Element {
             onOpenPerson={openPerson}
           />
         ) : listView ? (
-          <ListPage view={listView} loading={listLoading} isPlayable={data.isPlayable} onOpenTmdb={openDetail} onPlayVod={openVod} />
+          <ListPage
+            /* Another list is another page: how far this one was drawn is not the next one's. */
+            key={collection}
+            view={listView}
+            loading={listLoading}
+            isPlayable={data.isPlayable}
+            favorites={favorites}
+            onOpenTmdb={openDetail}
+            onOpenVod={openVod}
+            onOpenPlatform={openPlatform}
+            onOpenPerson={openPerson}
+            vod={data.vod.data ?? []}
+            series={data.providerSeries.data ?? []}
+            recentActions={recentActions}
+            onClearHistory={watchHistory.clear}
+          />
         ) : section === 'sports' && !collection ? (
           <SportsPage
             matches={data.matches.data ?? []}
@@ -783,8 +863,9 @@ export function App(): React.JSX.Element {
             onOpenFavorite={openFavorite}
             favorites={shownFavorites}
             data={data}
-            progress={shownProgress}
-            recentChannels={shownRecentChannels}
+            recent={recent}
+            recentActions={recentActions}
+            platforms={platforms}
             onOpenTmdb={openDetail}
             heroPaused={heroPaused}
             offline={!online}
@@ -807,24 +888,10 @@ export function App(): React.JSX.Element {
             }}
             onPlayMatch={playMatch}
             onPlayVod={openVod}
-            onPlayProgress={playProgress}
-            onForgetProgress={playback.forgetProgress}
-            onMarkWatched={playback.markWatched}
-            onForgetRecentChannel={playback.forgetRecentChannel}
-            onPlayChannel={playChannel}
             onOpenGenre={openGenre}
             onSeeAll={seeAll}
             onOpenPerson={openPerson}
-            onOpenPlatform={(name, categories) =>
-              go({
-                section: 'series',
-                person: null,
-                collection: null,
-                detailRef: null,
-                providerSeries: null, providerMovie: null,
-                                providerScope: { name, categories }
-              })
-            }
+            onOpenPlatform={openPlatform}
           />
         )}
       </div>

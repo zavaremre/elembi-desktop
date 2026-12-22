@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adultGroups, adultIndex, isAdultFavorite, isAdultProgress, isAdultRecent, withoutAdult } from './adult'
+import { adultGroups, adultIndex, historyWithoutAdult, isAdultFavorite, isAdultProgress, isAdultRecent, withoutAdult } from './adult'
 import type { Channel, Progress, VodItem } from '@shared/types'
 
 const channel = (id: number, group: string, adult = false): Channel => ({
@@ -88,5 +88,16 @@ describe('adult rows kept by id or name', () => {
     expect(isAdultFavorite({ kind: 'tmdb-movie', id: 11 }, index)).toBe(false)
     expect(isAdultRecent({ id: 2, at: 0 }, index)).toBe(true)
     expect(isAdultRecent({ id: 1, at: 0 }, index)).toBe(false)
+  })
+
+  it('leaves adult titles and channels out of what was watched until confirmed', () => {
+    const history = {
+      titles: [progress('vod:11', 'vod', 11, 'Kırmızı Oda'), progress('vod:10', 'vod', 10, 'Film')],
+      channels: [{ id: 2, at: 0 }, { id: 1, at: 0 }]
+    }
+    const shown = historyWithoutAdult(history, index, false)
+    expect(shown.titles.map((item) => item.key)).toEqual(['vod:10'])
+    expect(shown.channels.map((entry) => entry.id)).toEqual([1])
+    expect(historyWithoutAdult(history, index, true)).toBe(history)
   })
 })

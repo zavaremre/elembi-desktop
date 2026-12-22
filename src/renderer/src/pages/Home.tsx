@@ -1,8 +1,5 @@
-import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { useT } from '@/i18n'
-import { RecentChannelCard } from '@/components/RecentChannelCard'
-import { CardMenu, type CardMenuItem } from '@/components/CardMenu'
-import { ContinueCard } from '@/components/ContinueCard'
 import { Hero } from '@/components/Hero'
 import { LiveMatchesPanel } from '@/components/LiveMatchesPanel'
 import { MatchCard } from '@/components/MatchCard'
@@ -10,35 +7,37 @@ import { PersonCard } from '@/components/PersonCard'
 import { PlatformCard } from '@/components/PlatformCard'
 import { PosterCard } from '@/components/PosterCard'
 import { PageProblem } from '@/components/PageProblem'
+import { RecentCards, type RecentActions } from '@/components/RecentCards'
 import { Row } from '@/components/Row'
 import { RowsUnavailable } from '@/components/RowsUnavailable'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
-import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { useNow } from '@/hooks/useNow'
 import { useStickyError } from '@/hooks/useStickyError'
 import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
 import { titleKey } from '@/lib/genreRails'
-import { categorySizes, platformShelves } from '@/lib/platforms'
 import { poster } from '@/lib/img'
 import { rowsProblem } from '@/lib/pageProblem'
-import { recentEntries } from '@/lib/recent'
 import { favoriteArtKind } from '@/lib/titleArt'
-import { titleWithoutYear } from '@shared/title'
 import type { HomeData } from '@/hooks/useHomeData'
 import type { HeroSlide } from '@/lib/heroSlides'
-import type { Channel, Favorite, Genre, LineHealth, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
+import type { HomeList } from '@/lib/homeLists'
+import type { Platform } from '@/lib/platforms'
+import type { RecentEntry } from '@/lib/recent'
+import type { Favorite, Genre, LineHealth, Match, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
-export type SeeAllTarget = 'live-matches' | 'popular-movies' | 'popular-series' | 'favorites'
+export type SeeAllTarget = 'live-matches' | 'popular-movies' | 'popular-series' | 'favorites' | HomeList
 
 interface HomeProps {
   data: HomeData
   favorites: Favorites
-  progress: Progress[]
-  recentChannels: RecentChannel[]
+  /** Channels and unfinished titles, newest first. */
+  recent: RecentEntry[]
+  recentActions: RecentActions
+  platforms: Platform[]
   onOpenTmdb: (item: TmdbItem) => void
   /** The hero's "İzle": a film plays, a series opens its episodes. */
   onPlayHero: (item: HeroSlide) => void
@@ -54,24 +53,11 @@ interface HomeProps {
   onHeroStopped: Dispatch<SetStateAction<boolean>>
   onPlayMatch: (match: Match) => void
   onPlayVod: (item: VodItem) => void
-  onPlayProgress: (item: Progress) => void
-  onPlayChannel: (channel: Channel) => void
   onOpenGenre: (genre: Genre) => void
   onOpenPlatform: (name: string, categories: string[]) => void
   onOpenPerson: (person: { id: number; name: string }) => void
   onOpenFavorite: (row: Favorite) => void
   onSeeAll: (target: SeeAllTarget) => void
-  /** The continue row's menu (the phones' long press): out of the row, or counted as seen. */
-  onForgetProgress: (key: string) => void
-  onMarkWatched: (key: string) => void
-  onForgetRecentChannel: (id: number) => void
-}
-
-interface OpenMenu {
-  label: string
-  items: CardMenuItem[]
-  at: { x: number; y: number }
-  origin: HTMLElement
 }
 
 /* From this window width the live matches fit beside the hero; under it they are the row below. */
@@ -96,8 +82,9 @@ const POPULAR_SERIES = 'popular-series'
 export function Home({
   data,
   favorites,
-  progress,
-  recentChannels,
+  recent,
+  recentActions,
+  platforms,
   onOpenTmdb,
   onPlayHero,
   heroPaused,
@@ -108,80 +95,14 @@ export function Home({
   onHeroStopped,
   onPlayMatch,
   onPlayVod,
-  onPlayProgress,
-  onPlayChannel,
   onOpenGenre,
   onOpenPlatform,
   onOpenPerson,
   onOpenFavorite,
-  onSeeAll,
-  onForgetProgress,
-  onMarkWatched,
-  onForgetRecentChannel
+  onSeeAll
 }: HomeProps): React.JSX.Element {
   const t = useT()
-  const [menu, setMenu] = useState<OpenMenu | null>(null)
-  const closeMenu = useCallback(() => {
-    setMenu((open) => {
-      /* Back to the card it came from, as a menu does; after this render, so the card is still there. */
-      if (open) window.requestAnimationFrame(() => open.origin.isConnected && open.origin.focus())
-      return null
-    })
-  }, [])
-
-  /* The provider's own page for a title in the row: a film by its id, a series by its name (progress keeps the episode). */
-  const pageFor = (item: Progress): VodItem | null =>
-    item.kind === 'vod'
-      ? (data.vod.data ?? []).find((vod) => vod.id === item.id) ?? null
-      : (data.providerSeries.data ?? []).find((series) => series.name === item.title) ?? null
-
-  /** The phones' set (useCardActions.ts): play, details, favourite, and out of the row; plus counting it as seen. */
-  const progressMenu = (item: Progress, at: OpenMenu['at'], origin: HTMLElement): void => {
-    const page = pageFor(item)
-    const title = titleWithoutYear(item.title)
-    const items: CardMenuItem[] = [{ key: 'play', label: t('common.resume'), run: () => onPlayProgress(item) }]
-    if (page) {
-      items.push({ key: 'details', label: t('hero.details'), run: () => onPlayVod(page) })
-      const fav = favOf(page.kind === 'series' ? 'series' : 'vod', page.id, page.name, page.cover)
-      items.push({ key: 'favorite', label: t(fav.favorite ? 'fav.remove' : 'fav.add'), run: fav.onToggleFavorite })
-    }
-    items.push(
-      { key: 'watched', label: t('menu.markWatched'), run: () => onMarkWatched(item.key) },
-      { key: 'forget', label: t('menu.removeRecent'), danger: true, run: () => onForgetProgress(item.key) }
-    )
-    setMenu({ label: t('menu.cardOptions', { name: title }), items, at, origin })
-  }
-
-  const channelMenu = (channel: Channel, at: OpenMenu['at'], origin: HTMLElement): void => {
-    const fav = favOf('live', channel.id, channel.name, channel.logo)
-    setMenu({
-      label: t('menu.cardOptions', { name: channel.name }),
-      items: [
-        { key: 'play', label: t('common.play'), run: () => onPlayChannel(channel) },
-        { key: 'favorite', label: t(fav.favorite ? 'fav.remove' : 'fav.add'), run: fav.onToggleFavorite },
-        { key: 'forget', label: t('menu.removeRecent'), danger: true, run: () => onForgetRecentChannel(channel.id) }
-      ],
-      at,
-      origin
-    })
-  }
-  /* Kept memoised: matching ids walks the whole channel list, thousands long, on every render otherwise. */
-  const recent = useMemo(
-    () => recentEntries(recentChannels, data.channels.data ?? [], progress).slice(0, CONTINUE_LIMIT),
-    [recentChannels, data.channels.data, progress]
-  )
-  const recentGuide = useRecentGuide(recent.flatMap((entry) => (entry.kind === 'channel' ? [entry.channel.id] : [])))
-  /* The TV's platforms row (core platformShelves): one card per service, films and series together. */
-  const platforms = useMemo(
-    () =>
-      platformShelves(
-        categorySizes([...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])]),
-        data.watchProviders.data ?? [],
-        data.channels.data ?? []
-      ),
-    [data.vod.data, data.providerSeries.data, data.watchProviders.data, data.channels.data]
-  )
-
+  const watched = recent.slice(0, CONTINUE_LIMIT)
   /* What the subscription gained lately, films and series in one row. */
   const fresh = useMemo(
     () => recentlyAdded(data.vod.data ?? [], data.providerSeries.data ?? []),
@@ -223,7 +144,7 @@ export function Home({
     !data.channels.loading && !data.vod.loading && !data.providerSeries.loading && !data.hero.loading && !genresLoading
   const otherContent =
     (data.hero.data?.length ?? 0) > 0 ||
-    recent.length > 0 ||
+    watched.length > 0 ||
     liveMatches.length > 0 ||
     platforms.length > 0 ||
     (!moviesError && (data.movies.data?.length ?? 0) > 0) ||
@@ -299,32 +220,20 @@ export function Home({
           </Row>
         ) : null}
 
-        {recent.length > 0 ? (
-          <Row title={t('row.continue')} note={t('row.tagline.continue')}>
-            {recent.map((entry) =>
-              entry.kind === 'channel' ? (
-                <RecentChannelCard
-                  key={entry.key}
-                  channel={entry.channel}
-                  guide={recentGuide.get(entry.channel.id) ?? null}
-                  onPlay={() => onPlayChannel(entry.channel)}
-                  onMenu={(at, origin) => channelMenu(entry.channel, at, origin)}
-                />
-              ) : (
-                <ContinueCard
-                  key={entry.key}
-                  item={entry.progress}
-                  onPlay={() => onPlayProgress(entry.progress)}
-                  onMenu={(at, origin) => progressMenu(entry.progress, at, origin)}
-                />
-              )
-            )}
+        {watched.length > 0 ? (
+          <Row title={t('row.continue')} note={t('row.tagline.continue')} onSeeAll={() => onSeeAll('history')}>
+            <RecentCards
+              entries={watched}
+              vod={data.vod.data ?? []}
+              series={data.providerSeries.data ?? []}
+              favorites={favorites}
+              actions={recentActions}
+            />
           </Row>
         ) : null}
-        {menu ? <CardMenu label={menu.label} items={menu.items} at={menu.at} onClose={closeMenu} /> : null}
 
         {platforms.length > 0 ? (
-          <Row title={t('home.platforms')} note={t('home.platforms.tagline')}>
+          <Row title={t('home.platforms')} note={t('home.platforms.tagline')} onSeeAll={() => onSeeAll('platforms')}>
             {platforms.map((entry) => (
               <PlatformCard
                 key={entry.key}
@@ -363,7 +272,7 @@ export function Home({
         )}
 
         {newEpisodes.length >= 4 ? (
-          <Row title={t('home.newEpisodes')} note={t('home.newEpisodes.meta')}>
+          <Row title={t('home.newEpisodes')} note={t('home.newEpisodes.meta')} onSeeAll={() => onSeeAll('new-episodes')}>
             {newEpisodes.map((item) => {
               const image = artworkFor(`series-${item.id}`, item.cover)
               return (
@@ -406,7 +315,7 @@ export function Home({
         {/* Hidden rather than shown near-empty: a catalogue that gained nothing
             has nothing to say here. */}
         {fresh.length >= 4 ? (
-          <Row title={t('home.fresh')} note={t('home.fresh.tagline')}>
+          <Row title={t('home.fresh')} note={t('home.fresh.tagline')} onSeeAll={() => onSeeAll('new-titles')}>
             {fresh.map((item) => (
               <PosterCard
                 key={`${item.kind}-${item.id}`}
@@ -454,7 +363,7 @@ export function Home({
         )}
 
         {(data.people.data ?? []).length > 0 ? (
-          <Row title={t('row.people')} note={t('row.tagline.week')}>
+          <Row title={t('row.people')} note={t('row.tagline.week')} onSeeAll={() => onSeeAll('people')}>
             {(data.people.data ?? []).map((person) => (
               <PersonCard
                 key={person.id}

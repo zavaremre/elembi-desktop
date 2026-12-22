@@ -49,7 +49,7 @@ export const tr = {
 
   /* ── home rows ─────────────────────────────────────────────────── */
   'home.platforms': 'Platformlar',
-  'home.platforms.meta': '{n} kategori',
+  'home.platforms.count': '{n} platform',
   'home.platforms.tagline': 'Sağlayıcıda ne varsa',
   'home.fresh': 'Yeni Eklenenler',
   'home.liveMatches': 'Şu an canlı maçlar',
@@ -244,6 +244,7 @@ export const tr = {
   'person.errorBody': 'Bağlantını kontrol edip tekrar dene.',
   'card.personWorks': '{name} yapımları',
   'card.noGuide': 'Yayın akışı bilinmiyor',
+  'card.watched': 'İzlendi',
   'sport.all': 'Tümü',
   'sport.football': 'Futbol',
   'sport.basketball': 'Basketbol',
@@ -855,6 +856,8 @@ export const tr = {
   'history.clearTitle': 'İzleme geçmişi temizlensin mi?',
   'history.clearBody': 'Kaldığın yerler ve son izlediklerin bu cihazdan silinir. Favorilerin ve aramaların kalır. Bu işlem geri alınamaz.',
   'history.clearConfirm': 'Temizle',
+  'history.empty': 'Henüz bir şey izlemedin. Açtığın kanallar ve izlediğin yapımlar burada görünür.',
+  'history.emptyOff': 'İzleme geçmişi kapalı. Ayarlar’dan açarsan izlediklerin burada görünür.',
   'history.cleared': 'İzleme geçmişi temizlendi',
   'history.clearFailed': 'İzleme geçmişi temizlenemedi. Tekrar dene.',
   'settings.adultNote': 'Sağlayıcının yetişkin bölümleri 18 yaş onayından sonra gösterilir.',

@@ -1,4 +1,4 @@
-import type { Channel, Favorite, Progress, RecentChannel, VodItem } from '@shared/types'
+import type { Channel, Favorite, Progress, RecentChannel, VodItem, WatchHistory } from '@shared/types'
 
 /*
  * Until the viewer says they are over 18 (decision 2026-12-19), adult entries appear nowhere mixed: Home's rows
@@ -75,4 +75,13 @@ export function isAdultFavorite(row: Pick<Favorite, 'kind' | 'id'>, index: Adult
 
 export function isAdultRecent(entry: RecentChannel, index: AdultIndex): boolean {
   return index.channels.has(entry.id)
+}
+
+/** What was watched, as mixed places may show it. */
+export function historyWithoutAdult(history: WatchHistory, index: AdultIndex, confirmed: boolean): WatchHistory {
+  if (confirmed) return history
+  return {
+    titles: history.titles.filter((item) => !isAdultProgress(item, index)),
+    channels: history.channels.filter((entry) => !isAdultRecent(entry, index))
+  }
 }

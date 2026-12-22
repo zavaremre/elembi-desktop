@@ -4,7 +4,7 @@ import { menuHandlers } from './CardMenu'
 import { TitleTone } from './TitleTone'
 import { left } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
-
+import { isFinished } from '@shared/watched'
 import type { CardLayout } from './PosterCard'
 import type { Progress } from '@shared/types'
 
@@ -17,23 +17,27 @@ interface ContinueCardProps {
 }
 
 /**
- * Something left half way (home board "02 · Vitrin"): a 16:9 still with a play disc and, along its foot, how
- * far it got in the brand red; under it the title, and what is left. Without a still (or one that will not
- * load) the title's tone stands in, wordless: its name is printed under the card already and would run into
- * the disc.
+ * Something left half way, or on the history's own page seen to its end (home board "02 · Vitrin"): a 16:9
+ * still with a play disc and, along its foot, how far it got in the brand red; under it the title, and what is
+ * left. Without a still (or one that will not load) the title's tone stands in, wordless: its name is printed
+ * under the card already and would run into the disc.
  */
 export function ContinueCard({ item, layout = 'rail', onPlay, onMenu }: ContinueCardProps): React.JSX.Element {
   const t = useT()
   const [failed, setFailed] = useState(false)
   const ratio = item.duration > 0 ? Math.min(item.position / item.duration, 1) : 0
   const title = titleWithoutYear(item.title)
+  const state = isFinished(item) ? t('card.watched') : left(item.position, item.duration, t)
+  /* The whole history lists every episode of a series under the one name, so there each says which it is. */
+  const episode = layout === 'grid' && item.kind === 'series' ? item.sub : undefined
+  const note = [state, episode].filter(Boolean).join(' · ')
 
   return (
     <button
       type="button"
       onClick={onPlay}
       {...menuHandlers(onMenu)}
-      aria-label={`${title}, ${left(item.position, item.duration, t)}`}
+      aria-label={`${title}, ${note}`}
       aria-haspopup={onMenu ? 'menu' : undefined}
       className={`block text-left ${layout === 'rail' ? 'w-[var(--recent-w)]' : 'w-full'}`}
     >
@@ -61,7 +65,7 @@ export function ContinueCard({ item, layout = 'rail', onPlay, onMenu }: Continue
         </span>
       </span>
       <span className="card-name mt-[calc(var(--u)*16)]">{title}</span>
-      <span className="card-meta mt-[calc(var(--u)*2.67)]">{left(item.position, item.duration, t)}</span>
+      <span className="card-meta mt-[calc(var(--u)*2.67)]">{note}</span>
     </button>
   )
 }

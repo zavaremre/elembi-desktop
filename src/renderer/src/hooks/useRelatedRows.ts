@@ -11,6 +11,7 @@ import { franchiseSource } from '@/lib/franchise'
 import { buildRelatedRows, type RelatedCard, type RelatedRowKind } from '@/lib/relatedRows'
 import { catalogueFill, rankSimilar } from '@/lib/similarRank'
 import { copyKey, groupCopies } from '@/lib/titleCopies'
+import { FINISHED_SHARE } from '@shared/watched'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import type { Progress, TitleFacts, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
 
@@ -29,9 +30,6 @@ export interface RelatedRowView {
   meta: string
   cards: RelatedCard[]
 }
-
-/** Watched this far, a title counts as finished (store.ts FINISHED_SHARE reads the same). */
-const FINISHED_SHARE = 0.96
 
 /**
  * A title page's related rows (lib/relatedRows.ts says which and why), with their titles in the interface's
