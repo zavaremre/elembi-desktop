@@ -25,6 +25,13 @@ describe('AdultConsentModal', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Hayır' }))
   })
 
+  it('shows the 18+ sign without saying it twice to a screen reader', () => {
+    open()
+    const sign = screen.getByText('18+').closest('svg')
+    expect(sign?.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.getByRole('alertdialog').firstElementChild).toBe(sign)
+  })
+
   it('answers "Hayır" on Esc, before any other Esc handler hears it', () => {
     const outside = vi.fn()
     window.addEventListener('keydown', outside)

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useT } from '@/i18n'
 import { useModalFocus } from '@/hooks/useModalFocus'
+import { AdultSign } from './AdultSign'
 
 interface AdultConsentModalProps {
   onConfirm: () => void
@@ -25,18 +26,16 @@ export function AdultConsentModal({ onConfirm, onDecline }: AdultConsentModalPro
         aria-modal="true"
         aria-labelledby="adult-consent-title"
         aria-describedby="adult-consent-body"
-        className="w-full max-w-[460px] rounded-[20px] border border-white/12 bg-surf p-7 shadow-[0_40px_90px_-30px_rgba(0,0,0,.95)]"
+        className="w-full max-w-[460px] rounded-[20px] border border-white/12 bg-surf p-7 text-center shadow-[0_40px_90px_-30px_rgba(0,0,0,.95)]"
       >
-        <p aria-hidden="true" className="text-[13px] font-semibold tracking-[0.08em] text-live">
-          18+
-        </p>
-        <h2 id="adult-consent-title" className="mt-2 text-[22px] font-semibold text-tx">
+        <AdultSign className="mx-auto size-[72px]" />
+        <h2 id="adult-consent-title" className="mt-4 text-[22px] font-semibold text-tx">
           {t('adult.title')}
         </h2>
-        <p id="adult-consent-body" className="mt-3 text-[15px] leading-relaxed text-tx2">
+        <p id="adult-consent-body" className="mt-3 text-[15px] leading-relaxed text-balance text-tx2">
           {t('adult.body')}
         </p>
-        <div className="mt-7 flex flex-wrap justify-end gap-3">
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
           <button ref={decline} type="button" className="btn-glass" onClick={onDecline}>
             {t('adult.decline')}
           </button>
