@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Segmented } from './Segmented'
 import type { DiscoverFilters, DiscoverKind, Genre } from '@shared/types'
 import { useT, type Key } from '@/i18n'
 
@@ -63,37 +64,6 @@ function Chevron(): React.JSX.Element {
     >
       <path d="m6 9 6 6 6-6" />
     </svg>
-  )
-}
-
-/** A row of options of which one is on, as the canvas draws them: the chosen one white on the dark well. */
-function Segmented<T extends string | number>({
-  label,
-  options,
-  value,
-  onSelect
-}: {
-  label: string
-  options: { value: T; text: string }[]
-  value: T
-  onSelect: (value: T) => void
-}): React.JSX.Element {
-  return (
-    <div role="group" aria-label={label} className="flex h-10 items-center gap-0.5 self-start rounded-full bg-white/8 p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onSelect(option.value)}
-          className={`h-8 rounded-full px-4 text-[13.5px] transition-colors ${
-            option.value === value ? 'bg-white font-semibold text-ink' : 'font-medium text-white/75 hover:text-tx'
-          }`}
-        >
-          {option.text}
-        </button>
-      ))}
-    </div>
   )
 }
 
