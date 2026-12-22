@@ -34,7 +34,7 @@ export function RelatedRow({ row, facts, onOpenTmdb, onOpenVod }: RelatedRowProp
               kind={item.kind}
               rating={item.rating}
               meta={item.year}
-              flag={card.next ? { text: t('detail.upNext'), tone: 'new' } : undefined}
+              badge={card.next ? t('detail.upNext') : null}
               onOpen={() => onOpenTmdb(item)}
             />
           )

@@ -541,6 +541,53 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* What a poster says of itself in its corner: dubbed, subtitled, a series. LIVE is the same shape in red. */
+  .card-badge {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 7px;
+    background: rgb(0 0 0 / 0.62);
+    color: #fff;
+    font-size: 12px;
+    line-height: 22px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .card-badge.is-live {
+    background: var(--color-live);
+    color: #1a0602;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  /* Something half watched: the play disc (44 px at 1440) and how far it got, inside the picture's foot. */
+  .play-disc {
+    display: grid;
+    place-items: center;
+    width: max(34px, calc(var(--u) * 58.67));
+    height: max(34px, calc(var(--u) * 58.67));
+    border-radius: 999px;
+    background: rgb(10 11 13 / 0.62);
+    color: #fff;
+  }
+  .card-progress {
+    position: absolute;
+    inset: auto max(8px, calc(var(--u) * 13.33)) max(8px, calc(var(--u) * 13.33));
+    z-index: 2;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.32);
+  }
+  .card-progress > * {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-live);
+  }
+  .plate .card-progress {
+    background: rgb(0 0 0 / 0.14);
+  }
   .page-title {
     font-size: max(26px, calc(var(--u) * 40));
     font-weight: 700;
@@ -689,7 +736,7 @@
     display: flex;
     gap: var(--rail-gap);
     overflow-x: auto;
-    padding: calc(var(--u) * 16) var(--pad);
+    padding: calc(var(--u) * 21.33) var(--pad) calc(var(--u) * 16);
     scroll-snap-type: x proximity;
     /* Snap targets land against the padding, not the scroll-port edge, so the
        rail rests at scrollLeft 0 instead of one padding in. */
@@ -856,6 +903,23 @@
       box-shadow:
         0 0 0 calc(var(--u) * 4) #fff,
         0 20px 40px -12px rgb(0 0 0 / 0.7);
+    }
+    /* A poster with a heart on it: pointing at either lifts both, and the heart keeps to its corner. */
+    .lift-group:hover .lift,
+    .lift-group:has(> button:first-child:focus-visible) .lift {
+      transform: translateY(calc(var(--u) * -8)) scale(1.035);
+      box-shadow:
+        0 0 0 calc(var(--u) * 4) #fff,
+        0 20px 40px -12px rgb(0 0 0 / 0.7);
+    }
+    .lift-along {
+      transition:
+        transform 0.46s var(--ease-spring),
+        background-color 0.15s ease;
+    }
+    .lift-group:hover .lift-along,
+    .lift-group:has(> button:first-child:focus-visible) .lift-along {
+      transform: translate(calc(var(--u) * 3), calc(var(--u) * -13));
     }
     .lift-sm {
       transition:

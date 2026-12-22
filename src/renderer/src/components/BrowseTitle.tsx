@@ -3,7 +3,7 @@ import { wordmarkHeight, type Wordmark } from '@/lib/wordmark'
 interface BrowseTitleProps {
   title: string
   /** A streaming service's own logo, drawn in place of the title and read out as it. */
-  mark: Wordmark | null
+  mark: Pick<Wordmark, 'src' | 'ratio'> | null
   /** How many titles the page holds, written out ("44 içerik"); null while it loads. */
   count: string | null
 }

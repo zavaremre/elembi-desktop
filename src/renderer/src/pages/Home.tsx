@@ -89,9 +89,9 @@ const POPULAR_SERIES = 'popular-series'
 
 /**
  * The home screen, drawn as the board "02 · Vitrin" (Emre, 2026-12-22) in the TV's order (elembi-mobile
- * apps/native/src/tv/TvHomeScreen.tsx): the hero with the matches on now beside it, what was watched lately, the platforms, popular films and the series the provider
- * updated lately; then what the desktop had beside them (favourites, new in the catalogue, popular
- * series, the people of the week and a row per genre).
+ * apps/native/src/tv/TvHomeScreen.tsx): the hero with the matches on now beside it, what was watched lately,
+ * the platforms, popular films and the series the provider updated lately; then what the desktop had beside
+ * them (favourites, new in the catalogue, popular series, the people of the week and a row per genre).
  */
 export function Home({
   data,
@@ -413,6 +413,8 @@ export function Home({
                 title={item.name}
                 image={artworkFor(`${item.kind === 'series' ? 'series' : 'vod'}-${item.id}`, item.cover)}
                 kind={item.kind === 'series' ? 'series' : 'vod'}
+                /* Films and series share this row, so the fewer of the two say what they are. */
+                badge={item.kind === 'series' ? t('row.badge.series') : null}
                 pending={!tmdbPosters.resolved.has(`${item.kind === 'series' ? 'series' : 'vod'}-${item.id}`)}
                 rating={item.rating}
                 meta={(() => {
@@ -461,6 +463,7 @@ export function Home({
                 profile={person.profile}
                 /* Why they are on the list, which is more use than a job title. */
                 note={person.titles[0]?.title}
+                size="poster"
                 onOpen={() => onOpenPerson({ id: person.id, name: person.name })}
               />
             ))}

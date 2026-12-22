@@ -5,6 +5,8 @@ interface ChannelLogoProps {
   logo: string | null
   /** The fallback initials' size in px, for when there is no logo to draw. */
   size: number
+  /** The parent is already the logo's own safe area inside a larger plate, so the picture fills it. */
+  isFramed?: boolean
 }
 
 /**
@@ -18,7 +20,7 @@ interface ChannelLogoProps {
  * read oversized while a padded one read tiny. The plate must be positioned
  * (.plate is).
  */
-export function ChannelLogo({ name, logo, size }: ChannelLogoProps): React.JSX.Element {
+export function ChannelLogo({ name, logo, size, isFramed = false }: ChannelLogoProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
 
   if (!logo || failed) {
@@ -47,7 +49,7 @@ export function ChannelLogo({ name, logo, size }: ChannelLogoProps): React.JSX.E
          a percentage height resolved to the picture's own, so a 300 px logo
          was drawn at that and cropped. 14% / 12% keeps every logo clear of
          the plate's rounded corners. */
-      className="absolute inset-x-[12%] inset-y-[14%] h-[72%] w-[76%] object-contain"
+      className={isFramed ? 'absolute inset-0 h-full w-full object-contain' : 'absolute inset-x-[12%] inset-y-[14%] h-[72%] w-[76%] object-contain'}
     />
   )
 }

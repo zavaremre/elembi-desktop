@@ -1,5 +1,6 @@
-import { wordmarkFor, wordmarkHeight } from '@/lib/wordmark'
+import { wordmarkFor, wordmarkGroundGradient, wordmarkHeight } from '@/lib/wordmark'
 import { useT } from '@/i18n'
+import type { CardLayout } from './PosterCard'
 
 interface PlatformCardProps {
   name: string
@@ -8,57 +9,52 @@ interface PlatformCardProps {
   logo: string | null
   /** Every provider category this card stands for; picks the written logo. */
   categories: string[]
+  layout?: CardLayout
   onClick: () => void
 }
 
-/* A square icon wants all the height; a wide wordmark does not (wordmarkHeight). */
-const MARK_HEIGHT = 40
-const markHeight = (ratio: number): number => Math.round(wordmarkHeight(ratio, MARK_HEIGHT))
+/* A square icon wants all the height; a wide wordmark does not (wordmarkHeight). In board px at 1920. */
+const MARK_HEIGHT = 50
 
 /**
- * A service as a compact badge: its written logo on the app's own dark ground,
- * with the name and count below the tile rather than inside it.
- *
- * The ground carries no brand colour. Ten services each painting their card
- * their own colour turned the row into a swatch chart and left white wordmarks
- * (Disney+, prime video) sitting on whatever hue happened to be read out of
- * them; on one dark ground the logos are the only thing that differs, which is
- * the point of the row.
+ * A service on its own colour (Emre's pick, "brand colour, diagonal fade"): its written logo on the brand's
+ * ground, light at the top left and dark at the bottom right, with the name and count under the tile. The
+ * grounds are the same on the phones and TVs (elembi-mobile components/discover/PlatformCard.tsx). A service
+ * without a ground of its own keeps the neutral dark tile, with its icon or its name.
  */
-export function PlatformCard({ name, count, logo, categories, onClick }: PlatformCardProps): React.JSX.Element {
+export function PlatformCard({ name, count, logo, categories, layout = 'rail', onClick }: PlatformCardProps): React.JSX.Element {
   const t = useT()
   const mark = wordmarkFor(categories)
-  /* TMDB's artwork is square, and falls back to the full tile height. */
   const src = mark?.src ?? logo
-  const height = markHeight(mark?.ratio ?? 1)
+  const height = Math.round(wordmarkHeight(mark?.ratio ?? 1, MARK_HEIGHT))
 
   return (
-    /* The TV's platform card (cards/PlatformCard.kt): a 158 x 88 dark tile with the written logo, then the
-       name and the count centred under it. */
-    <div className="w-[max(118px,calc(var(--u)*158))] shrink-0 text-center">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={t('card.platform', { name, count })}
-        className="lift grid h-[max(66px,calc(var(--u)*88))] w-full place-items-center overflow-hidden rounded-[calc(var(--u)*12)] bg-ink2 shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)]"
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={t('card.platform', { name, count })}
+      className={`block text-left ${layout === 'rail' ? 'w-[max(118px,calc(var(--u)*213.33))]' : 'w-full'}`}
+    >
+      <span
+        className="lift grid h-[max(66px,calc(var(--u)*117.33))] w-full place-items-center overflow-hidden rounded-[var(--radius-card)] bg-surf"
+        style={mark ? { backgroundImage: wordmarkGroundGradient(mark.key) } : undefined}
       >
         {src ? (
           <img
             src={src}
-            alt={name}
+            alt=""
             loading="lazy"
             draggable={false}
             className="max-w-[calc(var(--u)*112)] object-contain"
-            style={{ maxHeight: `calc(var(--u) * ${Math.round(height * 1.3)})` }}
+            style={{ maxHeight: `calc(var(--u) * ${height})` }}
           />
         ) : (
           /* No mark to show, so the name becomes one. */
-          <span className="disp px-2 text-[max(13px,calc(var(--u)*16))] leading-[1.15] font-black tracking-[-0.02em] text-tx">{name}</span>
+          <span className="px-2 text-center text-[max(13px,calc(var(--u)*20))] leading-tight font-semibold">{name}</span>
         )}
-      </button>
-
-      <div className="mt-[calc(var(--u)*9)] truncate text-[max(12px,calc(var(--u)*15))] font-semibold">{name}</div>
-      <div className="truncate text-[max(11px,calc(var(--u)*15))] text-white/55 tabular-nums">{t('common.count.items', { n: count })}</div>
-    </div>
+      </span>
+      <span className="card-name mt-[calc(var(--u)*13.33)]">{name}</span>
+      <span className="card-meta mt-[calc(var(--u)*2.67)]">{t('common.count.items', { n: count })}</span>
+    </button>
   )
 }

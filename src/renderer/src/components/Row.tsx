@@ -34,7 +34,7 @@ export function Row({ title, note, onSeeAll, endCard = false, loading, empty, sk
 
   return (
     <section className="relative pb-[calc(var(--section-gap)-var(--u)*16)]">
-      <div className="flex min-h-[max(32px,calc(var(--u)*42.67))] items-center gap-[calc(var(--u)*24)] px-[var(--pad)] pb-[calc(var(--u)*10.67)]">
+      <div className="flex min-h-[max(32px,calc(var(--u)*42.67))] items-center gap-[calc(var(--u)*24)] px-[var(--pad)] pb-[calc(var(--u)*5.33)]">
         <div className="flex min-w-0 flex-1 items-baseline gap-[calc(var(--u)*16)]">
           <h2 className="section-title min-w-0 truncate">{title}</h2>
           {note ? <span className="section-meta truncate">{note}</span> : null}

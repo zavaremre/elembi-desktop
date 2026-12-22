@@ -11,6 +11,8 @@ interface TitleArtProps {
   year?: string | number | null
   /** One more word for the caption (the card's dub or subtitle badge, which would cover the title). */
   note?: string | null
+  /** The card's heart sits on the top right corner: the caption keeps clear of it. */
+  hasCornerButton?: boolean
   /** A thumbnail too small for the caption, with its name beside it (a search row, continue watching): the title alone. */
   compact?: boolean
 }
@@ -24,6 +26,7 @@ const PADDING = 10
 const ACCENT_LENGTH = 12
 const ACCENT_THICKNESS = 1.8
 const CAPTION_SCALE = 6.8
+const CORNER_BUTTON = 18
 const TITLE_LINES = 4
 /** fitTitleSize is scale free (its wrap estimate divides width by size), so a card 100 wide gives cqmin. */
 const CARD_WIDTH = 100
@@ -33,7 +36,7 @@ const CARD_WIDTH = 100
  * on a dark tone of its own (the same on every device), the kind and year small at the top, a short rule of
  * Canlı Kırmızı between. Plain elements over the card: no image, no request. Fills its parent.
  */
-export function TitleArt({ name, kind, year: givenYear, note, compact = false }: TitleArtProps): React.JSX.Element {
+export function TitleArt({ name, kind, year: givenYear, note, hasCornerButton = false, compact = false }: TitleArtProps): React.JSX.Element {
   const t = useT()
   const { title, year } = splitTitleYear(name)
   const fontSize = fitTitleSize(
@@ -61,7 +64,7 @@ export function TitleArt({ name, kind, year: givenYear, note, compact = false }:
           <span
             aria-hidden="true"
             className="line-clamp-2 leading-tight font-semibold text-on-art uppercase"
-            style={{ fontSize: `${CAPTION_SCALE}cqmin`, letterSpacing: `${CAPTION_SCALE * 0.12}cqmin` }}
+            style={{ fontSize: `${CAPTION_SCALE}cqmin`, letterSpacing: `${CAPTION_SCALE * 0.12}cqmin`, paddingRight: hasCornerButton ? `${CORNER_BUTTON}cqmin` : undefined }}
           >
             {caption}
           </span>

@@ -7,6 +7,7 @@ import prime from '@/assets/platforms/prime.png'
 import tabii from '@/assets/platforms/tabii.svg'
 import tod from '@/assets/platforms/tod.svg'
 import tvplus from '@/assets/platforms/tvplus.svg'
+import { serviceTokens } from './platforms'
 
 /**
  * The services' own written logos, for the card that stands for a platform.
@@ -22,7 +23,10 @@ import tvplus from '@/assets/platforms/tvplus.svg'
  * list for the region and the provider's own channel icons. A service missing
  * from here simply keeps the TMDB icon, exactly as before.
  */
+export type WordmarkKey = 'netflix' | 'disney' | 'prime' | 'hbomax' | 'tod' | 'gain' | 'tabii' | 'tvplus' | 'exxen'
+
 export interface Wordmark {
+  key: WordmarkKey
   src: string
   /** Width over height, so a card can size wide and stacked marks alike. */
   ratio: number
@@ -33,32 +37,52 @@ interface Entry extends Wordmark {
   match: string[]
 }
 
-const WORDMARKS: Entry[] = [
-  { match: ['netflix'], src: netflix, ratio: 3.7 },
-  { match: ['disney', 'plus'], src: disney, ratio: 1.83 },
-  { match: ['amazon'], src: prime, ratio: 3.28 },
-  { match: ['prime', 'video'], src: prime, ratio: 3.28 },
-  /* blutv.com now redirects to HBO Max: the service was folded into it here. */
-  { match: ['blutv'], src: hbomax, ratio: 1.39 },
-  { match: ['hbo', 'max'], src: hbomax, ratio: 1.39 },
-  { match: ['tod'], src: tod, ratio: 2.43 },
-  { match: ['gain'], src: gain, ratio: 2.0 },
-  { match: ['tabii'], src: tabii, ratio: 3.19 },
-  { match: ['tv', 'plus'], src: tvplus, ratio: 1.63 },
-  { match: ['exxen'], src: exxen, ratio: 2.06 }
-]
-
-/* The same words serviceTokens (lib/platforms.ts) ignores, for the same reason: they say nothing
- * about which service a category belongs to. */
-const NOISE = new Set(['series', 'serien', 'dizileri', 'diziler', 'yeni', 'animasyon', 'yerli', 'tr', 'de', 'en', 'go', 'hd'])
-
-function tokens(value: string): string[] {
-  return value
-    .toLowerCase()
-    .replace(/\+/g, ' plus ')
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 0 && !NOISE.has(token))
+/** A service's brand ground behind its wordmark: the light stop (top-left) and the dark stop (bottom-right). */
+export interface WordmarkGround {
+  light: string
+  dark: string
 }
+
+/**
+ * Each service's own colour, drawn behind its wordmark as a diagonal light to dark gradient. The same values
+ * as elembi-mobile packages/core/src/wordmark.ts; keyed by WordmarkKey, so a new service cannot be added
+ * without its ground.
+ */
+export const WORDMARK_GROUNDS: Readonly<Record<WordmarkKey, WordmarkGround>> = {
+  netflix: { light: '#141414', dark: '#000000' },
+  disney: { light: '#1F4FD8', dark: '#04166B' },
+  prime: { light: '#0F79D9', dark: '#00243F' },
+  hbomax: { light: '#2F3BFF', dark: '#0A0F8A' },
+  tod: { light: '#3B1460', dark: '#14051F' },
+  tabii: { light: '#0F3D2A', dark: '#03120C' },
+  gain: { light: '#2A2A2A', dark: '#0A0A0A' },
+  exxen: { light: '#FFD21F', dark: '#F2B600' },
+  tvplus: { light: '#1B3C8F', dark: '#081A47' }
+}
+
+/** The angle of the brand ground's gradient: light at the top-left corner, dark at the bottom-right. */
+const WORDMARK_GROUND_ANGLE = 135
+
+/** The CSS background of a service's brand ground. */
+export function wordmarkGroundGradient(key: WordmarkKey): string {
+  const { light, dark } = WORDMARK_GROUNDS[key]
+  return `linear-gradient(${WORDMARK_GROUND_ANGLE}deg, ${light} 0%, ${dark} 100%)`
+}
+
+const WORDMARKS: Entry[] = [
+  { match: ['netflix'], key: 'netflix', src: netflix, ratio: 3.7 },
+  { match: ['disney', 'plus'], key: 'disney', src: disney, ratio: 1.83 },
+  { match: ['amazon'], key: 'prime', src: prime, ratio: 3.28 },
+  { match: ['prime', 'video'], key: 'prime', src: prime, ratio: 3.28 },
+  /* blutv.com now redirects to HBO Max: the service was folded into it here. */
+  { match: ['blutv'], key: 'hbomax', src: hbomax, ratio: 1.39 },
+  { match: ['hbo', 'max'], key: 'hbomax', src: hbomax, ratio: 1.39 },
+  { match: ['tod'], key: 'tod', src: tod, ratio: 2.43 },
+  { match: ['gain'], key: 'gain', src: gain, ratio: 2.0 },
+  { match: ['tabii'], key: 'tabii', src: tabii, ratio: 3.19 },
+  { match: ['tv', 'plus'], key: 'tvplus', src: tvplus, ratio: 1.63 },
+  { match: ['exxen'], key: 'exxen', src: exxen, ratio: 2.06 }
+]
 
 /**
  * Matched on the leading words rather than anywhere in the name, which is what
@@ -72,9 +96,9 @@ function matches(entry: Entry, words: string[]): boolean {
 /** The wordmark for any of the categories a card stands for, if we have one. */
 export function wordmarkFor(categories: string[]): Wordmark | null {
   for (const category of categories) {
-    const words = tokens(category)
+    const words = serviceTokens(category)
     const hit = WORDMARKS.find((entry) => matches(entry, words))
-    if (hit) return { src: hit.src, ratio: hit.ratio }
+    if (hit) return { key: hit.key, src: hit.src, ratio: hit.ratio }
   }
   return null
 }

@@ -7,8 +7,6 @@ import { useT, type Key } from '@/i18n'
 import { score } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
 
-type FlagTone = 'new' | 'live' | 'rec'
-
 /** Rails size the card themselves; grid cells are sized by the grid. */
 export type CardLayout = 'rail' | 'grid'
 
@@ -21,12 +19,10 @@ interface PosterCardProps {
   pending?: boolean
   rating?: number | null
   meta?: string | null
-  /** Shown as an oversized outline numeral; only for genuine top-N rails. */
-  rank?: number
-  badge?: string
+  /** One word on the picture's foot: "Series" in a row that mixes films and series, "Up next" in a film series. */
+  badge?: string | null
   /** Turkish dub or subtitled, when the provider says so. */
   audio?: 'dub' | 'sub' | null
-  flag?: { text: string; tone: FlagTone }
   layout?: CardLayout
   /** Omitted where a card stands for something that cannot be favourited. */
   favorite?: boolean
@@ -37,17 +33,11 @@ interface PosterCardProps {
 /** The provider rarely states this, so the badge appears only when it does. */
 const AUDIO_BADGE: Record<'dub' | 'sub', Key> = { dub: 'badge.dub', sub: 'badge.sub' }
 
-const FLAG_TONE: Record<FlagTone, string> = {
-  new: 'text-white bg-black/55 backdrop-blur-md',
-  live: 'text-white bg-live',
-  rec: 'text-white bg-rec'
-}
-
 /**
- * 2:3 key-art card, as on the TV: a solid poster with the name under it in medium weight. Serves TMDB
- * movies, top-10 series and provider VOD alike; a provider's name is shown cleaned (displayTitle). A title
- * without artwork, or whose artwork will not load, is drawn as a typographic poster (TitleArt) and its name
- * is then not repeated under it.
+ * 2:3 key-art card (home board "02 · Vitrin"): a solid poster with the heart on its corner, the name under it
+ * in medium weight, then the rating and a grey note. Serves TMDB titles and the provider's alike; a provider's
+ * name is shown cleaned (displayTitle). A title without artwork, or whose artwork will not load, is drawn as a
+ * typographic poster (TitleArt) and its name is then not repeated under it.
  */
 export function PosterCard({
   title,
@@ -56,10 +46,8 @@ export function PosterCard({
   pending = false,
   rating,
   meta,
-  rank,
   badge,
   audio,
-  flag,
   layout = 'rail',
   favorite,
   onToggleFavorite,
@@ -69,58 +57,49 @@ export function PosterCard({
   const name = titleWithoutYear(title)
   const [failedImage, setFailedImage] = useState<string | null>(null)
   const drawn = !pending && (!image || failedImage === image)
+  /* The typographic poster prints the audio in its own caption. */
+  const badges = [badge, audio && !drawn ? t(AUDIO_BADGE[audio]) : null].filter((text): text is string => Boolean(text))
   return (
     /*
      * A div holding two buttons, not one button holding another: the heart has
      * to be reachable on its own, and a nested button is neither valid nor
      * focusable.
      */
-    <div className={`group relative ${layout === 'rail' ? 'w-[var(--poster-w)]' : 'w-full'}`}>
+    <div className={`lift-group relative ${layout === 'rail' ? 'w-[var(--poster-w)]' : 'w-full'}`}>
       <button type="button" onClick={onOpen} className="relative block w-full text-left">
-        {rank ? (
-          <span
-            className="pointer-events-none absolute -left-2.5 bottom-[34px] z-3 font-disp text-[clamp(46px,4.6vw,70px)] leading-none font-bold tracking-[-0.06em] text-transparent"
-            style={{ WebkitTextStroke: '2px rgba(255,255,255,.35)' }}
-            aria-hidden="true"
-          >
-            {rank}
-          </span>
-        ) : null}
-
         <Art
           src={image}
           alt={name}
           shape="poster"
           className="lift"
           onError={() => setFailedImage(image)}
-          fallback={pending ? null : <TitleArt name={title} kind={kind} note={audio ? t(AUDIO_BADGE[audio]) : null} />}
+          fallback={
+            pending ? null : (
+              <TitleArt name={title} kind={kind} note={audio ? t(AUDIO_BADGE[audio]) : null} hasCornerButton={Boolean(onToggleFavorite)} />
+            )
+          }
         >
-          {flag ? (
-            <span className={`absolute top-2.5 left-2.5 z-3 flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-semibold tracking-[0.03em] ${FLAG_TONE[flag.tone]}`}>
-              {flag.tone === 'live' ? <i className="pulse" /> : null}
-              {flag.text}
-            </span>
-          ) : null}
-          {badge ? (
-            <span className="absolute right-2.5 bottom-2.5 z-3 rounded-full bg-black/55 px-2 py-[3px] text-[10.5px] font-semibold backdrop-blur-md">
-              {badge}
-            </span>
-          ) : null}
-          {audio && !drawn ? (
-            <span
-              className="absolute bottom-2.5 left-2.5 z-3 rounded-full bg-black/55 px-2 py-[3px] text-[10.5px] font-semibold text-white backdrop-blur-md"
-            >
-              {t(AUDIO_BADGE[audio])}
+          {badges.length > 0 ? (
+            <span className="absolute bottom-2 left-2 z-3 flex gap-1.5">
+              {badges.map((text) => (
+                <span key={text} className="card-badge">
+                  {text}
+                </span>
+              ))}
             </span>
           ) : null}
         </Art>
 
-        {/* The TV's two lines (browse/PosterCard.kt): the name at 18, then the rating in gold and a grey note at 15.
-            The typographic poster already shows the name: the line keeps its height so rows stay level. */}
-        <div aria-hidden={drawn || undefined} className={`mt-[calc(var(--u)*10)] ${drawn ? 'invisible' : ''} truncate text-[max(13px,calc(var(--u)*18))] font-medium text-white/70`}>{name}</div>
-        <div className="mt-[calc(var(--u)*2)] flex items-center gap-[0.35em] text-[max(11.5px,calc(var(--u)*15))] font-medium text-white/55 tabular-nums">
-          {rating ? <span className="text-gold">★ {score(rating, t)}</span> : null}
-          {meta ? <span className="truncate">{meta}</span> : null}
+        {/* The typographic poster already shows the name: the line keeps its height so rows stay level. */}
+        <div aria-hidden={drawn || undefined} className={`card-name mt-[calc(var(--u)*16)] ${drawn ? 'invisible' : ''}`}>{name}</div>
+        <div className="card-meta mt-[calc(var(--u)*2.67)]">
+          {rating ? (
+            <span className="mr-[0.45em]">
+              <span className="text-gold" aria-hidden="true">★</span> <span className="font-semibold text-tx2">{score(rating, t)}</span>
+            </span>
+          ) : null}
+          {meta}
+          {rating || meta ? null : '\u00a0'}
         </div>
       </button>
 
