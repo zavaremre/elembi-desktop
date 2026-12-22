@@ -228,7 +228,7 @@ export function SearchPalette({
           <kbd className="rounded-[6px] bg-white/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-tx2">⌘K</kbd>
         </div>
 
-        <div className="max-h-[62vh] overflow-y-auto p-2">
+        <div className="scroll-list max-h-[62vh] p-2">
           {hits.length === 0 ? (
             <p className="px-2 py-6 text-center text-[14px] font-medium text-tx3">
               {query ? t('palette.none') : t('palette.placeholder')}

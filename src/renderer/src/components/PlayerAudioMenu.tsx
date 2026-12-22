@@ -64,7 +64,7 @@ export function PlayerAudioMenu({
 }: PlayerAudioMenuProps): React.JSX.Element {
   const t = useT()
   return (
-    <div className="absolute right-0 bottom-12 z-20 max-h-[56vh] w-[268px] overflow-y-auto rounded-[14px] border border-white/14 bg-ink2/95 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[20px]">
+    <div className="scroll-list absolute right-0 bottom-12 z-20 max-h-[56vh] w-[268px] rounded-[14px] border border-white/14 bg-ink2/95 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[20px]">
       <Section title={engine.mode === 'remux' ? t('audio.local') : t('audio.title')}>
         {engine.audioTracks.length > 1 ? (
           engine.audioTracks.map((track) => (

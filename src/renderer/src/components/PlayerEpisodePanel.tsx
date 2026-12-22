@@ -62,7 +62,7 @@ export function PlayerEpisodePanel({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className="scroll-list min-h-0 flex-1 p-2">
         {loading ? (
           <p className="mono px-2 py-4 text-[11px] tracking-[0.12em] text-acc uppercase">{t('search.loading')}</p>
         ) : list.length === 0 ? (

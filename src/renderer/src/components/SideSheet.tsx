@@ -53,7 +53,7 @@ export function SideSheet({ open, title, note, footer, onClose, children }: Side
           <h2 className="text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
           {note ? <span className="text-[13.5px] font-medium text-tx3 tabular-nums">{note}</span> : null}
         </div>
-        <div className="scroll-y flex min-h-0 flex-1 flex-col gap-6 px-7 pb-6">{children}</div>
+        <div className="scroll-list flex min-h-0 flex-1 flex-col gap-6 px-7 pb-6">{children}</div>
         {footer ? <div className="flex gap-2.5 border-t border-white/8 px-7 py-5">{footer}</div> : null}
       </aside>
     </div>

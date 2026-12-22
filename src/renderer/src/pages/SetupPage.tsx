@@ -169,7 +169,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
       <LoginSlides current={slide} />
 
       {/* Scrolls on its own: a short window must still reach the button under the form. */}
-      <div className="relative h-dvh w-full overflow-y-auto">
+      <div className="scroll-list relative h-dvh w-full">
       <div className="shell flex min-h-full items-center justify-between gap-[clamp(32px,5vw,96px)] px-[var(--pad)] py-16">
         <div className="hidden max-w-[520px] flex-1 flex-col gap-5 min-[1000px]:flex">
           <Wordmark size={36} />

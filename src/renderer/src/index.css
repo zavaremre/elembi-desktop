@@ -521,6 +521,76 @@
     overflow: hidden;
   }
 
+  /* ═══ VERTICAL SCROLLBARS ═══ */
+  /*
+   * The page's bar (PageScrollbar.tsx): slim, over the page rather than beside it, always there on a page
+   * longer than the window. The part that takes the pointer is wider than what is drawn and reaches the
+   * window's edge, so it is easy to grab. White at 42 % is 3.9:1 on the page; the thin dark rim keeps it
+   * readable where a bright picture runs under it.
+   */
+  .page-scrollbar {
+    position: fixed;
+    top: var(--header);
+    right: 0;
+    bottom: 4px;
+    z-index: 65;
+    width: 16px;
+    pointer-events: none;
+  }
+  .page-scrollbar-thumb {
+    position: relative;
+    width: 100%;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .page-scrollbar-thumb::before {
+    content: '';
+    position: absolute;
+    inset: 0 4px 0 auto;
+    width: 6px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.42);
+    box-shadow: 0 0 0 1px rgb(8 9 11 / 0.35);
+    transition:
+      width 0.15s ease,
+      background-color 0.15s ease;
+  }
+  .page-scrollbar-thumb:hover::before {
+    width: 9px;
+    background: rgb(255 255 255 / 0.62);
+  }
+  .page-scrollbar-thumb[data-dragging]::before {
+    width: 9px;
+    background: rgb(255 255 255 / 0.8);
+  }
+  /*
+   * The same bar on a list with a frame of its own: a menu, a sheet, the search window. Here it is the
+   * system's, dressed: `scrollbar-width` and `scrollbar-color` stay out, they would switch this off.
+   */
+  .scroll-list {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .scroll-list::-webkit-scrollbar {
+    width: 12px;
+  }
+  .scroll-list::-webkit-scrollbar-track {
+    margin-block: 10px;
+    background: transparent;
+  }
+  .scroll-list::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.42) content-box;
+  }
+  .scroll-list::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(255 255 255 / 0.62);
+  }
+  .scroll-list::-webkit-scrollbar-thumb:active {
+    background-color: rgb(255 255 255 / 0.8);
+  }
+
   /* ═══ HORIZONTAL RAIL ═══ */
   /*
    * A row as on the TV: its cards start on the container's left edge and fade out over the last part of

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFavorites, type Favorites } from './hooks/useFavorites'
 import { NoticeCard } from './components/NoticeCard'
 import { ToastStack } from './components/toast/ToastStack'
@@ -12,6 +12,7 @@ import { Player } from './components/Player'
 import { ProviderToast } from './components/ProviderToast'
 import { LineNotice } from './components/LineNotice'
 import { PageProblem } from './components/PageProblem'
+import { PageScrollbar } from './components/PageScrollbar'
 import { useLineHealth } from './hooks/useLineHealth'
 import { useBackOnline, useOnline } from './hooks/useOnline'
 import { UpdateToast } from './components/UpdateToast'
@@ -95,6 +96,7 @@ function filmVersions(film: VodItem, all: VodItem[]): VodItem[] {
 
 export function App(): React.JSX.Element {
   usePointerFx()
+  const pageRef = useRef<HTMLDivElement>(null)
 
   /* Bumped after saving, so the config is re-read rather than trusted. */
   const [setupNonce, setSetupNonce] = useState(0)
@@ -196,7 +198,7 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const toTop = (): void => document.getElementById('page')?.scrollTo({ top: 0 })
+  const toTop = (): void => pageRef.current?.scrollTo({ top: 0 })
 
   const go = (patch: Parameters<typeof stack.go>[0]): void => {
     stack.go(patch)
@@ -572,7 +574,7 @@ export function App(): React.JSX.Element {
   return (
     <LanguageProvider lang={lang}>
       <AdultGateContext.Provider value={adultGate}>
-      <div id="page" className="scroll-y relative flex-1">
+      <div id="page" ref={pageRef} className="scroll-y relative flex-1">
         <AppHeader
           section={detailRef || providerSeries || providerMovie || person ? null : section}
           onSection={goSection}
@@ -813,6 +815,7 @@ export function App(): React.JSX.Element {
           />
         )}
       </div>
+      <PageScrollbar page={pageRef} />
 
       {/* Wherever the viewer is, unless the page's own big notice already says it (or is about to). */}
       {problem === 'notice' && !playback.target ? (

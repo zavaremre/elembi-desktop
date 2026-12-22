@@ -53,7 +53,7 @@ export function ChannelsMenu({ open, onPlay, onClose }: ChannelsMenuProps): Reac
         }
       }}
       style={{ width: MENU_W, inset: 'auto', margin: 0, position: 'fixed' }}
-      className="glass max-h-[60vh] overflow-y-auto rounded-[calc(var(--u)*22)] p-[calc(var(--u)*8)] text-tx"
+      className="glass scroll-list max-h-[60vh] rounded-[calc(var(--u)*22)] p-[calc(var(--u)*8)] text-tx"
     >
       {open
         ? channels.map((channel) => (
