@@ -16,7 +16,7 @@ import { useNow } from '@/hooks/useNow'
 import { useStickyError } from '@/hooks/useStickyError'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { dur } from '@/lib/fmt'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
 import { titleKey } from '@/lib/genreRails'
 import { poster } from '@/lib/img'
@@ -129,7 +129,7 @@ export function Home({
      swapping to the TMDB poster afterwards reads as a glitch. */
   /* One place to turn either kind of item into the heart's two props. */
   const favOf = (kind: Favorite['kind'], id: number, title: string, image: string | null) => ({
-    favorite: favorites.has(favoriteKey(kind, id)),
+    favorite: favorites.has({ kind, id }),
     onToggleFavorite: () => favorites.toggle({ kind, id, title, image })
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EACH_ITS_OWN, buildTitleGroups, onePerTitle } from './titleGroups'
+import { EACH_ITS_OWN, buildTitleGroups, onePerTitle, tmdbKey } from './titleGroups'
 import type { CatalogueFact, VodItem } from '@shared/types'
 
 const entry = (id: number, name: string, over: Partial<VodItem> = {}): VodItem => ({
@@ -103,8 +103,8 @@ describe('TitleGroups', () => {
   })
 
   it('knows a title by its TMDB number, copies not looked up among them', () => {
-    expect(groups.ofTmdb('vod', 90).map((item) => item.id)).toEqual([1, 2])
-    expect(groups.ofTmdb('series', 90)).toEqual([])
+    expect(groups.ofKey(tmdbKey('vod', 90)).map((item) => item.id)).toEqual([1, 2])
+    expect(groups.ofKey(tmdbKey('series', 90))).toEqual([])
     expect(groups.tmdbIdOf(entry(2, 'Harbour 4K (2019)'))).toBe(90)
     expect(groups.tmdbIdOf(entry(3, 'Tide (2001)'))).toBeNull()
   })

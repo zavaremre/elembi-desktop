@@ -24,7 +24,7 @@ import type {
   AppConfig,
   ArtworkRequest,
   DiscoverFilters,
-  Favorite,
+  FavoritesChange,
   FranchiseQuery,
   MediaKind,
   SubtitleSync,
@@ -354,7 +354,7 @@ function registerIpc(): void {
     return true
   })
   on('store:favorites', () => store.favorites())
-  on('store:toggleFavorite', (row: Omit<Favorite, 'added'>) => store.toggleFavorite(row))
+  on('store:changeFavorites', (change: FavoritesChange) => store.changeFavorites(change))
 
   /* settings */
   on('provider:resolve', (link: string) => resolveProviderLink(link))

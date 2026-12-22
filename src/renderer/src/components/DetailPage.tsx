@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { FavoriteButton } from './FavoriteButton'
 import { TitleStage, VersionCards } from './TitleStage'
 import { NoticeCard } from './NoticeCard'
@@ -11,6 +11,7 @@ import { Row } from './Row'
 import { TitleDetails } from './TitleDetails'
 import { TrailerModal } from './TrailerModal'
 import { WatchOptionsPanel } from './WatchOptionsPanel'
+import type { FavoriteTitle } from '@/lib/favoriteTitles'
 import { dur, score } from '@/lib/fmt'
 import { backdrop, poster } from '@/lib/img'
 import type { EpisodeSource } from '@/hooks/usePlayback'
@@ -113,6 +114,7 @@ export function DetailPage({
   const chosen = versions.find((version) => version.id === picked) ?? copyLeftOff(versions, progress) ?? found
   const share = watchedShare(chosen, progress)
   const resuming = !tv && isUnfinished(share)
+  const heart: FavoriteTitle = { kind: tv ? 'tmdb-tv' : 'tmdb-movie', id: detail.id, entry: found }
   const credit = !tv && detail.directors.length ? detail.directors.filter((d) => d.job === 'Director') : []
   const relatedRow = (row: (typeof related)[number]): React.JSX.Element => (
     <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
@@ -195,15 +197,8 @@ export function DetailPage({
 
             <FavoriteButton
               variant="bar"
-              active={favorites.has(favoriteKey(tv ? 'tmdb-tv' : 'tmdb-movie', detail.id))}
-              onToggle={() =>
-                favorites.toggle({
-                  kind: tv ? 'tmdb-tv' : 'tmdb-movie',
-                  id: detail.id,
-                  title: detail.title,
-                  image: poster(detail.poster, 'w500')
-                })
-              }
+              active={favorites.has(heart)}
+              onToggle={() => favorites.toggle({ ...heart, title: detail.title, image: poster(detail.poster, 'w500') })}
             />
             {resuming ? (
               <span className="block h-[max(3px,calc(var(--u)*4))] w-[calc(var(--u)*120)] overflow-hidden rounded-full bg-white/15">

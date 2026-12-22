@@ -8,7 +8,7 @@ import { useAdultGate } from '@/hooks/useAdultGate'
 import { adultGroups } from '@/lib/adult'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { isNoticeGroup, isRealChannel, isSportChannel } from '@/lib/channels'
 import type { Channel, RecentChannel } from '@shared/types'
 
@@ -91,7 +91,7 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, onPla
   const hovered = channels.find((channel) => channel.id === heroId)
   const hero =
     (hovered && !(hideAdult && hovered.adult) ? hovered : null) ?? last ?? sections.find((section) => !section.locked)?.channels[0] ?? null
-  const heroFavorite = hero ? favorites.has(favoriteKey('live', hero.id)) : false
+  const heroFavorite = hero ? favorites.has({ kind: 'live', id: hero.id }) : false
 
   const followWith = (channel: Channel): void => {
     window.clearTimeout(follow.current)

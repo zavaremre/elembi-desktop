@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
 import { PosterCard } from './PosterCard'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
@@ -58,7 +58,7 @@ export function ProviderPosterGrid({ items, note, genres, isMixed, favorites, on
             meta={noteFor(item)}
             audio={item.audio}
             layout="grid"
-            favorite={favorites.has(favoriteKey(item.kind, item.id))}
+            favorite={favorites.has(item)}
             onToggleFavorite={() => favorites.toggle({ kind: item.kind, id: item.id, title: item.name, image })}
             onOpen={() => onOpen(item)}
           />

@@ -175,6 +175,17 @@ export interface Favorite {
   title: string
   image: string | null
   added: number
+  /**
+   * What the provider's lists call the title (titleGroups.ts), on a row saved from a TMDB page whose entry TMDB's own
+   * search does not know: without it the entry's card would not show the heart.
+   */
+  providerKey?: string
+}
+
+/** Rows to take out and to put in, by one click: a title can have been saved under several keys. */
+export interface FavoritesChange {
+  remove: string[]
+  add: Favorite[]
 }
 
 export interface Progress {

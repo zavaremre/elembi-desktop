@@ -3,7 +3,7 @@ import { useT } from '@/i18n'
 import { CardMenu, type CardMenuItem } from './CardMenu'
 import { ContinueCard } from './ContinueCard'
 import { RecentChannelCard } from './RecentChannelCard'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { isFinished } from '@shared/watched'
 import { titleWithoutYear } from '@shared/title'
@@ -61,7 +61,7 @@ export function RecentCards({ entries, layout = 'rail', vod, series, favorites, 
 
   const favoriteItem = (kind: Favorite['kind'], id: number, title: string, image: string | null): CardMenuItem => ({
     key: 'favorite',
-    label: t(favorites.has(favoriteKey(kind, id)) ? 'fav.remove' : 'fav.add'),
+    label: t(favorites.has({ kind, id }) ? 'fav.remove' : 'fav.add'),
     run: () => favorites.toggle({ kind, id, title, image })
   })
 

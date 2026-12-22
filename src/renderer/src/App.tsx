@@ -24,6 +24,7 @@ import { AdultConsentModal } from './components/AdultConsentModal'
 import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
 import { adultIndex, historyWithoutAdult, isAdultFavorite, isAdultProgress } from './lib/adult'
+import { savedKeys } from './lib/favoriteTitles'
 import { isHeroHeld } from './lib/heroPause'
 import { homeListView, isHomeList, type HomeList } from './lib/homeLists'
 import { catalogueState, problemCause, problemMode } from './lib/pageProblem'
@@ -45,7 +46,7 @@ import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
 import { categorySizes, countShelfTitles, platformShelves } from './lib/platforms'
 import { recentEntries } from './lib/recent'
-import { onePerTitle } from './lib/titleGroups'
+import { onePerTitle, tmdbKey } from './lib/titleGroups'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
 import { LiveTvPage } from './pages/LiveTvPage'
@@ -178,11 +179,11 @@ export function App(): React.JSX.Element {
     if (entry && entry.kind === (detail.data.kind === 'tv' ? 'series' : 'vod')) return { kind: 'found', item: entry }
     if (data.providerIndex.size === 0 && providerLoading) return { kind: 'searching' }
     const titles = [detail.data.title, detail.data.originalTitle, ...detail.data.alternativeTitles]
-    const found = data.providerIndex.find(
-      titles,
-      detail.data.year ? Number(detail.data.year) : null,
-      detail.data.kind === 'tv' ? 'series' : 'vod'
-    )
+    const kind = detail.data.kind === 'tv' ? 'series' : 'vod'
+    /* By name, else a copy TMDB files under this number although the provider calls it something else. */
+    const found =
+      data.providerIndex.find(titles, detail.data.year ? Number(detail.data.year) : null, kind) ??
+      data.groups.ofKey(tmdbKey(kind, detail.data.id))[0]
     return found ? { kind: 'found', item: found } : { kind: 'missing' }
   })()
 
@@ -250,20 +251,19 @@ export function App(): React.JSX.Element {
    * the saved copies first), at most once in ten minutes and never while the line is held.
    */
   const reloadedAt = useBackOnline(problem === 'page' && pageCause?.kind === 'offline', line, () => data.reload(false))
-  const storedFavorites = useFavorites()
+  const storedFavorites = useFavorites(data.groups)
   /*
    * Every heart says what it did, as on the phones: the title's poster and name, and "Geri al" to put it
    * back. One wrapper here, so every page that toggles a favourite gets it.
    */
   const favorites: Favorites = {
     ...storedFavorites,
-    toggle: (row) => {
-      const was = storedFavorites.has(`${row.kind}:${row.id}`)
-      storedFavorites.toggle(row)
-      toast(was ? t('fav.removed') : t('fav.added'), {
-        caption: row.title,
-        picture: row.image,
-        action: { label: t('common.undo'), onClick: () => storedFavorites.toggle(row) }
+    toggle: (draft) => {
+      const { isSaved, undo } = storedFavorites.toggle(draft)
+      toast(isSaved ? t('fav.added') : t('fav.removed'), {
+        caption: draft.title,
+        picture: draft.image,
+        action: { label: t('common.undo'), onClick: undo }
       })
     }
   }
@@ -537,8 +537,8 @@ export function App(): React.JSX.Element {
 
   /*
    * A favourite is listed only while the provider carries it: a TMDB title by
-   * its name in the catalogue, a provider entry by its id, which another
-   * subscription does not share. Until the catalogue has loaded, everything
+   * its number or its name in the catalogue, a provider entry by its id, which
+   * another subscription does not share. Until the catalogue has loaded, everything
    * stays, so nothing blinks out and back.
    */
   const favoriteAvailable = (row: Favorite): boolean => {
@@ -546,6 +546,7 @@ export function App(): React.JSX.Element {
     if (row.kind === 'vod') return data.vod.data ? data.vod.data.some((item) => item.id === row.id) : true
     if (row.kind === 'series') return data.providerSeries.data ? data.providerSeries.data.some((item) => item.id === row.id) : true
     if (data.providerIndex.size === 0) return true
+    if (savedKeys(row, data.groups).some((key) => data.groups.ofKey(key).length > 0)) return true
     return data.providerIndex.find([row.title], null, row.kind === 'tmdb-tv' ? 'series' : 'vod') !== null
   }
 

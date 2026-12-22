@@ -8,6 +8,7 @@ import type {
   DiscoverResult,
   EpgEntry,
   Favorite,
+  FavoritesChange,
   FranchiseQuery,
   Genre,
   LineHealth,
@@ -170,7 +171,7 @@ const api = {
     history: () => call<WatchHistory>('store:history'),
     clearHistory: () => call<boolean>('store:clearHistory'),
     favorites: () => call<Favorite[]>('store:favorites'),
-    toggleFavorite: (row: Omit<Favorite, 'added'>) => call<Favorite[]>('store:toggleFavorite', row)
+    changeFavorites: (change: FavoritesChange) => call<Favorite[]>('store:changeFavorites', change)
   },
   app: {
     config: () => call<AppConfig>('app:config'),

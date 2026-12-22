@@ -6,7 +6,7 @@ import { PlatformCard } from '@/components/PlatformCard'
 import { PosterCard } from '@/components/PosterCard'
 import { ProviderPosterGrid } from '@/components/ProviderPosterGrid'
 import { RecentCards, type RecentActions } from '@/components/RecentCards'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { poster } from '@/lib/img'
 import type { Platform } from '@/lib/platforms'
 import type { RecentEntry } from '@/lib/recent'
@@ -97,7 +97,7 @@ export function ListPage({
             rating={item.rating}
             meta={item.year}
             layout="grid"
-            favorite={favorites.has(favoriteKey(kind, item.id))}
+            favorite={favorites.has({ kind, id: item.id })}
             onToggleFavorite={() => favorites.toggle({ kind, id: item.id, title: item.title, image })}
             onOpen={() => onOpenTmdb(item)}
           />

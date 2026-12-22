@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Favorite } from '../shared/types'
 
 const userData = mkdtempSync(join(tmpdir(), 'elembi-store-'))
 let account = 'http://one.example:8080|demo'
@@ -54,6 +55,27 @@ describe('the titles watched to the end', () => {
   })
 })
 
+describe('the favourites', () => {
+  const row = (key: string, added: number): Favorite => ({ key, kind: 'vod', id: added, title: key, image: null, added })
+  const keys = (): string[] => store.favorites().map((favorite) => favorite.key)
+
+  it('takes several rows out in one go, and puts them back where they were', () => {
+    const rows = [row('vod:1', 1), row('tmdb-movie:9', 2), row('vod:3', 3)]
+    store.changeFavorites({ remove: [], add: rows })
+    expect(keys()).toEqual(['vod:3', 'tmdb-movie:9', 'vod:1'])
+    store.changeFavorites({ remove: ['vod:1', 'tmdb-movie:9'], add: [] })
+    expect(keys()).toEqual(['vod:3'])
+    store.changeFavorites({ remove: [], add: rows.slice(0, 2) })
+    expect(keys()).toEqual(['vod:3', 'tmdb-movie:9', 'vod:1'])
+  })
+
+  it('holds a row once, however often it is added', () => {
+    store.changeFavorites({ remove: store.favorites().map((favorite) => favorite.key), add: [row('vod:1', 1)] })
+    store.changeFavorites({ remove: [], add: [row('vod:1', 5)] })
+    expect(keys()).toEqual(['vod:1'])
+  })
+})
+
 describe('the watch history', () => {
   const row = (key: string, position: number) => ({ key, kind: 'vod' as const, id: 1, url: 'u', title: key, position, duration: 100 })
   const titles = () => store.history().titles.map((entry) => entry.key)
@@ -65,7 +87,7 @@ describe('the watch history', () => {
     vi.useFakeTimers({ now: 1_000 })
     for (const key of store.finished()) store.forgetProgress(key)
     store.clearHistory()
-    for (const favorite of store.favorites()) store.toggleFavorite(favorite)
+    store.changeFavorites({ remove: store.favorites().map((favorite) => favorite.key), add: [] })
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -99,7 +121,7 @@ describe('the watch history', () => {
     store.saveProgress(row('vod:hand', 10))
     store.markWatched('vod:hand')
     store.saveRecentChannel(7)
-    store.toggleFavorite({ key: 'vod:3', kind: 'vod', id: 3, title: 'Kept', image: null })
+    store.changeFavorites({ remove: [], add: [{ key: 'vod:3', kind: 'vod', id: 3, title: 'Kept', image: null, added: 1 }] })
     store.saveSubtitleSync('vod:half', { delay: 2 })
 
     store.clearHistory()

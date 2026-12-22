@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keepsWatchHistory, savedAccount } from './config'
 import { isFinished } from '../shared/watched'
-import type { Favorite, Progress, RecentChannel, SubtitleSync, WatchHistory } from '../shared/types'
+import type { Favorite, FavoritesChange, Progress, RecentChannel, SubtitleSync, WatchHistory } from '../shared/types'
 
 /** A progress row as kept on disk. */
 interface ProgressRow extends Progress {
@@ -187,11 +187,11 @@ export const store = {
   favorites(): Favorite[] {
     return [...read().favorites].sort((a, b) => b.added - a.added)
   },
-  toggleFavorite(row: Omit<Favorite, 'added'>): Favorite[] {
+  /** The rows come with the time they were first saved, so that taking a click back puts them where they were. */
+  changeFavorites({ remove, add }: FavoritesChange): Favorite[] {
     const s = read()
-    const i = s.favorites.findIndex((x) => x.key === row.key)
-    if (i >= 0) s.favorites.splice(i, 1)
-    else s.favorites.push({ ...row, added: Date.now() })
+    const replaced = new Set([...remove, ...add.map((row) => row.key)])
+    s.favorites = [...s.favorites.filter((row) => !replaced.has(row.key)), ...add]
     write()
     return this.favorites()
   }

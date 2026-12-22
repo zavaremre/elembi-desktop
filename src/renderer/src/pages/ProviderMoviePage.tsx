@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
 import { FavoriteButton } from '@/components/FavoriteButton'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { TitleStage, VersionCards } from '@/components/TitleStage'
 import { useProviderMovie } from '@/hooks/useProviderMovie'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
@@ -91,7 +91,7 @@ export function ProviderMoviePage({
             </button>
             <FavoriteButton
               variant="bar"
-              active={favorites.has(favoriteKey('vod', item.id))}
+              active={favorites.has(item)}
               onToggle={() =>
                 favorites.toggle({
                   kind: 'vod',

@@ -6,7 +6,7 @@ import { PersonCard } from '@/components/PersonCard'
 import { RelatedRow } from '@/components/RelatedRow'
 import { Row } from '@/components/Row'
 import { TitleStage, VersionCards } from '@/components/TitleStage'
-import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
+import type { Favorites } from '@/hooks/useFavorites'
 import { useAsync } from '@/hooks/useAsync'
 import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
@@ -188,7 +188,7 @@ export function ProviderSeriesPage({
             ) : null}
             <FavoriteButton
               variant="bar"
-              active={favorites.has(favoriteKey('series', item.id))}
+              active={favorites.has(item)}
               onToggle={() =>
                 favorites.toggle({
                   kind: 'series',
