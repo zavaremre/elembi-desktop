@@ -95,7 +95,7 @@ export function PosterCard({
         <div className="card-meta mt-[calc(var(--u)*2.67)]">
           {rating ? (
             <span className="mr-[0.45em]">
-              <span className="text-gold" aria-hidden="true">★</span> <span className="font-semibold text-tx2">{score(rating, t)}</span>
+              <span className="mr-[0.15em] text-[0.85em] text-gold" aria-hidden="true">★</span> <span className="font-semibold text-tx2">{score(rating, t)}</span>
             </span>
           ) : null}
           {meta}

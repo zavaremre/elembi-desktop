@@ -340,7 +340,7 @@ export function SearchPage({
               <p className="mt-4 text-[14.5px] font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
-                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[clamp(14px,1.05vw,20px)] gap-y-7">
+                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
                   {found.slice(0, shownFound).map((item) => (
                     <PosterCard
                       key={entryKey(item)}
@@ -383,7 +383,7 @@ export function SearchPage({
               <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
-                <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[clamp(14px,1.05vw,20px)] gap-y-7">
+                <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
                   {visible.map((item) => (
                     <PosterCard
                       key={`${item.kind}-${item.id}`}

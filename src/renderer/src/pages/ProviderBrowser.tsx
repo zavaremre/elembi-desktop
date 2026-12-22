@@ -225,9 +225,9 @@ export function ProviderBrowser({
           <p className="mt-6 text-[14.5px] font-medium text-tx3">{t('browse.none')}</p>
         ) : (
           <>
-            {/* The TV's grid: posters 210 wide, 35 apart, seven across its 1680 column. */}
+            {/* The same grid as every whole list (ListPage): seven posters across at 1440. */}
             <div
-              className={`mt-[calc(var(--u)*24)] grid gap-x-[calc(var(--u)*35)] gap-y-[calc(var(--u)*32)] ${
+              className={`mt-[calc(var(--u)*24)] grid gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)] ${
                 isChannels ? 'grid-cols-[repeat(auto-fill,minmax(var(--wide-w),1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]'
               }`}
             >
