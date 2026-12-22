@@ -6,16 +6,10 @@ import { createCatalogueFacts, type CatalogueFacts } from './catalogueFacts'
 import { config } from './config'
 import { createFactsStore } from './factsStore'
 import { isNoSuchThing } from './httperror'
-import { createPacedPool } from './pacedPool'
 import { createTitleFacts, type TitleFactsService } from './titleFacts'
 import { filmBudget } from './titleLookup'
 import { askTmdb } from './tmdb'
-
-/** At once, for the page on screen and for the rest; some 33 a second in all, as TMDB takes about 40. */
-const CONCURRENCY = 6
-const SPACING_MS = 30
-
-const pool = createPacedPool({ concurrency: CONCURRENCY, spacingMs: SPACING_MS })
+import { tmdbPool } from './tmdbPool'
 
 const isEnabled = (): boolean => Boolean(config().TMDB_TOKEN || config().TMDB_KEY)
 
@@ -36,7 +30,7 @@ function open(): Artwork {
   const store = createFactsStore(join(folder, 'title-facts.jsonl'))
   const titles = createTitleFacts({
     store,
-    asker: pool.asker,
+    asker: tmdbPool.asker,
     ask: askTmdb,
     language: () => config().TMDB_LANG,
     isEnabled
@@ -46,7 +40,7 @@ function open(): Artwork {
     look: (request) => titles.look(request, 'background'),
     /* A film TMDB has taken down since has no budget to wait for. */
     askBudget: (tmdbId) =>
-      pool
+      tmdbPool
         .asker('background')
         .run(() => filmBudget(tmdbId, askTmdb))
         .catch((error: unknown) => {

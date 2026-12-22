@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 let tmdbLang = 'en-US'
 let discoverPages = 1
 let logoLanguages: (string | null)[] = []
+/** The Spanish logos of the title that keeps its Spanish name in Turkish: null for a request TMDB refuses. */
+let spanishLogos: string[] | null = []
 const asked: URL[] = []
 
 vi.mock('./i18n', () => ({ t: (key: string) => key, uiLang: () => (tmdbLang.startsWith('en') ? 'en' : 'tr') }))
@@ -66,6 +68,19 @@ vi.mock('./http', () => ({
         created_by: [{ id: 66633, name: 'Vince Gilligan' }]
       }
     }
+    if (url.pathname.endsWith('/tv/71446')) {
+      return {
+        id: 71446,
+        name: lang.startsWith('tr') ? 'La casa de papel' : 'Money Heist',
+        original_name: 'La casa de papel',
+        original_language: 'es',
+        images: { logos: [{ iso_639_1: 'en', file_path: '/money-heist.png' }] }
+      }
+    }
+    if (url.pathname.endsWith('/tv/71446/images')) {
+      if (!spanishLogos) throw new Error('refused')
+      return { logos: spanishLogos.map((path) => ({ iso_639_1: 'es', file_path: path })) }
+    }
     if (url.pathname.startsWith('/3/discover/')) {
       const page = Number(url.searchParams.get('page'))
       const ids = page === 1 ? [157336, 27205] : [872585, 27205]
@@ -120,6 +135,44 @@ describe('a title’s logo', () => {
 
   it('is the English one in the English interface', async () => {
     expect(await logosFor('en-US', ['tr', null, 'en'])).toEqual(['/en.png', '/en.png'])
+  })
+
+  it('changes with the interface language while the app runs', async () => {
+    logoLanguages = ['en', 'tr']
+    const { tmdb } = await import('./tmdb')
+    tmdbLang = 'tr-TR'
+    expect((await tmdb.full('tv', 2)).logo).toBe('/tr.png')
+    tmdbLang = 'en-US'
+    expect((await tmdb.full('tv', 2)).logo).toBe('/en.png')
+    expect((await tmdb.detail('tv', 2)).logo).toBe('/en.png')
+  })
+})
+
+describe('the logo of a title that keeps its original name', () => {
+  const logosFor = async (lang: string): Promise<(string | null | undefined)[]> => {
+    tmdbLang = lang
+    const { tmdb } = await import('./tmdb')
+    return [(await tmdb.detail('tv', 71446)).logo, (await tmdb.full('tv', 71446)).logo]
+  }
+  const originalAsked = (): (string | null)[] =>
+    asked.filter((url) => url.pathname.endsWith('/images')).map((url) => url.searchParams.get('include_image_language'))
+
+  it('is the original one, read with one request more; in English its English name keeps the English logo', async () => {
+    spanishLogos = ['/casa.png', '/casa-2.png']
+    expect(await logosFor('tr-TR')).toEqual(['/casa.png', '/casa.png'])
+    /* The hero's and the page's: the same address, which the real fetcher answers once (http.ts). */
+    expect(originalAsked()).toEqual(['es', 'es'])
+    expect(new Set(asked.filter((url) => url.pathname.endsWith('/images')).map(String)).size).toBe(1)
+    asked.length = 0
+    expect(await logosFor('en-US')).toEqual(['/money-heist.png', '/money-heist.png'])
+    expect(originalAsked()).toEqual([])
+  })
+
+  it('stays the English one when TMDB refuses that request or has no original logo', async () => {
+    spanishLogos = null
+    expect(await logosFor('tr-TR')).toEqual(['/money-heist.png', '/money-heist.png'])
+    spanishLogos = []
+    expect(await logosFor('tr-TR')).toEqual(['/money-heist.png', '/money-heist.png'])
   })
 })
 

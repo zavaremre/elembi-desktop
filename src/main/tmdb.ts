@@ -21,6 +21,8 @@ import type {
 import { CATALOGUE_LANG, catalogueTitleOf, speaksCatalogueLanguage, withCatalogueTitles } from './catalogueTitles'
 import { t, uiLang } from './i18n'
 import { overviewFallback, type RawTranslation } from './overview'
+import { artworkLanguages, chooseLogo, type RawArtwork } from './titleLogo'
+import { tmdbPool } from './tmdbPool'
 
 const BASE = 'https://api.themoviedb.org/3'
 export const IMG = 'https://image.tmdb.org/t/p'
@@ -147,40 +149,47 @@ function toItem(r: RawItem, kindHint: MediaKind, gmap: Map<string, string>): Tmd
   }
 }
 
-interface RawLogo {
-  file_path: string
-  iso_639_1: string | null
-}
-
-/*
- * The interface language first, then the other, then whatever is left.
+/**
+ * A poster only when it is in a language we asked for; TMDB's own default otherwise.
  * include_image_language only decides what TMDB sends — it returns them in its
- * own order, so asking for Turkish first and then taking logos[0] handed an
- * English logo to a Turkish interface. The choosing has to happen here.
+ * own order, so asking for Turkish first and then taking the first one handed
+ * English art to a Turkish interface. The choosing has to happen here.
  */
-function preferredLanguages(): string[] {
-  const primary = config().TMDB_LANG.slice(0, 2)
-  return [primary, primary === 'tr' ? 'en' : 'tr']
-}
-
-function pickArtwork(list: RawLogo[] | undefined, allowNeutral: boolean): string | null {
-  if (!list?.length) return null
-  for (const lang of preferredLanguages()) {
-    const hit = list.find((item) => item.iso_639_1 === lang)
+function pickPoster(posters: RawArtwork[] | undefined): string | null {
+  for (const language of artworkLanguages(config().TMDB_LANG)) {
+    const hit = posters?.find((item) => item.iso_639_1 === language)
     if (hit) return hit.file_path
   }
-  if (!allowNeutral) return null
-  /* Language-neutral art has no text on it, so it suits either interface. */
-  return (list.find((item) => !item.iso_639_1) ?? list[0]).file_path
+  return null
 }
 
-/** A poster only when it is in a language we asked for; TMDB's own default otherwise. */
-function pickPoster(posters: RawLogo[] | undefined): string | null {
-  return pickArtwork(posters, false)
+/** A page is not kept waiting for its logo's second request longer than this; the next best logo is in hand. */
+const LOGO_TIMEOUT_MS = 4_000
+
+/** The logo of a title's answer (titleLogo.ts), with one more request where its original language is wanted and missing. */
+function logoOf(kind: MediaKind, item: TmdbItem, raw: { original_language?: string; images?: RawImages }, ttl: number): Promise<string | null> {
+  const askOriginal = async (language: string): Promise<RawArtwork[]> => {
+    const address = url(`/${kind}/${item.id}/images`, { include_image_language: language })
+    const images = await tmdbPool
+      .asker('title')
+      .run(() => getJson<RawImages>(address, { headers: headers(), ttl, timeout: LOGO_TIMEOUT_MS }))
+    return images.logos ?? []
+  }
+  return chooseLogo(
+    {
+      title: item.title,
+      originalTitle: item.originalTitle ?? '',
+      originalLanguage: raw.original_language ?? '',
+      logos: raw.images?.logos ?? []
+    },
+    config().TMDB_LANG,
+    askOriginal
+  )
 }
 
-function pickLogo(logos: RawLogo[] | undefined): string | null {
-  return pickArtwork(logos, true)
+interface RawImages {
+  logos?: RawArtwork[]
+  posters?: RawArtwork[]
 }
 
 interface RawWatchProvider {
@@ -211,7 +220,7 @@ interface RawFull extends RawItem {
   networks?: { id: number; name: string }[]
   created_by?: { id: number; name: string }[]
   seasons?: { season_number: number; name: string; episode_count: number; air_date: string | null; poster_path: string | null; overview: string }[]
-  images?: { logos?: RawLogo[]; posters?: RawLogo[] }
+  images?: RawImages
   credits?: {
     cast?: { id: number; name: string; character?: string; profile_path?: string | null }[]
     crew?: { id: number; name: string; job?: string }[]
@@ -327,9 +336,7 @@ function applyLocalFilters(items: TmdbItem[], f: DiscoverFilters): TmdbItem[] {
  * only a Turkish logo should still show one.
  */
 function imageLanguages(): string {
-  const primary = config().TMDB_LANG.slice(0, 2)
-  const other = primary === 'tr' ? 'en' : 'tr'
-  return `${primary},${other},null`
+  return [...artworkLanguages(config().TMDB_LANG), 'null'].join(',')
 }
 
 /* ── public API ───────────────────────────────── */
@@ -651,16 +658,17 @@ export const tmdb = {
   /** Hero needs only logo, runtime and seasons; the heavy detail call is separate. */
   async detail(kind: MediaKind, id: number): Promise<TmdbItem> {
     const { map } = await genres()
+    const ttl = 6 * 3600_000
     const r = await call<
       RawItem & {
         runtime?: number
         number_of_seasons?: number
         genres?: { id: number; name: string }[]
-        images?: { logos?: RawLogo[]; posters?: RawLogo[] }
+        images?: RawImages
         original_language?: string
         translations?: { translations?: RawTranslation[] }
       }
-    >(`/${kind}/${id}`, { append_to_response: 'images,translations', include_image_language: imageLanguages() }, 6 * 3600_000)
+    >(`/${kind}/${id}`, { append_to_response: 'images,translations', include_image_language: imageLanguages() }, ttl)
 
     const item = toItem(r, kind, map)
     return {
@@ -670,7 +678,7 @@ export const tmdb = {
       genres: (r.genres ?? []).map((g) => g.name).slice(0, 3),
       runtime: r.runtime ?? null,
       seasons: r.number_of_seasons ?? null,
-      logo: pickLogo(r.images?.logos)
+      logo: await logoOf(kind, item, r, ttl)
     }
   },
 
@@ -729,7 +737,7 @@ export const tmdb = {
       genres: (r.genres ?? []).map((g) => g.name),
       runtime: r.runtime ?? null,
       seasons: r.number_of_seasons ?? null,
-      logo: pickLogo(r.images?.logos),
+      logo: await logoOf(kind, base, r, ttl),
       tagline: r.tagline ?? '',
       status: r.status ?? '',
       originalTitle: r.original_title ?? r.original_name ?? base.title,

@@ -1,8 +1,8 @@
-/** Who waits for the answer: the page on screen, Home's genre rows while they fill, or nobody. */
-export type Priority = 'screen' | 'rows' | 'background'
+/** Who waits for the answer: the posters on screen, one title's page or Home's hero, Home's genre rows while they fill, or nobody. */
+export type Priority = 'screen' | 'title' | 'rows' | 'background'
 
 /** The most urgent first. */
-const PRIORITIES: readonly Priority[] = ['screen', 'rows', 'background']
+const PRIORITIES: readonly Priority[] = ['screen', 'title', 'rows', 'background']
 
 /** One asker's place in the queue, for all the tasks it has to run. */
 export interface Asker {
@@ -17,7 +17,8 @@ export interface PacedPool {
 
 /**
  * Runs tasks a few at a time and keeps their starts apart. TMDB refuses more than some forty requests a second, and
- * Home's rows and the catalogue's filler ask it for hundreds at once: they share one spacing, the rows first. The posters
+ * Home's rows and the catalogue's filler ask it for hundreds at once: they share one spacing, the rows first, and a
+ * title's page goes ahead of both rather than behind hundreds. The posters
  * on screen, a few dozen at a time, wait for neither; the others make up for them, so the sum stays the same.
  */
 export function createPacedPool({ concurrency, spacingMs }: { concurrency: number; spacingMs: number }): PacedPool {
@@ -51,7 +52,7 @@ export function createPacedPool({ concurrency, spacingMs }: { concurrency: numbe
       }, wait)
       return
     }
-    if (startNext('rows') || startNext('background')) pump()
+    if (startNext('title') || startNext('rows') || startNext('background')) pump()
   }
 
   return {

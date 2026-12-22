@@ -44,6 +44,18 @@ describe('createPacedPool', () => {
     expect(order).toEqual(['filler 1', 'row', 'filler 2'])
   })
 
+  it('lets a title\'s page go before the hundreds of Home\'s rows', async () => {
+    const pool = createPacedPool({ concurrency: 1, spacingMs: 10 })
+    const order: string[] = []
+    const note = (name: string) => async () => void order.push(name)
+    const rows = pool.asker('rows')
+    void rows.run(note('row 1'))
+    void rows.run(note('row 2'))
+    void pool.asker('title').run(note('title'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(order).toEqual(['row 1', 'title', 'row 2'])
+  })
+
   it('keeps the page on screen waiting for nobody, and the others make up for it', async () => {
     const pool = createPacedPool({ concurrency: 6, spacingMs: 30 })
     const begun = Date.now()
