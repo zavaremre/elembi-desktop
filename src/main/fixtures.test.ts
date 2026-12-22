@@ -109,6 +109,38 @@ describe('parseFixture', () => {
     expect(parseFixture('Brighton and Hove Albion - Leeds')).toMatchObject({ home: 'Brighton and Hove Albion' })
   })
 
+  it('does not take the two halves of a hyphenated broadcast word for teams', () => {
+    // 2026-12-22: "Post-Match", with a description that spoke of the match, was listed as Post against Match.
+    const about = 'Reaction to the Premier League match.'
+    for (const title of [
+      'Post-Match',
+      'POST-MATCH',
+      'Post-Match Analysis',
+      'Live Post-Game',
+      'Half-Time',
+      'Full-Time',
+      'Extra-Time',
+      'Pre-Season',
+      'Semi-Finals',
+      'League One Play-Offs',
+      'Sunday Round-Up Extra',
+      'Après-Match',
+      'Post-Partido'
+    ])
+      expect(parseFixture(title, about), title).toBeNull()
+    // Spaced as two sides are, and as one of two sides.
+    for (const title of ['Post - Match', 'Pre - Match', 'Half – Time', 'Arsenal - Post-Match Reaction', 'Half-Time - Arsenal'])
+      expect(parseFixture(title), title).toBeNull()
+  })
+
+  it('still reads two sides with a bare hyphen, and a game whose heading holds such a word', () => {
+    const about = 'Premier League match.'
+    expect(parseFixture('Dover Athletic-Leicester City', about)).toMatchObject({ home: 'Dover Athletic', away: 'Leicester City' })
+    expect(parseFixture('Preston-Matlock Town', about)).toMatchObject({ home: 'Preston', away: 'Matlock Town' })
+    expect(parseFixture('Semi-Final Arsenal - Chelsea')).toMatchObject({ away: 'Chelsea' })
+    expect(parseFixture('Play-Off Final: Arsenal - Chelsea')).toMatchObject({ league: 'Play-Off Final', home: 'Arsenal', away: 'Chelsea' })
+  })
+
   it('reads the match after a matchday, not the matchday as a team', () => {
     expect(parseFixture('Manchester City TV - 11. Spieltag, Manchester City - FC Fulham')).toMatchObject({
       home: 'Manchester City',

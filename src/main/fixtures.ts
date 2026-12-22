@@ -47,9 +47,9 @@ const SEPARATOR = /\s+(?:-|–|—|vs\.?|v\.?|x|@)\s+/i
 const COLON_PREFIX = /^([^:]{3,44}):\s+(?=\S)/u
 const NOISE =
   /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RE-?RUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA|REPETICI[OÓ]N|\(T\)|CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO|GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS|MAÇ\s*ÖNÜ|ST[ÜU]DYO)(?!\p{L})/giu
-/** Sides that name a session rather than a competitor. */
+/** Sides that name a session or a part of the broadcast rather than a competitor. */
 const NOT_A_TEAM =
-  /^(yarış|race|tur|seans|antrenman|sıralama|qualifying|free practice|fp\d|heat|etap|stage|und |campeonato|clausura|apertura|serie [a-d]|bundesliga|premier|gulf cup|eredivisie)/iu
+  /^((?:pre|post)-(?:match|game)|half-time|yarış|race|tur|seans|antrenman|sıralama|qualifying|free practice|fp\d|heat|etap|stage|und |campeonato|clausura|apertura|serie [a-d]|bundesliga|premier|gulf cup|eredivisie)/iu
 /** Whole sides that name a sport or a motorsport class rather than a competitor ("Fußball Live", "Moto 3"). */
 const SPORT_NAME = /^(fu(ß|ss)ball|football|futbol|soccer|moto ?(gp|\d))$/iu
 /** A matchday ("11. Spieltag", "3. Hafta"), which some guides put where a team would be. */
@@ -96,6 +96,9 @@ const TIGHT_SIDES = /^(\p{Lu}[\p{L}\d.' ]{2,24}[\p{L}\d])-(\p{Lu}[\p{L}\d.' ]{3,
 /** Hyphenated names that are one side: "Saint-Étienne", "Al-Hilal", "Rot-Weiss Essen", "Paris Saint-Germain". */
 const HYPHEN_NAME_START = /(?:^|\s)(saint|st|al|el|rot|blau|schwarz|gr[uü]n|wei(?:ss|ß)|bnei|stade)$/iu
 const HYPHEN_NAME_END = /^(germain|wei(?:ss|ß)|[eé]tienne|gallen|pauli)(?:\s|$)/iu
+/** Words a hyphen makes of two, which name a part of a broadcast or a round and no two sides: "Post-Match", "Half-Time", "Play-Offs". */
+const HYPHENATED_WORD =
+  /^(?:(?:pre|post|half|full|extra|mid|avant|apr[eè]s|dopo)-(?:match|game|time|season|race|fight|partido|partita)|(?:semi|quarter|demi)-final(?:s|e|es|i)?|(?:kick|tip|face|play|build|warm|round|wrap|line|run|catch|count)-(?:up|off|down|in|out)s?)(?!\p{L})/iu
 /** What a description says when its programme is a game: needed to read a bare hyphen as two sides. */
 const SAYS_MATCH = /ma[çc][ıi]|kar[şs][ıi]la[şs]|match|spiel|partido|partita/iu
 /** "90in30": a whole game cut to half an hour, shown after it was played. */
@@ -104,6 +107,9 @@ const TEAM_MAX = 26
 /** The competition such a heading opens with: "UEFA ŞAMPİYONLAR LİGİ" of "… FUTBOL KARŞILAŞMASI". */
 const HEADING_COMPETITION =
   /^(.*?)\s*(?:fu(?:t|ß|ss)bol|basketbol|voleybol|hentbol)?\s*(?:kar[şs][ıi]la[şs]mas[ıi]|m[üu]sabakas[ıi])/iu
+
+/** Whether the words on either side of a title's divider are one: "Post-Match Analysis", and "Half - Time" as some guides space it. */
+const isOneWord = (home: string, away: string): boolean => HYPHENATED_WORD.test(`${home.split(' ').at(-1) ?? ''}-${away}`)
 
 /** The competition a heading glued to the home side names, when it names one. */
 function headingCompetition(side: string): string | null {
@@ -209,6 +215,7 @@ export function parseFixture(rawTitle: string, description = ''): ParsedFixture 
     if (!tight || HYPHEN_NAME_START.test(tight[1] ?? '') || HYPHEN_NAME_END.test(tight[2] ?? '')) return null
     parts = [tight[1] ?? '', tight[2] ?? '']
   }
+  if (isOneWord(parts[0] ?? '', parts[1] ?? '')) return null
   league ??= beside && beside.length <= 44 ? tidy(beside) || null : null
   league ??= headingCompetition(parts[0])
 
