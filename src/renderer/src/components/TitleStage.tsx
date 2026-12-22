@@ -106,7 +106,7 @@ export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, g
             {/* The title's box keeps its height whichever is shown, so nothing moves when the logo arrives. */}
             <span className="flex h-[calc(var(--u)*160)] min-h-[96px] items-center">
               <TitleLogo path={logo} title={title} className="max-h-full max-w-[min(calc(var(--u)*520),100%)] object-contain object-left">
-                <h1 className="line-clamp-2 text-[max(34px,calc(var(--u)*60))] leading-[1.08] font-bold tracking-[-0.03em]">{title}</h1>
+                <h1 className="clamped-title line-clamp-2 text-[max(34px,calc(var(--u)*60))] leading-[1.08] font-bold tracking-[-0.03em]">{title}</h1>
               </TitleLogo>
             </span>
             {rating || genres.length ? (

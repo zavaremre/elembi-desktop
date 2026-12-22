@@ -295,7 +295,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
               </span>
               <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">{competitionOf(match)}</span>
             </span>
-            <h1 className="line-clamp-2 w-[min(calc(var(--u)*820),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
+            <h1 className="clamped-title line-clamp-2 w-[min(calc(var(--u)*820),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
               {match.home}
               {match.score ? (
                 <span className="text-white/70 tabular-nums">

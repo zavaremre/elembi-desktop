@@ -167,7 +167,7 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, s
             style={{ width: `calc(var(--u) * ${logoBox.width})`, height: `calc(var(--u) * ${logoBox.height})` }}
           >
             <h1
-              className="line-clamp-2 leading-[1.12] font-semibold tracking-[-0.025em]"
+              className="clamped-title line-clamp-2 leading-[1.12] font-semibold tracking-[-0.025em]"
               style={{ fontSize: `max(26px, calc(var(--u) * ${titleSize}))` }}
             >
               {item.title}

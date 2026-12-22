@@ -84,7 +84,7 @@ export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHe
               </span>
             </span>
 
-            <h1 className="line-clamp-2 w-[min(calc(var(--u)*720),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
+            <h1 className="clamped-title line-clamp-2 w-[min(calc(var(--u)*720),100%)] text-[max(30px,calc(var(--u)*52))] leading-[1.1] font-bold tracking-[-0.025em]">
               {current?.title ?? channel.name}
             </h1>
 

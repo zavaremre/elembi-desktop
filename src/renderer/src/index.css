@@ -647,6 +647,15 @@
   .plate .card-progress {
     background: rgb(0 0 0 / 0.14);
   }
+  /*
+   * A heading clamped to two tight lines: the clamp cuts at the line box, which at these leadings ends above the
+   * foot of g, p, y and ş. The padding lets them show whole and the margin gives the room back, so nothing moves.
+   */
+  .clamped-title {
+    margin-bottom: -0.1em;
+    padding-bottom: 0.1em;
+  }
+
   .page-title {
     font-size: max(26px, calc(var(--u) * 40));
     font-weight: 700;

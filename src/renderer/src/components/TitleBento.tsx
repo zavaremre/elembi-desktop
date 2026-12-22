@@ -158,7 +158,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const tile = `${cell} block text-left transition-[transform,box-shadow] duration-150 hover:scale-[1.015] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]`
   const label = 'text-[max(12px,calc(var(--u)*16))] font-semibold text-white/70'
   const tileTitle = 'line-clamp-1 text-[max(17px,calc(var(--u)*26))] leading-tight font-bold tracking-[-0.02em]'
-  const wideTitle = 'line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-[1.15] font-bold tracking-[-0.02em]'
+  const wideTitle = 'clamped-title line-clamp-2 text-[max(17px,calc(var(--u)*26))] leading-[1.15] font-bold tracking-[-0.02em]'
   const note = 'text-[max(12px,calc(var(--u)*16))] font-medium'
   const posterFallback = (title: string): React.JSX.Element => <TitleArt name={title} kind={kind} />
 
@@ -205,7 +205,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
             <span className={label}>{t(series ? 'bento.newSeries' : 'bento.new')}</span>
             <span className="flex h-[calc(var(--u)*110)] items-end">
               <TitleLogo path={detail?.logo} title={leadTitle} className="max-h-full max-w-full object-contain object-left-bottom">
-                <span className="line-clamp-2 text-[max(26px,calc(var(--u)*44))] leading-[1.08] font-bold tracking-[-0.025em]">{leadTitle}</span>
+                <span className="clamped-title line-clamp-2 text-[max(26px,calc(var(--u)*44))] leading-[1.08] font-bold tracking-[-0.025em]">{leadTitle}</span>
               </TitleLogo>
             </span>
             {meta ? <span className="text-[max(13px,calc(var(--u)*18))] font-medium text-white/70">{meta}</span> : null}
