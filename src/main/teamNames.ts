@@ -227,6 +227,13 @@ export function foldName(value: string): string {
     .trim()
 }
 
+/** A name folded and without its legal form, for telling whether two of them name one team. */
+export const withoutForm = (name: string): string =>
+  foldName(name)
+    .split(' ')
+    .filter((word) => !FORM.has(word))
+    .join(' ')
+
 /** The words that pick a team out of a title: its names' distinctive words and their Turkish forms. */
 export function teamWords(names: readonly string[]): Set<string> {
   const words = new Set<string>()

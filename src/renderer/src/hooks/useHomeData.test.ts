@@ -62,7 +62,7 @@ function stubBridge(popular: TmdbItem[]): { detail: ReturnType<typeof vi.fn>; se
       status: async () => ({ ok: true }),
       nowNext: async () => null
     },
-    teams: { badges: async () => ({}) },
+    teams: { keptBadges: async () => ({}), badges: async () => ({}) },
     art: { facts: async () => ({}), catalogue: async () => ({ isFull: true, facts: {}, state: 'off' }), onChanged: () => () => undefined },
     app: { refresh: async () => undefined }
   })

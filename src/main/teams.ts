@@ -1,41 +1,15 @@
 import { app } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createPacedPool } from './pacedPool'
+import { parseTeamBadge, teamKey, teamSearchUrl } from './teamSearch'
 
-const API = 'https://www.thesportsdb.com/api/v1/json/3/searchteams.php'
 const HIT_TTL_MS = 30 * 24 * 3600_000
 const MISS_TTL_MS = 3 * 24 * 3600_000
 const TIMEOUT_MS = 10_000
-const CONCURRENCY = 4
 
-/** TheSportsDB sometimes leaves raw control characters inside description fields. */
-const CONTROL = new RegExp('[\\u0000-\\u001f]', 'g')
-
-/** Turkish EPGs name national teams in Turkish; the database indexes them in English. */
-const COUNTRY_ALIASES: Record<string, string> = {
-  türkiye: 'Turkey', turkiye: 'Turkey', almanya: 'Germany', yunanistan: 'Greece',
-  ispanya: 'Spain', 'i̇spanya': 'Spain', ingiltere: 'England', 'i̇ngiltere': 'England',
-  fransa: 'France', italya: 'Italy', 'i̇talya': 'Italy', hollanda: 'Netherlands',
-  portekiz: 'Portugal', belçika: 'Belgium', belcika: 'Belgium', hırvatistan: 'Croatia',
-  hirvatistan: 'Croatia', avusturya: 'Austria', norveç: 'Norway', norvec: 'Norway',
-  isveç: 'Sweden', 'i̇sveç': 'Sweden', isvec: 'Sweden', danimarka: 'Denmark',
-  polonya: 'Poland', çekya: 'Czech Republic', cekya: 'Czech Republic', sırbistan: 'Serbia',
-  sirbistan: 'Serbia', ukrayna: 'Ukraine', rusya: 'Russia', brezilya: 'Brazil',
-  arjantin: 'Argentina', meksika: 'Mexico', japonya: 'Japan', 'güney kore': 'South Korea',
-  'guney kore': 'South Korea', 'suudi arabistan': 'Saudi Arabia', katar: 'Qatar',
-  fas: 'Morocco', mısır: 'Egypt', misir: 'Egypt', nijerya: 'Nigeria', senegal: 'Senegal',
-  kamerun: 'Cameroon', abd: 'USA', kanada: 'Canada', avustralya: 'Australia',
-  isviçre: 'Switzerland', 'i̇sviçre': 'Switzerland', isvicre: 'Switzerland',
-  macaristan: 'Hungary', romanya: 'Romania', bulgaristan: 'Bulgaria', slovakya: 'Slovakia',
-  slovenya: 'Slovenia', irlanda: 'Ireland', 'i̇rlanda': 'Ireland', iskoçya: 'Scotland',
-  'i̇skoçya': 'Scotland', galler: 'Wales', izlanda: 'Iceland', 'i̇zlanda': 'Iceland',
-  finlandiya: 'Finland', gürcistan: 'Georgia', gurcistan: 'Georgia',
-  azerbaycan: 'Azerbaijan', kazakistan: 'Kazakhstan', 'i̇srail': 'Israel', israil: 'Israel',
-  umman: 'Oman', 'birleşik arap emirlikleri': 'United Arab Emirates', bae: 'United Arab Emirates',
-  kuveyt: 'Kuwait', bahreyn: 'Bahrain', ürdün: 'Jordan', tunus: 'Tunisia',
-  cezayir: 'Algeria', kolombiya: 'Colombia', şili: 'Chile', sili: 'Chile', peru: 'Peru',
-  uruguay: 'Uruguay', paraguay: 'Paraguay', ekvador: 'Ecuador', çin: 'China', cin: 'China'
-}
+/** The public key takes about thirty searches a minute. */
+const searches = createPacedPool({ concurrency: 2, spacingMs: 2_000 }).asker('background')
 
 interface CacheRow {
   badge: string | null
@@ -45,11 +19,14 @@ interface CacheRow {
 type Cache = Record<string, CacheRow>
 
 let cache: Cache | null = null
-const file = (): string => join(app.getPath('userData'), 'team-badges.json')
+const file = (): string => join(app.getPath('userData'), 'team-crests.json')
+/** The file before it, where every search the switched-off key refused was kept as a team without a crest. */
+const oldFile = (): string => join(app.getPath('userData'), 'team-badges.json')
 
 function read(): Cache {
   if (cache) return cache
   try {
+    rmSync(oldFile(), { force: true })
     cache = existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as Cache) : {}
   } catch {
     cache = {}
@@ -65,64 +42,46 @@ function persist(): void {
   }
 }
 
-const keyOf = (name: string): string => name.toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim()
-
-function queryFor(name: string): string {
-  const key = keyOf(name)
-  return COUNTRY_ALIASES[key] ?? name.trim()
-}
-
-async function lookup(name: string): Promise<string | null> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const url = `${API}?t=${encodeURIComponent(queryFor(name))}`
-    const res = await fetch(url, { signal: controller.signal })
-    if (!res.ok) return null
-    const body = JSON.parse((await res.text()).replace(CONTROL, ' ')) as {
-      teams?: { strBadge?: string | null; strTeamBadge?: string | null }[] | null
-    }
-    const team = body.teams?.[0]
-    return team?.strBadge || team?.strTeamBadge || null
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
-}
+/** Crests by team name: null for a team known to have none, and a name left out when it is not known yet. */
+export type TeamBadges = Record<string, string | null>
 
 /**
- * Badges for the team names parsed out of the EPG. Hits and misses are both
- * cached on disk, because many EPG names are local nicknames that will never
- * resolve and should not be retried on every refresh.
+ * The crests already on disk. Hits and misses are both kept, because many guide names are local nicknames that
+ * will never resolve and should not be searched on every refresh.
  */
-export async function teamBadges(names: string[]): Promise<Record<string, string | null>> {
-  const store = read()
-  const now = Date.now()
-  const out: Record<string, string | null> = {}
-  const pending: string[] = []
+export function keptBadges(names: string[]): TeamBadges {
+  const kept = names.flatMap((name) => {
+    const row = read()[teamKey(name)]
+    return row && Date.now() - row.at < (row.badge ? HIT_TTL_MS : MISS_TTL_MS) ? [[name, row.badge] as const] : []
+  })
+  return Object.fromEntries(kept)
+}
 
-  for (const name of [...new Set(names.map((n) => n.trim()).filter(Boolean))]) {
-    const row = store[keyOf(name)]
-    const ttl = row?.badge ? HIT_TTL_MS : MISS_TTL_MS
-    if (row && now - row.at < ttl) out[name] = row.badge
-    else pending.push(name)
+/** Searches not yet answered, by team: a list that changes meanwhile waits for them instead of asking again. */
+const pending = new Map<string, Promise<void>>()
+
+async function search(name: string): Promise<void> {
+  try {
+    const res = await fetch(teamSearchUrl(name), { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (!res.ok) return
+    read()[teamKey(name)] = { badge: parseTeamBadge(await res.text(), name), at: Date.now() }
+    persist()
+  } catch {
+    /* refused, offline or unreadable: not known to have no crest, so nothing is kept and it is asked again */
   }
+}
 
-  let index = 0
-  let changed = false
+/** The crests of these teams, searched for where the disk has none; a team whose search was refused is left out. */
+export async function teamBadges(names: string[]): Promise<TeamBadges> {
+  const kept = keptBadges(names)
+  const missing = names.filter((name) => name.trim() && !(name in kept))
   await Promise.all(
-    Array.from({ length: Math.min(CONCURRENCY, pending.length) }, async () => {
-      while (index < pending.length) {
-        const name = pending[index++]
-        const badge = await lookup(name)
-        store[keyOf(name)] = { badge, at: Date.now() }
-        out[name] = badge
-        changed = true
-      }
+    missing.map((name) => {
+      const key = teamKey(name)
+      const answer = pending.get(key) ?? searches.run(() => search(name)).finally(() => pending.delete(key))
+      pending.set(key, answer)
+      return answer
     })
   )
-
-  if (changed) persist()
-  return out
+  return keptBadges(names)
 }

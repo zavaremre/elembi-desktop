@@ -22,8 +22,7 @@ const OWN_FILES = [
   'catalog-vod.json',
   'catalog-series.json',
   'vod-audio.json',
-  'xmltv-cache.json',
-  'team-badges.json'
+  'xmltv-cache.json'
 ]
 const OWN_DIRS = ['subtitles']
 

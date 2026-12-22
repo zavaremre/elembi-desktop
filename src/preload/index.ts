@@ -150,6 +150,8 @@ const api = {
     wantBudgets: () => call<boolean>('art:wantBudgets')
   },
   teams: {
+    /** Crests already on disk, then the search: a name missing from an answer is not known yet, null has no crest. */
+    keptBadges: (names: string[]) => call<Record<string, string | null>>('teams:keptBadges', names),
     badges: (names: string[]) => call<Record<string, string | null>>('teams:badges', names)
   },
   subs: {

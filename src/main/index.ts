@@ -5,7 +5,7 @@ import { clearCache } from './http'
 import { store } from './store'
 import { tmdb } from './tmdb'
 import { openLocalSubtitle } from './subtitles'
-import { teamBadges } from './teams'
+import { keptBadges, teamBadges } from './teams'
 import { available as ffmpegAvailable, probe, startHls, stopHls } from './transcode'
 import { catalogueFacts, offerCatalogue, onCatalogueFacts, posters, titleFacts, wantBudgets } from './artwork'
 import { captureShots } from './devshots'
@@ -317,6 +317,7 @@ function registerIpc(): void {
   })
 
   /* team badges */
+  on('teams:keptBadges', (names: string[]) => keptBadges(names))
   on('teams:badges', (names: string[]) => teamBadges(names))
 
   /* subtitles */
