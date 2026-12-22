@@ -13,6 +13,8 @@ export const tr = {
   'nav.sports': 'Spor',
   'nav.favorites': 'Favorilerim',
   'shell.search': 'Ara veya sor',
+  /* The words inside the header's search field; its full name is the line above. */
+  'shell.searchField': 'Ara',
   'shell.nav': 'Bölümler',
   'shell.back': 'Geri',
   'shell.refresh': 'Listeleri yenile',

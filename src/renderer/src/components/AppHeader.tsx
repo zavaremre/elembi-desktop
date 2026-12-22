@@ -27,11 +27,15 @@ const NAV: { id: Section; key: Key }[] = [
 
 /**
  * The TV's header (elembi-mobile apps/tv-android shell/TvHeader.kt): "elembi" with the live dot at the
- * left, the tabs in a capsule centred on the window with one lens behind them, search and settings at
- * the right. It is part of the page, as on the TV: it scrolls away with the content. The TV's dark veil
- * behind it is left out (Emre, 2026-12-20, as on the phones): the picture under the header shows as it
- * is, and the capsule and the round buttons read on their own frosted ground.
+ * left, the tabs in a capsule centred on the window with one lens behind them, the search field and
+ * settings at the right. It is part of the page, as on the TV: it scrolls away with the content. The TV's
+ * dark veil behind it is left out (Emre, 2026-12-20, as on the phones): the picture under the header shows
+ * as it is, and everything in the header reads on its own frosted ground.
  * The lens rests dim on the open tab and turns white under the pointer, as focus does on the TV.
+ *
+ * The search field (Emre, 2026-12-22) is a button in a field's shape: it opens the search page, where the
+ * typing happens. It gives way to the capsule, which stays centred: up to 240 px, then what the right side
+ * has left, then a round button with the magnifier alone.
  */
 export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: AppHeaderProps): React.JSX.Element {
   const t = useT()
@@ -74,8 +78,8 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
       {/* The window's title bar on macOS: the header scrolls away, so a strip stays to drag it by. */}
       <span className="drag pointer-events-none fixed inset-x-0 top-0 z-60 h-6" aria-hidden="true" />
       <header className="drag relative z-60 flex h-[var(--header)] shrink-0 items-center px-[var(--pad)]">
-        <div className="drag grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <div className="flex items-center gap-[calc(var(--u)*16)]">
+        <div className="drag grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+          <div className="flex min-w-0 items-center gap-[calc(var(--u)*16)]">
             {canGoBack ? (
               <button type="button" onClick={onBack} aria-label={t('shell.back')} title={t('shell.back')} className="nodrag btn-icon is-frosted flex-none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -89,12 +93,12 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
           <nav
             ref={navRef}
             aria-label={t('shell.nav')}
-            className="nodrag relative flex gap-[calc(var(--u)*2)] rounded-full border border-white/16 bg-[rgb(28_32_38/.78)] p-[calc(var(--u)*5)] backdrop-blur-[28px] backdrop-saturate-[1.6]"
+            className="frosted nodrag relative flex gap-[calc(var(--u)*2.67)] rounded-full p-[calc(var(--u)*5.33)]"
             onMouseLeave={release}
           >
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute top-[calc(var(--u)*5)] bottom-[calc(var(--u)*5)] z-0 rounded-full transition-[left,width,background-color] duration-[240ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${
+              className={`pointer-events-none absolute inset-y-[calc(var(--u)*5.33)] z-0 rounded-full transition-[left,width,background-color] duration-[240ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${
                 reached ? 'bg-white' : 'bg-white/18'
               }`}
               style={{ left: lens.left, width: lens.width, opacity: lens.width ? 1 : 0 }}
@@ -109,7 +113,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
                 onMouseEnter={() => reach(item.id)}
                 onFocus={() => reach(item.id)}
                 onBlur={release}
-                className={`relative z-1 h-[max(34px,calc(var(--u)*50))] rounded-full px-[calc(var(--u)*22)] text-[max(13.5px,calc(var(--u)*21))] font-medium tracking-[-0.01em] transition-colors duration-150 ${
+                className={`relative z-1 h-[max(34px,calc(var(--u)*53.33))] rounded-full px-[calc(var(--u)*24)] text-[max(13.5px,calc(var(--u)*20))] font-medium tracking-[-0.01em] transition-colors duration-150 ${
                   reached === item.id ? 'text-ink' : section === item.id ? 'text-tx' : 'text-white/70'
                 }`}
               >
@@ -118,19 +122,20 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
             ))}
           </nav>
 
-          <div className="drag flex items-center justify-end gap-[calc(var(--u)*12)]">
+          <div className="drag @container flex min-w-0 items-center justify-end gap-[calc(var(--u)*10.67)]">
             <button
               type="button"
               onClick={onSearch}
               aria-label={t('shell.search')}
               aria-current={section === 'find' ? 'page' : undefined}
               title={t('shell.search')}
-              className="nodrag btn-icon is-frosted"
+              className="frosted nodrag flex h-[var(--header-control)] w-[calc(var(--u)*320)] min-w-0 shrink items-center gap-[max(8px,calc(var(--u)*13.33))] rounded-full px-[max(14px,calc(var(--u)*21.33))] text-white/70 transition-colors duration-150 hover:bg-[rgb(52_57_65/.86)] hover:text-tx aria-[current=page]:bg-white aria-[current=page]:text-ink @max-[156px]:w-[var(--header-control)] @max-[156px]:flex-none @max-[156px]:justify-center @max-[156px]:px-0"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <svg className="h-[max(15px,calc(var(--u)*22.67))] w-[max(15px,calc(var(--u)*22.67))] flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
               </svg>
+              <span className="truncate text-[max(13.5px,calc(var(--u)*20))] font-medium @max-[156px]:hidden">{t('shell.searchField')}</span>
             </button>
             <button
               type="button"
@@ -138,7 +143,7 @@ export function AppHeader({ section, onSection, onSearch, canGoBack, onBack }: A
               aria-label={t('shell.settings')}
               aria-current={section === 'settings' ? 'page' : undefined}
               title={t('shell.settings')}
-              className="nodrag btn-icon is-frosted"
+              className="nodrag btn-icon is-frosted flex-none"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
                 <circle cx="12" cy="12" r="3.2" />
