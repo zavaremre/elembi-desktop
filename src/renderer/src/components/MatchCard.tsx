@@ -46,7 +46,7 @@ function sidesOf(match: Match, badges: Map<string, string>): [Side, Side] {
 function Line({ side }: { side: Side }): React.JSX.Element {
   return (
     <span className={`flex min-w-0 items-center gap-[calc(var(--u)*13.33)] text-[max(13.5px,calc(var(--u)*20))] leading-[1.6] font-medium ${side.behind ? 'text-tx2' : ''}`}>
-      <TeamCrest name={side.name} badge={side.badge} className="h-[max(20px,calc(var(--u)*32))] w-[max(20px,calc(var(--u)*32))]" />
+      <TeamCrest name={side.name} badge={side.badge} letters={2} className="h-[max(20px,calc(var(--u)*32))] w-[max(20px,calc(var(--u)*32))]" />
       <span className="min-w-0 flex-1 truncate">{side.name}</span>
       {side.goals !== null ? (
         <span className={`text-[max(15px,calc(var(--u)*22.67))] leading-none font-semibold tabular-nums ${side.behind ? 'text-white/55' : ''}`}>{side.goals}</span>
@@ -60,7 +60,7 @@ function Facing({ sides, stacked }: { sides: [Side, Side]; stacked: boolean }): 
   const crest = stacked ? 'h-[calc(var(--u)*117.33)] w-[calc(var(--u)*117.33)]' : 'h-[calc(var(--u)*85.33)] w-[calc(var(--u)*85.33)]'
   const team = (side: Side): React.JSX.Element => (
     <span className="flex min-w-0 flex-1 flex-col items-center gap-[calc(var(--u)*13.33)]">
-      <TeamCrest name={side.name} badge={side.badge} className={crest} />
+      <TeamCrest name={side.name} badge={side.badge} letters={3} className={crest} />
       <span className={`line-clamp-2 max-w-full text-center text-[max(13.5px,calc(var(--u)*20))] leading-[1.35] font-medium ${side.behind ? 'text-tx2' : ''}`}>{side.name}</span>
     </span>
   )

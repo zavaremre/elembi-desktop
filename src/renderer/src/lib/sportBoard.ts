@@ -247,17 +247,6 @@ export function posterState(entry: BoardEntry): PosterState {
   return { kind: 'upcoming' }
 }
 
-/** A side's letters on its plate when there is no crest: "Real Madrid" RM, "Galatasaray" GAL, "Miami" MIA. */
-export function teamInitials(name: string): string {
-  const words = name
-    .replace(/[^\p{L}\p{N} ]+/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
-  const letters = words.length > 1 ? words.slice(0, 3).map((word) => [...word][0] ?? '').join('') : [...(words[0] ?? '')].slice(0, 3).join('')
-  // Turkish capitals only for a Turkish name: "Miami" is MIA, "Kasımpaşa" KAS, "İstanbulspor" İST.
-  return letters.toLocaleUpperCase(/[çğıİöşüÇĞÖŞÜ]/.test(name) ? 'tr' : 'en')
-}
-
 /** Where each item starts, and after the last one the list's whole height. */
 export function offsetsOf(heights: readonly number[]): number[] {
   const offsets = [0]

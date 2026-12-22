@@ -14,7 +14,6 @@ import {
   offsetsOf,
   posterState,
   posterUnit,
-  teamInitials,
   visibleRange,
   type BoardEntry,
   type BoardSection
@@ -206,16 +205,6 @@ describe('a card', () => {
     expect(next && posterState(next)).toEqual({ kind: 'upcoming' })
     const [tape] = boardEntries([match('Tape', at(11), { tag: 'replay', airedAt: at(9) })], at(12))
     expect(tape && posterState(tape)).toEqual({ kind: 'recorded', tag: 'replay', aired: { at: at(9), earlierDay: false } })
-  })
-
-  it('puts a side’s letters on its plate when it has no crest', () => {
-    expect(teamInitials('Real Madrid')).toBe('RM')
-    expect(teamInitials('Galatasaray')).toBe('GAL')
-    expect(teamInitials('İstanbul Başakşehir')).toBe('İB')
-    expect(teamInitials('Paris Saint-Germain')).toBe('PSG')
-    expect(teamInitials('Miami')).toBe('MIA')
-    expect(teamInitials('Kasımpaşa')).toBe('KAS')
-    expect(teamInitials('İstanbulspor')).toBe('İST')
   })
 })
 
