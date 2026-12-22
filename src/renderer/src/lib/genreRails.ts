@@ -9,7 +9,7 @@ export const GENRE_RAIL_SIZE = 20
  */
 export const GENRE_RAIL_MIN = 8
 /** TMDB's "TV Movie" is a format rather than a genre anyone browses by. */
-const TV_MOVIE = 10770
+export const TV_MOVIE_GENRE = 10770
 
 export interface GenreRail {
   genre: Genre
@@ -37,7 +37,7 @@ export function buildGenreRails(
   const shown = new Set<string>()
   const rails: GenreRail[] = []
   for (const genre of genres) {
-    if (genre.kind !== 'movie' || genre.id === TV_MOVIE) continue
+    if (genre.kind !== 'movie' || genre.id === TV_MOVIE_GENRE) continue
     const items: VodItem[] = []
     for (const item of ranked) {
       if (items.length === GENRE_RAIL_SIZE) break
