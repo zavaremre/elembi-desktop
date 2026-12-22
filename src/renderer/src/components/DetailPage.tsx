@@ -244,7 +244,7 @@ export function DetailPage({
         {related.filter((row) => row.kind === 'collection').map(relatedRow)}
 
         {detail.cast.length > 0 ? (
-          <Row title={t('detail.castTitle')} meta={t('detail.cast', { n: detail.cast.length })}>
+          <Row title={t('detail.castTitle')} note={t('detail.cast', { n: detail.cast.length })}>
             {detail.cast.map((person) => (
               <PersonCard
                 key={person.id}

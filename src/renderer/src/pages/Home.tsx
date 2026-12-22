@@ -250,7 +250,7 @@ export function Home({
       <main className="shell relative z-4 pb-[calc(var(--u)*96)]">
 
         {recent.length > 0 ? (
-          <Row title={t('row.continue')}>
+          <Row title={t('row.continue')} note={t('row.tagline.continue')}>
             {recent.map((entry) =>
               entry.kind === 'channel' ? (
                 <RecentChannelCard
@@ -288,7 +288,7 @@ export function Home({
         ) : null}
 
         {platforms.length > 0 ? (
-          <Row title={t('home.platforms')} meta={t('home.platforms.meta', { n: platforms.length })}>
+          <Row title={t('home.platforms')} note={t('home.platforms.tagline')}>
             {platforms.map((entry) => (
               <PlatformCard
                 key={entry.key}
@@ -306,7 +306,8 @@ export function Home({
         {rows.hidden.has(POPULAR_MOVIES) ? null : (
           <Row
             title={t('row.popularMovies')}
-            meta={t('row.meta.tmdb')}
+            note={t('row.meta.tmdb')}
+            onSeeAll={() => onSeeAll('popular-movies')}
             loading={rows.waiting.has(POPULAR_MOVIES) || data.movies.loading || data.vod.loading}
             empty={data.movies.data?.length === 0 ? t('row.empty.movies') : undefined}
           >
@@ -326,7 +327,7 @@ export function Home({
         )}
 
         {newEpisodes.length >= 4 ? (
-          <Row title={t('home.newEpisodes')}>
+          <Row title={t('home.newEpisodes')} note={t('home.newEpisodes.meta')}>
             {newEpisodes.map((item) => {
               const image = artworkFor(`series-${item.id}`, item.cover)
               return (
@@ -351,10 +352,7 @@ export function Home({
         ) : null}
 
         {favorites.rows.length > 0 ? (
-          <Row
-            title={t('fav.title')}
-            meta={t('common.count.titles', { n: favorites.rows.length })}
-          >
+          <Row title={t('fav.title')} note={t('fav.tagline')} onSeeAll={() => onSeeAll('favorites')}>
             {favorites.rows.slice(0, 18).map((row) => (
               <PosterCard
                 key={row.key}
@@ -372,7 +370,7 @@ export function Home({
         {/* Hidden rather than shown near-empty: a catalogue that gained nothing
             has nothing to say here. */}
         {fresh.length >= 4 ? (
-          <Row title={t('home.fresh')} meta={t('home.fresh.provider')}>
+          <Row title={t('home.fresh')} note={t('home.fresh.tagline')}>
             {fresh.map((item) => (
               <PosterCard
                 key={`${item.kind}-${item.id}`}
@@ -397,7 +395,8 @@ export function Home({
         {rows.hidden.has(POPULAR_SERIES) ? null : (
           <Row
             title={t('row.popularSeries')}
-            meta={t('row.meta.tmdb')}
+            note={t('row.meta.tmdb')}
+            onSeeAll={() => onSeeAll('popular-series')}
             loading={rows.waiting.has(POPULAR_SERIES) || data.series.loading || data.providerSeries.loading}
             empty={data.series.data?.length === 0 ? t('row.empty.series') : undefined}
           >
@@ -417,10 +416,7 @@ export function Home({
         )}
 
         {(data.people.data ?? []).length > 0 ? (
-          <Row
-            title={t('row.people')}
-            loading={data.people.loading}
-          >
+          <Row title={t('row.people')} note={t('row.tagline.week')}>
             {(data.people.data ?? []).map((person) => (
               <PersonCard
                 key={person.id}
@@ -445,12 +441,7 @@ export function Home({
                 </Row>
               ))
           : genreRails.map(({ genre, items }) => (
-              <Row
-                key={`genre-${genre.id}`}
-                title={genre.name}
-                action={t('common.seeAll')}
-                onAction={() => onOpenGenre(genre)}
-              >
+              <Row key={`genre-${genre.id}`} title={genre.name} onSeeAll={() => onOpenGenre(genre)} endCard>
                 {items.map((item) => {
                   const image = poster(facts.get(titleKey(item))?.poster) ?? item.cover
                   return (
@@ -465,7 +456,7 @@ export function Home({
                          dub-or-subtitle lookup is one panel request per film,
                          and the genre rows hold a few hundred of them. */
                       audio={item.audio}
-                            {...favOf(item.kind, item.id, item.name, image)}
+                      {...favOf(item.kind, item.id, item.name, image)}
                       onOpen={() => onPlayVod(item)}
                     />
                   )

@@ -184,7 +184,7 @@ export function ProviderBrowser({
       </div>
 
       {chips.length > 1 ? (
-        <div className="scroller mt-[calc(var(--u)*4)] [--fade:0px]" role="group" aria-label={t('browse.category')}>
+        <div className="scroller mt-[calc(var(--u)*4)] gap-[calc(var(--u)*12)]" role="group" aria-label={t('browse.category')}>
           <button type="button" className="chip" aria-pressed={!filter.category} onClick={() => filter.setCategory('')}>
             {t('browse.all')}
           </button>

@@ -36,9 +36,10 @@
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  /* The boards' radii at desktop size: card 24, poster 20, bento 28, panel 34 at 1080p. */
+  /* The boards' radii at desktop size: card and poster 24 (18 px at 1440), bento 28, panel 34, the hero 37. */
   --radius-card: calc(var(--u) * 24);
-  --radius-poster: calc(var(--u) * 20);
+  --radius-poster: calc(var(--u) * 24);
+  --radius-hero: calc(var(--u) * 37.33);
   --radius-bento: calc(var(--u) * 28);
   --radius-panel: calc(var(--u) * 34);
 
@@ -65,23 +66,29 @@
 
   /* ═══ BASE ═══ */
   /*
-   * The page's gutter, and with it the TV's centred container: 120 of 1920 on the TV board (6.25 %),
-   * never under 32 px, and on a very wide screen as much as keeps the content at 1840 px wide.
+   * The page's gutter: 72 of 1440 on the home board "02 · Vitrin" (5 %), never under 32 px, and on a very
+   * wide screen as much as keeps the content at 1840 px wide.
    */
   :root {
     /*
      * One px of the TV's 1920 x 1080 boards (elembi-mobile apps/tv-android, ui/DesignScale.kt), in this
      * window: 0.75 at 1440, as the TV's own desktop scale has it, never under 0.6 (a 1100 px window) and
      * never over 1 (the board itself). Every TV measure below is written as calc(var(--u) * <board px>).
+     * The home board "02 · Vitrin" is drawn at 1440, so its measures are divided by 0.75: 168 px is 224.
      */
     --u: clamp(0.6px, calc(100vw / 1920), 1px);
-    /* The TV header's 112 board px (DesignScale.HEADER). */
-    --header: max(64px, calc(var(--u) * 112));
-    --pad: max(32px, 6.25vw, calc((100vw - 1840px) / 2));
-    /* Card widths in a row: a poster is the board's 210 of 1680 (an eighth of the container), a wide
-       card (channel, match, something half watched) twice that minus the gap. */
-    --poster-w: max(118px, calc(var(--u) * 210));
+    /* 88 px at 1440, and its round buttons and search field 44. */
+    --header: max(64px, calc(var(--u) * 117.33));
+    --header-control: max(38px, calc(var(--u) * 58.67));
+    --pad: max(32px, 5vw, calc((100vw - 1840px) / 2));
+    /* Card widths in a row, at 1440: a poster is 168 px (seven and the start of the next fit), something
+       half watched 309 (four), a channel or a match a little under that. */
+    --poster-w: max(118px, calc(var(--u) * 224));
+    --recent-w: max(220px, calc(var(--u) * 412));
     --wide-w: max(200px, calc(var(--u) * 316));
+    /* Between two cards of a row, and between two sections (20 and 56 px at 1440). */
+    --rail-gap: calc(var(--u) * 26.67);
+    --section-gap: calc(var(--u) * 74.67);
   }
   * {
     box-sizing: border-box;
@@ -161,18 +168,21 @@
   }
   /*
    * Room for the traffic lights, which the system paints over the page: three
-   * dots running from 18px to 73px, measured off a screenshot. The header is
-   * the title bar, so its first item has to start clear of them.
+   * dots running from 18px to 73px across and 17px to 29px down, measured off a
+   * screenshot. The header is the title bar, so its first item has to be clear
+   * of them.
    *
    * The whole gutter widens rather than the header's alone. Padding only the
    * header leaves the logo out of line with every heading under it, and the
    * eye reads that as a mistake long before it reads it as a system inset.
-   * One number keeps the column true from the logo down to the last row, and
-   * it is the one to turn if the logo ever sits too near the lights: 96 leaves
-   * 23px, 80 left 7px and read as crowded.
+   * One number keeps the column true from the logo down to the last row. At 72
+   * the logo starts where the lights end; what keeps it clear of them is the
+   * header's height, which puts the logo and the back button below the dots
+   * (76 is the least that does).
    */
   :root[data-platform='darwin'] {
-    --pad: max(96px, 6.25vw, calc((100vw - 1840px) / 2));
+    --header: max(76px, calc(var(--u) * 117.33));
+    --pad: max(72px, 5vw, calc((100vw - 1840px) / 2));
   }
   .scroll-y {
     overflow-y: auto;
@@ -235,11 +245,10 @@
   .art.flat::after {
     background: none;
   }
-  /* The TV's poster: 2:3, 20 px corners, a hairline, no scrim over the art. */
+  /* A poster: 2:3, no hairline, no scrim over the art. */
   .poster {
     aspect-ratio: 2 / 3;
     border-radius: var(--radius-poster);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
   }
   .art.poster::after {
     background: none;
@@ -307,24 +316,23 @@
     transform: none;
     cursor: default;
   }
+  /* No border: the ground alone says it can be pressed ("02 · Vitrin"). */
   .btn-glass {
-    background: rgb(255 255 255 / 0.12);
-    border: 1px solid rgb(255 255 255 / 0.3);
+    background: rgb(255 255 255 / 0.16);
     color: var(--color-tx);
   }
   .btn-round {
     width: max(38px, calc(var(--u) * 60));
     padding: 0;
   }
-  /* The header's round buttons and the heart beside Play (SPEC: 52 and 64). */
+  /* The heart beside Play, the arrows of a section, the header's round buttons. */
   .btn-icon {
     display: grid;
     place-items: center;
     width: max(36px, calc(var(--u) * 52));
     height: max(36px, calc(var(--u) * 52));
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.12);
-    border: 1px solid rgb(255 255 255 / 0.3);
+    background: rgb(255 255 255 / 0.16);
     color: var(--color-tx);
     transition:
       background-color 0.15s ease,
@@ -339,7 +347,6 @@
   .btn-icon[aria-pressed='true'],
   .btn-icon[aria-current='page'] {
     background: #fff;
-    border-color: #fff;
     color: var(--color-ink);
   }
   .btn-icon:hover {
@@ -349,18 +356,47 @@
     width: max(38px, calc(var(--u) * 60));
     height: max(38px, calc(var(--u) * 60));
   }
-  /* In the header, straight over the picture with no band behind it: the tab capsule's own frosted ground, so the
-     glyph reads on a bright sky as on a dark one. Pointed at, it still turns white. */
-  .btn-icon.is-frosted {
+  /* In the header, straight over the picture with no band behind it: the ground the tab capsule, the search
+     field and the round buttons share, so they read on a bright sky as on a dark one. */
+  .frosted {
     background: rgb(28 32 38 / 0.78);
-    border-color: rgb(255 255 255 / 0.16);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+  }
+  /* Pointed at, a round button still turns white. */
+  .btn-icon.is-frosted {
+    width: var(--header-control);
+    height: var(--header-control);
+    background: rgb(28 32 38 / 0.78);
     -webkit-backdrop-filter: blur(28px) saturate(160%);
     backdrop-filter: blur(28px) saturate(160%);
   }
   .btn-icon.is-frosted:hover,
   .btn-icon.is-frosted[aria-current='page'] {
     background: #fff;
-    border-color: #fff;
+  }
+  .btn-icon.is-frosted svg {
+    width: max(16px, calc(var(--u) * 25));
+    height: max(16px, calc(var(--u) * 25));
+  }
+  /* A section's arrows: 32 px, the glyph dimmed and still where there is nothing further that way. */
+  .btn-icon.is-rail {
+    width: max(32px, calc(var(--u) * 42.67));
+    height: max(32px, calc(var(--u) * 42.67));
+    background: rgb(255 255 255 / 0.09);
+  }
+  .btn-icon.is-rail svg {
+    width: max(14px, calc(var(--u) * 20));
+    height: max(14px, calc(var(--u) * 20));
+  }
+  .btn-icon.is-rail:enabled:hover {
+    background: #fff;
+  }
+  .btn-icon.is-rail:disabled {
+    background: rgb(255 255 255 / 0.05);
+    color: rgb(246 247 249 / 0.34);
+    transform: none;
+    cursor: default;
   }
   /* A frosted surface for menus, sheets and the header's capsule. */
   .glass {
@@ -439,19 +475,39 @@
   .chip.is-on {
     font-weight: 600;
   }
-  /* A row's heading (SPEC: 26 px, 600) and the grey, upper-case count beside it (15 px). */
+  /* A section's heading (22 px at 1440) and the small grey note beside it (13). */
   .section-title {
-    font-size: max(17px, calc(var(--u) * 26));
+    font-size: max(18px, calc(var(--u) * 29.33));
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   .section-meta {
-    font-size: max(11px, calc(var(--u) * 15));
+    font-size: max(12px, calc(var(--u) * 17.33));
     font-weight: 500;
     color: rgb(255 255 255 / 0.55);
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
+  }
+  /* A card's two lines: its name (14 px at 1440), and the smaller grey one under it (13). */
+  .card-name {
+    display: block;
+    font-size: max(13px, calc(var(--u) * 18.67));
+    line-height: 1.43;
+    font-weight: 500;
+    color: var(--color-tx);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .card-meta {
+    display: block;
+    font-size: max(12px, calc(var(--u) * 17.33));
+    line-height: 1.4;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.55);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .page-title {
     font-size: max(26px, calc(var(--u) * 40));
@@ -593,14 +649,13 @@
 
   /* ═══ HORIZONTAL RAIL ═══ */
   /*
-   * A row as on the TV: its cards start on the container's left edge and fade out over the last part of
-   * the container, never running on past it. The padding above and below leaves room for a card's hover
-   * lift and the keyboard's ring.
+   * A row runs the window's full width: at rest its first card stands on the line of the heading, and the
+   * last ones run off the right edge, which says there is more better than a fade did. The padding above
+   * and below leaves room for a card's hover lift and the keyboard's ring.
    */
   .scroller {
     display: flex;
-    /* The TV's rail (ui/Carousel.kt): cards 20 apart, 16 of room above and below for a card's growth. */
-    gap: calc(var(--u) * 20);
+    gap: var(--rail-gap);
     overflow-x: auto;
     padding: calc(var(--u) * 16) var(--pad);
     scroll-snap-type: x proximity;
@@ -608,10 +663,6 @@
        rail rests at scrollLeft 0 instead of one padding in. */
     scroll-padding-inline: var(--pad);
     scrollbar-width: none;
-    /* Fading out from 84 % of the content column to its edge (TV_ROW_FADE_FROM). */
-    --fade: calc((100% - 2 * var(--pad)) * 0.16);
-    -webkit-mask: linear-gradient(90deg, transparent calc(var(--pad) - 20px), #000 var(--pad), #000 calc(100% - var(--pad) - var(--fade)), transparent calc(100% - var(--pad)));
-    mask: linear-gradient(90deg, transparent calc(var(--pad) - 20px), #000 var(--pad), #000 calc(100% - var(--pad) - var(--fade)), transparent calc(100% - var(--pad)));
   }
   .scroller::-webkit-scrollbar {
     display: none;

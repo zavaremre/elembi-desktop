@@ -213,7 +213,7 @@ export function ProviderSeriesPage({
 
       <div className="pt-[calc(var(--u)*40)]">
         {detail && detail.cast.length > 0 ? (
-          <Row title={t('detail.castTitle')} meta={t('detail.cast', { n: detail.cast.length })}>
+          <Row title={t('detail.castTitle')} note={t('detail.cast', { n: detail.cast.length })}>
             {detail.cast.map((person) => (
               <PersonCard
                 key={person.id}

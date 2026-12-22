@@ -22,7 +22,7 @@ interface RelatedRowProps {
 export function RelatedRow({ row, facts, onOpenTmdb, onOpenVod }: RelatedRowProps): React.JSX.Element {
   const t = useT()
   return (
-    <Row title={row.title} meta={row.meta}>
+    <Row title={row.title} note={row.meta}>
       {row.cards.map((card) => {
         if (card.source === 'tmdb') {
           const { item } = card

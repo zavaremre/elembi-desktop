@@ -145,11 +145,9 @@ export function LiveTvPage({ channels, recentChannels, favorites, loading, onPla
         ) : (
           sections.map((section, index) =>
             section.locked ? (
-              <div key={section.key} className="pt-[calc(var(--u)*12)]">
-                <Row title={section.title} skeleton="still">
-                  <AdultLockedCard count={section.channels.length} onAsk={() => adult.request(() => undefined)} />
-                </Row>
-              </div>
+              <Row key={section.key} title={section.title} skeleton="still">
+                <AdultLockedCard count={section.channels.length} onAsk={() => adult.request(() => undefined)} />
+              </Row>
             ) : (
             <ChannelRow
               key={section.key}
@@ -186,9 +184,8 @@ interface ChannelRowProps {
   onHover: (channel: Channel) => void
 }
 
-/** One row, 40 below the last (LivePage.kt; 28 of it is the row's own foot). Its cards and their guide are drawn once it nears the window. */
+/** One row. Its cards and their guide are drawn once it nears the window. */
 function ChannelRow({ title, channels, eager, onSeeAll, onPlay, onHover }: ChannelRowProps): React.JSX.Element {
-  const t = useT()
   const [near, setNear] = useState(Boolean(eager))
   const holder = useRef<HTMLDivElement>(null)
 
@@ -206,9 +203,9 @@ function ChannelRow({ title, channels, eager, onSeeAll, onPlay, onHover }: Chann
   }, [near])
 
   return (
-    <div ref={holder} className={`pt-[calc(var(--u)*12)] ${near ? '' : 'min-h-[calc(var(--u)*330)]'}`}>
+    <div ref={holder} className={near ? undefined : 'min-h-[calc(var(--u)*330)]'}>
       {near ? (
-        <GuidedRow title={title} channels={channels} onSeeAll={onSeeAll} onPlay={onPlay} onHover={onHover} seeAll={t('common.seeAll')} />
+        <GuidedRow title={title} channels={channels} onSeeAll={onSeeAll} onPlay={onPlay} onHover={onHover} />
       ) : (
         <h2 className="section-title px-[var(--pad)]">{title}</h2>
       )}
@@ -216,11 +213,11 @@ function ChannelRow({ title, channels, eager, onSeeAll, onPlay, onHover }: Chann
   )
 }
 
-function GuidedRow({ title, channels, seeAll, onSeeAll, onPlay, onHover }: Omit<ChannelRowProps, 'eager'> & { seeAll: string }): React.JSX.Element {
+function GuidedRow({ title, channels, onSeeAll, onPlay, onHover }: Omit<ChannelRowProps, 'eager'>): React.JSX.Element {
   /* What each card shows now, from the XMLTV guide on disk: never a panel request. */
   const guide = useRecentGuide(channels.map((channel) => channel.id))
   return (
-    <Row title={title} skeleton="still" action={onSeeAll ? seeAll : undefined} onAction={onSeeAll}>
+    <Row title={title} skeleton="still" onSeeAll={onSeeAll}>
       {channels.map((channel) => (
         <ChannelCard
           key={channel.id}

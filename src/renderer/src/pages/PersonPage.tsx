@@ -41,7 +41,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
 
   const rail = (title: string, items: TmdbItem[]): React.JSX.Element | null =>
     items.length > 0 ? (
-      <Row title={title} meta={t('detail.inProvider', { n: items.length })}>
+      <Row title={title} note={t('detail.inProvider', { n: items.length })}>
         {items.map((item) => (
           <PosterCard
             key={`${item.kind}-${item.id}`}
