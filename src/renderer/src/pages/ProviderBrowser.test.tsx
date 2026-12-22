@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CatalogueFact, CatalogueFactsUpdate, Genre, VodItem } from '@shared/types'
+
+const DRAMA = 18
+const COMEDY = 35
+
+const GENRES: Genre[] = [
+  { id: DRAMA, name: 'Dram', kind: 'movie' },
+  { id: COMEDY, name: 'Komedi', kind: 'movie' },
+  { id: DRAMA, name: 'Dram', kind: 'tv' }
+]
+
+const film = (id: number, patch: Partial<VodItem> = {}): VodItem => ({
+  id,
+  kind: 'vod',
+  name: `Film ${id}`,
+  cover: null,
+  rating: null,
+  group: 'Paket A',
+  country: null,
+  audio: null,
+  added: id,
+  ...patch
+})
+const fact = (genres: number[] | null, year: number | null = null): CatalogueFact => ({ genres, year, budget: null })
+
+const FILMS = [
+  film(1, { name: 'Uzak Kıyı', rating: 8.1 }),
+  film(2, { name: 'Zirve', rating: 5.2 }),
+  film(3, { name: 'Bilinmeyen' }),
+  film(4, { name: 'Gece Örneği', group: 'Paket B', adult: true })
+]
+
+const FACTS: Record<string, CatalogueFact> = {
+  'vod-1': fact([DRAMA], 1994),
+  'vod-2': fact([COMEDY, DRAMA], 2008),
+  'vod-3': fact([])
+}
+
+const wantBudgets = vi.fn(async () => true)
+
+interface MountOptions {
+  update?: Partial<CatalogueFactsUpdate>
+  /** What the viewer says to "are you over 18?". */
+  isOver18?: boolean
+  items?: VodItem[]
+  page?: { kind: 'vod' | 'series' | 'both'; categories?: string[] }
+}
+
+/** The page on a store of its own: the facts are held for the app's life, and a test must not see another's. */
+async function mount({ update = {}, isOver18 = false, items = FILMS, page = { kind: 'vod' } }: MountOptions = {}): Promise<{
+  asked: ReturnType<typeof vi.fn>
+}> {
+  vi.stubGlobal('elembi', {
+    art: {
+      posters: async () => ({}),
+      onChanged: () => () => undefined,
+      catalogue: async () => ({ isFull: true, facts: FACTS, state: 'active', ...update }),
+      wantBudgets
+    }
+  })
+  vi.resetModules()
+  const { ProviderBrowser } = await import('./ProviderBrowser')
+  const { AdultGateContext } = await import('@/hooks/useAdultGate')
+  const { LanguageProvider } = await import('@/i18n')
+  const asked = vi.fn()
+  /* As the app does it: the answer is kept, then what was asked for goes on. */
+  function AdultGate({ children }: { children: React.ReactNode }): React.JSX.Element {
+    const [confirmed, setConfirmed] = useState(false)
+    const request = (onConfirmed: () => void): void => {
+      asked()
+      if (!isOver18) return
+      setConfirmed(true)
+      onConfirmed()
+    }
+    return <AdultGateContext.Provider value={{ confirmed, request, revoke: () => setConfirmed(false) }}>{children}</AdultGateContext.Provider>
+  }
+  await act(
+    async () =>
+      void render(
+        <LanguageProvider lang="tr">
+          <AdultGate>
+            <ProviderBrowser title="Filmler" items={items} genres={GENRES} loading={false} onPlayVod={vi.fn()} {...page} />
+          </AdultGate>
+        </LanguageProvider>
+      )
+  )
+  return { asked }
+}
+
+/** The chips row on the page; the open sheet has a list of the same name. */
+const genreRow = (): HTMLElement => {
+  const row = screen.getAllByRole('group', { name: 'Türler' }).find((group) => !group.closest('[role="dialog"]'))
+  if (!row) throw new Error('no genre row on the page')
+  return row
+}
+const chips = (): string[] =>
+  within(genreRow())
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? '')
+const chip = (name: string): HTMLElement => within(genreRow()).getByRole('button', { name })
+const posters = (): string[] =>
+  FILMS.map((item) => item.name).filter((name) => screen.queryAllByRole('button', { name: new RegExp(name) }).length > 0)
+const openSheet = (): HTMLElement => {
+  fireEvent.click(screen.getByRole('button', { name: 'Sırala ve filtrele' }))
+  return screen.getByRole('dialog', { name: 'Sırala ve filtrele' })
+}
+
+describe('ProviderBrowser', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      }
+    )
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      }
+    )
+    Element.prototype.scrollTo = vi.fn()
+    wantBudgets.mockClear()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('lists TMDB’s genres with counts, and nowhere the provider’s categories', async () => {
+    await mount()
+    expect(chips()).toEqual(['Tümü, 3 film', 'Dram, 2 film', 'Komedi, 1 film', 'Yetişkin (18+), 1 film'])
+    openSheet()
+    expect(document.body.textContent).not.toContain('Paket')
+  })
+
+  it('shows a genre’s titles, and all of them again when its chip is pressed once more', async () => {
+    await mount()
+    fireEvent.click(chip('Komedi, 1 film'))
+    expect(posters()).toEqual(['Zirve'])
+    fireEvent.click(chip('Komedi, 1 film'))
+    /* The one TMDB does not know is under "Tümü"; the adult one is not. */
+    expect(posters()).toEqual(['Uzak Kıyı', 'Zirve', 'Bilinmeyen'])
+  })
+
+  it('writes the year and the genre under a poster', async () => {
+    await mount()
+    expect(screen.getByText('1994 · Dram')).toBeTruthy()
+    expect(screen.getByText('2008 · Komedi')).toBeTruthy()
+  })
+
+  it('says how far the genres are while they are looked up', async () => {
+    await mount({ update: { facts: { ...FACTS, 'vod-3': fact(null) } } })
+    expect(screen.getByText('Türler hazırlanıyor · %66')).toBeTruthy()
+  })
+
+  it('says nothing once every title is answered for', async () => {
+    await mount()
+    expect(screen.queryByText(/hazırlanıyor/)).toBeNull()
+  })
+
+  describe('adult titles', () => {
+    it('asks the over-18 question and changes nothing until it is answered', async () => {
+      const { asked } = await mount()
+      fireEvent.click(chip('Yetişkin (18+), 1 film'))
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(posters()).toEqual(['Uzak Kıyı', 'Zirve', 'Bilinmeyen'])
+      expect(chip('Tümü, 3 film').getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it('shows them alone once it is answered', async () => {
+      await mount({ isOver18: true })
+      fireEvent.click(chip('Yetişkin (18+), 1 film'))
+      expect(posters()).toEqual(['Gece Örneği'])
+    })
+
+    it('offers no such choice where the panel has none', async () => {
+      await mount({ items: FILMS.filter((item) => !item.adult) })
+      expect(chips()).toEqual(['Tümü, 3 film', 'Dram, 2 film', 'Komedi, 1 film'])
+    })
+  })
+
+  describe('the sheet', () => {
+    it('narrows the page to a run of years, leaving a title without one out', async () => {
+      await mount()
+      const sheet = openSheet()
+      await act(async () => void fireEvent.change(within(sheet).getByRole('slider', { name: 'Başlangıç yılı' }), { target: { value: '2000' } }))
+      expect(posters()).toEqual(['Zirve'])
+      expect(within(sheet).getByRole('button', { name: '1 sonucu göster' })).toBeTruthy()
+      expect(chips().slice(0, 3)).toEqual(['Tümü, 1 film', 'Dram, 1 film', 'Komedi, 1 film'])
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Sıfırla' }))
+      expect(posters()).toEqual(['Uzak Kıyı', 'Zirve', 'Bilinmeyen'])
+    })
+
+    it('offers each order both ways', async () => {
+      await mount()
+      const sheet = openSheet()
+      const ways = (): string[] =>
+        within(within(sheet).getByRole('group', { name: 'Sıralama yönü' }))
+          .getAllByRole('button')
+          .map((button) => `${button.textContent}${button.getAttribute('aria-pressed') === 'true' ? '*' : ''}`)
+      expect(ways()).toEqual(['En yeni*', 'En eski'])
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Puan' }))
+      expect(ways()).toEqual(['En yüksek*', 'En düşük'])
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Ad' }))
+      expect(ways()).toEqual(['A-Z*', 'Z-A'])
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Z-A' }))
+      expect(ways()).toEqual(['A-Z', 'Z-A*'])
+    })
+
+    it('has the budgets fetched only when that order is picked, and says how far they are', async () => {
+      await mount()
+      const sheet = openSheet()
+      expect(wantBudgets).not.toHaveBeenCalled()
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Bütçe' }))
+      expect(wantBudgets).toHaveBeenCalledTimes(1)
+      expect(within(sheet).getByText('Bütçeler getiriliyor · %0')).toBeTruthy()
+    })
+
+    it('has no budget order for series, nor where TMDB is not asked', async () => {
+      await mount({ page: { kind: 'series' }, items: [film(9, { kind: 'series', name: 'Dizi' })] })
+      expect(within(openSheet()).queryByRole('button', { name: 'Bütçe' })).toBeNull()
+      cleanup()
+      await mount({ update: { state: 'off' } })
+      expect(within(openSheet()).queryByRole('button', { name: 'Bütçe' })).toBeNull()
+    })
+  })
+
+  it('keeps a platform’s page to its own titles, films and series under the same genres', async () => {
+    const items = [
+      film(1, { group: 'Platform' }),
+      film(2, { group: 'Başka' }),
+      film(1, { kind: 'series', name: 'Dizi 1', group: 'Platform' })
+    ]
+    await mount({
+      items,
+      page: { kind: 'both', categories: ['Platform'] },
+      update: { facts: { ...FACTS, 'series-1': fact([DRAMA], 2020) } }
+    })
+    expect(chips()).toEqual(['Tümü, 2 içerik', 'Dram, 2 içerik'])
+  })
+})

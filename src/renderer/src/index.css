@@ -508,6 +508,66 @@
   .chip.is-on {
     font-weight: 600;
   }
+  /*
+   * Two range inputs on one line (YearRangeSlider): the line and the chosen run between the handles are drawn here,
+   * and only the handles answer the pointer, so that the input lying on top does not cover the other one's.
+   */
+  .year-range {
+    --thumb: 24px;
+    position: relative;
+    height: 32px;
+  }
+  .year-range::before,
+  .year-range::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 999px;
+  }
+  .year-range::before {
+    inset-inline: 0;
+    background: rgb(255 255 255 / 0.18);
+  }
+  /* A handle's middle stops half its width short of the line's ends. */
+  .year-range::after {
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
+    right: calc(var(--thumb) / 2 + (100% - var(--thumb)) * (1 - var(--to)));
+    background: var(--color-tx);
+  }
+  .year-range input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    background: none;
+    outline: none;
+    pointer-events: none;
+  }
+  .year-range input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-tx);
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+    cursor: grab;
+    pointer-events: auto;
+  }
+  .year-range input:active::-webkit-slider-thumb {
+    cursor: grabbing;
+  }
+  .year-range input:focus-visible {
+    z-index: 2;
+  }
+  .year-range input:focus-visible::-webkit-slider-thumb {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
   /* A section's heading (22 px at 1440) and the small grey note beside it (13). */
   .section-title {
     font-size: max(18px, calc(var(--u) * 29.33));

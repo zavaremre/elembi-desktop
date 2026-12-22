@@ -71,6 +71,9 @@ const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection | HomeList
 const PALETTE_HINT_MOVIES = 4
 const PALETTE_HINT_SERIES = 2
 
+/** While TMDB's genres load; one array, so that a page does not go through its titles again on every render. */
+const NO_GENRES: Genre[] = []
+
 const DEFAULT_FILTERS: DiscoverFilters = {
   kind: 'all',
   query: '',
@@ -338,7 +341,7 @@ export function App(): React.JSX.Element {
     ? favorites
     : { ...favorites, rows: favorites.rows.filter((row) => !isAdultFavorite(row, adult)) }
 
-  /* One array for the Discover search, rebuilt only when the panel's lists change. */
+  /* One array for the Discover search and a platform's page, rebuilt only when the panel's lists change. */
   const catalogue = useMemo(
     () => [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])],
     [data.vod.data, data.providerSeries.data]
@@ -621,13 +624,14 @@ export function App(): React.JSX.Element {
         ? /* A platform's page holds its films and series together, as on the TV. */
           {
             title: providerScope.name,
-            dataset: { kind: 'vod' as const, items: [...(data.vod.data ?? []), ...(data.providerSeries.data ?? [])] },
+            kind: 'both' as const,
+            items: catalogue,
             state: { loading: data.vod.loading || data.providerSeries.loading, error: data.vod.error ?? data.providerSeries.error }
           }
-        : /* Films and Series keep the adult categories, behind the question; their All grid leaves them out. */
+        : /* Films and Series get the adult titles too, behind the question; their All grid leaves them out. */
         section === 'movies'
-        ? { title: t('page.movies'), dataset: { kind: 'vod' as const, items: data.allVod.data ?? [] }, state: data.allVod }
-        : { title: t('page.series'), dataset: { kind: 'series' as const, items: data.allSeries.data ?? [] }, state: data.allSeries }
+        ? { title: t('page.movies'), kind: 'vod' as const, items: data.allVod.data ?? [], state: data.allVod }
+        : { title: t('page.series'), kind: 'series' as const, items: data.allSeries.data ?? [], state: data.allSeries }
       : null
 
   const answerAdult = (confirmed: boolean): void => {
@@ -780,11 +784,13 @@ export function App(): React.JSX.Element {
           />
         ) : browser ? (
           <ProviderBrowser
-            title={providerScope?.name ?? browser.title}
-            dataset={browser.dataset}
+            /* Another list starts with its own choices: a genre chosen among the films is not one of the series. */
+            key={providerScope?.name ?? section}
+            title={browser.title}
+            kind={browser.kind}
+            items={browser.items}
+            genres={data.genres.data ?? NO_GENRES}
             loading={browser.state.loading}
-            guide={data.guide}
-            onPlayChannel={playChannel}
             onPlayVod={openVod}
             categories={providerScope?.categories}
             bento={

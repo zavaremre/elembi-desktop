@@ -154,7 +154,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const meta = [
     detail?.rating ? `★ ${score(detail.rating, t)}` : !detail && lead?.rating ? `★ ${score(lead.rating, t)}` : null,
     series && detail?.seasons ? t('season.seasons', { n: detail.seasons }) : null,
-    detail?.genres.length ? detail.genres.slice(0, 2).join(', ') : lead?.group || null
+    detail?.genres.slice(0, 2).join(', ')
   ]
     .filter(Boolean)
     .join(' · ')

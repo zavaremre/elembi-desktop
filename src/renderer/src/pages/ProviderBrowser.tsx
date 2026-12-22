@@ -1,31 +1,36 @@
 import { useMemo, useRef, useState } from 'react'
 import { BrowseTitle } from '@/components/BrowseTitle'
-import { ChannelCard } from '@/components/ChannelCard'
+import { GenreChips } from '@/components/GenreChips'
 import { useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
 import { ProviderFilterSheet } from '@/components/ProviderFilterSheet'
 import { TitleBento } from '@/components/TitleBento'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useAdultGate } from '@/hooks/useAdultGate'
+import { useCatalogueFacts } from '@/hooks/useCatalogueFacts'
+import { useHeld } from '@/hooks/useHeld'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
-import { useProviderFilter, type ProviderSort } from '@/hooks/useProviderFilter'
+import { useProviderFilter } from '@/hooks/useProviderFilter'
+import { useScrolledPast } from '@/hooks/useScrolledPast'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
+import { ADULT, titleGenres, titleMeta, titleYear, type BrowseKind, type BrowseSort, type Category, type SortField } from '@/lib/browseFilter'
+import { lookupNote, type LookupNote } from '@/lib/lookupNote'
 import { buildProviderIndex } from '@/lib/providerIndex'
 import type { BentoList } from '@/lib/bentoLists'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import { poster } from '@/lib/img'
 import { wordmarkFor } from '@/lib/wordmark'
-import type { Channel, NowNext, Progress, TmdbItem, VodItem } from '@shared/types'
-
-type Dataset = { kind: 'channels'; items: Channel[] } | { kind: 'vod'; items: VodItem[] } | { kind: 'series'; items: VodItem[] }
+import type { Genre, Progress, TmdbItem, VodItem } from '@shared/types'
 
 interface ProviderBrowserProps {
   title: string
-  dataset: Dataset
+  /** Films, series, or a platform's both. */
+  kind: BrowseKind
+  items: VodItem[]
+  /** TMDB's genres in the interface language. */
+  genres: readonly Genre[]
   /* A failed or held catalogue with nothing to show is App's one notice in place of the page (PageProblem). */
   loading: boolean
-  guide: Map<number, NowNext>
-  onPlayChannel: (channel: Channel) => void
   onPlayVod: (item: VodItem) => void
   /** Opens scoped to a platform's categories, as the platform cards do. */
   categories?: string[]
@@ -42,88 +47,102 @@ interface ProviderBrowserProps {
   }
 }
 
-const CHANNEL_SORTS: { value: ProviderSort; key: Key }[] = [
-  { value: 'number', key: 'browse.byNumber' },
-  { value: 'name', key: 'browse.byName' }
-]
+const SORTS: readonly SortField[] = ['added', 'score', 'name']
+/* TMDB gives a budget for films only. */
+const FILM_SORTS: readonly SortField[] = [...SORTS, 'budget']
 
-const VOD_SORTS: { value: ProviderSort; key: Key }[] = [
-  { value: 'newest', key: 'browse.newest' },
-  { value: 'rating', key: 'filter.sort.score' },
-  { value: 'name', key: 'browse.byName' }
-]
+const PAGE_TEXT = {
+  vod: { count: 'browse.countMovies', all: 'browse.allMovies' },
+  series: { count: 'browse.countSeries', all: 'browse.allSeries' },
+  both: { count: 'common.count.items', all: 'browse.allTitles' }
+} as const
 
-/** Only VodItem carries a `kind`, which makes it the discriminant. */
-/* A stable empty array, so the scope memo does not see a new one each render. */
-const EMPTY_SCOPE: string[] = []
+const GENRE_NOTES: Record<LookupNote['state'], Key> = { active: 'browse.genresPreparing', paused: 'browse.genresPaused' }
+const BUDGET_NOTES: Record<LookupNote['state'], Key> = { active: 'browse.budgetsPreparing', paused: 'browse.budgetsPaused' }
 
-const isVod = (entry: Channel | VodItem): entry is VodItem => 'kind' in entry
-const isChannel = (entry: Channel | VodItem): entry is Channel => !('kind' in entry)
-
-/** Browse the provider catalogue by country and category: live TV, movies, series. */
-export function ProviderBrowser({
-  title,
-  dataset,
-  loading,
-  guide,
-  onPlayChannel,
-  onPlayVod,
-  categories,
-  bento
-}: ProviderBrowserProps): React.JSX.Element {
+/** The provider's films, series or one platform's titles, by TMDB's genres, the years, the country and a search. */
+export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod, categories, bento }: ProviderBrowserProps): React.JSX.Element {
   const t = useT()
   const [sheetOpen, setSheetOpen] = useState(false)
-  const isChannels = dataset.kind === 'channels'
+  const gridTop = useRef<HTMLDivElement>(null)
   const adult = useAdultGate()
-  const filter = useProviderFilter<Channel | VodItem>(dataset.items, isChannels ? 'number' : 'newest', categories ?? EMPTY_SCOPE, !adult.confirmed)
-  /* An adult category is opened only after the over-18 question; "Hayır" leaves the chips as they were. */
-  const chooseCategory = (value: string): void => {
-    if (value && filter.adultCategories.has(value)) adult.request(() => filter.setCategory(value))
+  const { facts, state } = useCatalogueFacts()
+  /* Titles looked up while the viewer is down in the grid join it once they are back at its top, not under the pointer. */
+  const listFacts = useHeld(facts, useScrolledPast(gridTop))
+  const filter = useProviderFilter(items, {
+    kind,
+    scope: categories ?? null,
+    facts: listFacts,
+    genres,
+    hideAdult: !adult.confirmed,
+    locale: t('locale')
+  })
+  /* The adult titles are opened only after the over-18 question; "Hayır" leaves the choice as it was. */
+  const handleCategory = (value: Category | null): void => {
+    if (value === ADULT) adult.request(() => filter.setCategory(ADULT))
     else filter.setCategory(value)
   }
+  const handleSort = (sort: BrowseSort): void => {
+    filter.setSort(sort)
+    if (sort.field !== 'budget') return
+    window.elembi.art.wantBudgets().catch((error: unknown) => {
+      console.warn('[facts] budgets not asked for:', error instanceof Error ? error.message : error)
+    })
+  }
+  const noteText = (note: LookupNote | null, keys: Record<LookupNote['state'], Key>): string | null => {
+    if (!note) return null
+    return note.state === 'active' ? t(keys.active, { n: note.percent }) : t(keys.paused)
+  }
+  const genreNote = noteText(lookupNote(state, filter.genresKnown), GENRE_NOTES)
+  const budgetNote = filter.sort.field === 'budget' ? noteText(lookupNote(state, filter.budgetsKnown), BUDGET_NOTES) : null
+  const note = budgetNote ?? genreNote
   /*
    * A typed title is also looked up on TMDB, by every name it knows the title
    * by, within what the page and its filters allow: "room" finds the panel's
    * "Oda". Indexed only while searching, as the pool runs to thousands.
    */
-  const searching = !isChannels && filter.query.trim().length > 0
-  const titleIndex = useMemo(() => (searching ? buildProviderIndex(filter.pool.filter(isVod)) : null), [searching, filter.pool])
-  const listed = useMemo(() => new Set(filter.matched.filter(isVod).map(entryKey)), [filter.matched])
+  const searching = filter.query.trim().length > 0
+  const titleIndex = useMemo(() => (searching ? buildProviderIndex(filter.pool) : null), [searching, filter.pool])
+  const listed = useMemo(() => new Set(filter.matched.map(entryKey)), [filter.matched])
   const viaTmdb = useTmdbAtProvider(searching ? filter.query : '', titleIndex, listed)
   const hasMore = filter.visible.length < filter.total
   /* After every name match, so what the panel itself calls the title still comes first. */
-  const visibleVod = [...filter.visible.filter(isVod), ...(hasMore ? [] : viaTmdb.items)]
-  const tmdbPosters = useProviderPosters(visibleVod)
+  const visible = [...filter.visible, ...(hasMore ? [] : viaTmdb.items)]
+  const tmdbPosters = useProviderPosters(visible)
   /* Nothing until the lookup answers, so the card never swaps artwork. */
   const artworkFor = (key: string, cover: string | null): string | null =>
     poster(tmdbPosters.paths.get(key)) ?? (tmdbPosters.resolved.has(key) ? cover : null)
+  const thisYear = new Date().getFullYear()
+  const metaFor = (item: VodItem): string | null =>
+    titleMeta(
+      titleYear(item, facts, thisYear),
+      titleGenres(item, facts, kind)
+        .map((id) => filter.names.get(id))
+        .find(Boolean)
+    )
   const sentinelRef = useInfiniteScroll({ onMore: filter.showMore, enabled: hasMore && !loading, drawn: filter.visible.length })
 
-  /* Every category as a pill in one sideways row, as on the TV. */
-  const chips = filter.categories
-  const filtered = Boolean(filter.country || filter.category)
-
   const [searchOpen, setSearchOpen] = useState(false)
-  const gridTop = useRef<HTMLDivElement>(null)
   const toGrid = (): void => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     gridTop.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   }
-  const countKey = dataset.kind === 'series' ? 'browse.countSeries' : dataset.kind === 'vod' ? (categories ? 'common.count.items' : 'browse.countMovies') : 'live.channelCount'
+  const text = PAGE_TEXT[kind]
+  const hasChoices = state !== 'off' || filter.genres.length > 0 || filter.adultCount > 0
 
   return (
     <main className="shell pt-[calc(var(--u)*16)] pb-[calc(var(--u)*96)]">
       <BrowseTitle
         title={title}
         mark={categories ? wordmarkFor(categories) : null}
-        count={loading ? null : t(countKey, { n: filter.shown.length.toLocaleString(t('locale')) })}
+        count={loading ? null : t(text.count, { n: filter.shown.length.toLocaleString(t('locale')) })}
       />
 
-      {bento && !isChannels ? (
+      {bento ? (
         <div className="mt-[calc(var(--u)*26)]">
           <TitleBento
-            items={filter.shown.filter(isVod)}
-            series={dataset.kind === 'series'}
+            items={filter.shown}
+            series={kind === 'series'}
             talked={bento.talked}
             topRated={bento.topRated}
             progress={bento.progress}
@@ -138,13 +157,14 @@ export function ProviderBrowser({
       ) : null}
 
       <div ref={gridTop} className={`flex scroll-mt-[calc(var(--u)*24)] items-center gap-[calc(var(--u)*12)] px-[var(--pad)] ${bento ? 'mt-[calc(var(--u)*48)]' : 'mt-[calc(var(--u)*28)]'}`}>
-        <h2 className="section-title mr-auto">
-          {t(dataset.kind === 'series' ? 'browse.allSeries' : dataset.kind === 'vod' && !categories ? 'browse.allMovies' : 'browse.allTitles')}
-        </h2>
+        <div className="mr-auto flex min-w-0 items-baseline gap-[calc(var(--u)*16)]">
+          <h2 className="section-title whitespace-nowrap">{t(text.all)}</h2>
+          {note ? <span className="section-meta min-w-0">{note}</span> : null}
+        </div>
         {/* "Search titles" as on the TV; here it opens a field in its place, which searches this page. */}
         {searchOpen || filter.query ? (
           <label className="relative flex h-[max(38px,calc(var(--u)*60))] w-[min(calc(var(--u)*460),100%)] items-center">
-            <span className="sr-only">{isChannels ? t('browse.searchChannel') : t('browse.searchTitle')}</span>
+            <span className="sr-only">{t('browse.searchTitle')}</span>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-[calc(var(--u)*22)] text-white/70" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5" />
               <path d="m16 16 4.5 4.5" />
@@ -154,7 +174,7 @@ export function ProviderBrowser({
               value={filter.query}
               onChange={(e) => filter.setQuery(e.target.value)}
               onBlur={() => setSearchOpen(false)}
-              placeholder={isChannels ? t('browse.searchChannel') : t('browse.searchTitle')}
+              placeholder={t('browse.searchTitle')}
               className="h-full w-full rounded-full border border-white/30 bg-white/12 pr-12 pl-[calc(var(--u)*22+26px)] text-[max(14px,calc(var(--u)*21))] font-medium text-tx placeholder:text-white/55 focus:border-white focus:outline-none"
             />
             {filter.query ? (
@@ -179,42 +199,32 @@ export function ProviderBrowser({
             <path d="M4 7h16M7 12h10M10 17h4" />
           </svg>
           {t('browse.filter')}
-          {filtered ? <i className="absolute top-2 right-3 h-2 w-2 rounded-full bg-live" aria-hidden="true" /> : null}
+          {filter.isFiltered ? <i className="absolute top-2 right-3 h-2 w-2 rounded-full bg-live" aria-hidden="true" /> : null}
         </button>
       </div>
 
-      {chips.length > 1 ? (
-        <div className="scroller mt-[calc(var(--u)*4)] gap-[calc(var(--u)*12)]" role="group" aria-label={t('browse.category')}>
-          <button type="button" className="chip" aria-pressed={!filter.category} onClick={() => filter.setCategory('')}>
-            {t('browse.all')}
-          </button>
-          {chips.map((facet) => (
-            <button
-              key={facet.value}
-              type="button"
-              className="chip"
-              aria-pressed={facet.value === filter.category}
-              onClick={() => chooseCategory(facet.value === filter.category ? '' : facet.value)}
-            >
-              {facet.value}
-            </button>
-          ))}
+      {/* Drawn before the first genre is known, so that the grid does not move down when it is. */}
+      {loading || !hasChoices ? null : (
+        <div className="mt-[calc(var(--u)*24)] flex px-[var(--pad)]">
+          <GenreChips
+            genres={filter.genres}
+            allCount={filter.allCount}
+            adultCount={filter.adultCount}
+            value={filter.category}
+            countKey={text.count}
+            onSelect={handleCategory}
+          />
         </div>
-      ) : null}
+      )}
 
       <ProviderFilterSheet
         open={sheetOpen}
-        countries={filter.countries}
-        categories={filter.categories}
-        country={filter.country}
-        category={filter.category}
-        sorts={isChannels ? CHANNEL_SORTS : VOD_SORTS}
-        sort={filter.sort}
-        total={filter.total}
-        onSort={filter.setSort}
-        onCountry={filter.setCountry}
-        onCategory={chooseCategory}
-        onReset={filter.reset}
+        filter={filter}
+        sorts={kind === 'vod' && state !== 'off' ? FILM_SORTS : SORTS}
+        sortNote={budgetNote}
+        genreNote={genreNote}
+        onSort={handleSort}
+        onCategory={handleCategory}
         onClose={() => setSheetOpen(false)}
       />
 
@@ -226,37 +236,24 @@ export function ProviderBrowser({
         ) : (
           <>
             {/* The same grid as every whole list (ListPage): seven posters across at 1440. */}
-            <div
-              className={`mt-[calc(var(--u)*24)] grid gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)] ${
-                isChannels ? 'grid-cols-[repeat(auto-fill,minmax(var(--wide-w),1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]'
-              }`}
-            >
-              {dataset.kind === 'channels'
-                ? filter.visible
-                    .filter(isChannel)
-                    .map((channel) => (
-                      <ChannelCard
-                        key={channel.id}
-                        channel={channel}
-                        guide={guide.get(channel.id) ?? null}
-                        layout="grid"
-                        onPlay={() => onPlayChannel(channel)}
-                      />
-                    ))
-                : visibleVod.map((item) => (
-                    <PosterCard
-                      key={`${item.kind}-${item.id}`}
-                      title={item.name}
-                      image={artworkFor(`${item.kind}-${item.id}`, item.cover)}
-                      kind={item.kind}
-                      pending={!tmdbPosters.resolved.has(`${item.kind}-${item.id}`)}
-                      rating={item.rating}
-                      meta={item.group}
-                      audio={item.audio}
-                      layout="grid"
-                      onOpen={() => onPlayVod(item)}
-                    />
-                  ))}
+            <div className="mt-[calc(var(--u)*24)] grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
+              {visible.map((item) => {
+                const key = entryKey(item)
+                return (
+                  <PosterCard
+                    key={key}
+                    title={item.name}
+                    image={artworkFor(key, item.cover)}
+                    kind={item.kind}
+                    pending={!tmdbPosters.resolved.has(key)}
+                    rating={item.rating}
+                    meta={metaFor(item)}
+                    audio={item.audio}
+                    layout="grid"
+                    onOpen={() => onPlayVod(item)}
+                  />
+                )
+              })}
             </div>
 
             <div ref={sentinelRef} className="h-px" aria-hidden="true" />
