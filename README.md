@@ -100,10 +100,17 @@ everything.
 
 ![Films](docs/screenshots/05-movies.jpg)
 
-Country and category filters are derived from the catalogue rather than a table
-of names: the provider's own prefixes only reached 61% of series, and reading the
-rest from their category, their category's name and the catalogue's own make-up
-takes that to 100% without inventing a code the data has never seen.
+Films and series are listed by TMDB's genres, not by the provider's categories.
+The panel says nothing of genres, so after the catalogue is read the app looks
+each title up on TMDB in the background, no faster than some 30 a second, and
+keeps the answers in `title-facts.jsonl`: 12,000 titles take about ten minutes the
+first time and 2 MB.
+What TMDB does not know stays under **All**. Adult titles are never looked up.
+
+The country filter is derived from the catalogue rather than a table of names:
+the provider's own prefixes only reached 61% of series, and reading the rest from
+their category, their category's name and the catalogue's own make-up takes that
+to 100% without inventing a code the data has never seen.
 
 ### What the subscription just gained
 
@@ -203,7 +210,8 @@ There is no server behind this and no analytics of any kind. Everything lives in
 your own user-data directory, and the app talks only to your provider, TMDB and
 TheSportsDB. Two things are worth saying plainly: the Xtream protocol sends your
 username and password in the address of every request, and TMDB learns which
-titles you open. The full text is at
+titles you open and the names of the films and series your provider lists, adult
+ones excepted, as the app looks up their genres. The full text is at
 [elembi.com/privacy](https://elembi.com/privacy/), which the app links to under
 **Settings → About** along with the terms, the KVKK notice and the rest.
 
