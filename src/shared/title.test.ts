@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanReleaseName, displayTitle, nameVariants, splitTitleYear, titleWithoutYear } from './title'
+import { cleanReleaseName, displayTitle, nameVariants, parseTitle, sameTitle, splitTitleYear, titleWithoutYear } from './title'
 
 describe('splitTitleYear', () => {
   it('takes the year the provider puts at the end of a name', () => {
@@ -14,6 +14,41 @@ describe('splitTitleYear', () => {
     expect(splitTitleYear('1917')).toEqual({ title: '1917', year: null })
     expect(splitTitleYear('(2021)')).toEqual({ title: '(2021)', year: null })
     expect(titleWithoutYear('Agent 327: Operation Barbershop')).toBe('Agent 327: Operation Barbershop')
+  })
+})
+
+describe('parseTitle', () => {
+  it('takes the number, the year and the tags off a name', () => {
+    expect(parseTitle('069- Gece Treni (2010) 4K TR Dublaj')).toEqual({ tokens: ['gece', 'treni'], title: 'gece treni', year: 2010 })
+  })
+
+  it.each([
+    ['1917 (2019)', '1917', 2019],
+    ['1917 [2019] 4K TR Dublaj', '1917', 2019],
+    ['1917 - 2019', '1917', 2019],
+    ['1917 2019', '1917', 2019],
+    ['1917.2019.1080p', '1917', 2019],
+    ['1917 - 1917 (2019)', '1917', 2019],
+    ['069-2012 (2009)', '2012', 2009],
+    ['1984 (1984)', '1984', 1984]
+  ])('reads "%s", a name that is itself a year, as its title and its year', (name, title, year) => {
+    expect(parseTitle(name)).toEqual({ tokens: [title], title, year })
+  })
+
+  it('gives a number on its own no year: it may be the title', () => {
+    expect(parseTitle('1917')).toEqual({ tokens: ['1917'], title: '1917', year: null })
+    expect(parseTitle('1899 TR Dublaj')).toEqual({ tokens: ['1899'], title: '1899', year: null })
+  })
+
+  it('matches such a film with the name TMDB gives it, and with no other number', () => {
+    expect(sameTitle(parseTitle('1917 (2019)'), parseTitle('1917'))).toBe(true)
+    expect(sameTitle(parseTitle('1917 (2019)'), parseTitle('2012 (2009)'))).toBe(false)
+  })
+
+  it('leaves every other name as it was, and one of tags or a bracketed year alone empty', () => {
+    expect(parseTitle('Night Train - 2019')).toEqual({ tokens: ['night', 'train'], title: 'night train', year: 2019 })
+    expect(parseTitle('4K TR')).toEqual({ tokens: [], title: '', year: null })
+    expect(parseTitle('(2010) 4K')).toEqual({ tokens: [], title: '', year: 2010 })
   })
 })
 
@@ -96,6 +131,13 @@ describe('nameVariants', () => {
     expect(nameVariants('(De) Oliver Quill 1 (2001)')).toEqual(['Oliver Quill 1'])
     expect(nameVariants('(de) Velvet Comet')).toEqual(['Velvet Comet'])
     expect(nameVariants('(500) Days of Summer (2009)')).toEqual([])
+  })
+
+  it('never takes the year for a second name, and keeps a name that is a year', () => {
+    expect(nameVariants('Night Train - 2019')).toEqual(['Night Train'])
+    expect(nameVariants('1917 (2019) DE')).toEqual(['1917'])
+    expect(nameVariants('(de) 1917 (2019)')).toEqual(['1917'])
+    expect(nameVariants('1917 (2019)')).toEqual([])
   })
 
   it('leaves single names and hyphenated words alone', () => {

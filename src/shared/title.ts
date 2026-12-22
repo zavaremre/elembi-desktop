@@ -5,6 +5,11 @@ const TAGS =
 
 const YEAR_RE = /(?:^|[([\s.\-_])((?:19|20)\d{2})(?:[)\]\s.\-_]|$)/g
 
+/** Each number that could be a year, and whether it stands in brackets: only for a name that is nothing else. */
+const YEAR_NUMBERS = /([([]\s*)?(?<!\d)((?:19|20)\d{2})(?!\d)/g
+/** What is left of a name whose every word was a year or a tag. */
+const NO_WORDS = /^(?:(?:19|20)\d{2})?$/
+
 /** This panel prefixes many entries with a catalogue number, e.g. "069-". */
 const CATALOGUE_PREFIX = /^\s*\d{1,4}\s*[-.]\s*/
 
@@ -46,6 +51,18 @@ function fold(value: string): string {
     .replace(/\p{M}/gu, '')
 }
 
+/**
+ * A name of nothing but years and tags: its first number outside brackets is the title, and the last of the others the
+ * year it came out. "1917 (2019)" is the film 1917 of 2019; "1917" alone says no year; "(2010)" names nothing.
+ */
+function parseNumberTitle(raw: string): ParsedTitle | null {
+  const numbers = [...raw.matchAll(YEAR_NUMBERS)].map(([, bracket, number]) => ({ number, isBare: bracket === undefined }))
+  const titled = numbers.find(({ isBare }) => isBare)
+  if (!titled) return null
+  const year = numbers.filter((entry) => entry !== titled).at(-1)
+  return { tokens: [titled.number], title: titled.number, year: year ? Number(year.number) : null }
+}
+
 /** Normalises a name while keeping the year, which is what separates remakes. */
 export function parseTitle(raw: string): ParsedTitle {
   let year: number | null = null
@@ -66,8 +83,16 @@ export function parseTitle(raw: string): ParsedTitle {
     .replace(/\s+/g, ' ')
     .trim()
 
-  return { tokens: title ? title.split(' ') : [], title, year }
+  /* Taking the years out of a name that is a year left nothing to look up or compare it by. */
+  const numbered = NO_WORDS.test(title) ? parseNumberTitle(raw) : null
+  return numbered ?? { tokens: title ? title.split(' ') : [], title, year }
 }
+
+/**
+ * True for a side of a longer name that is only a year or tags: in "Night Train - 2019" the 2019 is the year, not a
+ * second name to look up.
+ */
+export const isOnlyYear = (parsed: ParsedTitle): boolean => NO_WORDS.test(parsed.title)
 
 /** Every key a name should be findable under: exact, order-insensitive, suffix-trimmed. */
 export function titleKeys(parsed: ParsedTitle): string[] {
@@ -128,7 +153,7 @@ export function nameVariants(raw: string): string[] {
     const cut = parseTitle(names)
     return cut.tokens.length > 0 && cut.title !== parseTitle(raw).title ? [names] : []
   }
-  return sides.map((side) => side.trim()).filter((side) => parseTitle(side).tokens.length > 0)
+  return sides.map((side) => side.trim()).filter((side) => !isOnlyYear(parseTitle(side)))
 }
 
 /*

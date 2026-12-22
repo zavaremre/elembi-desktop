@@ -1,6 +1,6 @@
 import type { TmdbDetail, VodItem } from '@shared/types'
 
-import { nameVariants, parseTitle, titleKeys, type ParsedTitle } from '@shared/title'
+import { isOnlyYear, nameVariants, parseTitle, titleKeys, type ParsedTitle } from '@shared/title'
 
 export type ParsedName = ParsedTitle
 
@@ -26,9 +26,11 @@ const MAX_SIDES = 3
  */
 export function candidateVariants(raw: string): ParsedName[] {
   const whole = parseTitle(raw)
-  const dashed = raw.replace(CATALOGUE_PREFIX, '').split(COMPOUND_SPLIT)
+  const parts = raw.replace(CATALOGUE_PREFIX, '').split(COMPOUND_SPLIT)
+  /* The 2019 of "Night Train - 2019" is its year, not a second name. */
+  const dashed = parts.length >= 2 && parts.length <= MAX_SIDES ? parts.filter((side) => !isOnlyYear(parseTitle(side))) : []
   const named = nameVariants(raw)
-  const sides = [...(dashed.length >= 2 && dashed.length <= MAX_SIDES ? dashed : []), ...(named.length <= MAX_SIDES ? named : [])]
+  const sides = [...dashed, ...(named.length <= MAX_SIDES ? named : [])]
 
   const variants = [whole]
   const seen = new Set([whole.title])
