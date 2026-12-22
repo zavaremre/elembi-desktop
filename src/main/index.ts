@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, screen, session, shell } from 'electron'
 import { join } from 'node:path'
-import { config, patchConfig } from './config'
+import { config, keepsWatchHistory, patchConfig } from './config'
 import { clearCache } from './http'
 import { store } from './store'
 import { tmdb } from './tmdb'
@@ -342,6 +342,11 @@ function registerIpc(): void {
     if (!Number.isInteger(id)) throw new Error('Invalid channel id')
     return store.saveRecentChannel(id as number)
   })
+  on('store:history', () => store.history())
+  on('store:clearHistory', () => {
+    store.clearHistory()
+    return true
+  })
   on('store:favorites', () => store.favorites())
   on('store:toggleFavorite', (row: Omit<Favorite, 'added'>) => store.toggleFavorite(row))
 
@@ -361,7 +366,8 @@ function registerIpc(): void {
       dataDir: app.getPath('userData'),
       platform: process.platform,
       store: process.mas ? 'mas' : process.windowsStore ? 'msstore' : null,
-      adultConfirmed: c.ADULT_CONFIRMED === '1'
+      adultConfirmed: c.ADULT_CONFIRMED === '1',
+      watchHistory: keepsWatchHistory()
     }
   })
   /*
@@ -371,6 +377,11 @@ function registerIpc(): void {
   on('app:setAdultConfirmed', (confirmed: unknown) => {
     patchConfig({ ADULT_CONFIRMED: confirmed === true ? '1' : '' })
     return confirmed === true
+  })
+  /* As above: keeping a history or not is no reason to ask the panel for anything. */
+  on('app:setWatchHistory', (kept: unknown) => {
+    patchConfig({ WATCH_HISTORY: kept === false ? '0' : '1' })
+    return keepsWatchHistory()
   })
   on('app:setConfig', (patch: Record<string, string>) => {
     patchConfig(patch)

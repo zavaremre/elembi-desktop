@@ -49,6 +49,8 @@ export interface Playback {
   forgetProgress: (key: string) => void
   markWatched: (key: string) => void
   forgetRecentChannel: (id: number) => void
+  /** Reads both rows again, after the watch history was cleared or switched. */
+  reloadHistory: () => void
   saveProgress: (target: PlaybackTarget, seconds: number, duration: number) => void
   clearError: () => void
   /** Set when the kept account answer says other devices hold every connection; the title waits here. */
@@ -101,10 +103,11 @@ export function usePlayback(): Playback {
     setMode('full')
   }, [])
 
-  useEffect(() => {
+  const reloadHistory = useCallback((): void => {
     window.elembi.store.progress().then(setProgress).catch(() => setProgress([]))
     window.elembi.store.recentChannels().then(setRecentChannels).catch(() => setRecentChannels([]))
   }, [])
+  useEffect(reloadHistory, [reloadHistory])
 
   const resumeFor = useCallback((key: string): number | undefined => progress.find((p) => p.key === key)?.position, [progress])
 
@@ -307,6 +310,7 @@ export function usePlayback(): Playback {
     forgetRecentChannel: (id) => {
       window.elembi.store.forgetRecentChannel(id).then(setRecentChannels).catch((error: unknown) => console.warn('[recent] not removed:', error))
     },
+    reloadHistory,
     saveProgress,
     clearError: () => setError(null),
     lineFull: held ? { others: held.others, max: held.max } : null,

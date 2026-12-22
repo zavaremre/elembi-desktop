@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { useAsync } from '@/hooks/useAsync'
 import { useAdultGate } from '@/hooks/useAdultGate'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
+import type { WatchHistoryControls } from '@/hooks/useWatchHistory'
+import { ClearHistoryButton } from './ClearHistoryButton'
 import { NoticeGlyph } from './NoticeCard'
+import { Switch } from './Switch'
 import { useToast } from './toast/ToastContext'
 import type { AppConfig, ProviderStatus, UpdateInfo } from '@shared/types'
 import type { LineAccount } from '@shared/lineUsage'
@@ -15,9 +18,10 @@ interface SettingsPanelProps {
   onLanguage: (lang: Lang) => void
   /** Switches the daily release check, and with it the only call to GitHub. */
   onUpdateCheck: (on: boolean) => void
+  watchHistory: WatchHistoryControls
 }
 
-type Pane = 'provider' | 'language' | 'updates' | 'advanced' | 'about'
+type Pane = 'provider' | 'language' | 'history' | 'updates' | 'advanced' | 'about'
 
 /* The TV's rail in its groups (settings/SettingsScreen.kt): connection, the app, and the rest. */
 const NAV: { group: Key; items: { id: Pane; label: Key }[] }[] = [
@@ -26,6 +30,7 @@ const NAV: { group: Key; items: { id: Pane; label: Key }[] }[] = [
     group: 'set.group.app',
     items: [
       { id: 'language', label: 'set.nav.language' },
+      { id: 'history', label: 'set.nav.history' },
       { id: 'updates', label: 'set.nav.updates' },
       { id: 'advanced', label: 'set.nav.advanced' }
     ]
@@ -143,14 +148,12 @@ function Group({ children }: { children: React.ReactNode }): React.JSX.Element {
   )
 }
 
+const BUTTON =
+  'flex h-[max(34px,calc(var(--u)*46))] shrink-0 items-center rounded-full bg-white/12 px-[calc(var(--u)*22)] text-[max(13px,calc(var(--u)*18))] font-semibold transition-colors hover:bg-white hover:text-ink disabled:opacity-50'
+
 function Button({ onClick, children, disabled }: { onClick?: () => void; children: React.ReactNode; disabled?: boolean }): React.JSX.Element {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex h-[max(34px,calc(var(--u)*46))] shrink-0 items-center rounded-full bg-white/12 px-[calc(var(--u)*22)] text-[max(13px,calc(var(--u)*18))] font-semibold transition-colors hover:bg-white hover:text-ink disabled:opacity-50"
-    >
+    <button type="button" onClick={onClick} disabled={disabled} className={BUTTON}>
       {children}
     </button>
   )
@@ -290,6 +293,25 @@ function LanguagePane({
   )
 }
 
+function HistoryPane({ t, watchHistory }: { t: Translate; watchHistory: WatchHistoryControls }): React.JSX.Element {
+  return (
+    <>
+      <h3 className="text-[max(21px,calc(var(--u)*30))] font-bold tracking-[-0.02em]">{t('set.nav.history')}</h3>
+      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-[max(13.5px,calc(var(--u)*18))] leading-[1.8] font-medium text-white/55">{t('set.history.lead')}</p>
+
+      <div className="mt-[18px]">
+        <Row label={t('history.keep')} note={t('history.keepNote')}>
+          <Switch label={t('history.keep')} isOn={watchHistory.isKept} onChange={watchHistory.setKept} />
+        </Row>
+        {/* Stays usable while the switch is off: what was stored before it is still there to be cleared. */}
+        <Row label={t('history.clear')} note={t('history.clearNote')}>
+          <ClearHistoryButton className={BUTTON} onClear={watchHistory.clear} />
+        </Row>
+      </div>
+    </>
+  )
+}
+
 function UpdatesPane({
   t,
   config,
@@ -364,13 +386,7 @@ function UpdatesPane({
 
       <div className="mt-2.5">
         <Row label={t('update.check')} note={t('set.upd.toggleNote')}>
-          <input
-            type="checkbox"
-            checked={on}
-            onChange={(e) => onUpdateCheck(e.target.checked)}
-            aria-label={t('update.check')}
-            className="h-4 w-4 shrink-0 accent-white"
-          />
+          <Switch label={t('update.check')} isOn={on} onChange={onUpdateCheck} />
         </Row>
       </div>
       <p className="mt-3.5 max-w-[60ch] text-[13.5px] leading-relaxed text-tx3">
@@ -490,7 +506,8 @@ export function SettingsPanel({
   onRefresh,
   onEditProvider,
   onLanguage,
-  onUpdateCheck
+  onUpdateCheck,
+  watchHistory
 }: SettingsPanelProps): React.JSX.Element {
   const t = useT()
   const lang = useLang()
@@ -571,6 +588,8 @@ export function SettingsPanel({
               <ProviderPane t={t} status={status.data} account={account.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} />
             ) : pane === 'language' ? (
               <LanguagePane t={t} lang={lang} config={config.data} onLanguage={onLanguage} />
+            ) : pane === 'history' ? (
+              <HistoryPane t={t} watchHistory={watchHistory} />
             ) : pane === 'updates' ? (
               <UpdatesPane t={t} config={config.data} onUpdateCheck={onUpdateCheck} />
             ) : pane === 'advanced' ? (

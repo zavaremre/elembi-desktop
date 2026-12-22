@@ -34,6 +34,7 @@ import type {
   TrendingPerson,
   UpdateInfo,
   VodItem,
+  WatchHistory,
   WatchProvider
 } from '../shared/types'
 import type { LineAccount, LineUsage, LineUsageMoment } from '../shared/lineUsage'
@@ -153,6 +154,9 @@ const api = {
     recentChannels: () => call<RecentChannel[]>('store:recentChannels'),
     forgetRecentChannel: (id: number) => call<RecentChannel[]>('store:forgetRecentChannel', id),
     saveRecentChannel: (id: number) => call<RecentChannel[]>('store:saveRecentChannel', id),
+    /** Everything watched, for its own page. */
+    history: () => call<WatchHistory>('store:history'),
+    clearHistory: () => call<boolean>('store:clearHistory'),
     favorites: () => call<Favorite[]>('store:favorites'),
     toggleFavorite: (row: Omit<Favorite, 'added'>) => call<Favorite[]>('store:toggleFavorite', row)
   },
@@ -166,6 +170,8 @@ const api = {
     setConfig: (patch: Record<string, string>) => call<boolean>('app:setConfig', patch),
     /** The over-18 answer, kept in the settings; sends the panel nothing. */
     setAdultConfirmed: (confirmed: boolean) => call<boolean>('app:setAdultConfirmed', confirmed),
+    /** Whether a watch history is kept; sends the panel nothing. */
+    setWatchHistory: (kept: boolean) => call<boolean>('app:setWatchHistory', kept),
     refresh: () => call<boolean>('app:refresh'),
     /** null when there is nothing newer, or the check is off, or it failed. */
     update: () => call<UpdateInfo | null>('app:update'),

@@ -19,6 +19,8 @@ export interface Config {
   UPDATE_CHECK: string
   /** '1' once the viewer said they are over 18 (decision 2026-12-19); '' until then and after "Onayı kaldır". */
   ADULT_CONFIRMED: string
+  /** '0' while the viewer keeps no watch history: nothing is written to it and what it holds is not read (store.ts). */
+  WATCH_HISTORY: string
 }
 
 /*
@@ -60,7 +62,8 @@ const DEFAULTS: Config = {
    * the request being made at all rather than hiding the result.
    */
   UPDATE_CHECK: '1',
-  ADULT_CONFIRMED: ''
+  ADULT_CONFIRMED: '',
+  WATCH_HISTORY: '1'
 }
 
 function parseEnv(text: string): Partial<Config> {
@@ -188,6 +191,11 @@ export function config(): Config {
 export function savedAccount(): string {
   const { XTREAM_HOST, XTREAM_USER } = config()
   return `${XTREAM_HOST}|${XTREAM_USER}`
+}
+
+/** Whether the viewer lets the app keep a watch history; on until they switch it off. */
+export function keepsWatchHistory(): boolean {
+  return config().WATCH_HISTORY !== '0'
 }
 
 export function patchConfig(patch: Partial<Config>): Config {

@@ -33,6 +33,7 @@ import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders } from './hooks/useReminders'
+import { useWatchHistory } from './hooks/useWatchHistory'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
 import type { RelatedCatalogue } from './hooks/useRelatedRows'
 import { useViewStack } from './hooks/useViewStack'
@@ -164,6 +165,8 @@ export function App(): React.JSX.Element {
   const lang: Lang = appConfig.data?.language === 'en' ? 'en' : 'tr'
   /* makeT, not useT: this component renders the provider, so it is outside it. */
   const t = makeT(lang)
+  /* On unless the settings say otherwise, as in the main process. */
+  const watchHistory = useWatchHistory(appConfig.data?.watchHistory !== false, playback.reloadHistory, t)
   /* Waits for the config, so a check is never made while it is switched off. */
   const { update, dismiss: dismissUpdate, install: installUpdate } = useUpdate(appConfig.data?.updateCheck ?? false)
   const collectionList = useCollectionList(collection)
@@ -662,6 +665,7 @@ export function App(): React.JSX.Element {
                 .setConfig({ UPDATE_CHECK: on ? '1' : '0' })
                 .then(() => window.location.reload())
             }}
+            watchHistory={watchHistory}
             onRefresh={refresh}
             onEditProvider={() => setSetupOpen(true)}
           />

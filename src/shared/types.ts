@@ -239,6 +239,13 @@ export interface RecentChannel {
   at: number
 }
 
+/** Everything the app remembers as watched, newest first: what "Geçmişi temizle" removes. */
+export interface WatchHistory {
+  /** Half watched, or watched to the end; a title the viewer marked watched by hand is not among them. */
+  titles: Progress[]
+  channels: RecentChannel[]
+}
+
 export interface AppConfig {
   xtream: { host: string; user: string; pass: string; output: string }
   tmdb: { lang: string; region: string }
@@ -259,6 +266,8 @@ export interface AppConfig {
   store: 'mas' | 'msstore' | null
   /** The viewer said they are over 18 (decision 2026-12-19); kept until "Onayı kaldır" in Settings. */
   adultConfirmed: boolean
+  /** Whether the app remembers what was watched and where it was left; the viewer's choice in Settings. */
+  watchHistory: boolean
 }
 
 /** A release newer than the running build, and how far this copy is with it. */

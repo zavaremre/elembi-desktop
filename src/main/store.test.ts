@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const userData = mkdtempSync(join(tmpdir(), 'elembi-store-'))
 let account = 'http://one.example:8080|demo'
+let isHistoryKept = true
 
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
-vi.mock('./config', () => ({ savedAccount: () => account }))
+vi.mock('./config', () => ({ savedAccount: () => account, keepsWatchHistory: () => isHistoryKept }))
 
 const { store } = await import('./store')
 
@@ -50,5 +51,117 @@ describe('the titles watched to the end', () => {
     store.saveProgress(row('vod:4', 10))
     store.markWatched('vod:4')
     expect(store.finished()).toContain('vod:4')
+  })
+})
+
+describe('the watch history', () => {
+  const row = (key: string, position: number) => ({ key, kind: 'vod' as const, id: 1, url: 'u', title: key, position, duration: 100 })
+  const titles = () => store.history().titles.map((entry) => entry.key)
+  const channels = () => store.history().channels.map((entry) => entry.id)
+
+  beforeEach(() => {
+    account = 'http://history.example:8080|demo'
+    isHistoryKept = true
+    vi.useFakeTimers({ now: 1_000 })
+    for (const key of store.finished()) store.forgetProgress(key)
+    store.clearHistory()
+    for (const favorite of store.favorites()) store.toggleFavorite(favorite)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    isHistoryKept = true
+  })
+
+  it('lists half-watched and finished titles, newest first, without the ones marked watched by hand', () => {
+    for (const [at, key, position] of [[1, 'vod:half', 40], [2, 'vod:seen', 97], [3, 'vod:hand', 10]] as const) {
+      vi.setSystemTime(at)
+      store.saveProgress(row(key, position))
+    }
+    store.markWatched('vod:hand')
+    expect(titles()).toEqual(['vod:seen', 'vod:half'])
+  })
+
+  it('goes back further than the three channels of the row on Home', () => {
+    for (let id = 1; id <= 25; id++) {
+      vi.setSystemTime(id)
+      store.saveRecentChannel(id)
+    }
+    expect(channels()).toHaveLength(20)
+    expect(channels().slice(0, 4)).toEqual([25, 24, 23, 22])
+    expect(store.recentChannels()).toHaveLength(3)
+    store.forgetRecentChannel(24)
+    expect(channels()).toHaveLength(19)
+  })
+
+  it('clears what was watched and keeps favourites, subtitle offsets and hand-made marks', () => {
+    store.saveProgress(row('vod:half', 40))
+    store.saveProgress(row('vod:seen', 97))
+    store.saveProgress(row('vod:hand', 10))
+    store.markWatched('vod:hand')
+    store.saveRecentChannel(7)
+    store.toggleFavorite({ key: 'vod:3', kind: 'vod', id: 3, title: 'Kept', image: null })
+    store.saveSubtitleSync('vod:half', { delay: 2 })
+
+    store.clearHistory()
+
+    expect(store.progress()).toEqual([])
+    expect(store.recentChannels()).toEqual([])
+    expect(store.history()).toEqual({ titles: [], channels: [] })
+    expect(store.finished()).toEqual(['vod:hand'])
+    expect(store.favorites().map((favorite) => favorite.id)).toEqual([3])
+    expect(store.subtitleSync('vod:half')).toEqual({ delay: 2 })
+  })
+
+  it('leaves the channels of another subscription alone when clearing', () => {
+    store.saveRecentChannel(7)
+    account = 'http://other.example:8080|demo'
+    store.clearHistory()
+    account = 'http://history.example:8080|demo'
+    expect(channels()).toEqual([7])
+  })
+
+  it('counts a title finished again after it was marked by hand as watched, not marked', () => {
+    store.saveProgress(row('vod:twice', 10))
+    store.markWatched('vod:twice')
+    store.saveProgress(row('vod:twice', 100))
+    store.clearHistory()
+    expect(store.finished()).toEqual([])
+  })
+
+  it('writes nothing while it is switched off, and shows nothing kept earlier', () => {
+    store.saveProgress(row('vod:before', 40))
+    store.saveProgress(row('vod:seen', 97))
+    store.saveProgress(row('vod:hand', 10))
+    store.markWatched('vod:hand')
+    store.saveRecentChannel(7)
+
+    isHistoryKept = false
+    expect(store.saveProgress(row('vod:after', 50))).toEqual([])
+    expect(store.saveProgress(row('vod:before', 99))).toEqual([])
+    expect(store.saveRecentChannel(8)).toEqual([])
+    expect(store.progress()).toEqual([])
+    expect(store.recentChannels()).toEqual([])
+    expect(store.history()).toEqual({ titles: [], channels: [] })
+    expect(store.finished()).toEqual(['vod:hand'])
+
+    isHistoryKept = true
+    expect(store.progress().map((entry) => [entry.key, entry.position])).toEqual([['vod:before', 40]])
+    expect(channels()).toEqual([7])
+    expect(titles().sort()).toEqual(['vod:before', 'vod:seen'])
+  })
+
+  it('can be cleared while it is switched off', () => {
+    store.saveProgress(row('vod:before', 40))
+    store.saveRecentChannel(7)
+    isHistoryKept = false
+    store.clearHistory()
+    isHistoryKept = true
+    expect(store.history()).toEqual({ titles: [], channels: [] })
+  })
+
+  it('hands the interface a row without how it came to be finished', () => {
+    store.saveProgress(row('vod:half', 40))
+    expect(store.progress()[0]).not.toHaveProperty('markedByHand')
+    expect(store.history().titles[0]).not.toHaveProperty('markedByHand')
   })
 })

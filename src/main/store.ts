@@ -1,11 +1,17 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { savedAccount } from './config'
-import type { Favorite, Progress, RecentChannel, SubtitleSync } from '../shared/types'
+import { keepsWatchHistory, savedAccount } from './config'
+import type { Favorite, Progress, RecentChannel, SubtitleSync, WatchHistory } from '../shared/types'
+
+/** A progress row as kept on disk. */
+interface ProgressRow extends Progress {
+  /** The viewer said they had seen it ("İzledim"), rather than playing it to the end. Older files do not say. */
+  markedByHand?: boolean
+}
 
 interface Shape {
-  progress: Progress[]
+  progress: ProgressRow[]
   favorites: Favorite[]
   /**
    * Subtitle offset per title, for files loaded from disk. Worth keeping rather
@@ -21,6 +27,32 @@ const FINISHED_SHARE = 0.96
 
 /** As on the phones and TVs: the last three channels stand beside the half-watched titles. */
 const RECENT_CHANNEL_LIMIT = 3
+
+/** The watch history's own page goes back further than the row on Home. */
+const CHANNEL_HISTORY_LIMIT = 20
+
+/** How many titles are remembered, finished ones included. */
+const PROGRESS_LIMIT = 60
+
+const isFinished = (row: Progress): boolean => row.duration > 0 && row.position / row.duration >= FINISHED_SHARE
+
+/**
+ * A finished mark the viewer made rather than the player. A row from before this was noted counts as one when it
+ * sits on the very last second, where the menu puts it: a mark kept too long costs less than one lost.
+ */
+const isHandMarked = (row: ProgressRow): boolean => isFinished(row) && (row.markedByHand ?? row.position >= row.duration)
+
+const newestFirst = (a: Progress, b: Progress): number => b.updated - a.updated
+
+/** A row as the interface gets it: how it came to be finished stays in here. */
+const toProgress = ({ markedByHand: _markedByHand, ...row }: ProgressRow): Progress => row
+
+/** The saved subscription's channels, newest first; a file from another build or line holds none. */
+function savedChannels(): RecentChannel[] {
+  const saved = read().recentChannels
+  if (saved?.account !== savedAccount() || !Array.isArray(saved.rows)) return []
+  return saved.rows.filter(isRecentChannel).sort((a, b) => b.at - a.at)
+}
 
 const isRecentChannel = (row: unknown): row is RecentChannel =>
   typeof row === 'object' &&
@@ -55,28 +87,56 @@ function write(): void {
   if (state) writeFileSync(file(), JSON.stringify(state, null, 2))
 }
 
+/*
+ * The watch history (progress, the recent channels and the finished marks the player makes) is written and read only
+ * while the viewer keeps one (keepsWatchHistory). Switched off, what was stored earlier stays in the file until it is
+ * cleared, and comes back when the history is switched on again. The gate is here so that no window has to ask.
+ */
 export const store = {
   progress(): Progress[] {
+    if (!keepsWatchHistory()) return []
     return read()
-      .progress.filter((p) => p.duration > 0 && p.position / p.duration < FINISHED_SHARE)
-      .sort((a, b) => b.updated - a.updated)
+      .progress.filter((row) => row.duration > 0 && !isFinished(row))
+      .sort(newestFirst)
+      .map(toProgress)
   },
   /**
    * Keys of the titles watched to the end ("vod:123"), which progress() leaves out of "Son izlediklerin". A film
    * page's series row reads them to put the next film first; only the last 60 titles played are kept, as above.
+   * Without a watch history only the marks made by hand count.
    */
   finished(): string[] {
+    const isCounted = keepsWatchHistory() ? isFinished : isHandMarked
     return read()
-      .progress.filter((p) => p.duration > 0 && p.position / p.duration >= FINISHED_SHARE)
-      .map((p) => p.key)
+      .progress.filter(isCounted)
+      .map((row) => row.key)
+  },
+  /** Everything watched, for its own page: exactly what clearHistory() removes. */
+  history(): WatchHistory {
+    if (!keepsWatchHistory()) return { titles: [], channels: [] }
+    return {
+      titles: read()
+        .progress.filter((row) => row.duration > 0 && !isHandMarked(row))
+        .sort(newestFirst)
+        .map(toProgress),
+      channels: savedChannels()
+    }
+  },
+  /** Forgets the watch history, whether or not one is still being kept; titles marked watched by hand stay marked. */
+  clearHistory(): void {
+    const s = read()
+    s.progress = s.progress.filter(isHandMarked)
+    if (s.recentChannels?.account === savedAccount()) delete s.recentChannels
+    write()
   },
   saveProgress(p: Omit<Progress, 'updated'>): Progress[] {
+    if (!keepsWatchHistory()) return []
     const s = read()
     const i = s.progress.findIndex((x) => x.key === p.key)
-    const row: Progress = { ...p, updated: Date.now() }
+    const row: ProgressRow = { ...p, updated: Date.now(), markedByHand: false }
     if (i >= 0) s.progress[i] = row
     else s.progress.unshift(row)
-    s.progress = s.progress.slice(0, 60)
+    s.progress = s.progress.slice(0, PROGRESS_LIMIT)
     write()
     return this.progress()
   },
@@ -93,6 +153,7 @@ export const store = {
     const row = s.progress.find((x) => x.key === key)
     if (row && row.duration > 0) {
       row.position = row.duration
+      row.markedByHand = true
       row.updated = Date.now()
       write()
     }
@@ -108,22 +169,21 @@ export const store = {
     else s.subtitleSync[key] = { delay: sync.delay }
     write()
   },
-  /** Newest first, and only the saved subscription's: a file from another build or line holds none. */
+  /** The last few, newest first, for the rows that show them. */
   recentChannels(): RecentChannel[] {
-    const saved = read().recentChannels
-    if (saved?.account !== savedAccount() || !Array.isArray(saved.rows)) return []
-    return saved.rows.filter(isRecentChannel).sort((a, b) => b.at - a.at)
+    return keepsWatchHistory() ? savedChannels().slice(0, RECENT_CHANNEL_LIMIT) : []
   },
   saveRecentChannel(id: number): RecentChannel[] {
+    if (!keepsWatchHistory()) return []
     const s = read()
-    const rows = [{ id, at: Date.now() }, ...this.recentChannels().filter((row) => row.id !== id)]
-    s.recentChannels = { account: savedAccount(), rows: rows.slice(0, RECENT_CHANNEL_LIMIT) }
+    const rows = [{ id, at: Date.now() }, ...savedChannels().filter((row) => row.id !== id)]
+    s.recentChannels = { account: savedAccount(), rows: rows.slice(0, CHANNEL_HISTORY_LIMIT) }
     write()
     return this.recentChannels()
   },
   forgetRecentChannel(id: number): RecentChannel[] {
     const s = read()
-    s.recentChannels = { account: savedAccount(), rows: this.recentChannels().filter((row) => row.id !== id) }
+    s.recentChannels = { account: savedAccount(), rows: savedChannels().filter((row) => row.id !== id) }
     write()
     return this.recentChannels()
   },
