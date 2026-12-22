@@ -10,8 +10,8 @@ import {
   titleGenres,
   titleMeta,
   titleYear,
-  type BrowseSort,
-  type Category
+  type Category,
+  type SortChoice
 } from './browseFilter'
 import type { FactsByTitle } from './catalogueFacts'
 import { buildTitleGroups, EACH_ITS_OWN } from './titleGroups'
@@ -144,9 +144,13 @@ describe('countryFacets of a film with copies', () => {
 })
 
 describe('sortTitles', () => {
-  const sorted = (titles: VodItem[], sort: BrowseSort, known: FactsByTitle = facts({})): number[] =>
+  const sorted = (titles: VodItem[], sort: SortChoice, known: FactsByTitle = facts({})): number[] =>
     ids(sortTitles(titles, sort, { facts: known, collator }))
 
+  it('lists the newest first with no order chosen, a title without a day last', () => {
+    const titles = [title(1, { added: 20 }), title(2, { added: 0 }), title(3, { added: 30 })]
+    expect(sorted(titles, null)).toEqual([3, 1, 2])
+  })
   it('orders by the day a title was added, one without a day last both ways', () => {
     const titles = [title(1, { added: 20 }), title(2, { added: 0 }), title(3, { added: 30 })]
     expect(sorted(titles, { field: 'added', direction: 'desc' })).toEqual([3, 1, 2])

@@ -495,6 +495,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'browse.genresPaused': 'Some genres could not be fetched from TMDB, trying again soon',
   'browse.budgetsPreparing': 'Fetching budgets · {n}%',
   'browse.budgetsPaused': 'Some budgets could not be fetched from TMDB, trying again soon',
+  'sort.none': 'All',
   'sort.direction': 'Sort direction',
   'sort.newestFirst': 'Newest',
   'sort.oldestFirst': 'Oldest',

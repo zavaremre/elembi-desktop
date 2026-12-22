@@ -110,6 +110,11 @@ const chips = (): string[] =>
 const chip = (name: string): HTMLElement => within(genreRow()).getByRole('button', { name })
 const posters = (): string[] =>
   FILMS.map((item) => item.name).filter((name) => screen.queryAllByRole('button', { name: new RegExp(name) }).length > 0)
+/** The films' names in the order the page lists them. */
+const listed = (): string[] =>
+  [...document.querySelectorAll('.card-name')].map((name) => name.textContent ?? '')
+/** The red dot on the button that opens the sheet: something in it is chosen. */
+const hasDot = (): boolean => screen.getByRole('button', { name: 'Sırala ve filtrele' }).querySelector('i') !== null
 const openSheet = (): HTMLElement => {
   fireEvent.click(screen.getByRole('button', { name: 'Sırala ve filtrele' }))
   return screen.getByRole('dialog', { name: 'Sırala ve filtrele' })
@@ -226,6 +231,7 @@ describe('ProviderBrowser', () => {
         within(within(sheet).getByRole('group', { name: 'Sıralama yönü' }))
           .getAllByRole('button')
           .map((button) => `${button.textContent}${button.getAttribute('aria-pressed') === 'true' ? '*' : ''}`)
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Eklenme tarihi' }))
       expect(ways()).toEqual(['En yeni*', 'En eski'])
       fireEvent.click(within(sheet).getByRole('button', { name: 'Puan' }))
       expect(ways()).toEqual(['En yüksek*', 'En düşük'])
@@ -233,6 +239,39 @@ describe('ProviderBrowser', () => {
       expect(ways()).toEqual(['A-Z*', 'Z-A'])
       fireEvent.click(within(sheet).getByRole('button', { name: 'Z-A' }))
       expect(ways()).toEqual(['A-Z', 'Z-A*'])
+    })
+
+    it('opens on "Hepsi", the newest first and no way to turn it, and comes back to it', async () => {
+      await mount()
+      const sheet = openSheet()
+      const order = within(sheet).getByRole('group', { name: 'Sırala' })
+      const chosen = (): (string | null)[] =>
+        within(order)
+          .getAllByRole('button', { pressed: true })
+          .map((button) => button.textContent)
+      const names = within(order).getAllByRole('button').map((button) => button.textContent)
+      expect(names).toEqual(['Hepsi', 'Eklenme tarihi', 'Puan', 'Ad', 'Bütçe'])
+      expect(chosen()).toEqual(['Hepsi'])
+      expect(listed()).toEqual(['Bilinmeyen', 'Zirve', 'Uzak Kıyı'])
+      expect(hasDot()).toBe(false)
+
+      /* The same list, but the viewer asked for it: it counts as an order and can be turned round. */
+      fireEvent.click(within(order).getByRole('button', { name: 'Eklenme tarihi' }))
+      expect(chosen()).toEqual(['Eklenme tarihi', 'En yeni'])
+      expect(listed()).toEqual(['Bilinmeyen', 'Zirve', 'Uzak Kıyı'])
+      expect(hasDot()).toBe(true)
+      fireEvent.click(within(order).getByRole('button', { name: 'En eski' }))
+      expect(listed()).toEqual(['Uzak Kıyı', 'Zirve', 'Bilinmeyen'])
+
+      fireEvent.click(within(order).getByRole('button', { name: 'Hepsi' }))
+      expect(chosen()).toEqual(['Hepsi'])
+      expect(hasDot()).toBe(false)
+
+      fireEvent.click(within(order).getByRole('button', { name: 'Puan' }))
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Sıfırla' }))
+      expect(chosen()).toEqual(['Hepsi'])
+      expect(listed()).toEqual(['Bilinmeyen', 'Zirve', 'Uzak Kıyı'])
+      expect(hasDot()).toBe(false)
     })
 
     it('has the budgets fetched only when that order is picked, and says how far they are', async () => {

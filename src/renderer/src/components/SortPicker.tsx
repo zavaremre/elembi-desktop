@@ -1,6 +1,6 @@
 import { Segmented } from './Segmented'
 import { useT, type Key } from '@/i18n'
-import { FIRST_DIRECTION, type BrowseSort, type SortDirection, type SortField } from '@/lib/browseFilter'
+import { FIRST_DIRECTION, type SortChoice, type SortDirection, type SortField } from '@/lib/browseFilter'
 
 const FIELD_KEYS: Record<SortField, Key> = {
   added: 'browse.newest',
@@ -21,30 +21,34 @@ const DIRECTION_KEYS: Record<SortField, Record<SortDirection, Key>> = {
 interface SortPickerProps {
   /** What the page's titles can be ordered by. */
   fields: readonly SortField[]
-  value: BrowseSort
+  value: SortChoice
   /** How far the lookup behind the chosen order has come. */
   note: string | null
-  onChange: (value: BrowseSort) => void
+  onChange: (value: SortChoice) => void
 }
 
-/** What the titles are ordered by, and which way: every order runs both ways, the usual one first. */
+/** Both ways an order runs, the usual one first. */
+const directionsOf = (field: SortField): SortDirection[] => (FIRST_DIRECTION[field] === 'asc' ? ['asc', 'desc'] : ['desc', 'asc'])
+
+/** What the titles are ordered by, and which way. "Hepsi" comes first: no order chosen, so there is no way to turn it. */
 export function SortPicker({ fields, value, note, onChange }: SortPickerProps): React.JSX.Element {
   const t = useT()
-  const first = FIRST_DIRECTION[value.field]
-  const directions: SortDirection[] = [first, first === 'asc' ? 'desc' : 'asc']
 
   return (
     <fieldset>
       <legend className="mb-2.5 text-[13px] font-semibold text-tx2">{t('filter.sort')}</legend>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className="chip">
+            {t('sort.none')}
+          </button>
           {fields.map((field) => (
             <button
               key={field}
               type="button"
-              aria-pressed={field === value.field}
+              aria-pressed={field === value?.field}
               onClick={() => {
-                if (field !== value.field) onChange({ field, direction: FIRST_DIRECTION[field] })
+                if (field !== value?.field) onChange({ field, direction: FIRST_DIRECTION[field] })
               }}
               className="chip"
             >
@@ -52,12 +56,14 @@ export function SortPicker({ fields, value, note, onChange }: SortPickerProps): 
             </button>
           ))}
         </div>
-        <Segmented
-          label={t('sort.direction')}
-          options={directions.map((direction) => ({ value: direction, text: t(DIRECTION_KEYS[value.field][direction]) }))}
-          value={value.direction}
-          onSelect={(direction) => onChange({ field: value.field, direction })}
-        />
+        {value ? (
+          <Segmented
+            label={t('sort.direction')}
+            options={directionsOf(value.field).map((direction) => ({ value: direction, text: t(DIRECTION_KEYS[value.field][direction]) }))}
+            value={value.direction}
+            onSelect={(direction) => onChange({ field: value.field, direction })}
+          />
+        ) : null}
         {note ? <p className="text-[12.5px] leading-snug text-tx3 tabular-nums">{note}</p> : null}
       </div>
     </fieldset>

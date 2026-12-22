@@ -4,7 +4,7 @@ import { SortPicker } from './SortPicker'
 import { YearRangeSlider } from './YearRangeSlider'
 import type { ProviderFilter } from '@/hooks/useProviderFilter'
 import { useT } from '@/i18n'
-import { ADULT, type BrowseSort, type Category, type SortField } from '@/lib/browseFilter'
+import { ADULT, type Category, type SortChoice, type SortField } from '@/lib/browseFilter'
 
 interface ProviderFilterSheetProps {
   open: boolean
@@ -13,7 +13,7 @@ interface ProviderFilterSheetProps {
   /** How far the lookups behind the chosen order and the genres have come; null once there is nothing to say. */
   sortNote: string | null
   genreNote: string | null
-  onSort: (value: BrowseSort) => void
+  onSort: (value: SortChoice) => void
   /** The adult choice asks the over-18 question first, so the page answers for both. */
   onCategory: (value: Category | null) => void
   onClose: () => void

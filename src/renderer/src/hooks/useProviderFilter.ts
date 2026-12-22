@@ -2,7 +2,6 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { norm } from '@/lib/match'
 import {
   ADULT,
-  DEFAULT_SORT,
   budgetProgress,
   countryFacets,
   genreFacets,
@@ -12,10 +11,10 @@ import {
   titleGenres,
   titleYear,
   type BrowseKind,
-  type BrowseSort,
   type Category,
   type Facet,
-  type LookupProgress
+  type LookupProgress,
+  type SortChoice
 } from '@/lib/browseFilter'
 import type { FactsByTitle } from '@/lib/catalogueFacts'
 import { countTitles, onePerTitle, type TitleGroups } from '@/lib/titleGroups'
@@ -37,8 +36,8 @@ export interface ProviderFilter {
   /** The oldest and newest year on the page; null when there is nothing to narrow. */
   bounds: YearBounds | null
   query: string
-  sort: BrowseSort
-  /** A country, a genre or a run of years is chosen. */
+  sort: SortChoice
+  /** A country, a genre, a run of years or an order is chosen. */
   isFiltered: boolean
   /** One card per title, as far as the page is drawn. */
   visible: VodItem[]
@@ -58,7 +57,7 @@ export interface ProviderFilter {
   setCategory: (value: Category | null) => void
   setYears: (value: YearRange) => void
   setQuery: (value: string) => void
-  setSort: (value: BrowseSort) => void
+  setSort: (value: SortChoice) => void
   showMore: () => void
   reset: () => void
 }
@@ -93,7 +92,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
   const [category, setCategory] = useState<Category | null>(null)
   const [years, setYears] = useState<YearRange>(ALL_YEARS)
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<BrowseSort>(DEFAULT_SORT)
+  const [sort, setSort] = useState<SortChoice>(null)
   const [limit, setLimit] = useState(PAGE_SIZE)
   /* The slider's handles move at once and the list follows, as thousands of titles are gone through a year at a time. */
   const chosenYears = useDeferredValue(years)
@@ -111,7 +110,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
   }, [items, scopeKey])
 
   /* Only an order by budget goes by the facts, so that the others are not sorted again with every title looked up. */
-  const sortFacts = sort.field === 'budget' ? facts : NO_FACTS
+  const sortFacts = sort?.field === 'budget' ? facts : NO_FACTS
   const ordered = useMemo(() => sortTitles(scoped, sort, { facts: sortFacts, collator }), [scoped, sort, sortFacts, collator])
 
   const adults = useMemo(() => ordered.filter((item) => item.adult), [ordered])
@@ -172,7 +171,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
     bounds,
     query,
     sort,
-    isFiltered: country !== null || openCategory !== null || isNarrowed(years),
+    isFiltered: country !== null || openCategory !== null || isNarrowed(years) || sort !== null,
     visible: titles.slice(0, limit),
     total: titles.length,
     matched,
@@ -191,7 +190,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
       setCategory(null)
       setYears(ALL_YEARS)
       setQuery('')
-      setSort(DEFAULT_SORT)
+      setSort(null)
       setLimit(PAGE_SIZE)
     }
   }

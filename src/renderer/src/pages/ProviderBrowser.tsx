@@ -14,7 +14,7 @@ import { useProviderFilter } from '@/hooks/useProviderFilter'
 import { useScrolledPast } from '@/hooks/useScrolledPast'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
-import { ADULT, titleGenres, titleMeta, titleYear, type BrowseKind, type BrowseSort, type Category, type SortField } from '@/lib/browseFilter'
+import { ADULT, titleGenres, titleMeta, titleYear, type BrowseKind, type Category, type SortChoice, type SortField } from '@/lib/browseFilter'
 import { lookupNote, type LookupNote } from '@/lib/lookupNote'
 import { buildProviderIndex } from '@/lib/providerIndex'
 import type { BentoList } from '@/lib/bentoLists'
@@ -86,9 +86,9 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
     if (value === ADULT) adult.request(() => filter.setCategory(ADULT))
     else filter.setCategory(value)
   }
-  const handleSort = (sort: BrowseSort): void => {
+  const handleSort = (sort: SortChoice): void => {
     filter.setSort(sort)
-    if (sort.field !== 'budget') return
+    if (sort?.field !== 'budget') return
     window.elembi.art.wantBudgets().catch((error: unknown) => {
       console.warn('[facts] budgets not asked for:', error instanceof Error ? error.message : error)
     })
@@ -98,7 +98,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
     return note.state === 'active' ? t(keys.active, { n: note.percent }) : t(keys.paused)
   }
   const genreNote = noteText(lookupNote(state, filter.genresKnown), GENRE_NOTES)
-  const budgetNote = filter.sort.field === 'budget' ? noteText(lookupNote(state, filter.budgetsKnown), BUDGET_NOTES) : null
+  const budgetNote = filter.sort?.field === 'budget' ? noteText(lookupNote(state, filter.budgetsKnown), BUDGET_NOTES) : null
   const note = budgetNote ?? genreNote
   /*
    * A typed title is also looked up on TMDB, by every name it knows the title

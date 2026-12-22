@@ -26,7 +26,11 @@ export interface BrowseSort {
 /** The direction a viewer who picks an order means; the first one offered. */
 export const FIRST_DIRECTION: Record<SortField, SortDirection> = { added: 'desc', score: 'desc', name: 'asc', budget: 'desc' }
 
-export const DEFAULT_SORT: BrowseSort = { field: 'added', direction: FIRST_DIRECTION.added }
+/** A page's order: null is "Hepsi", none chosen, and the list stays as it opens. */
+export type SortChoice = BrowseSort | null
+
+/** How a list opens, the newest first. */
+const OPENING_ORDER: BrowseSort = { field: 'added', direction: 'desc' }
 
 export interface Facet<Value extends string | number = string | number> {
   value: Value
@@ -146,12 +150,13 @@ function byName(titles: readonly VodItem[], direction: SortDirection, collator: 
     .map(({ title }) => title)
 }
 
-/** The titles in the chosen order. */
+/** The titles in the chosen order, or as the list opens when none is. */
 export function sortTitles(
   titles: readonly VodItem[],
-  { field, direction }: BrowseSort,
+  sort: SortChoice,
   { facts, collator }: { facts: FactsByTitle; collator: Intl.Collator }
 ): VodItem[] {
+  const { field, direction } = sort ?? OPENING_ORDER
   switch (field) {
     case 'added':
       return byNumber(titles, direction, (title) => title.added || null)
