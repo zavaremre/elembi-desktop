@@ -25,8 +25,8 @@ const SCRIMS = [
 ].join(', ')
 
 /**
- * The Live TV hero as on the TV (apps/tv-android live/LivePage.kt): the TV's living-room picture from 380
- * px in, the LIVE chip with the channel and its number, what it airs now in 52 px, the hours with the
+ * The Live TV hero as on the TV (apps/tv-android live/LivePage.kt), as a card inside the page's margins like
+ * Home's: the TV's living-room picture from 300 px in, the LIVE chip with the channel and its number, what it airs now in 52 px, the hours with the
  * progress and what comes next, the programme's description, Watch and the heart. Read from the XMLTV
  * guide only, never the panel.
  */
@@ -64,14 +64,13 @@ export function LiveHero({ channel, favorite, onPlay, onToggleFavorite }: LiveHe
   const description = current?.description.trim()
 
   return (
-    <section aria-label={channel?.name ?? t('live.empty')} className="relative -mt-[var(--header)] h-[calc(var(--header)+var(--u)*510)] min-h-[440px] shrink-0">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--u)*684)] min-h-[470px] overflow-hidden">
-        <img src={liveHeroArt} alt="" draggable={false} className="absolute top-0 right-0 left-[calc(var(--u)*380)] h-full w-[calc(100%-var(--u)*380)] object-cover" />
-        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
+    <section aria-label={channel?.name ?? t('live.empty')} className="relative mx-[var(--pad)] mb-[calc(var(--u)*56)] flex min-h-[max(390px,calc(var(--u)*560))] shrink-0 flex-col justify-end">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[var(--radius-hero)]">
+        <img src={liveHeroArt} alt="" draggable={false} className="absolute top-0 right-0 left-[calc(var(--u)*300)] h-full w-[calc(100%-var(--u)*300)] object-cover" />
+        <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]" style={{ backgroundImage: SCRIMS }} />
       </div>
 
-      {/* Room under Watch and the heart before the first row's title, as under Home's hero. */}
-      <div className="relative flex h-full flex-col justify-end px-[var(--pad)] pb-[calc(var(--u)*72)]">
+      <div className="relative px-[max(26px,calc(var(--u)*48))] py-[max(24px,calc(var(--u)*45.33))]">
         {channel ? (
           <div key={channel.id} className="fadein flex flex-col items-start gap-[calc(var(--u)*18)]">
             <span className="flex items-center gap-[calc(var(--u)*12)]">

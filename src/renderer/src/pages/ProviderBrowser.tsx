@@ -248,7 +248,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
         ) : (
           <>
             {/* The same grid as every whole list (ListPage): seven posters across at 1440. */}
-            <div className="mt-[calc(var(--u)*24)] grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
+            <div className="mt-[calc(var(--u)*24)] grid grid-cols-[repeat(var(--posters),minmax(0,1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
               {visible.map((item) => {
                 const key = entryKey(item)
                 return (

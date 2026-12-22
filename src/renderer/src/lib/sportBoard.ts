@@ -123,19 +123,16 @@ export function competitionRank(league: string, region: string | null): number {
   return 3
 }
 
-
 /**
- * The card's measures in the design's px (P2 · Saha çizgileri), times the card unit --sk: the field 150, the body
+ * The card's measures in px (P2 · Saha çizgileri), the same in every window: the field 150, the body
  * 14 + names 2 x 20 + 2 + 10 + competition 15 + 10 + button 34 + 16 = 141, the 1 px border twice; 18 between two
  * cards and two lines; a section's heading.
  */
 export const POSTER = { field: 150, body: 141, height: 293, gap: 18, heading: 64 } as const
 
-/** The card unit in px: the design's px up to a 1440 window, growing with the page's --u past it (1.33 at 1920). */
-export const posterUnit = (unit: number): number => Math.max(1, (unit * 1920) / 1440)
-
-/** The list's columns at a window width: four from 1440, three from 1200 (a 1280 window), two below. */
+/** The list's columns at a window width: five from 1800, four from 1440, three from 1200 (a 1280 window), two below. */
 export function boardColumns(windowWidth: number): number {
+  if (windowWidth >= 1800) return 5
   if (windowWidth >= 1440) return 4
   if (windowWidth >= 1200) return 3
   return 2

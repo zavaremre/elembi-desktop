@@ -58,9 +58,9 @@ export function EpisodeList({ seasons, active, onSeason, episodes, seriesTitle, 
         ) : episodes.length === 0 && !loading ? (
           <p className="py-[calc(var(--u)*16)] text-14 font-medium text-white/55">{empty ?? t('season.none')}</p>
         ) : episodes.length === 0 ? (
-          <div aria-busy="true" aria-label={t('season.loading')} style={{ marginInline: -size.pad }}>
+          <div aria-busy="true" aria-label={t('season.loading')}>
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <div key={index} className="flex items-center gap-[max(14px,calc(var(--u)*28))]" style={{ height: size.slot, padding: size.pad }}>
+              <div key={index} className="flex items-center gap-[max(14px,calc(var(--u)*28))]" style={{ height: size.slot, paddingBlock: size.pad }}>
                 <span className="flex-none rounded-[calc(var(--u)*16)] bg-surf motion-safe:animate-pulse" style={{ width: size.stillWidth, height: size.stillHeight }} />
                 <span className="flex flex-1 flex-col gap-[calc(var(--u)*12)]">
                   <span className="h-[max(10px,calc(var(--u)*14))] w-[20%] rounded-full bg-surf motion-safe:animate-pulse" />
@@ -71,8 +71,7 @@ export function EpisodeList({ seasons, active, onSeason, episodes, seriesTitle, 
             ))}
           </div>
         ) : (
-          /* Out by the rows' own padding, so the stills line up with the heading and the page's gutter. */
-          <div ref={listRef} role="list" className="relative" style={{ height: offsets.at(-1) ?? 0, marginInline: -size.pad }}>
+          <div ref={listRef} role="list" className="relative" style={{ height: offsets.at(-1) ?? 0 }}>
             {episodes.slice(range[0], range[1]).map((episode, index) => (
               <div
                 key={episode.key}

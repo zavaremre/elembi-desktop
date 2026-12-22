@@ -214,7 +214,7 @@ export function Home({
             {liveMatches.map((match) => (
               <div
                 key={`${match.channelId}-${match.start}-${match.home}`}
-                className="h-[max(140px,calc(var(--u)*200))] w-[max(260px,calc(var(--u)*400))]"
+                className="h-[max(140px,calc(var(--u)*200))] w-[var(--recent-w)]"
               >
                 <MatchCard match={match} badges={data.teamBadges} onPlay={() => onPlayMatch(match)} />
               </div>

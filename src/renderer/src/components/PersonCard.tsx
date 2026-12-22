@@ -18,7 +18,7 @@ interface PersonCardProps {
 }
 
 const WIDTH: Record<PersonCardSize, string> = {
-  cast: 'w-[max(96px,calc(var(--u)*128))]',
+  cast: 'w-[var(--face-w)]',
   poster: 'w-[var(--poster-w)]',
   grid: 'w-full'
 }

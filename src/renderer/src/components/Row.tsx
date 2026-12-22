@@ -25,8 +25,8 @@ const SKELETON_COUNT = 9
  * A section as on the home board "02 · Vitrin": the title with a small grey note beside it, and at the right
  * "See all" and two round arrows that move the rail under them. The arrows stand in the heading rather than
  * floating over the posters on hover, so they are there before the pointer is and never cover a card; they
- * dim at either end, and a row that fits the window has none. The rail itself runs off the window's right
- * edge.
+ * dim at either end, and a row that fits the page has none. The rail stays inside the page's container, on
+ * whole cards.
  */
 export function Row({ title, note, onSeeAll, endCard = false, loading, empty, skeleton = 'poster', children }: RowProps): React.JSX.Element {
   const rail = useRailScroll()

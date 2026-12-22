@@ -9,6 +9,7 @@ import { backdrop, poster } from '@/lib/img'
 import { score } from '@/lib/fmt'
 import { titleWithoutYear } from '@shared/title'
 import { Art } from './Art'
+import { BlurredGround } from './BlurredGround'
 import { TitleArt } from './TitleArt'
 import { TitleLogo } from './TitleLogo'
 import { TitleTone } from './TitleTone'
@@ -54,12 +55,7 @@ interface TitleBentoProps {
   onAll: () => void
 }
 
-/*
- * The big tile's ground (board P04, Apple TV TvBentoFeature, the title page's TitleStage): the poster blurred
- * across the tile, so behind the words it reads as the poster's colours rather than as a picture, darkened
- * from the left and the foot under the copy.
- */
-const LEAD_BLUR = 'blur(calc(var(--u) * 60))'
+/* The big tile's ground (BlurredGround) darkened from the left and the foot under the copy. */
 const LEAD_SHADE =
   'linear-gradient(to top, rgb(8 9 11 / .6) 0%, rgb(8 9 11 / 0) 40%), linear-gradient(to right, rgb(8 9 11 / .92) 0%, rgb(8 9 11 / .6) 45%, rgb(8 9 11 / .1) 75%)'
 
@@ -181,22 +177,11 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
       {/* 1 · the newest title, over columns one and two. */}
       {lead && !tmdb.loading ? (
         <div className={`${cell} col-span-2 row-span-2`}>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            {leadPoster ? (
-              <img
-                src={leadPoster}
-                alt=""
-                draggable={false}
-                className="absolute inset-0 h-full w-full object-cover"
-                style={{ filter: LEAD_BLUR, opacity: 0.75, transform: 'scale(1.2)' }}
-              />
-            ) : (
-              <span className="absolute inset-0 opacity-60">
-                <TitleTone name={lead.name} />
-              </span>
-            )}
-            <span className="absolute inset-0" style={{ backgroundImage: LEAD_SHADE }} />
-          </div>
+          <BlurredGround src={leadPoster} shade={LEAD_SHADE}>
+            <span className="absolute inset-0 opacity-60">
+              <TitleTone name={lead.name} />
+            </span>
+          </BlurredGround>
           <span className="absolute top-1/2 right-[calc(var(--u)*48)] h-[calc(var(--u)*390)] w-[calc(var(--u)*260)] -translate-y-1/2 overflow-hidden rounded-[var(--radius-poster)] shadow-[0_24px_48px_rgba(0,0,0,.5)]">
             <Art src={leadPoster} alt="" shape="box" flat className="h-full w-full" fallback={posterFallback(lead.name)} />
           </span>

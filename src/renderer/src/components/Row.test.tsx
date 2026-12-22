@@ -60,7 +60,7 @@ describe('Row', () => {
     expect(arrow('İleri').disabled).toBe(false)
 
     fireEvent.click(arrow('İleri'))
-    expect(scrollBy).toHaveBeenCalledWith({ left: 820, behavior: 'smooth' })
+    expect(scrollBy).toHaveBeenCalledWith({ left: 1000, behavior: 'smooth' })
 
     vi.useFakeTimers()
     rail.scrollLeft = 1000
@@ -69,6 +69,30 @@ describe('Row', () => {
     vi.useRealTimers()
     expect(arrow('Geri').disabled).toBe(false)
     expect(arrow('İleri').disabled).toBe(true)
+  })
+
+  it('moves by as many whole cards as it shows', () => {
+    Object.assign(layout, { scrollWidth: 2000, clientWidth: 1000 })
+    /* Cards 230 wide with 20 between them: four are whole in 1000. */
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return Array.from(this.parentElement?.children ?? []).indexOf(this) * 250
+    })
+    const { container } = render(
+      <LanguageProvider lang="tr">
+        <Row title="Popüler Filmler">
+          {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name) => (
+            <span key={name}>{name}</span>
+          ))}
+        </Row>
+      </LanguageProvider>
+    )
+    expect(container.querySelector('.scroller')).toBeTruthy()
+    fireEvent.click(arrow('İleri'))
+    expect(scrollBy).toHaveBeenCalledWith({ left: 1000, behavior: 'smooth' })
+
+    layout.clientWidth = 990
+    fireEvent.click(arrow('İleri'))
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 750, behavior: 'smooth' })
   })
 
   it('stays at its start when a card arrives in front, and where the viewer left it otherwise', async () => {
@@ -97,7 +121,7 @@ describe('Row', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     mount()
     fireEvent.click(arrow('İleri'))
-    expect(scrollBy).toHaveBeenCalledWith({ left: 820, behavior: 'auto' })
+    expect(scrollBy).toHaveBeenCalledWith({ left: 1000, behavior: 'auto' })
   })
 
   it('opens the whole list from the heading, and from a last card where the row asks for one', () => {

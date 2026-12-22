@@ -51,10 +51,10 @@ const SCRIMS = [
 ].join(', ')
 
 /* How wide the picture is drawn, for the browser to pick a backdrop with enough pixels: the content width (at most
-   1840 px) when the hero has the row to itself. Beside the matches the card is less wide than 16:9, so the
-   picture is as wide as its height asks for (747 board px). */
-const FULL_SIZES = 'min(90vw, 1840px)'
-const NARROW_SIZES = 'min(70vw, 1328px)'
+   1728 px) when the hero has the row to itself. Beside the matches the card is as wide as its share of that, or,
+   where that is less than 16:9 of its height, as wide as the height asks for. */
+const FULL_SIZES = 'min(90vw, 1728px)'
+const NARROW_SIZES = 'min(70vw, 1168px)'
 
 /** The picture a slide draws: the provider's cover when TMDB does not know the title, else TMDB's backdrop in sizes. */
 function slideArt(item: HeroSlide): { src: string | null; srcSet?: string } {

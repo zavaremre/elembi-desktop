@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import type { VersionCard } from '@/lib/versions'
 import { Art } from './Art'
+import { BlurredGround } from './BlurredGround'
 import { TitleArt } from './TitleArt'
 import { TitleLogo } from './TitleLogo'
 import { TitleTone } from './TitleTone'
 
 interface TitleStageProps {
-  /** The picture behind the page: TMDB's backdrop, the poster only where TMDB has none. */
+  /** The card's ground where the title has no poster: TMDB's backdrop. */
   stageSrc: string | null
   /** The poster at the right (films and series); null draws the typographic poster once settled. */
   posterSrc?: string | null
@@ -31,32 +32,29 @@ interface TitleStageProps {
   detailsLoading?: boolean
   /**
    * The provider's entry, for a title without artwork: its typographic poster stands in for the poster and
-   * its tone for the picture behind the page, once TMDB has answered.
+   * its tone for the card's ground, once TMDB has answered.
    */
   art?: { name: string; kind: 'vod' | 'series' }
 }
 
-/* Board P07 and Apple TV's title head (apps/native/src/tv/TvTitleHead.tsx): the poster blurred across the page,
-   so behind the words it reads as the poster's colours fading into the page rather than as a picture, and one
-   shade down the page into its colour. */
-const BLUR = 'blur(calc(var(--u) * 60))'
-const SHADE = 'linear-gradient(to bottom, rgb(8 9 11 / .25) 0%, rgb(8 9 11 / .55) 45%, rgb(8 9 11) 100%)'
+/* Dark from the left, where the words stand, so the plot keeps its contrast over a white poster too. */
+const SHADE = 'linear-gradient(to right, rgb(8 9 11 / .8) 0%, rgb(8 9 11 / .6) 50%, rgb(8 9 11 / .25) 100%)'
 
 function Bar({ w, h }: { w: number; h: number }): React.JSX.Element {
   return (
     <span
       aria-hidden="true"
-      className="block max-w-full rounded-full bg-surf motion-safe:animate-pulse"
+      className="block max-w-full rounded-full bg-white/10 motion-safe:animate-pulse"
       style={{ width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` }}
     />
   )
 }
 
 /**
- * The top of a film's or series' page as the TV draws it (apps/tv-android detail/TitleHead.kt, boards P07
- * and P08): the title's art behind the page, dimmed into it, and over it a 940 px column with the facts
- * line, the title (TMDB's logo art, else the name in 60 px), the score and genres as chips, the plot in
- * four lines, the page's own block and the actions; the poster stands at the right.
+ * The top of a film's or series' page as the TV draws it (apps/tv-android detail/TitleHead.kt, boards P07 and
+ * P08), as a card inside the page's margins like the other pages' heroes: the title's art blurred across it and
+ * over it a 940 px column with the facts line, the title (TMDB's logo art, else the name in 60 px), the score and
+ * genres as chips, the plot in four lines, the page's own block and the actions; the poster stands at the right.
  */
 export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, genres, plot, extra, actions, footer, loading, detailsLoading, art }: TitleStageProps): React.JSX.Element {
   const blurred = posterSrc || stageSrc || undefined
@@ -65,28 +63,18 @@ export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, g
   const chip = 'flex h-[max(28px,calc(var(--u)*38))] items-center rounded-full px-[calc(var(--u)*14)] text-12'
 
   return (
-    // As tall as what it holds: a full window's height left a screenful of empty fade under the buttons before
-    // the cast. The art still fades into the page by the stage's foot.
-    <section className="relative -mt-[var(--header)]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_75%_75%_at_68%_34%,var(--color-surf),var(--color-ink))]">
-        {blurred ? (
-          <img
-            key={blurred}
-            src={blurred}
-            alt=""
-            draggable={false}
-            className="fadein absolute inset-0 h-full w-full object-cover"
-            style={{ filter: BLUR, opacity: 0.75, transform: 'scale(1.2)' }}
-          />
-        ) : art && settled ? (
+    // As tall as what it holds: a full window's height left a screenful of empty ground under the buttons before
+    // the cast.
+    <section className="relative mx-[var(--pad)] mb-[calc(var(--u)*24)] rounded-[var(--radius-hero)] bg-surf">
+      <BlurredGround src={blurred} shade={SHADE}>
+        {art && settled ? (
           <div className="fadein absolute inset-0 opacity-75">
             <TitleTone name={art.name} />
           </div>
         ) : null}
-        <div className="absolute inset-0" style={{ backgroundImage: SHADE }} />
-      </div>
+      </BlurredGround>
 
-      <div className="relative flex items-start gap-[calc(var(--u)*40)] px-[var(--pad)] pt-[calc(var(--header)+var(--u)*56)] pb-[calc(var(--u)*90)]">
+      <div className="relative flex items-start gap-[calc(var(--u)*40)] p-[max(26px,calc(var(--u)*48))]">
         {loading ? (
           <div aria-busy="true" className="flex w-[min(calc(var(--u)*940),100%)] flex-col gap-[calc(var(--u)*18)]">
             <Bar w={260} h={20} />

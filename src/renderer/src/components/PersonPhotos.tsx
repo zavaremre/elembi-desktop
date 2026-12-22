@@ -21,7 +21,7 @@ export function PersonPhotos({ name, photos, loading }: PersonPhotosProps): Reac
   const shown = photos[index] ?? photos[0] ?? null
 
   return (
-    <div className="w-[clamp(200px,22vw,300px)] shrink-0">
+    <div className="w-[calc(var(--u)*400)] shrink-0">
       <Art
         src={loading ? null : poster(shown, 'w500')}
         alt={name}

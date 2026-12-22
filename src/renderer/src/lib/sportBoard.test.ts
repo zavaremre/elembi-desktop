@@ -13,7 +13,6 @@ import {
   nowItemIndex,
   offsetsOf,
   posterState,
-  posterUnit,
   visibleRange,
   type BoardEntry,
   type BoardSection
@@ -89,11 +88,8 @@ describe('the Sport page board', () => {
     expect(homes(filterEntries(entries, 'all', null, (entry) => entry.start >= at(17)))).toEqual(['Efes', 'Arsenal'])
   })
 
-  it('lays the cards four abreast from a 1440 window, three from 1200, two below', () => {
-    expect([1920, 1440, 1439, 1280, 1200, 1152, 1100].map(boardColumns)).toEqual([4, 4, 3, 3, 3, 2, 2])
-    expect(posterUnit(0.75)).toBe(1)
-    expect(posterUnit(0.6)).toBe(1)
-    expect(posterUnit(1)).toBeCloseTo(1.333, 3)
+  it('lays the cards five abreast from a 1800 window, four from 1440, three from 1200, two below', () => {
+    expect([2560, 1920, 1800, 1799, 1440, 1439, 1280, 1200, 1152, 1100].map(boardColumns)).toEqual([5, 5, 5, 4, 4, 3, 3, 3, 2, 2])
   })
 })
 

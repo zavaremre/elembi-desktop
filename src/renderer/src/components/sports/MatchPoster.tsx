@@ -74,19 +74,19 @@ export function MatchPoster({ entry, now, badges, reminded, onRemind, onPlay, on
   return (
     <div
       role="listitem"
-      className="group/poster relative flex flex-col overflow-hidden rounded-[calc(var(--sk)*22)] border border-white/7 bg-surf transition-[translate,filter,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-white/12 hover:brightness-[1.08] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-      style={{ height: `calc(var(--sk) * ${POSTER.height})` }}
+      className="group/poster relative flex flex-col overflow-hidden rounded-[22px] border border-white/7 bg-surf transition-[translate,filter,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-white/12 hover:brightness-[1.08] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      style={{ height: `${POSTER.height}px` }}
     >
-      <div className="relative flex-none overflow-hidden bg-white/[0.03]" style={{ height: `calc(var(--sk) * ${POSTER.field})` }}>
+      <div className="relative flex-none overflow-hidden bg-white/[0.03]" style={{ height: `${POSTER.field}px` }}>
         <FieldLines sport={match.sport} />
-        <div className="absolute inset-0 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[calc(var(--sk)*10)] px-[calc(var(--sk)*22)]">
+        <div className="absolute inset-0 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[10px] px-[22px]">
           <TeamPlate name={match.home} crest={match.homeLogo ?? badges.get(match.home)} />
-          <span className="flex min-w-0 flex-col items-center gap-[calc(var(--sk)*4)] text-center">
-            <span className="text-[calc(var(--sk)*24)] leading-[calc(var(--sk)*30)] font-extrabold whitespace-nowrap tabular-nums">{middle}</span>
+          <span className="flex min-w-0 flex-col items-center gap-[4px] text-center">
+            <span className="text-[24px] leading-[30px] font-extrabold whitespace-nowrap tabular-nums">{middle}</span>
             {lines.map((line, index) => (
               <span
                 key={line}
-                className={`max-w-full text-[calc(var(--sk)*11)] leading-[calc(var(--sk)*14)] tracking-[0.06em] text-balance ${
+                className={`max-w-full text-[11px] leading-[14px] tracking-[0.06em] text-balance ${
                   index > 0 ? 'font-semibold text-tx3' : state.kind === 'live' && !isAwaited ? 'font-extrabold text-live' : 'font-extrabold text-tx3'
                 }`}
               >
@@ -98,9 +98,9 @@ export function MatchPoster({ entry, now, badges, reminded, onRemind, onPlay, on
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-[calc(var(--sk)*10)] px-[calc(var(--sk)*16)] pt-[calc(var(--sk)*14)] pb-[calc(var(--sk)*16)]">
-        <div className="flex items-start justify-between gap-[calc(var(--sk)*8)]">
-          <span className="flex min-w-0 flex-col gap-[calc(var(--sk)*2)] text-[calc(var(--sk)*15)] leading-[calc(var(--sk)*20)] font-bold">
+      <div className="flex min-h-0 flex-1 flex-col gap-[10px] px-[16px] pt-[14px] pb-[16px]">
+        <div className="flex items-start justify-between gap-[8px]">
+          <span className="flex min-w-0 flex-col gap-[2px] text-[15px] leading-[20px] font-bold">
             <span className="truncate">{match.home}</span>
             <span className="truncate">{match.away}</span>
           </span>
@@ -111,30 +111,30 @@ export function MatchPoster({ entry, now, badges, reminded, onRemind, onPlay, on
               aria-pressed={reminded}
               aria-label={`${t(reminded ? 'match.reminded' : 'match.remind')}, ${teams}`}
               title={t(reminded ? 'match.reminded' : 'match.remind')}
-              className={`relative z-10 grid size-[calc(var(--sk)*34)] flex-none place-items-center rounded-full transition-colors duration-150 ${
+              className={`relative z-10 grid size-[34px] flex-none place-items-center rounded-full transition-colors duration-150 ${
                 reminded ? 'bg-plate text-ink hover:bg-white' : 'bg-white/8 text-tx hover:bg-white hover:text-ink'
               }`}
             >
-              <svg viewBox="0 0 24 24" fill={reminded ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-[calc(var(--sk)*15)]">
+              <svg viewBox="0 0 24 24" fill={reminded ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-[15px]">
                 <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
                 <path d="M13.7 21a2 2 0 0 1-3.4 0" />
               </svg>
             </button>
           ) : null}
         </div>
-        <span className="truncate text-[calc(var(--sk)*11)] leading-[calc(var(--sk)*15)] font-bold tracking-[0.06em] text-tx3">{competitionOf(match, { upper: true })}</span>
-        <div className="mt-auto flex gap-[calc(var(--sk)*8)]">
+        <span className="truncate text-[11px] leading-[15px] font-bold tracking-[0.06em] text-tx3">{competitionOf(match, { upper: true })}</span>
+        <div className="mt-auto flex gap-[8px]">
           <button
             type="button"
             onClick={() => onPlay(match, match.channelId)}
             aria-label={`${teams}, ${spokenState(state, match, t, locale, lines)}, ${action}`}
             title={match.channelName}
-            className={`flex h-[calc(var(--sk)*34)] min-w-0 flex-1 items-center gap-[calc(var(--sk)*7)] rounded-[calc(var(--sk)*11)] px-[calc(var(--sk)*12)] text-[calc(var(--sk)*12)] font-extrabold transition-colors duration-150 after:absolute after:inset-0 after:content-[''] ${
+            className={`flex h-[34px] min-w-0 flex-1 items-center gap-[7px] rounded-[11px] px-[12px] text-[12px] font-extrabold transition-colors duration-150 after:absolute after:inset-0 after:content-[''] ${
               onAir ? 'bg-plate text-ink group-hover/poster:bg-white' : 'bg-white/8 text-tx group-hover/poster:bg-white/14'
             }`}
           >
             {onAir ? (
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-[calc(var(--sk)*10)] flex-none">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-[10px] flex-none">
                 <path d="M7 4.5v15l12-7.5z" />
               </svg>
             ) : null}
@@ -146,7 +146,7 @@ export function MatchPoster({ entry, now, badges, reminded, onRemind, onPlay, on
               aria-haspopup="menu"
               aria-label={t('sport.channelsOf', { home: match.home, away: match.away })}
               onClick={(event) => onChannels(match, event.currentTarget)}
-              className="relative z-10 h-[calc(var(--sk)*34)] flex-none rounded-[calc(var(--sk)*11)] bg-white/8 px-[calc(var(--sk)*11)] text-[calc(var(--sk)*12)] font-bold text-tx tabular-nums transition-colors duration-150 hover:bg-white hover:text-ink"
+              className="relative z-10 h-[34px] flex-none rounded-[11px] bg-white/8 px-[11px] text-[12px] font-bold text-tx tabular-nums transition-colors duration-150 hover:bg-white hover:text-ink"
             >
               +{others}
             </button>

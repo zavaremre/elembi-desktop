@@ -235,7 +235,7 @@ function GuidedRow({ title, channels, onSeeAll, onPlay, onHover }: Omit<ChannelR
 function ChannelGrid({ channels, onPlay, onHover }: { channels: Channel[]; onPlay: (channel: Channel) => void; onHover: (channel: Channel) => void }): React.JSX.Element {
   const guide = useRecentGuide(channels.map((channel) => channel.id))
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--wide-w),1fr))] gap-[calc(var(--u)*20)] px-[var(--pad)]">
+    <div className="grid grid-cols-[repeat(var(--wides),minmax(0,1fr))] gap-[var(--rail-gap)] px-[var(--pad)]">
       {channels.map((channel) => (
         <ChannelCard
           key={channel.id}

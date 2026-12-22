@@ -1,4 +1,5 @@
 import { useT, useLocale } from '@/i18n'
+import { BlurredGround } from '@/components/BlurredGround'
 import { PersonBiography } from '@/components/PersonBiography'
 import { PersonPhotos } from '@/components/PersonPhotos'
 import { PosterCard } from '@/components/PosterCard'
@@ -8,6 +9,9 @@ import { usePerson } from '@/hooks/usePerson'
 import { poster } from '@/lib/img'
 import { formatPersonDate, personAge } from '@/lib/person'
 import type { TmdbItem } from '@shared/types'
+
+/* Dark from the left, over the portraits' side too, so the dates and the biography keep their contrast. */
+const SHADE = 'linear-gradient(to right, rgb(8 9 11 / .8), rgb(8 9 11 / .7))'
 
 interface PersonPageProps {
   /** The name comes with the link, so the heading shows before TMDB answers. */
@@ -58,28 +62,20 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
 
   return (
     <main className="relative pb-24">
-      {/* The portrait's colours behind the top of the page, under the header too, fading into it. */}
-      {data?.photos[0] ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-[var(--header)] h-[586px] overflow-hidden opacity-35 [mask-image:linear-gradient(to_bottom,black,transparent)]"
-        >
-          <img src={poster(data.photos[0], 'w185') ?? undefined} alt="" className="h-full w-full scale-110 object-cover blur-[60px]" />
-        </div>
-      ) : null}
-
-      <div className="shell relative px-[var(--pad)] pt-8">
-        <div className="flex flex-col gap-8 md:flex-row md:items-start">
+      {/* The person's head as a card in the portrait's colours, as a title's is (TitleStage). */}
+      <section className="relative mx-[var(--pad)] rounded-[var(--radius-hero)] bg-surf">
+        <BlurredGround src={data?.photos[0] ? poster(data.photos[0], 'w185') : null} shade={SHADE} />
+        <div className="relative flex flex-col gap-8 p-[max(26px,calc(var(--u)*48))] md:flex-row md:items-start">
           <PersonPhotos key={person.id} name={data?.name || person.name} photos={data?.photos ?? []} loading={state.loading} />
 
           <div className="min-w-0 flex-1 md:pt-4">
-            <h1 className="text-[clamp(30px,4vw,52px)] leading-[1.05] font-extrabold text-balance">{data?.name || person.name}</h1>
+            <h1 className="text-[48px] leading-[1.05] font-extrabold text-balance">{data?.name || person.name}</h1>
             {lines.length > 0 ? (
               <dl className="mt-4 grid gap-1.5 text-14 tabular-nums">
                 {lines.map((line) => (
                   <div key={line.label} className="flex gap-2">
                     <dt className="font-bold text-tx">{line.label}</dt>
-                    <dd className="text-tx2">{line.value}</dd>
+                    <dd className="text-white/70">{line.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -99,7 +95,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
             ) : null}
           </div>
         </div>
-      </div>
+      </section>
 
       <div className="shell relative mt-12">
         {state.loading ? (

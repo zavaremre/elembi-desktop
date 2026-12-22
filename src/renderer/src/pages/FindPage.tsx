@@ -154,7 +154,7 @@ export function FindPage({
 
   return (
     <main className="shell pb-[calc(var(--u)*96)]">
-      <div className="flex flex-col gap-[calc(var(--u)*16)] px-[var(--pad)] pt-[calc(var(--u)*36)] pb-[calc(var(--u)*8)]">
+      <div className="flex flex-col gap-[calc(var(--u)*16)] px-[var(--pad)] pt-[calc(var(--u)*36)] pb-[calc(var(--u)*32)]">
         {/* The TV's field (search/SearchField.kt): an 80 px pill, the white ring while typing, Search inside. */}
         <form
           role="search"
@@ -175,8 +175,23 @@ export function FindPage({
             onChange={(event) => setText(event.target.value)}
             placeholder={t('palette.placeholder')}
             aria-label={t('palette.placeholder')}
-            className="h-full min-w-0 flex-1 bg-transparent text-18 font-medium text-tx outline-none placeholder:text-white/55"
+            className="h-full min-w-0 flex-1 bg-transparent text-18 font-medium text-tx outline-none placeholder:text-white/55 [&::-webkit-search-cancel-button]:hidden"
           />
+          {text ? (
+            <button
+              type="button"
+              onClick={() => {
+                setText('')
+                input.current?.focus()
+              }}
+              aria-label={t('search.clear')}
+              className="grid h-9 w-9 flex-none place-items-center rounded-full text-tx2 transition-colors hover:bg-white/10 hover:text-tx"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          ) : null}
           <button type="submit" className="h-[max(40px,calc(var(--u)*64))] rounded-full bg-white/14 px-[calc(var(--u)*20)] text-14 font-semibold transition-colors hover:bg-white hover:text-ink">
             {t('search.go')}
           </button>
@@ -208,11 +223,11 @@ export function FindPage({
           {seriesHits.length > 0 ? <Row title={t('row.providerSeries')}>{seriesHits.map(posterCard)}</Row> : null}
         </>
       ) : (
-        <div className="pt-[calc(var(--u)*28)]">
+        <div className="pt-[calc(var(--u)*4)]">
           {chart.length > 0 ? (
             <Row title={t('search.popular')}>
               {chart.map((item, i) => (
-                <div key={`${item.kind}-${item.id}`} className="relative flex-none pl-[calc(var(--u)*64)]">
+                <div key={`${item.kind}-${item.id}`} className="relative w-[var(--wide-w)] flex-none pl-[calc(var(--wide-w)-var(--poster-w))]">
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute bottom-[calc(var(--u)*46)] left-0 text-[calc(var(--u)*150)] leading-none font-bold tracking-[-0.06em] text-transparent"
@@ -220,7 +235,7 @@ export function FindPage({
                   >
                     {i + 1}
                   </span>
-                  <div className="relative w-[max(118px,calc(var(--u)*200))] [&>div]:w-full">
+                  <div className="relative">
                     <PosterCard title={item.title} image={poster(item.poster)} kind={item.kind} rating={item.rating} meta={item.year} onOpen={() => onOpenTmdb(item)} />
                   </div>
                 </div>
@@ -234,7 +249,7 @@ export function FindPage({
                   key={genre.id}
                   type="button"
                   onClick={() => onOpenGenre(genre)}
-                  className="flex h-[max(68px,calc(var(--u)*96))] w-[max(180px,calc(var(--u)*260))] flex-none items-center rounded-[calc(var(--u)*22)] px-[calc(var(--u)*24)] text-left text-16 font-semibold transition-[transform,box-shadow] duration-150 hover:scale-[1.035] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
+                  className="flex h-[max(68px,calc(var(--u)*96))] w-[var(--wide-w)] flex-none items-center rounded-[calc(var(--u)*22)] px-[calc(var(--u)*24)] text-left text-16 font-semibold transition-[transform,box-shadow] duration-150 hover:scale-[1.035] hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
                   style={{ backgroundImage: `linear-gradient(135deg, ${GENRE_TONES[i % GENRE_TONES.length]}, var(--color-surf))` }}
                 >
                   {genre.name}

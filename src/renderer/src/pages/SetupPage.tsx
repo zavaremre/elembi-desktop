@@ -170,10 +170,10 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
 
       {/* Scrolls on its own: a short window must still reach the button under the form. */}
       <div className="scroll-list relative h-dvh w-full">
-      <div className="shell flex min-h-full items-center justify-between gap-[clamp(32px,5vw,96px)] px-[var(--pad)] py-16">
+      <div className="shell flex min-h-full items-center justify-between gap-[calc(var(--u)*96)] px-[var(--pad)] py-16">
         <div className="hidden max-w-[520px] flex-1 flex-col gap-5 min-[1000px]:flex">
           <Wordmark size={36} />
-          <h1 className="mt-3 text-[clamp(34px,3vw,52px)] leading-[1.08] font-bold tracking-[-0.03em] text-balance">
+          <h1 className="mt-3 text-[44px] leading-[1.08] font-bold tracking-[-0.03em] text-balance">
             {passwordOnly ? t('line.updateTitle') : t('setup.title')}
           </h1>
           <p className="text-16 leading-[1.5] font-medium text-white/75">
@@ -189,7 +189,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
 
         {/* A form so Enter checks the connection; test() ignores it while a check is running. */}
         <form
-          className="glass mx-auto flex w-full max-w-[600px] flex-col gap-[22px] rounded-[30px] p-[clamp(24px,2.2vw,40px)] min-[1000px]:mx-0"
+          className="glass mx-auto flex w-full max-w-[600px] flex-col gap-[22px] rounded-[30px] p-8 min-[1000px]:mx-0"
           onSubmit={(event) => {
             event.preventDefault()
             void test()
@@ -324,7 +324,7 @@ export function SetupPage({ initial, passwordOnly = false, onSaved, onCancel }: 
             /* The TV's catalogue board ("12 · Katalog"): how much was found, and each list ticked off. */
             <div role="status" className="flex flex-col gap-3">
               <div className="flex items-baseline gap-3">
-                <span className="text-[clamp(36px,3vw,52px)] leading-none font-bold tracking-[-0.03em] tabular-nums">
+                <span className="text-[44px] leading-none font-bold tracking-[-0.03em] tabular-nums">
                   {(
                     (probe.status.counts?.live ?? 0) +
                     (probe.status.counts?.vod ?? 0) +

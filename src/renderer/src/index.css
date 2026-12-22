@@ -76,30 +76,65 @@
 
   /* ═══ BASE ═══ */
   /*
-   * The page's gutter: 72 of 1440 on the home board "02 · Vitrin" (5 %), never under 32 px, and on a very
-   * wide screen as much as keeps the content at 1840 px wide.
+   * The page's gutter: 72 of 1440 on the home board "02 · Vitrin" (5 %), never under 32 px, and past 1920 as
+   * much as keeps the content 1728 px wide: a full screen gets a centred page with wider margins, as a website
+   * has, and nothing in it runs past them, the heroes' pictures included (Emre, 2026-12-22).
    */
   :root {
     /*
      * One px of the TV's 1920 x 1080 boards (elembi-mobile apps/tv-android, ui/DesignScale.kt), in this
-     * window: 0.75 at 1440, as the TV's own desktop scale has it, never under 0.6 (a 1100 px window) and
-     * never over 1 (the board itself). Every TV measure below is written as calc(var(--u) * <board px>).
-     * The home board "02 · Vitrin" is drawn at 1440, so its measures are divided by 0.75: 168 px is 224.
+     * window: 0.75 from 1440 up, as the TV's own desktop scale has it, and never under 0.6 (a 1100 px window).
+     * A larger window shows more cards, not larger ones. Every TV measure below is written as
+     * calc(var(--u) * <board px>). The home board "02 · Vitrin" is drawn at 1440, so its measures are divided
+     * by 0.75: 168 px is 224.
      */
-    --u: clamp(0.6px, calc(100vw / 1920), 1px);
+    --u: clamp(0.6px, calc(100vw / 1920), 0.75px);
     /* 88 px at 1440, and its round buttons and search field 44. */
     --header: max(64px, calc(var(--u) * 117.33));
     --header-control: max(38px, calc(var(--u) * 58.67));
-    --pad: max(32px, 5vw, calc((100vw - 1840px) / 2));
-    /* Card widths in a row, at 1440: a poster is 168 px (seven and the start of the next fit), something
-       half watched 309 (four), a channel or a match a little under that. */
-    --poster-w: max(118px, calc(var(--u) * 224));
-    --recent-w: max(220px, calc(var(--u) * 412));
-    --platform-w: max(118px, calc(var(--u) * 213.33));
-    --wide-w: max(200px, calc(var(--u) * 316));
+    --pad: max(32px, 5vw, calc((100vw - 1728px) / 2));
     /* Between two cards of a row, and between two sections (20 and 56 px at 1440). */
     --rail-gap: calc(var(--u) * 26.67);
     --section-gap: calc(var(--u) * 74.67);
+    /*
+     * How many cards stand in a row, and so how wide each is: whole ones, from the heading's left edge to the
+     * right edge of its arrows. At 1440 a poster or a service is 168 px, something half watched 309, a channel
+     * 243, a face of the cast 100. The whole lists (ListPage, SearchPage) keep to the same columns.
+     */
+    --posters: 6;
+    --wides: 4;
+    --recents: 3;
+    --faces: 9;
+    --row-w: calc(100vw - 2 * var(--pad));
+    --poster-w: calc((var(--row-w) - (var(--posters) - 1) * var(--rail-gap)) / var(--posters));
+    --wide-w: calc((var(--row-w) - (var(--wides) - 1) * var(--rail-gap)) / var(--wides));
+    --recent-w: calc((var(--row-w) - (var(--recents) - 1) * var(--rail-gap)) / var(--recents));
+    --face-w: calc((var(--row-w) - (var(--faces) - 1) * var(--rail-gap)) / var(--faces));
+    /* What a lifted card and the keyboard's ring need beside a rail; less than the gap, so no neighbour shows. */
+    --rail-ring: 10px;
+  }
+  @media (min-width: 1240px) {
+    :root {
+      --posters: 7;
+      --wides: 5;
+      --recents: 4;
+      --faces: 11;
+    }
+  }
+  @media (min-width: 1560px) {
+    :root {
+      --posters: 8;
+      --wides: 6;
+      --faces: 12;
+    }
+  }
+  @media (min-width: 1760px) {
+    :root {
+      --posters: 9;
+      --wides: 7;
+      --recents: 5;
+      --faces: 14;
+    }
   }
   * {
     box-sizing: border-box;
@@ -193,7 +228,7 @@
    */
   :root[data-platform='darwin'] {
     --header: max(76px, calc(var(--u) * 117.33));
-    --pad: max(72px, 5vw, calc((100vw - 1840px) / 2));
+    --pad: max(72px, 5vw, calc((100vw - 1728px) / 2));
   }
   .scroll-y {
     overflow-y: auto;
@@ -806,19 +841,22 @@
 
   /* ═══ HORIZONTAL RAIL ═══ */
   /*
-   * A row runs the window's full width: at rest its first card stands on the line of the heading, and the
-   * last ones run off the right edge, which says there is more better than a fade did. The padding above
-   * and below leaves room for a card's hover lift and the keyboard's ring.
+   * A row stays inside the page's container (Emre, 2026-12-22): its cards run from the heading's left edge to
+   * the right end of its arrows, always whole ones (--poster-w and its kin), and the arrows alone say there is
+   * more. The padding leaves room for a card's hover lift and the keyboard's ring, which the rail would cut off:
+   * --rail-ring at the sides, outside the container and too narrow for a neighbour to show in at rest.
    */
   .scroller {
     display: flex;
     gap: var(--rail-gap);
     overflow-x: auto;
-    padding: calc(var(--u) * 21.33) var(--pad) calc(var(--u) * 16);
-    scroll-snap-type: x proximity;
+    margin-inline: calc(var(--pad) - var(--rail-ring));
+    padding: calc(var(--u) * 21.33) var(--rail-ring) calc(var(--u) * 16);
+    /* Mandatory: a swipe, too, comes to rest on whole cards. */
+    scroll-snap-type: x mandatory;
     /* Snap targets land against the padding, not the scroll-port edge, so the
        rail rests at scrollLeft 0 instead of one padding in. */
-    scroll-padding-inline: var(--pad);
+    scroll-padding-inline: var(--rail-ring);
     scrollbar-width: none;
   }
   .scroller::-webkit-scrollbar {

@@ -227,7 +227,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-/** The TV's sport channel card, 260 wide: logo on the same plate as Live TV's cards (legible, not the TV's 76 x 44), its number, what is on, how far it has run. */
+/** The TV's sport channel card, as wide as Live TV's: logo on the same plate as Live TV's cards (legible, not the TV's 76 x 44), its number, what is on, how far it has run. */
 function SportChannelCard({ channel, guide, onPlay }: { channel: Channel; guide: NowNext | null; onPlay: () => void }): React.JSX.Element {
   const t = useT()
   const now = guide?.now ?? null
@@ -236,7 +236,7 @@ function SportChannelCard({ channel, guide, onPlay }: { channel: Channel; guide:
       type="button"
       onClick={onPlay}
       aria-label={channel.name}
-      className="flex h-[max(150px,calc(var(--u)*200))] w-[max(180px,calc(var(--u)*260))] flex-none flex-col rounded-[calc(var(--u)*22)] bg-surf px-[calc(var(--u)*20)] py-[calc(var(--u)*18)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
+      className="flex h-[max(150px,calc(var(--u)*200))] w-[var(--wide-w)] flex-none flex-col rounded-[calc(var(--u)*22)] bg-surf px-[calc(var(--u)*20)] py-[calc(var(--u)*18)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
     >
       <span className="flex items-start justify-between">
         <span className="plate h-[max(60px,calc(var(--u)*90))] w-[max(106px,calc(var(--u)*160))] rounded-[calc(var(--u)*12)]">
@@ -260,9 +260,10 @@ const SCRIMS = [
 ].join(', ')
 
 /**
- * The TV's sports hero: its picture from 300 px in, the copy 150 under the header: the kick-off chip (red
- * with the minute while live), the league, the teams in 52 px with the score, which channel it is on, the
- * guide's description, Watch or Open channel, and "Other channels" laying the match's other channels out.
+ * The TV's sports hero as a card inside the page's margins, as Home's is: the picture from 300 px in, and over
+ * its dark side the kick-off chip (red with the minute while live), the league, the teams in 52 px with the score,
+ * which channel it is on, the guide's description, Watch or Open channel, and "Other channels" laying the match's
+ * other channels out (the card grows with them).
  */
 function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: number; empty: string; onPlay: (channelId: number) => void }): React.JSX.Element {
   const t = useT()
@@ -275,12 +276,12 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
   const day = match && dayOf(match.start) === dayOf(now) ? t('time.today') : t('time.tomorrow')
 
   return (
-    <section aria-label={match ? `${match.home} – ${match.away}` : t('nav.sports')} className="relative -mt-[var(--header)] h-[calc(var(--u)*704)] min-h-[470px] shrink-0">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--u)*728)] min-h-[490px] overflow-hidden">
+    <section aria-label={match ? `${match.home} – ${match.away}` : t('nav.sports')} className="relative mx-[var(--pad)] flex min-h-[max(390px,calc(var(--u)*586.67))] shrink-0 flex-col justify-end">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[var(--radius-hero)]">
         <img src={sportsHeroArt} alt="" draggable={false} className="absolute top-0 right-0 left-[calc(var(--u)*300)] h-full w-[calc(100%-var(--u)*300)] object-cover" />
-        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
+        <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]" style={{ backgroundImage: SCRIMS }} />
       </div>
-      <div className="relative flex flex-col items-start gap-[calc(var(--u)*18)] px-[var(--pad)] pt-[calc(var(--header)+var(--u)*150)]">
+      <div className="relative flex flex-col items-start gap-[calc(var(--u)*18)] px-[max(26px,calc(var(--u)*48))] py-[max(24px,calc(var(--u)*45.33))]">
         {match ? (
           <>
             <span className="flex items-center gap-[calc(var(--u)*12)]">

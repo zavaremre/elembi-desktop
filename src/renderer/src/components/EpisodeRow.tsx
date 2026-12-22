@@ -33,7 +33,8 @@ interface EpisodeRowProps {
 /**
  * One episode as the phones list it (elembi-mobile apps/native/src/components/series/EpisodeRow.tsx): the 16:9 still
  * on the left with how far it was watched along its foot, then "B1 · 24 dk", its name and three lines of its plot. The
- * whole row is one button that plays the episode; pointed at or focused it lights up and the still shows a play disc.
+ * whole row is one button that plays the episode; pointed at or focused the still shows a play disc and the plot reads
+ * brighter. No ground lights up behind the row: it would run past the page's margins (Emre, 2026-12-22).
  */
 export function EpisodeRow({ episode, seriesTitle, size, stillPending = false }: EpisodeRowProps): React.JSX.Element {
   const t = useT()
@@ -48,8 +49,8 @@ export function EpisodeRow({ episode, seriesTitle, size, stillPending = false }:
       disabled={!episode.onPlay}
       onClick={episode.onPlay ?? undefined}
       aria-label={label}
-      className="group/episode flex h-full w-full items-center gap-[max(14px,calc(var(--u)*28))] rounded-[var(--radius-card)] text-left transition-colors duration-150 enabled:hover:bg-white/6 enabled:focus-visible:bg-white/6 disabled:opacity-50"
-      style={{ padding: size.pad }}
+      className="group/episode flex h-full w-full items-center gap-[max(14px,calc(var(--u)*28))] rounded-[var(--radius-card)] text-left disabled:opacity-50"
+      style={{ paddingBlock: size.pad }}
     >
       <span
         className="relative flex-none overflow-hidden rounded-[calc(var(--u)*16)] bg-surf shadow-[inset_0_0_0_1px_rgb(255_255_255/.08)]"
@@ -100,7 +101,7 @@ export function EpisodeRow({ episode, seriesTitle, size, stillPending = false }:
           <span className="mt-[max(4px,calc(var(--u)*6))] truncate text-18 leading-[1.25] font-semibold">{episode.title}</span>
         ) : null}
         {episode.note ? (
-          <span className="mt-[max(4px,calc(var(--u)*8))] line-clamp-3 text-14 leading-[1.4] font-medium text-white/60">{episode.note}</span>
+          <span className="mt-[max(4px,calc(var(--u)*8))] line-clamp-3 text-14 leading-[1.4] font-medium text-white/60 transition-colors duration-150 group-enabled/episode:group-hover/episode:text-white/85 group-focus-visible/episode:text-white/85">{episode.note}</span>
         ) : null}
       </span>
     </button>

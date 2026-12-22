@@ -7,12 +7,11 @@ import {
   boardSections,
   flattenSections,
   nowItemIndex,
-  posterUnit,
   type BoardEntry,
   type BoardFilter,
   type BoardSection
 } from '@/lib/sportBoard'
-import { useViewportUnit } from '@/hooks/useViewportUnit'
+import { useViewportWidth } from '@/hooks/useViewportWidth'
 import { useWindowedList } from '@/hooks/useWindowedList'
 import type { Reminders } from '@/hooks/useReminders'
 import type { Match } from '@shared/types'
@@ -37,23 +36,21 @@ interface MatchBoardProps {
 
 /**
  * Every game of the day on the provider's channels as cards (P2 · Saha çizgileri): "Şimdi canlı" first, then the
- * games to come by kick-off hour, each section under a heading across the width and its cards in a grid of four
- * columns from a 1440 window, three from 1200, two below (boardSections). Hundreds of cards on a busy day, so only
- * the lines near the window are drawn. The chips and "Jump to now" stay at the top.
+ * games to come by kick-off hour, each section under a heading across the width and its cards in a grid of two to
+ * five columns (boardColumns). Hundreds of cards on a busy day, so only the lines near the window are drawn. The
+ * chips and "Jump to now" stay at the top.
  */
 export function MatchBoard({ entries, filter, now, canJump, badges, reminders, onPlay, toolbar, lead = null }: MatchBoardProps): React.JSX.Element {
   const t = useT()
   const locale = useLocale()
-  const unit = useViewportUnit()
+  const columns = boardColumns(useViewportWidth())
   const [menu, setMenu] = useState<{ match: Match; anchor: HTMLElement } | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
 
   const replays = filter === 'replays'
-  const columns = boardColumns(unit * 1920)
-  const k = posterUnit(unit)
   const items = flattenSections(boardSections(entries, now, new Intl.Collator(locale), columns), columns)
-  const headerHeight = Math.round(POSTER.heading * k)
-  const rowHeight = Math.round((POSTER.height + POSTER.gap) * k)
+  const headerHeight = POSTER.heading
+  const rowHeight = POSTER.height + POSTER.gap
   const heights = items.map((item) => (item.kind === 'header' ? headerHeight : rowHeight))
   const { listRef, offsets, range } = useWindowedList(heights)
   const nowIndex = canJump ? nowItemIndex(items, now) : -1
@@ -74,7 +71,7 @@ export function MatchBoard({ entries, filter, now, canJump, badges, reminders, o
   }
 
   return (
-    <section aria-label={t(replays ? 'sport.replays.list' : 'sport.list')} className="pt-[calc(var(--u)*28)]" style={{ '--sk': `${k}px` } as React.CSSProperties}>
+    <section aria-label={t(replays ? 'sport.replays.list' : 'sport.list')} className="pt-[calc(var(--u)*28)]">
       {/* The macOS title-bar strip covers the top 24 px of the window, so the bar sits below it. */}
       <div ref={barRef} className="sticky top-0 z-30 bg-ink/92 px-[var(--pad)] pt-6 pb-[calc(var(--u)*16)] backdrop-blur-[20px]">
         <div className="flex items-center gap-[calc(var(--u)*12)]">
@@ -102,9 +99,9 @@ export function MatchBoard({ entries, filter, now, canJump, badges, reminders, o
             if (item.kind === 'header') {
               const { section } = item
               return (
-                <div key={item.key} role="listitem" className="absolute inset-x-0 flex items-end px-[var(--pad)] pb-[calc(var(--sk)*14)]" style={{ top, height: headerHeight }}>
-                  <h3 className="flex w-full min-w-0 items-center gap-[calc(var(--sk)*12)] text-18 leading-[1.2] font-bold tracking-[-0.01em]">
-                    {section.kind === 'live' ? <span aria-hidden="true" className="size-[calc(var(--sk)*8)] flex-none rounded-full bg-live" /> : null}
+                <div key={item.key} role="listitem" className="absolute inset-x-0 flex items-end px-[var(--pad)] pb-[14px]" style={{ top, height: headerHeight }}>
+                  <h3 className="flex w-full min-w-0 items-center gap-[12px] text-18 leading-[1.2] font-bold tracking-[-0.01em]">
+                    {section.kind === 'live' ? <span aria-hidden="true" className="size-[8px] flex-none rounded-full bg-live" /> : null}
                     <span className="flex-none tabular-nums">{titleOf(section)}</span>
                     <span className="flex-none text-14 font-semibold tracking-normal text-tx3 tabular-nums">
                       {t('sport.matchCount', { n: section.entries.length.toLocaleString(locale) })}
@@ -119,7 +116,7 @@ export function MatchBoard({ entries, filter, now, canJump, badges, reminders, o
                 key={item.key}
                 role="none"
                 className="absolute inset-x-0 grid content-start px-[var(--pad)]"
-                style={{ top, height: rowHeight, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: `calc(var(--sk) * ${POSTER.gap})` }}
+                style={{ top, height: rowHeight, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: POSTER.gap }}
               >
                 {item.entries.map((entry) => (
                   <MatchPoster

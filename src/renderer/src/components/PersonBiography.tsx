@@ -9,11 +9,13 @@ export function PersonBiography({ text }: { text: string }): React.JSX.Element {
   const t = useT()
   const [open, setOpen] = useState(false)
   const long = text.length > FOLD_AT
+  const folded = long && !open
 
   return (
     <div className="mt-6 max-w-[72ch]">
-      <p className={`text-16 leading-[1.65] whitespace-pre-line text-tx2 ${long && !open ? 'line-clamp-6' : ''}`}>
-        {text}
+      <p className={`text-16 leading-[1.65] whitespace-pre-line text-white/82 ${folded ? 'line-clamp-6' : ''}`}>
+        {/* Folded, a blank line between paragraphs would be the last one kept: an ellipsis on its own. */}
+        {folded ? text.replace(/\n{2,}/g, '\n') : text}
       </p>
       {long ? (
         <button

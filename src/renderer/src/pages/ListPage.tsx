@@ -50,13 +50,13 @@ interface ListPageProps {
 
 const SKELETON_COUNT = 14
 
-/* As wide as the cards on Home, stretched to fill the line. */
+/* The same columns as the rows on Home (index.css, --posters). */
 const COLUMNS: Record<ListContent['kind'], string> = {
-  tmdb: 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]',
-  provider: 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]',
-  people: 'grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))]',
-  platforms: 'grid-cols-[repeat(auto-fill,minmax(var(--platform-w),1fr))]',
-  history: 'grid-cols-[repeat(auto-fill,minmax(var(--recent-w),1fr))]'
+  tmdb: 'grid-cols-[repeat(var(--posters),minmax(0,1fr))]',
+  provider: 'grid-cols-[repeat(var(--posters),minmax(0,1fr))]',
+  people: 'grid-cols-[repeat(var(--posters),minmax(0,1fr))]',
+  platforms: 'grid-cols-[repeat(var(--posters),minmax(0,1fr))]',
+  history: 'grid-cols-[repeat(var(--recents),minmax(0,1fr))]'
 }
 
 /**

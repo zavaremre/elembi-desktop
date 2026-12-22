@@ -210,7 +210,7 @@ export function SearchPage({
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <label className="relative flex h-[clamp(52px,3.4vw,60px)] min-w-[260px] flex-1 items-center">
+          <label className="relative flex h-[52px] min-w-[260px] flex-1 items-center">
             <span className="sr-only">{t('search.srLabel')}</span>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-5 text-tx3" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -230,7 +230,7 @@ export function SearchPage({
               </button>
             ) : null}
           </label>
-          <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" className="btn-glass relative h-[clamp(52px,3.4vw,60px)] pl-5">
+          <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" className="btn-glass relative h-[52px] pl-5">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <path d="M4 6h16M7 12h10M10 18h4" />
             </svg>
@@ -345,7 +345,7 @@ export function SearchPage({
               <p className="mt-4 text-14 font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
-                <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
+                <div className="mt-4 grid grid-cols-[repeat(var(--posters),minmax(0,1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
                   {found.slice(0, shownFound).map((item) => (
                     <PosterCard
                       key={entryKey(item)}
@@ -388,7 +388,7 @@ export function SearchPage({
               <p className="mt-6 text-14 font-medium text-tx3">{t('search.none')}</p>
             ) : (
               <>
-                <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(var(--poster-w),1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
+                <div className="mt-6 grid grid-cols-[repeat(var(--posters),minmax(0,1fr))] gap-x-[var(--rail-gap)] gap-y-[calc(var(--u)*40)]">
                   {visible.map((item) => (
                     <PosterCard
                       key={`${item.kind}-${item.id}`}

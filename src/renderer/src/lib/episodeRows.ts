@@ -8,7 +8,7 @@
 /** The still's width on the 1920 board, and the least it shrinks to (a 1100 px window). */
 const STILL_BOARD_PX = 320
 const STILL_MIN_PX = 200
-/** Room round the still inside the row, where the row's hover and focus show. */
+/** Room over and under the still inside the row, all of it one button. */
 const PAD_BOARD_PX = 16
 const PAD_MIN_PX = 10
 /** Between two rows. */
@@ -18,7 +18,7 @@ const GAP_MIN_PX = 6
 export type EpisodeRowSize = {
   stillWidth: number
   stillHeight: number
-  /** Room round the still. */
+  /** Room over and under the still. */
   pad: number
   /** A row's own height. */
   height: number
@@ -26,7 +26,7 @@ export type EpisodeRowSize = {
   slot: number
 }
 
-/** A row's measures in px for the layout's unit (useViewportUnit: 0.6 to 1). */
+/** A row's measures in px for the layout's unit (useViewportUnit: 0.6 to 0.75). */
 export function episodeRowSize(unit: number): EpisodeRowSize {
   const stillWidth = Math.round(Math.max(STILL_MIN_PX, unit * STILL_BOARD_PX))
   const stillHeight = Math.round((stillWidth * 9) / 16)

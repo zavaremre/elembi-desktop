@@ -15,12 +15,23 @@ import { useCallback, useEffect, useState } from 'react'
  * every platform.
  */
 
-/** Leaves a card's worth of overlap so nothing is skipped over. */
-const PAGE_FACTOR = 0.82
 /* Sub-pixel layout can leave a scroller a fraction short of its own end. */
 const EPSILON = 2
 /* Enough to keep layout reads off the scroll path, short enough to feel live. */
 const THROTTLE_MS = 60
+
+/**
+ * How far one press moves a rail: as many whole cards as it shows, so the next press starts where this one ended
+ * and no card is left cut. A rail whose cards have no width yet moves by its own.
+ */
+function pageStep(node: HTMLElement): number {
+  const cards = Array.from(node.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
+  const first = cards[0]
+  const last = cards.at(-1)
+  if (!first || !last || first === last) return node.clientWidth
+  const slot = (last.offsetLeft - first.offsetLeft) / (cards.length - 1)
+  return slot > 0 ? Math.max(1, Math.floor((node.clientWidth + EPSILON) / slot)) * slot : node.clientWidth
+}
 
 export interface RailScroll {
   /**
@@ -109,7 +120,7 @@ export function useRailScroll(): RailScroll {
     (direction: -1 | 1): void => {
       if (!node) return
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      node.scrollBy({ left: direction * node.clientWidth * PAGE_FACTOR, behavior: reduce ? 'auto' : 'smooth' })
+      node.scrollBy({ left: direction * pageStep(node), behavior: reduce ? 'auto' : 'smooth' })
     },
     [node]
   )
