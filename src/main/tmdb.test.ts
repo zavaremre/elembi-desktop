@@ -32,7 +32,7 @@ vi.mock('./http', () => ({
     const url = new URL(address)
     asked.push(url)
     const lang = url.searchParams.get('language') ?? ''
-    if (url.pathname.includes('/genre/')) return { genres: [] }
+    if (url.pathname.includes('/genre/')) return { genres: [{ id: 18, name: lang.startsWith('tr') ? 'Dram' : 'Drama' }] }
     if (url.pathname.endsWith('/movie_credits'))
       return { crew: [157336, 27205, 872585].map((id) => ({ ...film(id, lang), job: 'Director', popularity: id })) }
     if (url.pathname.endsWith('/movie/1')) {
@@ -88,6 +88,16 @@ beforeEach(() => {
 
 const languagesFor = (path: string): (string | null)[] =>
   asked.filter((url) => url.pathname.endsWith(path)).map((url) => url.searchParams.get('language'))
+
+describe('genre names', () => {
+  it('follow the interface when its language changes while the app runs', async () => {
+    const { tmdb } = await import('./tmdb')
+    tmdbLang = 'tr-TR'
+    expect((await tmdb.genres()).map(({ name }) => name)).toEqual(['Dram', 'Dram'])
+    tmdbLang = 'en-US'
+    expect((await tmdb.genres()).map(({ name }) => name)).toEqual(['Drama', 'Drama'])
+  })
+})
 
 describe('tmdb rows matched against a Turkish catalogue', () => {
   it('reads the director’s films in Turkish too when the interface is English', async () => {

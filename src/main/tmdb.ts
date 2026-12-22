@@ -57,10 +57,12 @@ async function inCatalogueLanguage<T>(path: string, params: Record<string, strin
 }
 
 /* ── genre lookup ─────────────────────────────── */
-let genreCache: { map: Map<string, string>; list: Genre[] } | null = null
+/* With its language: kept without it, the names stayed in the old one after the interface language was changed. */
+let genreCache: { lang: string; map: Map<string, string>; list: Genre[] } | null = null
 
 async function genres(): Promise<{ map: Map<string, string>; list: Genre[] }> {
-  if (genreCache) return genreCache
+  const lang = config().TMDB_LANG
+  if (genreCache?.lang === lang) return genreCache
   const [m, t] = await Promise.all([
     call<{ genres: { id: number; name: string }[] }>('/genre/movie/list', {}, 24 * 3600_000),
     call<{ genres: { id: number; name: string }[] }>('/genre/tv/list', {}, 24 * 3600_000)
@@ -69,7 +71,7 @@ async function genres(): Promise<{ map: Map<string, string>; list: Genre[] }> {
   const list: Genre[] = []
   for (const g of m.genres) { map.set(`movie:${g.id}`, g.name); list.push({ id: g.id, name: g.name, kind: 'movie' }) }
   for (const g of t.genres) { map.set(`tv:${g.id}`, g.name); list.push({ id: g.id, name: g.name, kind: 'tv' }) }
-  genreCache = { map, list }
+  genreCache = { lang, map, list }
   return genreCache
 }
 
