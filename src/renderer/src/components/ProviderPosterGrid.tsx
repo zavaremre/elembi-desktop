@@ -4,14 +4,17 @@ import { PosterCard } from './PosterCard'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { addedLabel } from '@/lib/fresh'
 import { poster } from '@/lib/img'
-import type { VodItem } from '@shared/types'
+import type { Genre, VodItem } from '@shared/types'
 
 interface ProviderPosterGridProps {
   items: VodItem[]
-  /** The grey words under a card: the provider's category, or when the title came in. */
-  note: 'group' | 'added'
+  /** The grey words under a card: the title's year and genre, or when it came in. */
+  note: 'title' | 'added'
+  /** TMDB's genres in the interface's language, for the note's names. */
+  genres: readonly Genre[]
   /** Films and series share the grid, so a series says that it is one. */
   isMixed: boolean
   favorites: Favorites
@@ -22,18 +25,19 @@ interface ProviderPosterGridProps {
 const PAGE_SIZE = 60
 
 /** The cells of a grid of the provider's titles; the grid around them is the page's. */
-export function ProviderPosterGrid({ items, note, isMixed, favorites, onOpen }: ProviderPosterGridProps): React.JSX.Element {
+export function ProviderPosterGrid({ items, note, genres, isMixed, favorites, onOpen }: ProviderPosterGridProps): React.JSX.Element {
   const t = useT()
+  const metaOf = useTitleMeta(genres)
   const [shown, setShown] = useState(PAGE_SIZE)
   const visible = items.slice(0, shown)
   const hasMore = shown < items.length
   const sentinelRef = useInfiniteScroll({ onMore: () => setShown((count) => count + PAGE_SIZE), enabled: hasMore, drawn: shown })
   const { paths, resolved } = useProviderPosters(visible)
 
-  const noteFor = (item: VodItem): string => {
-    if (note === 'group') return item.group
+  const noteFor = (item: VodItem): string | null => {
+    if (note === 'title') return metaOf(item)
     const label = addedLabel(item.added)
-    return label ? t(label.key, { n: label.days }) : ''
+    return label ? t(label.key, { n: label.days }) : null
   }
 
   return (

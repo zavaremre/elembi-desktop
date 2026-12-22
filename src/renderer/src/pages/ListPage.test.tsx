@@ -39,6 +39,7 @@ function mount(view: ListView, loading = false) {
         view={view}
         loading={loading}
         isPlayable={() => true}
+        genres={[{ id: 18, name: 'Suç', kind: 'tv' }]}
         favorites={{ rows: [], has: () => false, toggle: vi.fn() }}
         onOpenTmdb={vi.fn()}
         vod={[]}
@@ -63,7 +64,14 @@ const clearButton = (): HTMLElement | null => screen.queryByRole('button', { nam
 describe('ListPage', () => {
   beforeEach(() => {
     vi.stubGlobal('IntersectionObserver', FakeObserver)
-    vi.stubGlobal('elembi', { art: { posters: async () => ({}) }, iptv: { guide: async () => [] } })
+    vi.stubGlobal('elembi', {
+      art: {
+        posters: async () => ({}),
+        onChanged: () => () => undefined,
+        catalogue: async () => ({ isFull: true, facts: { 'series-7': { genres: [18], year: 2019, budget: null } }, state: 'active' })
+      },
+      iptv: { guide: async () => [] }
+    })
   })
   afterEach(() => {
     cleanup()
@@ -79,6 +87,12 @@ describe('ListPage', () => {
     await act(async () => seen?.())
     expect(cards()).toBe(130)
     expect(seen).toBeNull()
+  })
+
+  it('puts the year and the genre under a title, never the category the provider files it in', async () => {
+    mount({ kind: 'provider', title: 'Yeni diziler', items: [series(7), series(8)] })
+    expect(await screen.findByText('2019 · Suç')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Dram')
   })
 
   it('opens a platform and a person from their grids', () => {

@@ -10,6 +10,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useDiscover } from '@/hooks/useDiscover'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useSearchSuggestions } from '@/hooks/useSearchSuggestions'
+import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { poster } from '@/lib/img'
 import type { DiscoverFilters, Genre, Keyword, SortOption, TmdbItem, VodItem } from '@shared/types'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
@@ -68,6 +69,7 @@ export function SearchPage({
   onOpenPerson
 }: SearchPageProps): React.JSX.Element {
   const t = useT()
+  const metaOf = useTitleMeta(genres)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [text, setText] = useState(filters.query)
   const suggestions = useSearchSuggestions(text)
@@ -351,7 +353,7 @@ export function SearchPage({
                       kind={item.kind}
                       pending={!foundPosters.resolved.has(entryKey(item))}
                       rating={item.rating}
-                      meta={item.group}
+                      meta={metaOf(item)}
                       layout="grid"
                       onOpen={() => onOpenVod(item)}
                     />

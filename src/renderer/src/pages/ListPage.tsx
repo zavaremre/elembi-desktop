@@ -10,7 +10,7 @@ import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { poster } from '@/lib/img'
 import type { Platform } from '@/lib/platforms'
 import type { RecentEntry } from '@/lib/recent'
-import type { TmdbItem, TrendingPerson, VodItem } from '@shared/types'
+import type { Genre, TmdbItem, TrendingPerson, VodItem } from '@shared/types'
 
 type ListHeading = {
   /** A small line over the title, as a bento tile labels its list ("Çok konuşulanlar"). */
@@ -23,8 +23,8 @@ type ListHeading = {
 
 type ListContent =
   | { kind: 'tmdb'; items: TmdbItem[] }
-  /** note: what stands under a card, its category unless told otherwise. isMixed: films and series together. */
-  | { kind: 'provider'; items: VodItem[]; note?: 'group' | 'added'; isMixed?: boolean }
+  /** note: what stands under a card, its year and genre unless told otherwise. isMixed: films and series together. */
+  | { kind: 'provider'; items: VodItem[]; note?: 'title' | 'added'; isMixed?: boolean }
   | { kind: 'platforms'; items: Platform[] }
   | { kind: 'people'; items: TrendingPerson[] }
   | { kind: 'history'; items: RecentEntry[] }
@@ -35,6 +35,7 @@ interface ListPageProps {
   view: ListView
   loading?: boolean
   isPlayable: (item: TmdbItem) => boolean
+  genres: readonly Genre[]
   favorites: Favorites
   onOpenTmdb: (item: TmdbItem) => void
   onOpenVod: (item: VodItem) => void
@@ -66,6 +67,7 @@ export function ListPage({
   view,
   loading,
   isPlayable,
+  genres,
   favorites,
   onOpenTmdb,
   onOpenVod,
@@ -106,7 +108,8 @@ export function ListPage({
       return (
         <ProviderPosterGrid
           items={view.items}
-          note={view.note ?? 'group'}
+          note={view.note ?? 'title'}
+          genres={genres}
           isMixed={view.isMixed ?? false}
           favorites={favorites}
           onOpen={onOpenVod}

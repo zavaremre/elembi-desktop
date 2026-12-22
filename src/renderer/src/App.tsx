@@ -815,7 +815,7 @@ export function App(): React.JSX.Element {
             vod={data.vod.data ?? []}
             series={data.providerSeries.data ?? []}
             trending={data.trending.data ?? []}
-            genres={data.genres.data ?? []}
+            genres={data.genres.data ?? NO_GENRES}
             people={data.people.data ?? []}
             providerIndex={data.providerIndex}
             onPlayChannel={playChannel}
@@ -830,7 +830,7 @@ export function App(): React.JSX.Element {
         ) : section === 'search' && !collection ? (
           <SearchPage
             filters={filters}
-            genres={data.genres.data ?? []}
+            genres={data.genres.data ?? NO_GENRES}
             isPlayable={data.isPlayable}
             providerIndex={data.providerIndex}
             catalogue={catalogue}
@@ -847,6 +847,7 @@ export function App(): React.JSX.Element {
             view={listView}
             loading={listLoading}
             isPlayable={data.isPlayable}
+            genres={data.genres.data ?? NO_GENRES}
             favorites={favorites}
             onOpenTmdb={openDetail}
             onOpenVod={openVod}
@@ -976,6 +977,7 @@ export function App(): React.JSX.Element {
         vod={data.vod.data ?? []}
         providerIndex={data.providerIndex}
         series={data.providerSeries.data ?? []}
+        genres={data.genres.data ?? NO_GENRES}
         onPlayChannel={playChannel}
         onPlayVod={openVod}
         onOpenPerson={openPerson}

@@ -14,6 +14,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useNow } from '@/hooks/useNow'
 import { useStickyError } from '@/hooks/useStickyError'
+import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { dur } from '@/lib/fmt'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { addedLabel, recentlyAdded } from '@/lib/fresh'
@@ -122,6 +123,7 @@ export function Home({
   const isPanelBeside = useMediaQuery(PANEL_BESIDE) && hasHero
   const hasPanel = isPanelBeside && (matchesLoading || liveMatches.length > 0)
   const { rails: genreRails, loading: genresLoading, facts } = data.genreRails
+  const metaOf = useTitleMeta(data.genres.data)
   const tmdbPosters = useProviderPosters(fresh)
   /* Nothing until the lookup answers: showing the provider cover first and
      swapping to the TMDB poster afterwards reads as a glitch. */
@@ -399,7 +401,7 @@ export function Home({
                       image={image}
                       kind={item.kind}
                       rating={item.rating}
-                      meta={item.group}
+                      meta={metaOf(item)}
                       /* What the catalogue already says, and no more: the
                          dub-or-subtitle lookup is one panel request per film,
                          and the genre rows hold a few hundred of them. */

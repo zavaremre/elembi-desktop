@@ -5,8 +5,9 @@ import { Art } from './Art'
 import { splitTitleYear } from '@shared/title'
 import { norm } from '@/lib/match'
 import { poster } from '@/lib/img'
-import type { Channel, PersonHit, VodItem } from '@shared/types'
+import type { Channel, Genre, PersonHit, VodItem } from '@shared/types'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import type { ProviderIndex } from '@/lib/providerIndex'
@@ -31,6 +32,8 @@ interface SearchPaletteProps {
   channels: Channel[]
   vod: VodItem[]
   series: VodItem[]
+  /** TMDB's genres in the interface's language, for the line under a title. */
+  genres: readonly Genre[]
   onPlayChannel: (channel: Channel) => void
   onPlayVod: (item: VodItem) => void
   /** Opens a person's own work, for when the text was a name. */
@@ -56,6 +59,7 @@ export function SearchPalette({
   channels,
   vod,
   series,
+  genres,
   onPlayChannel,
   onPlayVod,
   onOpenPerson,
@@ -65,6 +69,7 @@ export function SearchPalette({
   hints
 }: SearchPaletteProps): React.JSX.Element | null {
   const t = useT()
+  const metaOf = useTitleMeta(genres)
   const [query, setQuery] = useState('')
   const [peopleHits, setPeopleHits] = useState<PersonHit[]>([])
   const [cursor, setCursor] = useState(0)
@@ -163,19 +168,15 @@ export function SearchPalette({
         art: 'logo',
         run: () => onPlayChannel(c)
       }))
-    const providerHits = providerTitles.map<PaletteHit>((v) => {
-      /* The provider's trailing year goes to the line under the name, as everywhere else. */
-      const { title, year } = splitTitleYear(v.name)
-      return {
-        id: `${v.kind}-${v.id}`,
-        label: title,
-        kindLabel: [v.kind === 'vod' ? t('hero.kind.movie') : t('hero.kind.tv'), year, v.group].filter(Boolean).join(' · '),
-        image: poster(tmdbPosters.paths.get(entryKey(v)), 'w185') ?? (tmdbPosters.resolved.has(entryKey(v)) ? v.cover : null),
-        art: 'poster',
-        title: { name: v.name, kind: v.kind, pending: !tmdbPosters.resolved.has(entryKey(v)) },
-        run: () => onPlayVod(v)
-      }
-    })
+    const providerHits = providerTitles.map<PaletteHit>((v) => ({
+      id: `${v.kind}-${v.id}`,
+      label: splitTitleYear(v.name).title,
+      kindLabel: [v.kind === 'vod' ? t('hero.kind.movie') : t('hero.kind.tv'), metaOf(v)].filter(Boolean).join(' · '),
+      image: poster(tmdbPosters.paths.get(entryKey(v)), 'w185') ?? (tmdbPosters.resolved.has(entryKey(v)) ? v.cover : null),
+      art: 'poster',
+      title: { name: v.name, kind: v.kind, pending: !tmdbPosters.resolved.has(entryKey(v)) },
+      run: () => onPlayVod(v)
+    }))
     /* Only what the provider carries is listed: a title it does not have cannot be watched here. */
     /* People first: typing a name means the name, not a film with it in the title. */
     const personHits = peopleHits.map<PaletteHit>((p) => ({
@@ -187,7 +188,7 @@ export function SearchPalette({
       run: () => onOpenPerson({ id: p.id, name: p.name })
     }))
     return [...personHits, ...channelHits, ...providerHits]
-  }, [query, channels, providerTitles, tmdbPosters, peopleHits, onPlayChannel, onPlayVod, onOpenPerson])
+  }, [query, channels, providerTitles, tmdbPosters, peopleHits, metaOf, onPlayChannel, onPlayVod, onOpenPerson])
 
   useEffect(() => setCursor(0), [query])
 

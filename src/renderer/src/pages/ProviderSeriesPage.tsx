@@ -153,8 +153,7 @@ export function ProviderSeriesPage({
           t('hero.kind.tv'),
           seasons.length ? `${t('season.seasons', { n: seasons.length })} · ${t('season.episodeCount', { n: episodeTotal })}` : null,
           tmdb?.year ?? (year ? String(year) : null),
-          detail?.episodeRuntime ? t('time.m', { m: detail.episodeRuntime }) : null,
-          item.group
+          detail?.episodeRuntime ? t('time.m', { m: detail.episodeRuntime }) : null
         ]}
         rating={item.rating ? score(item.rating, t) : tmdb?.rating ? score(tmdb.rating, t) : null}
         genres={tmdb?.genres ?? []}

@@ -6,6 +6,7 @@ import { PosterCard } from '@/components/PosterCard'
 import { Row } from '@/components/Row'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { searchableNames, searchCatalogue } from '@/lib/catalogueSearch'
 import { isRealChannel } from '@/lib/channels'
@@ -67,6 +68,7 @@ export function FindPage({
   onClose
 }: FindPageProps): React.JSX.Element {
   const t = useT()
+  const metaOf = useTitleMeta(genres)
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [peopleHits, setPeopleHits] = useState<PersonHit[]>([])
@@ -142,7 +144,7 @@ export function FindPage({
         kind={item.kind}
         pending={!posters.resolved.has(key)}
         rating={item.rating}
-        meta={item.group}
+        meta={metaOf(item)}
         onOpen={() => onOpenVod(item)}
       />
     )

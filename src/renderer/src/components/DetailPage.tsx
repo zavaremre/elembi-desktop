@@ -132,8 +132,7 @@ export function DetailPage({
           tv ? t('hero.kind.tv') : t('hero.kind.movie'),
           tv && detail.seasons ? t('season.seasons', { n: detail.seasons }) : null,
           detail.year,
-          runtime,
-          found?.group
+          runtime
         ]}
         rating={detail.rating > 0 ? score(detail.rating, t) : null}
         genres={detail.genres}

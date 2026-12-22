@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isCancelledError } from '@shared/cancelled'
+import { splitTitleYear } from '@shared/title'
 import { useT } from '@/i18n'
 import type { PlaybackTarget } from '@/components/Player'
 import type { EpisodeTarget } from '@/lib/episodes'
@@ -66,6 +67,9 @@ interface HeldTarget {
   others: number
   max: number
 }
+
+/** What the player and a TV it casts to say under a film: the year in its name, never the provider's category. */
+const filmLine = (name: string): string | undefined => splitTitleYear(name).year?.toString()
 
 /** Owns the single playback target and keeps resume positions in the main process. */
 export function usePlayback(): Playback {
@@ -142,7 +146,7 @@ export function usePlayback(): Playback {
         if (item.kind === 'vod') {
           const url = item.url ?? (await window.elembi.iptv.vodUrl(item.id, item.containerExt))
           const key = `vod:${item.id}`
-          await start({ key, kind: 'vod', id: item.id, url, title: item.name, sub: item.group, image: item.cover, resumeAt: resumeFor(key), adult: item.adult })
+          await start({ key, kind: 'vod', id: item.id, url, title: item.name, sub: filmLine(item.name), image: item.cover, resumeAt: resumeFor(key), adult: item.adult })
         } else {
           const info = await window.elembi.iptv.seriesInfo(item.id)
           const episode = info.seasons[0]?.episodes[0]
@@ -248,7 +252,8 @@ export function usePlayback(): Playback {
       id: item.id,
       url: item.url,
       title: item.title,
-      sub: item.sub,
+      /* A film watched before this was changed was kept with the provider's category here. */
+      sub: item.kind === 'vod' ? filmLine(item.title) : item.sub,
       image: item.image,
       resumeAt: item.position,
       adult: item.adult

@@ -64,7 +64,7 @@ export function ProviderMoviePage({
         title={title}
         art={{ name: item.name, kind: 'vod' }}
         detailsLoading={view.loading}
-        kicker={[t('hero.kind.movie'), tmdb?.year ?? (year ? String(year) : null), dur(tmdb?.runtime, t), item.group]}
+        kicker={[t('hero.kind.movie'), tmdb?.year ?? (year ? String(year) : null), dur(tmdb?.runtime, t)]}
         rating={item.rating ? score(item.rating, t) : null}
         genres={tmdb?.genres ?? []}
         plot={tmdb?.overview}
