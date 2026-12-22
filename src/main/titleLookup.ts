@@ -39,6 +39,8 @@ function yearOf(result: RawResult): number | null {
   return year || null
 }
 
+const mediaOf = (kind: ArtworkRequest['kind']): 'tv' | 'movie' => (kind === 'series' ? 'tv' : 'movie')
+
 const isNearYear = (result: RawResult, expected: number | null): boolean => {
   const year = yearOf(result)
   return !expected || !year || Math.abs(year - expected) <= YEAR_TOLERANCE
@@ -76,7 +78,7 @@ export async function findTitle(
   ask: AskTmdb
 ): Promise<FoundTitle | null> {
   const expected = year ?? parseTitle(name).year
-  const media = kind === 'series' ? 'tv' : 'movie'
+  const media = mediaOf(kind)
   /* What was answered in the interface's language, whose poster is the one to show however the title was matched. */
   const seen = new Map<number, RawResult>()
 
@@ -124,6 +126,21 @@ export async function findTitle(
     if (unmatched.some((wanted) => isNamed(names, wanted))) return toFound(result)
   }
   return null
+}
+
+/**
+ * A title whose TMDB number is known, as TMDB gives it in [language], in one request. Its name is not searched again:
+ * in the other language that can turn up a namesake, a little-known film called "Baba" for The Godfather.
+ */
+export async function titleByNumber(
+  tmdbId: number,
+  kind: ArtworkRequest['kind'],
+  language: string,
+  ask: AskTmdb
+): Promise<FoundTitle> {
+  const title = await ask<RawResult & { genres?: { id: number }[] }>(`/${mediaOf(kind)}/${tmdbId}`, { language })
+  /* A title's own page names its genres where a search gives their numbers. */
+  return { ...toFound(title), genres: (title.genres ?? []).map(({ id }) => id) }
 }
 
 /** A film's budget in dollars, 0 when TMDB has no figure: only its own page carries one. */

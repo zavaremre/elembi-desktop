@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filmBudget, findTitle, type AskTmdb } from './titleLookup'
+import { filmBudget, findTitle, titleByNumber, type AskTmdb } from './titleLookup'
 
 interface Asked {
   path: string
@@ -11,7 +11,7 @@ function tmdb(answers: Record<string, unknown>): { ask: AskTmdb; asked: Asked[] 
   const asked: Asked[] = []
   const ask = async <T,>(path: string, params?: Record<string, string>): Promise<T> => {
     asked.push({ path, params })
-    const key = params ? `${path} ${params.language?.slice(0, 2)} ${params.query}` : path
+    const key = params?.query ? `${path} ${params.language?.slice(0, 2)} ${params.query}` : path
     return (answers[key] ?? { results: [] }) as T
   }
   return { ask, asked }
@@ -118,6 +118,20 @@ describe('findTitle', () => {
   it('passes a failure on, so it is not read as an unknown title', async () => {
     const ask: AskTmdb = async () => Promise.reject(new Error('offline'))
     await expect(findTitle({ name: 'Silver Harbour', kind: 'vod' }, 'tr-TR', ask)).rejects.toThrow('offline')
+  })
+})
+
+describe('titleByNumber', () => {
+  it('reads a known title in the language asked for, in one request', async () => {
+    const page = { ...film(7, 'Silver Harbour'), genre_ids: undefined, genres: [{ id: 18, name: 'Drama' }, { id: 35, name: 'Comedy' }] }
+    const { ask, asked } = tmdb({ '/movie/7': page })
+    expect(await titleByNumber(7, 'vod', 'en-US', ask)).toEqual({ tmdbId: 7, genres: [18, 35], year: 2010, popularity: 3, poster: '/7.jpg' })
+    expect(asked).toEqual([{ path: '/movie/7', params: { language: 'en-US' } }])
+  })
+
+  it('reads a series from the TV list', async () => {
+    const { ask } = tmdb({ '/tv/9': { id: 9, name: 'Silver Harbour', first_air_date: '2015-01-01', genres: [{ id: 10759 }] } })
+    expect(await titleByNumber(9, 'series', 'tr-TR', ask)).toMatchObject({ tmdbId: 9, genres: [10759], year: 2015, poster: null })
   })
 })
 

@@ -4,7 +4,7 @@ import type { ArtworkRequest, TitleFacts } from '../shared/types'
 import type { FactsRow, FactsStore } from './factsStore'
 import { isNoSuchThing } from './httperror'
 import type { Asker, Priority } from './pacedPool'
-import { findTitle, type AskTmdb, type FoundTitle } from './titleLookup'
+import { findTitle, titleByNumber, type AskTmdb, type FoundTitle } from './titleLookup'
 
 const DAY_MS = 24 * 3600_000
 const HIT_TTL_MS = 30 * DAY_MS
@@ -43,6 +43,12 @@ function toRow(found: FoundTitle | null, previous: FactsRow | undefined, lang: s
   return { tmdbId, genres, year, popularity, posters: { ...same?.posters, [lang]: poster }, ...budget, at }
 }
 
+/** A question TMDB will never take must not stop the filler at the same title for ever. */
+function noneIfRefused(error: unknown): null {
+  if (isNoSuchThing(error)) return null
+  throw error
+}
+
 export function createTitleFacts({
   store,
   asker,
@@ -63,6 +69,12 @@ export function createTitleFacts({
 }): TitleFactsService {
   const inFlight = new Map<string, { task: Promise<FactsRow>; place: Asker }>()
 
+  /* A title once known stays the title it is, also when the interface changes its language. */
+  const find = async (request: LookupRequest, known: number | null, tmdbLang: string, askHere: AskTmdb): Promise<FoundTitle | null> => {
+    const kept = known === null ? null : await titleByNumber(known, request.kind, tmdbLang, askHere).catch(noneIfRefused)
+    return kept ?? findTitle(request, tmdbLang, askHere).catch(noneIfRefused)
+  }
+
   const look = (request: LookupRequest, priority: Priority): Promise<FactsRow> => {
     const tmdbLang = language()
     const lang = tmdbLang.slice(0, 2)
@@ -73,12 +85,7 @@ export function createTitleFacts({
       return running.task
     }
     const place = asker(priority)
-    const task = findTitle(request, tmdbLang, (path, params) => place.run(() => ask(path, params)))
-      .catch((error: unknown) => {
-        /* A question TMDB will never take must not stop the filler at the same title for ever. */
-        if (isNoSuchThing(error)) return null
-        throw error
-      })
+    const task = find(request, store.get(key)?.tmdbId ?? null, tmdbLang, (path, params) => place.run(() => ask(path, params)))
       .then((found) => {
         const row = toRow(found, store.get(key), lang, now())
         store.put(key, row)

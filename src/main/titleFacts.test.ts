@@ -14,6 +14,8 @@ let lang = 'tr-TR'
 let isEnabled = true
 let failure: Error | null = null
 let asked: (Record<string, string> | undefined)[] = []
+/** The titles TMDB has taken down. */
+let removed: string[] = []
 /** The place each lookup was given, and what it was raised to. */
 let places: Priority[] = []
 let rows: Map<string, FactsRow>
@@ -24,6 +26,7 @@ beforeEach(() => {
   isEnabled = true
   failure = null
   asked = []
+  removed = []
   places = []
   rows = new Map()
 })
@@ -36,7 +39,10 @@ const store = (): FactsStore => ({
   flush: async () => undefined
 })
 
-/** TMDB knows every title but "Unknown", with a poster for each language. */
+/**
+ * TMDB knows every title but "Unknown", with a poster for each language. Searched in English, a name turns up another
+ * film that carries it.
+ */
 const service = () =>
   createTitleFacts({
     store: store(),
@@ -47,13 +53,18 @@ const service = () =>
       const index = places.push(priority) - 1
       return { run: (task) => task(), raise: (wanted) => void (places[index] = wanted) }
     },
-    ask: async <T,>(_path: string, params?: Record<string, string>): Promise<T> => {
+    ask: async <T,>(path: string, params?: Record<string, string>): Promise<T> => {
       asked.push(params)
       await Promise.resolve()
       if (failure) throw failure
-      const query = params?.query ?? ''
-      const results = query === 'unknown' ? [] : [{ id: 5, name: query, poster_path: `/${params?.language}.jpg`, genre_ids: [10759, 18] }]
-      return { results } as T
+      const poster_path = `/${params?.language}.jpg`
+      const query = params?.query
+      if (!query) {
+        if (removed.includes(path)) throw new AnswerError('gone', 404)
+        return { id: Number(path.split('/').at(-1)), poster_path, genres: [{ id: 10759 }, { id: 18 }] } as T
+      }
+      const id = params.language === 'en-US' ? 6 : 5
+      return { results: query === 'unknown' ? [] : [{ id, name: query, poster_path, genre_ids: [10759, 18] }] } as T
     }
   })
 
@@ -102,10 +113,19 @@ describe('createTitleFacts', () => {
     if (kept) rows.set(key, { ...kept, budget: 900 })
     lang = 'en-US'
     expect(await facts.posters([request('Silver Harbour')])).toEqual({ 'vod-1': '/en-US.jpg' })
-    expect(rows.get(key)).toMatchObject({ posters: { tr: '/tr-TR.jpg', en: '/en-US.jpg' }, budget: 900 })
+    expect(rows.get(key)).toMatchObject({ tmdbId: 5, posters: { tr: '/tr-TR.jpg', en: '/en-US.jpg' }, budget: 900 })
     lang = 'tr-TR'
     await facts.posters([request('Silver Harbour')])
     expect(asked).toHaveLength(2)
+  })
+
+  it('searches a known title by its name again only when TMDB no longer has it', async () => {
+    const facts = service()
+    await facts.posters([request('Silver Harbour')])
+    lang = 'en-US'
+    removed = ['/movie/5']
+    expect(await facts.posters([request('Silver Harbour')])).toEqual({ 'vod-1': '/en-US.jpg' })
+    expect(rows.get(factsKey(request('Silver Harbour')))?.tmdbId).toBe(6)
   })
 
   it('asks again for a poster after a month, and for an unknown title after a week', async () => {
