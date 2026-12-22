@@ -101,6 +101,18 @@ describe('TitleBento', () => {
     expect(fanned).toEqual(['https://image.tmdb.org/t/p/w342/p1.jpg', 'https://image.tmdb.org/t/p/w342/p2.jpg', 'https://image.tmdb.org/t/p/w342/p3.jpg'])
   })
 
+  it('fans them in the room its words leave, not over the words', async () => {
+    mount()
+    const tile = await screen.findByRole('button', { name: 'Bu hafta herkes bunları izliyor' })
+    const [words, room, ...rest] = [...tile.children]
+    expect(rest).toEqual([])
+    expect(words.textContent).toContain('sağlayıcında 5')
+    expect(words.querySelector('img')).toBeNull()
+    expect(room.querySelectorAll('img')).toHaveLength(3)
+    expect(room.className).toContain('relative')
+    expect(room.className).toContain('flex-1')
+  })
+
   it('opens the whole best-rated list from its tile', async () => {
     const { handlers } = mount()
     fireEvent.click(await screen.findByRole('button', { name: 'En yüksek puanlılar' }))

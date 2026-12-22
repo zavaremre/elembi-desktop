@@ -16,6 +16,11 @@ import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
 /** The fanned posters of "Çok konuşulanlar" (Bento.kt: 120 x 180 from 120 in, 70 apart, -8°, 0°, 8°). */
 const FAN = [-8, 0, 8]
+/*
+ * Where a fanned poster starts in the room the words leave: 140 up from the tile's foot, as the TV draws it,
+ * or lower when the words are long, 18 clear of them (a tilted poster's corner rises 8 above its own edge).
+ */
+const FAN_TOP = 'max(calc(var(--u) * 18), calc(100% - var(--u) * 140))'
 const RANKED = 4
 /** The provider's best rated looked at when TMDB cannot vouch for four (TOP_CANDIDATES). */
 const TOP_CANDIDATES = 24
@@ -233,7 +238,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
           aria-describedby={`${fanIds.caption} ${fanIds.note}`}
           className={`${tile} flex flex-col justify-start bg-[linear-gradient(135deg,#2a1d17_0%,var(--color-surf)_100%)]`}
         >
-          <span className="relative z-2 flex flex-col gap-[calc(var(--u)*6)] px-[calc(var(--u)*28)] pt-[calc(var(--u)*26)]">
+          <span className="flex flex-none flex-col gap-[calc(var(--u)*6)] px-[calc(var(--u)*28)] pt-[calc(var(--u)*26)]">
             <span id={fanIds.caption} className={label}>
               {t(byTrending ? 'bento.popular' : 'bento.latest')}
             </span>
@@ -242,18 +247,22 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
               {byTrending ? `${t('bento.popularNote')} · ${t('bento.atProvider', { n: talked.length })}` : t('bento.latestNote')}
             </span>
           </span>
-          {fan.map((item, i) => (
-            <span
-              key={item.key}
-              className="absolute bottom-[calc(var(--u)*-40)] h-[calc(var(--u)*180)] w-[calc(var(--u)*120)] overflow-hidden rounded-[calc(var(--u)*14)] shadow-[0_16px_32px_rgba(0,0,0,.5)]"
-              style={{
-                left: `calc(var(--u) * ${120 + (70 * (FAN.length - fan.length)) / 2 + i * 70})`,
-                rotate: `${FAN[i]}deg`
-              }}
-            >
-              <Art src={item.poster} alt="" shape="box" flat className="h-full w-full" fallback={posterFallback(item.title)} />
-            </span>
-          ))}
+          {/* What room the words leave: long words push the posters further down, out of the tile, and stay readable. */}
+          <span className="relative min-h-0 flex-1">
+            {fan.map((item, i) => (
+              <span
+                key={item.key}
+                className="absolute h-[calc(var(--u)*180)] w-[calc(var(--u)*120)] overflow-hidden rounded-[calc(var(--u)*14)] shadow-[0_16px_32px_rgba(0,0,0,.5)]"
+                style={{
+                  top: FAN_TOP,
+                  left: `calc(var(--u) * ${120 + (70 * (FAN.length - fan.length)) / 2 + i * 70})`,
+                  rotate: `${FAN[i]}deg`
+                }}
+              >
+                <Art src={item.poster} alt="" shape="box" flat className="h-full w-full" fallback={posterFallback(item.title)} />
+              </span>
+            ))}
+          </span>
         </button>
       ) : (
         <div className={cell} aria-hidden="true" />
