@@ -1,4 +1,4 @@
-import type { Sport } from '../shared/types'
+import type { MatchClock, Sport } from '../shared/types'
 
 /**
  * The day's real fixtures: which matches exist, when they start and whether
@@ -177,14 +177,51 @@ const FOOTBALL_EXTRA_END = 135
 /** A football game in extra time may run this long from kick-off, penalties included. */
 const FOOTBALL_EXTRA_LONGEST_MS = 170 * 60_000
 
+const HALF_TIME = /^\s*(HT|İY|IY)\s*$/i
+
+/** A football clock as the feed writes it ("73'", "90'+6'"): its minute and the time added to it. */
+function footballReading(clock: string): { minute: number; added: number } | null {
+  const read = /^(\d{1,3})'?(?:\s*\+\s*(\d{1,2}))?/.exec(clock.trim())
+  return read ? { minute: Number(read[1]), added: Number(read[2] ?? 0) } : null
+}
+
 /** A football clock read ("73'", "90'+6'", "HT" as 45): the minute with its added time, and whether extra time is on. */
 function footballMinute(clock: string | null): { minute: number; extraTime: boolean } | null {
   if (!clock) return null
-  if (/^\s*(HT|İY|IY)\s*$/i.test(clock)) return { minute: 45, extraTime: false }
-  const read = /^(\d{1,3})'?(?:\s*\+\s*(\d{1,2}))?/.exec(clock.trim())
-  if (!read) return null
-  const base = Number(read[1])
-  return { minute: base + Number(read[2] ?? 0), extraTime: base > 90 }
+  if (HALF_TIME.test(clock)) return { minute: 45, extraTime: false }
+  const read = footballReading(clock)
+  return read ? { minute: read.minute + read.added, extraTime: read.minute > 90 } : null
+}
+
+const MINUTE_MS = 60_000
+/** The last minute of each half and of each half of extra time: the clock stops somewhere past it. */
+const PERIOD_ENDS = [45, 90, 105, 120]
+/** How long half-time or added time, which end at no known minute, is told after it was read. */
+const PAUSED_CLOCK_MS = 5 * MINUTE_MS
+/** Kick-offs are often a few minutes late; a game read as not begun this long after its hour is held up. */
+const LATE_KICKOFF_MS = 5 * MINUTE_MS
+
+/**
+ * Where a game past its kick-off is, by the feed's own word alone. The minutes since kick-off do not tell it: a
+ * late start and the length of the break are not known. A football minute runs on from when it was read, up to the
+ * end of its half; what comes after (added time, the break, the second half) is not known until the next reading.
+ * A game still not begun in a list read well after its hour is awaited. Otherwise null: it is on, no more is known.
+ */
+export function feedClock(fixture: FeedFixture, now: number): MatchClock {
+  const { readAt, sport, state, clock } = fixture
+  if (readAt === undefined) return null
+  const age = Math.max(0, now - readAt)
+  if (age > FEED_STALE_MS) return null
+  if (state === 'pre') return readAt - fixture.start >= LATE_KICKOFF_MS ? 'awaited' : null
+  if (state !== 'in' || sport !== 'football' || !clock) return null
+  const isRecent = age <= PAUSED_CLOCK_MS
+  if (HALF_TIME.test(clock)) return isRecent ? 'halftime' : null
+  const read = footballReading(clock)
+  const end = read && PERIOD_ENDS.find((minute) => minute >= read.minute)
+  if (!read || !end) return null
+  if (read.added > 0 || read.minute === end) return isRecent ? { minute: read.minute, added: read.added > 0 } : null
+  const minute = read.minute + Math.floor(age / MINUTE_MS)
+  return minute <= end ? { minute, added: false } : null
 }
 
 /**

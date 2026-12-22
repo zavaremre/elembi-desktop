@@ -1,6 +1,7 @@
 import { TeamCrest } from './TeamCrest'
 import { useCompetitionLabel } from '@/hooks/useCompetitionLabel'
 import { useT, type Translate } from '@/i18n'
+import { minuteOf } from '@/lib/matchClock'
 import type { Match } from '@shared/types'
 
 /**
@@ -25,11 +26,12 @@ interface Side {
   behind: boolean
 }
 
-/** Where the game is: the minute played, half-time, or that it is on when the feed gives no clock. */
-function minuteText(match: Match, t: Translate): string {
-  if (match.clock === 'halftime') return t('match.halftime')
-  if (match.clock) return `${match.clock.minute}${match.clock.added ? '+' : ''}'`
-  return t('match.live')
+/** Where the game is: the minute played, half-time, not begun yet, or only that it is on when the feed does not tell. */
+function stateText({ clock }: Match, t: Translate): string {
+  if (clock === 'halftime') return t('match.halftime')
+  if (clock === 'awaited') return t('match.awaited')
+  const minute = minuteOf(clock)
+  return minute ? `${minute}'` : t('match.live')
 }
 
 function sidesOf(match: Match, badges: Map<string, string>): [Side, Side] {
@@ -76,14 +78,15 @@ function Facing({ sides, stacked }: { sides: [Side, Side]; stacked: boolean }): 
 }
 
 /**
- * A match on now, as on the home board "02 · Vitrin": the league and the minute with the live dot on top, the two
+ * A match on now, as on the home board "02 · Vitrin": the league and where the game is with the live dot on top, the two
  * sides with their crests and the score, and at the foot the channel, with how many others show the same game.
  * It fills the box it is put in; the panel beside the hero or the rail under it gives the size.
  */
 export function MatchCard({ match, badges, layout = 'lines', onPlay }: MatchCardProps): React.JSX.Element {
   const t = useT()
   const competition = useCompetitionLabel()(match)
-  const minute = minuteText(match, t)
+  const state = stateText(match, t)
+  const isAwaited = match.clock === 'awaited'
   const others = match.alternatives?.length ?? 0
   const sides = sidesOf(match, badges)
   const result = match.score ? `${match.home} ${match.score.home} – ${match.score.away} ${match.away}` : `${match.home} – ${match.away}`
@@ -92,14 +95,14 @@ export function MatchCard({ match, badges, layout = 'lines', onPlay }: MatchCard
     <button
       type="button"
       onClick={onPlay}
-      aria-label={[result, competition, minute, match.channelName].join(', ')}
+      aria-label={[result, competition, state, match.channelName].join(', ')}
       className="flex h-full w-full min-w-0 flex-col justify-between gap-[calc(var(--u)*8)] rounded-[var(--radius-card)] bg-surf px-[max(14px,calc(var(--u)*26.67))] py-[max(11px,calc(var(--u)*18.67))] text-left transition-colors duration-150 hover:bg-surf2"
     >
       <span className="flex items-center gap-3 text-[max(12px,calc(var(--u)*17.33))] leading-[1.4] font-medium">
         <span className="min-w-0 flex-1 truncate text-white/55">{competition}</span>
-        <span className="flex flex-none items-center gap-[calc(var(--u)*8)] text-rec tabular-nums">
-          <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />
-          {minute}
+        <span className={`flex flex-none items-center gap-[calc(var(--u)*8)] tabular-nums ${isAwaited ? 'text-tx2' : 'text-rec'}`}>
+          {isAwaited ? null : <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />}
+          {state}
         </span>
       </span>
       {layout === 'lines' ? (

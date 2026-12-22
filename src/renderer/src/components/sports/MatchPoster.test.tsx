@@ -65,6 +65,32 @@ describe('a match card', () => {
     expect(screen.queryByRole('button', { name: /Hatırlat/ })).toBeNull()
   })
 
+  it('says only that a game is on, and since when, when the feed does not tell its minute', () => {
+    show(game({ clock: null }))
+    expect(screen.getByText('1 – 1')).toBeTruthy()
+    expect(screen.getByText('CANLI')).toBeTruthy()
+    expect(screen.getByText('Başlangıç 19:23')).toBeTruthy()
+    expect(screen.queryByText(/· İY|\d'/)).toBeNull()
+    expect(screen.getByRole('button', { name: /canlı, başlangıç saati 19:23, skor 1–1/ })).toBeTruthy()
+    cleanup()
+    // Without a score the kick-off stands in the middle already.
+    show(game({ clock: null, score: null }), 'en')
+    expect(screen.getByText('19:23')).toBeTruthy()
+    expect(screen.getByText('LIVE')).toBeTruthy()
+    expect(screen.queryByText(/Kick-off/)).toBeNull()
+  })
+
+  it('does not call a game live that the feed still has not begun after its hour', () => {
+    show(game({ clock: 'awaited', score: null }))
+    expect(screen.getByText('19:23')).toBeTruthy()
+    expect(screen.getByText('BAŞLAMASI BEKLENİYOR')).toBeTruthy()
+    expect(screen.queryByText(/CANLI/)).toBeNull()
+    expect(screen.getByRole('button', { name: /saat 19:23 maçının başlaması bekleniyor/ })).toBeTruthy()
+    cleanup()
+    show(game({ clock: 'awaited', score: null }), 'en')
+    expect(screen.getByText('DUE TO START')).toBeTruthy()
+  })
+
   it('shows a game to come by its kick-off, not started, with the reminder', () => {
     const calls = show(game({ start: local(20, 22, 45), stop: local(21, 0, 45), live: false, clock: null, tag: 'scheduled', score: null, alternatives: [] }))
     expect(screen.getByText('22:45')).toBeTruthy()

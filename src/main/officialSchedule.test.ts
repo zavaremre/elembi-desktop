@@ -188,7 +188,7 @@ describe('the games a list names a channel for', () => {
       tag: 'scheduled'
     })
     const [during] = matchesOf(schedule, feed, at(18))
-    expect(during).toMatchObject({ live: true, tag: 'live', clock: { minute: 30, added: false } })
+    expect(during).toMatchObject({ live: true, tag: 'live', clock: null })
     const sharp = matchesOf([game('BEIN SPORTS 3', 'Brest', 'Troyes', at(19, 45))], feed, at(12))
     expect(sharp).toHaveLength(1)
     expect(sharp[0]).toMatchObject({ channelId: 2, alternatives: [{ channelId: 1, channelName: 'beIN SPORTS 3 HD' }] })

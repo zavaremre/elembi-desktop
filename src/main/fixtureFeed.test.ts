@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, type FeedFixture } from './fixtureFeed'
+import { feedClock, feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, type FeedFixture } from './fixtureFeed'
 
 const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 17, hour, minute)
 const fixture = (id: string, start: number, clock: string | null, more: Partial<FeedFixture> = {}): FeedFixture => ({
@@ -51,6 +51,47 @@ describe('a list the Worker has not refreshed', () => {
     )
     expect(basket?.state).toBe('post')
     expect(tennis).toMatchObject({ state: 'in', clock: null })
+  })
+})
+
+describe('where a game is', () => {
+  const kickoff = at(17)
+  const read = (clock: string | null, readAt: number, more: Partial<FeedFixture> = {}): FeedFixture => fixture('a', kickoff, clock, { readAt, ...more })
+
+  it('is the feed’s minute, run on from when it was read', () => {
+    expect(feedClock(read("30'", at(17, 32)), at(17, 32))).toEqual({ minute: 30, added: false })
+    expect(feedClock(read("30'", at(17, 32)), at(17, 42))).toEqual({ minute: 40, added: false })
+    expect(feedClock(read("97'", at(18, 50)), at(18, 55))).toEqual({ minute: 102, added: false })
+  })
+
+  it('is not told past the end of the half it was read in', () => {
+    expect(feedClock(read("40'", at(17, 42)), at(17, 52))).toBeNull()
+    expect(feedClock(read("80'", at(18, 40)), at(18, 55))).toBeNull()
+  })
+
+  it('is half-time or added time only while the reading is fresh', () => {
+    expect(feedClock(read('HT', at(17, 50)), at(17, 54))).toBe('halftime')
+    expect(feedClock(read('HT', at(17, 50)), at(17, 56))).toBeNull()
+    expect(feedClock(read("45'+2'", at(17, 48)), at(17, 49))).toEqual({ minute: 45, added: true })
+    expect(feedClock(read("90'", at(18, 50)), at(18, 51))).toEqual({ minute: 90, added: false })
+    expect(feedClock(read("90'+6'", at(18, 55)), at(19, 5))).toBeNull()
+  })
+
+  it('is awaited when a list read well after its hour still has it not begun', () => {
+    const pre = (readAt: number): FeedFixture => read(null, readAt, { state: 'pre', score: null })
+    expect(feedClock(pre(at(17, 10)), at(17, 20))).toBe('awaited')
+    // A few minutes' delay is every game's, and a list read before kick-off knows nothing of it.
+    expect(feedClock(pre(at(17, 3)), at(17, 20))).toBeNull()
+    expect(feedClock(pre(at(16, 55)), at(17, 5))).toBeNull()
+    expect(feedClock(pre(at(17, 10)), at(17, 40))).toBeNull()
+  })
+
+  it('is not known without a clock, without the time it was read, for another sport or from an old list', () => {
+    expect(feedClock(read(null, at(17, 30)), at(17, 31))).toBeNull()
+    expect(feedClock(fixture('a', kickoff, "30'"), at(17, 31))).toBeNull()
+    expect(feedClock(read('Q2 05:10', at(17, 30), { sport: 'basketball' }), at(17, 31))).toBeNull()
+    expect(feedClock(read("50'", at(18, 5)), at(18, 30))).toBeNull()
+    expect(feedClock(read('Delayed', at(17, 30)), at(17, 31))).toBeNull()
   })
 })
 

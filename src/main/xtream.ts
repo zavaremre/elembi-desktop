@@ -227,8 +227,8 @@ const FEED_TTL_MS = 3 * 60_000
 const FEED_TIMEOUT_MS = 8_000
 
 /** A round's answer: the days' fixtures and the channels' own listings (officialSchedule.ts). */
-type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[]; readAt: Map<string, number> }
-const NO_FEED: FeedDay = { fixtures: [], schedule: [], readAt: new Map() }
+type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[] }
+const NO_FEED: FeedDay = { fixtures: [], schedule: [] }
 
 /** The last round in which every day answered; one the same object while nothing new came, so its reading is kept. */
 let lastFeed: { key: string; feed: FeedDay } | null = null
@@ -247,20 +247,22 @@ async function feedFixtures(): Promise<FeedDay> {
     )
     const fixtures = new Map<string, FeedFixture>()
     const schedule = new Map<string, ScheduleEntry>()
-    const readAt = new Map<string, number>()
     for (const day of days) {
       const listRead = feedReadAt(day)
       const sportsRead = feedReadAts(day)
       for (const fixture of parseFeedFixtures(day)) {
-        fixtures.set(fixture.id, fixture)
         const read = fixtureReadAt(fixture, sportsRead, listRead)
-        if (read !== null) readAt.set(fixture.id, read)
+        fixtures.set(fixture.id, read === null ? fixture : { ...fixture, readAt: read })
       }
       for (const entry of parseFeedSchedule(day)) schedule.set(`${entry.channel}|${entry.start}|${entry.title}`, entry)
     }
-    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()], readAt }
+    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()] }
     const key = [
-      ...feed.fixtures.map((f) => `${f.id}:${f.state}:${f.clock ?? ''}:${f.score?.home ?? ''}-${f.score?.away ?? ''}`),
+      // A game at hand also by when it was read: the same word read again ("not begun") is news.
+      ...feed.fixtures.map(
+        (f) =>
+          `${f.id}:${f.state}:${f.clock ?? ''}:${f.score?.home ?? ''}-${f.score?.away ?? ''}:${f.state !== 'post' && f.readAt !== undefined && f.readAt >= f.start ? f.readAt : ''}`
+      ),
       ...schedule.keys()
     ].join('|')
     if (lastFeed?.key !== key) lastFeed = { key, feed }
@@ -370,7 +372,7 @@ async function workOutDay(): Promise<Match[]> {
   /* The cap keeps what is on and still to come; the page lists them by kick-off, as the TVs do. */
   const now = Date.now()
   /* What a list the Worker has not refreshed for a while still calls live is settled first. */
-  const settled: FeedDay = { ...feed, fixtures: settleStaleFixtures(feed.fixtures, (fixture) => feed.readAt.get(fixture.id) ?? null, now) }
+  const settled: FeedDay = { ...feed, fixtures: settleStaleFixtures(feed.fixtures, (fixture) => fixture.readAt ?? null, now) }
   /* A home nation ("gb-eng") says more than its country: England's FA Cup is not Scotland's. */
   const countries = new Map(
     settled.fixtures.map((fixture) => [`${fixture.start}|${fixture.home[0] ?? ''}`, fixture.leagueRegion ?? fixture.leagueCountry ?? null])

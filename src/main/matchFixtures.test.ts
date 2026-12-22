@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { EpgEntry, Match, Sport } from '../shared/types'
 import { type FeedFixture, parseFeedFixtures, sportsFeedUrl, sportsFeedUrls } from './fixtureFeed'
-import { checkGuideMatches, matchClock, matchFixtures } from './matchFixtures'
+import { checkGuideMatches, matchFixtures } from './matchFixtures'
 import type { TeamKind } from './teamNames'
 
 /* Ported from the mobile app's matchFixtures.test.ts, so both apps place the same games the same way. */
@@ -81,19 +81,19 @@ describe('matchFixtures', () => {
     expect(match?.verified).toBe(true)
   })
 
-  it('matches English names to Turkish ones, takes the score from the feed and the minute from kick-off', () => {
+  it('matches English names to Turkish ones, and takes the score and the minute from the feed', () => {
     const [match] = matchFixtures(
-      [fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'in')],
+      [{ ...fixture(['Bayern Munich'], ['Arsenal'], at(19, 45), 'in'), readAt: at(20, 50) }],
       channels,
       of,
       at(21)
     )
-    // 75 minutes after kick-off, the break taken out; the feed's "67'" was read up to half an hour before.
+    // The feed's "67'", read ten minutes ago; the 75 minutes since kick-off tell nothing.
     expect(match).toMatchObject({
       channelId: 3,
       live: true,
       tag: 'live',
-      clock: { minute: 58, added: false }
+      clock: { minute: 77, added: false }
     })
     expect(match?.score).toEqual({ home: '1', away: '0' })
   })
@@ -107,8 +107,13 @@ describe('matchFixtures', () => {
     expect(matchFixtures(bayern, channels, of, at(20))[0]).toMatchObject({
       live: true,
       tag: 'live',
-      clock: { minute: 15, added: false }
+      clock: null
     })
+  })
+
+  it('says a game is awaited, with no minute, when the feed read after its hour still has it not begun', () => {
+    const late = [{ ...fixture(['Bayern Munich'], ['Arsenal'], at(19, 45)), readAt: at(19, 55) }]
+    expect(matchFixtures(late, channels, of, at(20))[0]).toMatchObject({ live: true, tag: 'live', clock: 'awaited' })
   })
 
   it('leaves out a game the feed still calls played once its usual length and its slot have run out', () => {
@@ -514,11 +519,31 @@ describe('the desktop guide', () => {
     expect(checkGuideMatches([{ match: darts, known: true, kind: plain, marked: false }], feed, [], now)).toEqual([darts])
   })
 
-  it('takes the half-time break out of the minute', () => {
-    expect(matchClock(30)).toEqual({ minute: 30, added: false })
-    expect(matchClock(50)).toBe('halftime')
-    expect(matchClock(75)).toEqual({ minute: 58, added: false })
-    expect(matchClock(150)).toBeNull()
+  it('gives a guide match the feed’s minute, and none to a game the feed does not have', () => {
+    const plain = { women: false, youth: false, reserve: false }
+    const entry = (home: string, away: string): Match => ({
+      channelId: 9,
+      channelName: 'TIVIBU SPOR 1',
+      channelLogo: null,
+      league: 'Spor',
+      sport: 'football',
+      home,
+      away,
+      start: at(18),
+      stop: at(20),
+      live: true,
+      clock: null,
+      tag: 'live'
+    })
+    const known = { ...fixture(['Eyüpspor'], ['Galatasaray'], at(18), 'in'), clock: "50'", readAt: at(18, 58) }
+    const [found, unknown] = checkGuideMatches(
+      [entry('Eyüpspor', 'Galatasaray'), entry('Kuşadası', 'Söke')].map((match) => ({ match, known: true, kind: plain, marked: true })),
+      [known],
+      [],
+      now
+    )
+    expect(found).toMatchObject({ live: true, clock: { minute: 52, added: false } })
+    expect(unknown).toMatchObject({ live: true, clock: null })
   })
 })
 

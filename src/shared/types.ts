@@ -120,7 +120,7 @@ export interface Match {
   start: number
   stop: number
   live: boolean
-  /** Where a football game is while live (see matchClock in main/matchFixtures.ts), else null. */
+  /** Where the game is once its hour has come (feedClock in main/fixtureFeed.ts), else null. */
   clock: MatchClock
   tag: FixtureTag
   sport: Sport
@@ -141,8 +141,11 @@ export interface Match {
   airedAt?: number
 }
 
-/** A match's clock: the minute played (with "+" once past ninety), half-time, or null when unknown. */
-export type MatchClock = { minute: number; added: boolean } | 'halftime' | null
+/**
+ * A match's clock as the fixture feed tells it: the football minute (with "+" in added time), half-time, a game
+ * its feed still had not begun well after its hour ("awaited"), or null when nothing tells.
+ */
+export type MatchClock = { minute: number; added: boolean } | 'halftime' | 'awaited' | null
 
 /** Xtream VOD movie or series entry. */
 export interface VodItem {

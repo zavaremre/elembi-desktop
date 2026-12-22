@@ -1,6 +1,6 @@
 import type { Channel, EpgEntry, FixtureTag } from '../shared/types'
 import { detectSport, marksLive, parseFixture } from './fixtures'
-import { matchClock, type GuideMatch } from './matchFixtures'
+import type { GuideMatch } from './matchFixtures'
 import { programmeKind } from './teamNames'
 
 type GuideChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'group' | 'epgId'>
@@ -75,8 +75,8 @@ export function readGuide(
           start: entry.start,
           stop: entry.stop,
           live: isLive,
-          /* A match the guide does not place is taken for football, most sport channels' fare. */
-          clock: isLive && (sport === 'football' || sport === null) ? matchClock(Math.floor((now - entry.start) / 60_000)) : null,
+          /* A guide knows a programme's hours, never where the game in it is. */
+          clock: null,
           tag,
           sport: sport ?? 'other',
           description: entry.description || null

@@ -75,6 +75,12 @@ describe('LiveMatchesPanel', () => {
     expect(cards()[1].getAttribute('aria-label')).toBe('Home 2 – Away 2, League, CANLI, Channel 2')
   })
 
+  it('does not call a game live that the feed still has not begun', () => {
+    mount([match(1, { clock: 'awaited', score: null })])
+    expect(cards()[0].getAttribute('aria-label')).toBe('Home 1 – Away 1, League, BAŞLAMASI BEKLENİYOR, Channel 1')
+    expect(cards()[0].textContent).not.toContain('CANLI')
+  })
+
   it('holds its place while the matches load', () => {
     mount([], { loading: true })
     expect(screen.getByRole('region', { name: 'Şu an canlı maçlar' }).getAttribute('aria-busy')).toBe('true')

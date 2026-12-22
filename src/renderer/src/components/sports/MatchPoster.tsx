@@ -2,6 +2,7 @@ import { useLocale, useT, type Translate } from '@/i18n'
 import { useCompetitionLabel } from '@/hooks/useCompetitionLabel'
 import { shortChannelName } from '@/lib/channels'
 import { clock } from '@/lib/fmt'
+import { liveBadge, minuteOf } from '@/lib/matchClock'
 import { POSTER, posterState, type BoardEntry, type PosterState } from '@/lib/sportBoard'
 import type { Match } from '@shared/types'
 import { FieldLines } from './FieldLines'
@@ -18,15 +19,15 @@ interface MatchPosterProps {
   onChannels: (match: Match, anchor: HTMLElement) => void
 }
 
-/** The minute while live: 67', 90+', half-time, or none when nothing tells. */
-function minuteOf(match: Match, t: Translate): string | null {
-  if (match.clock === 'halftime') return t('match.halfTime')
-  return match.clock ? `${match.clock.minute}${match.clock.added ? '+' : ''}'` : null
-}
-
-/** The lines under the score or kick-off: "CANLI · 67'", "BAŞLAMADI", or "TEKRAR YAYIN" over "Canlısı dün 22:45". */
+/**
+ * The lines under the score or kick-off: "CANLI · 67'", "BAŞLAMADI", or "TEKRAR YAYIN" over "Canlısı dün 22:45". A live
+ * game whose minute is not known says when it kicked off, unless that is what stands above.
+ */
 function stateLines(state: PosterState, match: Match, t: Translate): string[] {
-  if (state.kind === 'live') return [[t('match.live'), minuteOf(match, t)].filter(Boolean).join(' · ')]
+  if (state.kind === 'live') {
+    const isKickoffShown = !match.score || state.clock !== null
+    return [liveBadge(state.clock, t), ...(isKickoffShown ? [] : [t('match.kickoff', { time: clock(match.start) })])]
+  }
   if (state.kind === 'upcoming') return [t('match.notStarted')]
   const aired = state.aired ? t(state.aired.earlierDay ? 'sport.replays.airedYesterday' : 'sport.replays.aired', { time: clock(state.aired.at) }) : null
   return [t(state.tag === 'replay' ? 'match.replay' : 'match.highlights'), ...(aired ? [aired] : [])]
@@ -36,12 +37,14 @@ function stateLines(state: PosterState, match: Match, t: Translate): string[] {
 function spokenState(state: PosterState, match: Match, t: Translate, locale: string, lines: readonly string[]): string {
   if (state.kind === 'upcoming') return t('sport.spoken.startsAt', { time: clock(match.start) })
   if (state.kind === 'recorded') return lines.map((line) => line.toLocaleLowerCase(locale)).join(', ')
+  if (state.clock === 'awaited') return t('sport.spoken.awaited', { time: clock(match.start) })
+  const minute = minuteOf(state.clock)
   const said =
-    match.clock === 'halftime'
+    state.clock === 'halftime'
       ? t('sport.spoken.halfTime')
-      : match.clock
-        ? t('sport.spoken.liveMinute', { minute: `${match.clock.minute}${match.clock.added ? '+' : ''}` })
-        : t('sport.spoken.live')
+      : minute
+        ? t('sport.spoken.liveMinute', { minute })
+        : t('sport.spoken.liveSince', { time: clock(match.start) })
   return match.score ? `${said}, ${t('match.score', { home: match.score.home, away: match.score.away }).toLocaleLowerCase(locale)}` : said
 }
 
@@ -64,7 +67,8 @@ export function MatchPoster({ entry, now, badges, reminded, onRemind, onPlay, on
   const others = match.alternatives?.length ?? 0
   const channel = shortChannelName(match.channelName)
   const teams = `${match.home} – ${match.away}`
-  const middle = state.kind === 'live' && match.score ? `${match.score.home} – ${match.score.away}` : clock(match.start)
+  const isAwaited = state.kind === 'live' && state.clock === 'awaited'
+  const middle = state.kind === 'live' && match.score && !isAwaited ? `${match.score.home} – ${match.score.away}` : clock(match.start)
   const action = t(onAir ? 'sport.card.watchOn' : 'sport.playOn', { channel })
 
   return (
@@ -83,7 +87,7 @@ export function MatchPoster({ entry, now, badges, reminded, onRemind, onPlay, on
               <span
                 key={line}
                 className={`max-w-full text-[calc(var(--sk)*11)] leading-[calc(var(--sk)*14)] tracking-[0.06em] text-balance ${
-                  state.kind === 'live' ? 'font-extrabold text-live' : index === 0 ? 'font-extrabold text-tx3' : 'font-semibold text-tx3'
+                  index > 0 ? 'font-semibold text-tx3' : state.kind === 'live' && !isAwaited ? 'font-extrabold text-live' : 'font-extrabold text-tx3'
                 }`}
               >
                 {line}

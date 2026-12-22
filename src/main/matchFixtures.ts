@@ -1,6 +1,6 @@
-import type { Channel, EpgEntry, Match, MatchClock, Sport } from '../shared/types'
+import type { Channel, EpgEntry, Match, Sport } from '../shared/types'
 import { isUefaClubCup } from './competitions'
-import type { FeedFixture } from './fixtureFeed'
+import { feedClock, type FeedFixture } from './fixtureFeed'
 import { detectSport, parseFixture } from './fixtures'
 import { type NearIndex, nearIndex, pairedWords, withAliases, withNearWords } from './teamAliases'
 import {
@@ -26,31 +26,14 @@ type ParsedFixture = NonNullable<ReturnType<typeof parseFixture>>
  * So a fixture's channel is the one whose guide has a programme with both teams' names around kick-off,
  * however the channel itself is named ("beIN SPORTS 2 ᴴᴰ" or "TR: BEIN 2 FHD"); and a guide match whose
  * team plays at another time in the feed is a replay, whatever its title says. What is live is worked out
- * from kick-off and the clock rather than read from the feed, whose state runs up to an hour behind.
+ * from kick-off and the clock rather than read from the feed, whose state runs up to an hour behind; its minute
+ * is only ever the feed's (feedClock).
  *
  * A club is many teams (teamNames.ts), so a name is not enough: a programme is a fixture's only when the
  * sport and the kind of side it says agree with it, and a programme is one fixture's, the one it names best.
  *
  * Ported from the mobile app (packages/core matchFixtures.ts), which is the reference for the rules.
  */
-
-/** A first half with its stoppage time, the break after it, and the last minute a guide block is trusted. */
-const FIRST_HALF_MINUTES = 47
-const BREAK_MINUTES = 15
-const LAST_TRUSTED_MINUTE = 125
-
-/**
- * The game's minute from the minutes since kick-off. Only the wall clock is known, so the half-time break
- * is taken out: 116 minutes after kick-off is the end of the second half, not "116'". Past the second
- * half's stoppage time (extra time, or a block that runs on) it gives no minute at all.
- */
-export function matchClock(elapsed: number): MatchClock {
-  if (elapsed < 0 || elapsed > LAST_TRUSTED_MINUTE) return null
-  if (elapsed <= FIRST_HALF_MINUTES) return { minute: Math.min(Math.max(elapsed, 1), 45), added: elapsed > 45 }
-  if (elapsed <= FIRST_HALF_MINUTES + BREAK_MINUTES) return 'halftime'
-  const minute = 45 + elapsed - FIRST_HALF_MINUTES - BREAK_MINUTES
-  return { minute: Math.min(minute, 90), added: minute > 90 }
-}
 
 /** How far a programme's start may be from kick-off: channels open their slot with a build-up. */
 const KICKOFF_SLACK_MS = 45 * 60_000
@@ -116,10 +99,6 @@ const fixtureOver = (fixture: FeedFixture, slotStop: number, now: number): boole
  */
 const fixtureOn = (fixture: FeedFixture, slotStop: number, now: number): boolean =>
   now >= fixture.start && !fixtureOver(fixture, slotStop, now)
-
-/** The minute worked out from kick-off, as for the guide's own matches: the feed's is up to half an hour old. */
-const liveClock = (fixture: FeedFixture, now: number): MatchClock =>
-  fixture.sport === 'football' ? matchClock(Math.floor((now - fixture.start) / 60_000)) : null
 
 /** A slot that ends this soon after kick-off is the build-up to the game, not its broadcast. */
 const INTO_GAME_MS = 30 * 60_000
@@ -528,7 +507,7 @@ export function matchFixtures(
       start: fixture.start,
       stop: Math.max(best.programme.stop, fixture.start + usualLength(fixture.sport)),
       live,
-      clock: live ? liveClock(fixture, now) : null,
+      clock: live ? feedClock(fixture, now) : null,
       tag: live ? 'live' : 'scheduled',
       score: fixture.score,
       homeLogo: fixture.homeLogo,
@@ -714,7 +693,7 @@ export function checkGuideMatches(
         start: fixture.start,
         stop: Math.max(match.stop, fixture.start + usualLength(fixture.sport)),
         live,
-        clock: live ? liveClock(fixture, now) : null,
+        clock: live ? feedClock(fixture, now) : null,
         tag: live ? 'live' : 'scheduled',
         score: fixture.score,
         homeLogo: fixture.homeLogo,

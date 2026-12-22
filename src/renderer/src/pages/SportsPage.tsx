@@ -7,6 +7,7 @@ import { useCompetitionLabel, SPORT_LABEL } from '@/hooks/useCompetitionLabel'
 import { isRealChannel, isSportChannel } from '@/lib/channels'
 import sportsHeroArt from '@/assets/heroes/sports-hero.webp'
 import { clock } from '@/lib/fmt'
+import { liveBadge } from '@/lib/matchClock'
 import { useNow } from '@/hooks/useNow'
 import type { Reminders } from '@/hooks/useReminders'
 import { Chip } from '@/components/Chip'
@@ -269,8 +270,7 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
   const [open, setOpen] = useState<string | null>(null)
   const id = match ? `${match.channelId}|${match.home}|${match.away}|${match.start}` : null
   const live = match ? match.start <= now && match.stop > now && match.tag !== 'replay' && match.tag !== 'highlights' : false
-  const minute =
-    match?.clock === 'halftime' ? t('match.halfTime') : match?.clock ? `${match.clock.minute}${match.clock.added ? '+' : ''}'` : null
+  const isAwaited = live && match?.clock === 'awaited'
   const others = match?.alternatives ?? []
   const day = match && dayOf(match.start) === dayOf(now) ? t('time.today') : t('time.tomorrow')
 
@@ -286,10 +286,12 @@ function SportHero({ match, now, empty, onPlay }: { match: Match | null; now: nu
             <span className="flex items-center gap-[calc(var(--u)*12)]">
               <span
                 className={`rounded-full px-[calc(var(--u)*12)] py-[calc(var(--u)*5)] text-[max(12px,calc(var(--u)*16))] font-bold tracking-[0.04em] tabular-nums ${
-                  live ? 'bg-live' : 'bg-white/12'
+                  live && !isAwaited ? 'bg-live' : 'bg-white/12'
                 }`}
               >
-                {live ? [t('match.live'), minute].filter(Boolean).join(' · ') : `${day} ${clock(match.start)}`}
+                {live
+                  ? [liveBadge(match.clock, t), match.clock === null || isAwaited ? t('match.kickoff', { time: clock(match.start) }) : null].filter(Boolean).join(' · ')
+                  : `${day} ${clock(match.start)}`}
               </span>
               <span className="text-[max(13px,calc(var(--u)*18))] font-semibold text-white/70">{competitionOf(match)}</span>
             </span>

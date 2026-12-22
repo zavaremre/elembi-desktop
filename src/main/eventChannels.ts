@@ -1,7 +1,6 @@
 import type { Match } from '../shared/types'
-import type { FeedFixture } from './fixtureFeed'
+import { feedClock, type FeedFixture } from './fixtureFeed'
 import { detectSport, parseFixture } from './fixtures'
-import { matchClock } from './matchFixtures'
 import { channelCountry } from './officialSchedule'
 import { pairedWords, withAliases } from './teamAliases'
 import { teamWords } from './teamNames'
@@ -200,10 +199,7 @@ export function eventChannelMatches(
       start,
       stop,
       live,
-      clock:
-        live && (sport === 'football' || sport === 'other')
-          ? matchClock(Math.floor((now - start) / 60_000))
-          : null,
+      clock: live && fixture ? feedClock(fixture, now) : null,
       tag: live ? 'live' : 'scheduled',
       score: fixture?.score ?? null,
       homeLogo: fixture?.homeLogo ?? null,

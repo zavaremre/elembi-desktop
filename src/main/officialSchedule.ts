@@ -1,7 +1,7 @@
 import type { Channel, EpgEntry, Sport } from '../shared/types'
 import { asReplayTitle } from './fixtures'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
-import { matchClock, qualityRank, type GuideMatch } from './matchFixtures'
+import { qualityRank, type GuideMatch } from './matchFixtures'
 import { foldName, programmeKind } from './teamNames'
 
 /**
@@ -341,7 +341,6 @@ export function officialMatches<C extends PanelChannel>(official: OfficialGuide<
     /* Over: as the guide's, there is nothing left to watch. */
     if (!channel || entry.start < now - MATCH_WINDOW_BACK_MS || entry.start > until || entry.stop <= now) continue
     const onAir = entry.start <= now
-    const football = entry.sport === 'football' || entry.sport === undefined
     listed.push({
       known: entry.sport !== undefined,
       kind: programmeKind(entry.title, entry.description),
@@ -358,7 +357,7 @@ export function officialMatches<C extends PanelChannel>(official: OfficialGuide<
         start: entry.start,
         stop: entry.stop,
         live: onAir,
-        clock: onAir && football ? matchClock(Math.floor((now - entry.start) / 60_000)) : null,
+        clock: null,
         tag: onAir ? 'live' : 'scheduled',
         alternatives: others.map((other) => ({ channelId: other.id, channelName: other.name })),
         listed: true
