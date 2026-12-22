@@ -653,7 +653,11 @@ export function App(): React.JSX.Element {
           section={detailRef || providerSeries || providerMovie || person ? null : section}
           onSection={goSection}
           onSearch={() => goSection('find')}
-          canGoBack={stack.canGoBack && Boolean(detailRef || providerSeries || providerMovie || person || collection || providerScope)}
+          /* Discover too: only "See all" and the genres lead there, and the menu has no entry for it. */
+          canGoBack={
+            stack.canGoBack &&
+            Boolean(detailRef || providerSeries || providerMovie || person || collection || providerScope || section === 'search')
+          }
           onBack={back}
         />
 
