@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeT } from '@shared/i18n'
-import { countdown, dur } from './fmt'
+import { budget, countdown, dur } from './fmt'
 
 describe('countdown', () => {
   it('shows minutes and padded seconds', () => {
@@ -17,6 +17,28 @@ describe('countdown', () => {
   it('stops at zero and adds hours past an hour', () => {
     expect(countdown(-5_000)).toBe('0:00')
     expect(countdown(3_600_000 + 65_000)).toBe('1:01:05')
+  })
+})
+
+describe('budget', () => {
+  const both = (dollars: number): string[] => [budget(dollars, makeT('tr')), budget(dollars, makeT('en'))]
+
+  it('is short in both languages', () => {
+    expect(both(60_000)).toEqual(['60 bin $', '$60K'])
+    expect(both(1_200_000)).toEqual(['1,2 mn $', '$1.2M'])
+    expect(both(1_500)).toEqual(['1,5 bin $', '$1.5K'])
+    expect(both(1_100_000_000)).toEqual(['1,1 mr $', '$1.1B'])
+  })
+
+  it('drops the decimal once the number is long', () => {
+    expect(both(185_400_000)).toEqual(['185 mn $', '$185M'])
+    expect(both(12_500_000)).toEqual(['12,5 mn $', '$12.5M'])
+  })
+
+  it('goes over to the next unit rather than write a thousand of one', () => {
+    expect(both(999_499)).toEqual(['999 bin $', '$999K'])
+    expect(both(999_500)).toEqual(['1 mn $', '$1M'])
+    expect(both(999_999_999)).toEqual(['1 mr $', '$1B'])
   })
 })
 

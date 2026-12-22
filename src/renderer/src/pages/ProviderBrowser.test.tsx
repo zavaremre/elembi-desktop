@@ -283,6 +283,22 @@ describe('ProviderBrowser', () => {
       expect(within(sheet).getByText('Bütçeler getiriliyor · %0')).toBeTruthy()
     })
 
+    it('shows what each film cost while the list goes by it, and only then', async () => {
+      await mount({
+        update: { facts: { 'vod-1': { ...fact([DRAMA], 1994), budget: 60_000 }, 'vod-2': { ...fact([COMEDY], 2008), budget: 0 }, 'vod-3': fact([]) } }
+      })
+      const lines = (): (string | null)[] => [...document.querySelectorAll('.card-name')].map((name) => name.parentElement?.lastElementChild?.textContent ?? null)
+      const sheet = openSheet()
+      expect(document.body.textContent).not.toContain('60 bin $')
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Bütçe' }))
+      /* Nothing under the one that is still being asked about, on a line kept for it. */
+      expect(listed()).toEqual(['Uzak Kıyı', 'Bilinmeyen', 'Zirve'])
+      expect(lines()).toEqual(['60 bin $', '\u00a0', 'Bütçe bilinmiyor'])
+      expect(screen.getByRole('button', { name: /Uzak Kıyı.*1994 · Dram 60 bin \$/ })).toBeTruthy()
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Hepsi' }))
+      expect(document.body.textContent).not.toMatch(/bin \$|Bütçe bilinmiyor/)
+    })
+
     it('has no budget order for series, nor where TMDB is not asked', async () => {
       await mount({ page: { kind: 'series' }, items: [film(9, { kind: 'series', name: 'Dizi' })] })
       expect(within(openSheet()).queryByRole('button', { name: 'Bütçe' })).toBeNull()

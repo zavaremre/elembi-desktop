@@ -39,6 +39,12 @@ describe('PosterCard', () => {
     expect(screen.getByText('Night Train', { selector: 'div' }).className).toContain('invisible')
   })
 
+  it('gives what the list is ordered by a line of its own, which is read with the card', () => {
+    mount({ image: 'https://image.example/poster.jpg', rating: 7, meta: '2019 · Dram', figure: '60 bin $' })
+    expect(screen.getByRole('button', { name: /7,0 2019 · Dram 60 bin \$$/ })).toBeTruthy()
+    expect(screen.getByText('60 bin $').className).toBe('card-meta')
+  })
+
   it('says what it is in a mixed row, and in which language', () => {
     mount({ image: 'https://image.example/poster.jpg', badge: 'Dizi', audio: 'dub' })
     expect(screen.getByText('Dizi').className).toContain('card-badge')

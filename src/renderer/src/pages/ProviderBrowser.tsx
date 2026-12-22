@@ -14,7 +14,8 @@ import { useProviderFilter } from '@/hooks/useProviderFilter'
 import { useScrolledPast } from '@/hooks/useScrolledPast'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
-import { ADULT, titleGenres, titleMeta, titleYear, type BrowseKind, type Category, type SortChoice, type SortField } from '@/lib/browseFilter'
+import { ADULT, filmCost, titleGenres, titleMeta, titleYear, type BrowseKind, type Category, type SortChoice, type SortField } from '@/lib/browseFilter'
+import { budget } from '@/lib/fmt'
 import { lookupNote, type LookupNote } from '@/lib/lookupNote'
 import { buildProviderIndex } from '@/lib/providerIndex'
 import type { BentoList } from '@/lib/bentoLists'
@@ -98,7 +99,8 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
     return note.state === 'active' ? t(keys.active, { n: note.percent }) : t(keys.paused)
   }
   const genreNote = noteText(lookupNote(state, filter.genresKnown), GENRE_NOTES)
-  const budgetNote = filter.sort?.field === 'budget' ? noteText(lookupNote(state, filter.budgetsKnown), BUDGET_NOTES) : null
+  const isByBudget = filter.sort?.field === 'budget'
+  const budgetNote = isByBudget ? noteText(lookupNote(state, filter.budgetsKnown), BUDGET_NOTES) : null
   const note = budgetNote ?? genreNote
   /*
    * A typed title is also looked up on TMDB, by every name it knows the title
@@ -124,6 +126,12 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
         .map((id) => filter.names.get(id))
         .find(Boolean)
     )
+  /* By the facts the list is ordered by: a figure that came in since would stand among the unknown ones. */
+  const costFor = (item: VodItem): string | null => {
+    const cost = filmCost(item, listFacts)
+    if (cost === null) return null
+    return cost === 'unknown' ? t('budget.unknown') : budget(cost, t)
+  }
   const sentinelRef = useInfiniteScroll({ onMore: filter.showMore, enabled: hasMore && !loading, drawn: filter.visible.length })
 
   const [searchOpen, setSearchOpen] = useState(false)
@@ -252,6 +260,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
                     pending={!tmdbPosters.resolved.has(key)}
                     rating={item.rating}
                     meta={metaFor(item)}
+                    figure={isByBudget ? costFor(item) : undefined}
                     audio={item.audio}
                     layout="grid"
                     onOpen={() => onPlayVod(item)}

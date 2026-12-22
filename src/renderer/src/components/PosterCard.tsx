@@ -19,6 +19,8 @@ interface PosterCardProps {
   pending?: boolean
   rating?: number | null
   meta?: string | null
+  /** What the list is ordered by, on a line of its own ("60 bin $"); null keeps the line while it is not known yet. */
+  figure?: string | null
   /** One word on the picture's foot: "Series" in a row that mixes films and series, "Up next" in a film series. */
   badge?: string | null
   /** Turkish dub or subtitled, when the provider says so. */
@@ -46,6 +48,7 @@ export function PosterCard({
   pending = false,
   rating,
   meta,
+  figure,
   badge,
   audio,
   layout = 'rail',
@@ -103,6 +106,7 @@ export function PosterCard({
           {meta}
           {rating || meta ? null : '\u00a0'}
         </div>
+        {figure === undefined ? null : <div className="card-meta">{figure ?? '\u00a0'}</div>}
       </button>
 
       {onToggleFavorite ? <FavoriteButton active={Boolean(favorite)} onToggle={onToggleFavorite} /> : null}

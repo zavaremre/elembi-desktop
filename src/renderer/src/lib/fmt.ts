@@ -1,5 +1,5 @@
 import { languageKey } from '@shared/i18n/languages'
-import type { Translate } from '@/i18n'
+import type { Key, Translate } from '@/i18n'
 
 /**
  * Both interface languages run on a 24-hour clock, so the wall clock is
@@ -67,6 +67,21 @@ export function left(position: number, duration: number, t: Translate): string {
 /** A TMDB score, with the decimal separator the interface language uses. */
 export function score(rating: number, t: Translate): string {
   return rating.toLocaleString(t('locale'), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
+const BUDGET_UNITS: readonly { size: number; key: Key }[] = [
+  { size: 1e9, key: 'budget.billion' },
+  { size: 1e6, key: 'budget.million' },
+  { size: 1e3, key: 'budget.thousand' }
+]
+/** From here on a figure rounds up into the next unit: 999,500 dollars is a million, not "1000 thousand". */
+const ROUNDS_UP = 0.9995
+
+/** A film's budget as short as a card has room for: "60 bin $", "$1.2M". Whole from a hundred on. */
+export function budget(dollars: number, t: Translate): string {
+  const { size, key } = BUDGET_UNITS.find((unit) => dollars >= unit.size * ROUNDS_UP) ?? BUDGET_UNITS[BUDGET_UNITS.length - 1]
+  const value = dollars / size
+  return t(key, { n: value.toLocaleString(t('locale'), { maximumFractionDigits: value < 100 ? 1 : 0 }) })
 }
 
 export function tc(sec: number): string {

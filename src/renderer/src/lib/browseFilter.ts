@@ -62,6 +62,13 @@ export function titleYear(item: VodItem, facts: FactsByTitle, thisYear: number):
   return plausibleYear(year, thisYear)
 }
 
+/** What a film cost in dollars: 'unknown' where nobody says, an adult film among them; null while it is not looked up. */
+export function filmCost(item: VodItem, facts: FactsByTitle): number | 'unknown' | null {
+  if (item.adult) return 'unknown'
+  const asked = facts.get(catalogueKey(item))?.budget ?? null
+  return asked === null ? null : (knownBudget(asked) ?? 'unknown')
+}
+
 /** The genres a page files a title under. TV Movie is a format rather than a genre anyone browses by. */
 export function titleGenres(item: VodItem, facts: FactsByTitle, kind: BrowseKind): number[] {
   const genres = facts.get(catalogueKey(item))?.genres ?? []

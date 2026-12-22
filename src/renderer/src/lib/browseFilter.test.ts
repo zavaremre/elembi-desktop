@@ -3,6 +3,7 @@ import {
   ADULT,
   budgetProgress,
   countryFacets,
+  filmCost,
   genreFacets,
   genreNames,
   genreProgress,
@@ -188,6 +189,12 @@ describe('sortTitles', () => {
     sorted(titles, { field: 'added', direction: 'desc' })
     expect(ids(titles)).toEqual([1, 2])
   })
+})
+
+it('tells a film nobody gives a budget for from one that was not asked about yet', () => {
+  const known = facts({ 'vod-1': { budget: 60_000 }, 'vod-2': { budget: 0 }, 'vod-3': { budget: 90 }, 'vod-4': {} })
+  expect([1, 2, 3, 4, 5].map((id) => filmCost(title(id), known))).toEqual([60_000, 'unknown', 'unknown', null, null])
+  expect(filmCost(title(6, { adult: true }), known)).toBe('unknown')
 })
 
 describe('progress', () => {
