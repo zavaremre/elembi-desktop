@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCatalogueFactsStore, type CatalogueFactsSource } from './catalogueFacts'
 import type { CatalogueFact, CatalogueFactsUpdate } from '@shared/types'
 
-const fact = (genres: number[] | null): CatalogueFact => ({ genres, year: null, budget: null })
+const fact = (genres: number[] | null): CatalogueFact => ({ tmdbId: null, genres, year: null, budget: null })
 
 function fakeSource(answer: () => Promise<CatalogueFactsUpdate>) {
   const listeners = new Set<(update: CatalogueFactsUpdate) => void>()

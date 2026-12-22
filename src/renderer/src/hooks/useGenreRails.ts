@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { buildGenreRails, byRating, titleKey, type GenreRail } from '@/lib/genreRails'
 import { parseTitle } from '@shared/title'
+import type { TitleGroups } from '@/lib/titleGroups'
 import type { Genre, TitleFacts, VodItem } from '@shared/types'
 
 /**
@@ -22,7 +23,12 @@ export interface GenreRails {
 }
 
 /** Home's genre rows, as on the TV: the provider's titles, filed by TMDB's genres. */
-export function useGenreRails(genres: Genre[] | null, vod: VodItem[] | null, series: VodItem[] | null): GenreRails {
+export function useGenreRails(
+  genres: Genre[] | null,
+  vod: VodItem[] | null,
+  series: VodItem[] | null,
+  groups: TitleGroups
+): GenreRails {
   const [facts, setFacts] = useState<ReadonlyMap<string, TitleFacts>>(new Map())
   const [answered, setAnswered] = useState(false)
 
@@ -57,7 +63,7 @@ export function useGenreRails(genres: Genre[] | null, vod: VodItem[] | null, ser
     }
   }, [ranked])
 
-  const rails = useMemo(() => buildGenreRails(genres ?? [], ranked, facts), [genres, ranked, facts])
+  const rails = useMemo(() => buildGenreRails(genres ?? [], ranked, facts, groups), [genres, ranked, facts, groups])
 
   return { rails, loading: ranked.length > 0 && !answered, facts }
 }

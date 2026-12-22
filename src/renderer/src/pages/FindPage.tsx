@@ -6,13 +6,14 @@ import { PosterCard } from '@/components/PosterCard'
 import { Row } from '@/components/Row'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { searchableNames, searchCatalogue } from '@/lib/catalogueSearch'
 import { isRealChannel } from '@/lib/channels'
 import { norm } from '@/lib/match'
 import { poster } from '@/lib/img'
-import { entryKey } from '@/lib/tmdbAtProvider'
+import { onePerTitle } from '@/lib/titleGroups'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import type { Channel, Genre, PersonHit, TmdbItem, TrendingPerson, VodItem } from '@shared/types'
 
@@ -69,6 +70,7 @@ export function FindPage({
 }: FindPageProps): React.JSX.Element {
   const t = useT()
   const metaOf = useTitleMeta(genres)
+  const groups = useTitleGroups()
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [peopleHits, setPeopleHits] = useState<PersonHit[]>([])
@@ -107,9 +109,9 @@ export function FindPage({
 
   const filmNames = useMemo(() => searchableNames(vod), [vod])
   const seriesNames = useMemo(() => searchableNames(series), [series])
-  const films = useMemo(() => (query ? searchCatalogue(filmNames, query) : []), [filmNames, query])
-  const shows = useMemo(() => (query ? searchCatalogue(seriesNames, query) : []), [seriesNames, query])
-  const listed = useMemo(() => new Set([...films, ...shows].map(entryKey)), [films, shows])
+  const films = useMemo(() => (query ? onePerTitle(searchCatalogue(filmNames, query), groups) : []), [filmNames, query, groups])
+  const shows = useMemo(() => (query ? onePerTitle(searchCatalogue(seriesNames, query), groups) : []), [seriesNames, query, groups])
+  const listed = useMemo(() => new Set([...films, ...shows].map(groups.keyOf)), [films, shows, groups])
   /* The names TMDB knows for the provider's titles ("room" for the film the panel lists as "Oda"). */
   const viaTmdb = useTmdbAtProvider(query, providerIndex, listed)
   const filmHits = [...films, ...viaTmdb.items.filter((item) => item.kind === 'vod')].slice(0, RESULT_LIMIT)

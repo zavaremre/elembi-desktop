@@ -11,6 +11,7 @@ import {
   talkedAbout,
   type BentoSources
 } from './bentoLists'
+import { buildTitleGroups } from './titleGroups'
 import type { TmdbItem, VodItem } from '@shared/types'
 
 const film = (id: number, title: string, poster: string | null = `/p${id}.jpg`, rating = 7): TmdbItem => ({
@@ -37,10 +38,14 @@ const entry = (id: number, name: string, rating: number | null, kind: VodItem['k
   added
 })
 
+/** The titles as their names alone tell them apart. */
+const named = (items: VodItem[]): ReturnType<typeof buildTitleGroups> => buildTitleGroups(items, new Map())
+
 const sources = (patch: Partial<BentoSources> = {}): BentoSources => ({
   talked: { movie: [], tv: [] },
   topRated: { movie: [], tv: [] },
   catalogue: { movie: [], tv: [] },
+  groups: buildTitleGroups([...(patch.catalogue?.movie ?? []), ...(patch.catalogue?.tv ?? [])], new Map()),
   ...patch
 })
 
@@ -83,29 +88,29 @@ describe('talkedAbout', () => {
 describe('catalogueBestRated', () => {
   it('ranks by the provider’s rating, leaving out tens and unrated titles', () => {
     const items = [entry(1, 'Orta', 6.1), entry(2, 'Gürültü', 10), entry(3, 'İyi', 8.4), entry(4, 'Puansız', null), entry(5, 'Sıfır', 0)]
-    expect(catalogueBestRated(items, 10).map((item) => item.name)).toEqual(['İyi', 'Orta'])
+    expect(catalogueBestRated(items, named(items), 10).map((item) => item.name)).toEqual(['İyi', 'Orta'])
   })
 
   it('keeps one entry for a film’s copies with the same name and year', () => {
     const items = [entry(1, 'Yıldızlararası (2014)', 8.6), entry(2, 'Yıldızlararası (2014)', 8.6), entry(3, 'Yıldızlararası (1990)', 5)]
-    expect(catalogueBestRated(items, 10).map((item) => item.id)).toEqual([1, 3])
+    expect(catalogueBestRated(items, named(items), 10).map((item) => item.id)).toEqual([1, 3])
   })
 
   it('stops at the limit', () => {
     const items = Array.from({ length: 60 }, (_, i) => entry(i + 1, `Film ${i + 1}`, 9 - i / 100))
-    expect(catalogueBestRated(items, CATALOGUE_LIST)).toHaveLength(CATALOGUE_LIST)
+    expect(catalogueBestRated(items, named(items), CATALOGUE_LIST)).toHaveLength(CATALOGUE_LIST)
   })
 })
 
 describe('latestAdditions', () => {
   it('puts the newest first, one entry per title, unrated ones too', () => {
     const items = [entry(1, 'Eski', null, 'vod', 100), entry(2, 'Yeni (2024)', 7, 'vod', 300), entry(3, 'Yeni (2024)', 7, 'vod', 299), entry(4, 'Orta', null, 'vod', 200)]
-    expect(latestAdditions(items, 10).map((item) => item.id)).toEqual([2, 4, 1])
+    expect(latestAdditions(items, named(items), 10).map((item) => item.id)).toEqual([2, 4, 1])
   })
 
   it('stops at the limit and leaves the list it was given as it was', () => {
     const items = [entry(1, 'A', null, 'vod', 1), entry(2, 'B', null, 'vod', 2), entry(3, 'C', null, 'vod', 3)]
-    expect(latestAdditions(items, 2).map((item) => item.id)).toEqual([3, 2])
+    expect(latestAdditions(items, named(items), 2).map((item) => item.id)).toEqual([3, 2])
     expect(items.map((item) => item.id)).toEqual([1, 2, 3])
   })
 })

@@ -1,4 +1,5 @@
 import type { Channel, VodItem, WatchProvider } from '@shared/types'
+import type { TitleGroups } from './titleGroups'
 
 /*
  * The platforms row as the TVs and phones build it: elembi-mobile packages/core/src/platforms.ts
@@ -140,4 +141,21 @@ export function platformShelves(
     }
   }
   return [...shelves.values()].sort((a, b) => b.count - a.count)
+}
+
+/**
+ * The shelves with the number of titles their pages list, biggest first: a film filed under two of a service's
+ * categories is there once.
+ */
+export function countShelfTitles(shelves: readonly Platform[], items: readonly VodItem[], groups: TitleGroups): Platform[] {
+  const shelfOf = new Map(shelves.flatMap((shelf) => shelf.categories.map((category) => [category, shelf.key] as const)))
+  const titles = new Map<string, Set<string>>()
+  for (const item of items) {
+    const shelf = shelfOf.get(item.group?.trim())
+    if (shelf === undefined) continue
+    titles.set(shelf, (titles.get(shelf) ?? new Set()).add(groups.keyOf(item)))
+  }
+  return shelves
+    .map((shelf) => ({ ...shelf, count: titles.get(shelf.key)?.size ?? 0 }))
+    .sort((a, b) => b.count - a.count)
 }

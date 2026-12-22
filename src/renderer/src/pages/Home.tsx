@@ -106,8 +106,8 @@ export function Home({
   const watched = recent.slice(0, CONTINUE_LIMIT)
   /* What the subscription gained lately, films and series in one row. */
   const fresh = useMemo(
-    () => recentlyAdded(data.vod.data ?? [], data.providerSeries.data ?? []),
-    [data.vod.data, data.providerSeries.data]
+    () => recentlyAdded(data.vod.data ?? [], data.providerSeries.data ?? [], data.groups),
+    [data.vod.data, data.providerSeries.data, data.groups]
   )
   /* Series the provider added or updated lately: the TV's "Yeni bölümler". */
   const newEpisodes = useMemo(() => fresh.filter((item) => item.kind === 'series'), [fresh])

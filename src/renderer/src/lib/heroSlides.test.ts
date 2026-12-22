@@ -33,6 +33,11 @@ describe('newestWithArt', () => {
     expect(picked.map((item) => item.id)).toEqual([4, 3])
   })
 
+  it('gives a film with several copies one slide, and its place to the next film', () => {
+    const films = [film(1, 30, 'a.jpg', 'Örnek 4K (2021)'), film(2, 20, 'b.jpg', 'Örnek (2021)'), film(3, 10, 'c.jpg', 'Örnek (1984)')]
+    expect(newestWithArt(films, 2).map((item) => item.id)).toEqual([1, 3])
+  })
+
   it('leaves series out and gives nothing when no film has a picture', () => {
     expect(newestWithArt([{ ...film(1, 10, 'a.jpg'), kind: 'series' }, film(2, 5, null)], 10)).toEqual([])
   })

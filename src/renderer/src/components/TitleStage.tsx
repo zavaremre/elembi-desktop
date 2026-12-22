@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { VersionCard } from '@/lib/versions'
 import { Art } from './Art'
 import { TitleArt } from './TitleArt'
 import { TitleLogo } from './TitleLogo'
@@ -150,15 +151,15 @@ export function TitleStage({ stageSrc, posterSrc, logo, title, kicker, rating, g
   )
 }
 
-/** A film's copies at the provider (Bento P07 "Versions"): the one Play opens is white. */
-export function VersionCards<T extends { id: number; label: string; sub: string }>({
+/** A title's copies at the provider (Bento P07 "Versions"): the one Play opens is white. */
+export function VersionCards({
   heading,
   versions,
   picked,
   onPick
 }: {
   heading: string
-  versions: T[]
+  versions: VersionCard[]
   picked: number
   onPick: (id: number) => void
 }): React.JSX.Element {
@@ -174,13 +175,13 @@ export function VersionCards<T extends { id: number; label: string; sub: string 
               type="button"
               onClick={() => onPick(version.id)}
               aria-pressed={chosen}
-              className={`group/version flex h-[max(46px,calc(var(--u)*64))] flex-col justify-center rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] text-left transition-[background-color,transform] duration-150 hover:scale-[1.035] ${
+              className={`group/version flex h-[max(46px,calc(var(--u)*64))] max-w-full flex-col justify-center rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] text-left transition-[background-color,transform] duration-150 hover:scale-[1.035] ${
                 chosen ? 'bg-white/90' : 'border border-white/30 bg-white/10 hover:bg-white/20'
               }`}
             >
-              <span className={`text-[max(13px,calc(var(--u)*18))] font-bold ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
+              <span className={`max-w-full truncate text-[max(13px,calc(var(--u)*18))] font-bold ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
               {version.sub ? (
-                <span className={`text-[max(11px,calc(var(--u)*14))] font-semibold ${chosen ? 'text-ink/55' : 'text-white/55 group-hover/version:text-white/75'}`}>{version.sub}</span>
+                <span className={`max-w-full truncate text-[max(11px,calc(var(--u)*14))] font-semibold ${chosen ? 'text-ink/55' : 'text-white/55 group-hover/version:text-white/75'}`}>{version.sub}</span>
               ) : null}
             </button>
           )

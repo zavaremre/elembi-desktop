@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { categorySizes, platformShelves } from './platforms'
+import { categorySizes, countShelfTitles, platformShelves } from './platforms'
+import { buildTitleGroups } from './titleGroups'
 import type { Channel, VodItem } from '@shared/types'
 
 /* The cases of elembi-mobile packages/core/src/platforms.test.ts, which this file ports. */
@@ -60,6 +61,37 @@ describe('platformShelves', () => {
     expect(categorySizes(items)).toEqual([
       { group: 'Netflix Filmleri', count: 2 },
       { group: 'Netflix Dizileri', count: 1 }
+    ])
+  })
+})
+
+describe('countShelfTitles', () => {
+  const entry = (id: number, name: string, group: string): VodItem => ({
+    id,
+    kind: 'vod',
+    name,
+    cover: null,
+    rating: null,
+    group,
+    country: null,
+    audio: null,
+    added: id
+  })
+
+  it('counts the titles a shelf’s page lists, a copy in another of its categories once', () => {
+    const items = [
+      entry(1, 'Örnek (2021)', 'NETFLIX FİLMLERİ'),
+      entry(2, 'Örnek 4K (2021)', 'NETFLIX 4K'),
+      entry(3, 'Örnek (1984)', 'NETFLIX 4K'),
+      entry(4, 'Başka (2020)', 'DISNEY+'),
+      entry(5, 'Üçüncü (2020)', 'DISNEY+'),
+      entry(6, 'Dördüncü (2020)', 'DISNEY+'),
+      entry(7, 'Beşinci (2020)', 'Dram')
+    ]
+    const shelves = countShelfTitles(platformShelves(categorySizes(items)), items, buildTitleGroups(items, new Map()))
+    expect(shelves.map(({ key, count }) => [key, count])).toEqual([
+      ['disney', 3],
+      ['netflix', 2]
     ])
   })
 })

@@ -1,5 +1,6 @@
 import { splitTitleYear } from '@shared/title'
 import type { TmdbItem, VodItem } from '@shared/types'
+import { buildTitleGroups, onePerTitle } from './titleGroups'
 
 /**
  * One slide of the home hero. Most are TMDB's popular films the provider carries; when none of those is at
@@ -12,13 +13,15 @@ export type HeroSlide = TmdbItem & {
   cover?: string
 }
 
-/** The provider's newest films that have a picture of their own, newest first. */
+/**
+ * The provider's newest films that have a picture of their own, newest first, one per film. Joined by their names
+ * alone: the hero must not change its slides whenever TMDB answers for some other title.
+ */
 export function newestWithArt(films: readonly VodItem[], count: number): VodItem[] {
-  return films
+  const newest = films
     .filter((item) => item.kind === 'vod' && Boolean(item.cover))
-    .slice()
     .sort((a, b) => (b.added ?? 0) - (a.added ?? 0))
-    .slice(0, count)
+  return onePerTitle(newest, buildTitleGroups(newest, new Map()), count)
 }
 
 /**

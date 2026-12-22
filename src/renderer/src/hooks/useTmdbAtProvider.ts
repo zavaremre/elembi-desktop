@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useTitleGroups } from './useTitleGroups'
 import { catalogueMatches, type CatalogueMatches } from '@/lib/tmdbAtProvider'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import type { TitleHit } from '@shared/types'
@@ -13,10 +14,11 @@ const NONE: CatalogueMatches = { items: [], byHit: new Map() }
 /**
  * Catalogue entries a search finds through TMDB, by every name it knows a
  * title by, for the search fields that look in the panel's catalogue. Shown
- * after the local name matches (`listed`), which appear at once; without TMDB
+ * after the local name matches (`listed`, by title), which appear at once; without TMDB
  * (offline, no key) this stays empty and the local search stands alone.
  */
 export function useTmdbAtProvider(query: string, index: ProviderIndex | null, listed: ReadonlySet<string>): CatalogueMatches {
+  const groups = useTitleGroups()
   const [hits, setHits] = useState<{ query: string; hits: TitleHit[] } | null>(null)
   const text = query.trim()
 
@@ -37,5 +39,5 @@ export function useTmdbAtProvider(query: string, index: ProviderIndex | null, li
 
   /* Only the answer to what is typed now; an older one would list titles the field no longer asks for. */
   const answer = hits?.query === text && text.length >= MIN_QUERY ? hits.hits : null
-  return useMemo(() => (answer && index ? catalogueMatches(answer, index, listed) : NONE), [answer, index, listed])
+  return useMemo(() => (answer && index ? catalogueMatches(answer, index, groups, listed) : NONE), [answer, index, groups, listed])
 }

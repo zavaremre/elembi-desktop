@@ -591,6 +591,8 @@ export interface ArtworkRequest {
 
 /** What is known about one title of the catalogue, for the Films and Series pages. */
 export interface CatalogueFact {
+  /** TMDB's number for the title; null while it is not looked up, and when TMDB does not know it. */
+  tmdbId: number | null
   /** TMDB's genre ids, the TV list's for a series; empty when TMDB does not know the title. Null while it is not looked up. */
   genres: number[] | null
   /** TMDB's year, else the one the provider's name carries. */

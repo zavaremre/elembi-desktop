@@ -16,6 +16,7 @@ import { backdrop, poster } from '@/lib/img'
 import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
+import { copyLeftOff, isUnfinished, versionCards, watchedShare } from '@/lib/versions'
 import type { Keyword, Progress, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
 import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 
@@ -40,7 +41,7 @@ interface DetailPageProps {
   /** The catalogue the related rows are matched against and filled from. */
   catalogue: RelatedCatalogue
   onManualSearch: (title: string) => void
-  /** The provider's copies of the film (4K, dubbed, subtitled), as the TV's "Versions". */
+  /** The provider's copies of the title (4K, dubbed, subtitled), as the TV's "Versions". */
   versions: VodItem[]
 }
 
@@ -108,13 +109,10 @@ export function DetailPage({
 
   const tv = detail.kind === 'tv'
   const runtime = tv ? dur(detail.episodeRuntime, t) : dur(detail.runtime, t)
-  /* The copy Play opens: this page's own until another version is picked (FilmScreen.kt). */
-  const chosen = versions.find((version) => version.id === picked) ?? found
-  const watchedShare = (() => {
-    const row = chosen ? progress.find((entry) => entry.key === `vod:${chosen.id}`) : null
-    return row && row.duration > 0 ? row.position / row.duration : 0
-  })()
-  const resuming = watchedShare > 0 && watchedShare < 0.95
+  /* The copy Play opens: the one left half way, else this page's own, until another is picked (FilmScreen.kt). */
+  const chosen = versions.find((version) => version.id === picked) ?? copyLeftOff(versions, progress) ?? found
+  const share = watchedShare(chosen, progress)
+  const resuming = !tv && isUnfinished(share)
   const credit = !tv && detail.directors.length ? detail.directors.filter((d) => d.job === 'Director') : []
   const relatedRow = (row: (typeof related)[number]): React.JSX.Element => (
     <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
@@ -144,16 +142,12 @@ export function DetailPage({
                 {t('detail.director')} <span className="text-tx">{credit.map((d) => d.name).join(', ')}</span>
               </span>
             ) : null}
-            {!tv && found && versions.length > 1 ? (
+            {chosen && versions.length > 1 ? (
               <VersionCards
                 heading={t('detail.versions')}
-                picked={chosen?.id ?? found.id}
+                picked={chosen.id}
                 onPick={setPicked}
-                versions={versions.map((version) => ({
-                  id: version.id,
-                  label: version.group || (version.containerExt ?? '').toUpperCase() || t('detail.versions'),
-                  sub: (version.containerExt ?? '').toUpperCase()
-                }))}
+                versions={versionCards(versions, t('detail.version'))}
               />
             ) : null}
           </>
@@ -167,7 +161,7 @@ export function DetailPage({
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M7 4.5v15l12-7.5z" />
                 </svg>
-                {tv ? t('common.play') : resuming ? t('common.resume') : t('common.play')}
+                {resuming ? t('common.resume') : t('common.play')}
               </button>
             ) : match.kind === 'unreleased' ? (
               <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-gold/14 px-[calc(var(--u)*24)] text-[max(13px,calc(var(--u)*18))] font-semibold text-gold">
@@ -211,9 +205,9 @@ export function DetailPage({
                 })
               }
             />
-            {resuming && !tv ? (
+            {resuming ? (
               <span className="block h-[max(3px,calc(var(--u)*4))] w-[calc(var(--u)*120)] overflow-hidden rounded-full bg-white/15">
-                <i className="block h-full bg-live" style={{ width: `${Math.round(watchedShare * 100)}%` }} />
+                <i className="block h-full bg-live" style={{ width: `${Math.round(share * 100)}%` }} />
               </span>
             ) : null}
           </>
@@ -230,7 +224,7 @@ export function DetailPage({
           tvId={detail.id}
           showTitle={detail.title}
           seasons={detail.seasonsList}
-          providerSeriesId={found?.kind === 'series' ? found.id : null}
+          providerSeriesId={chosen?.kind === 'series' ? chosen.id : null}
           imdbId={detail.imdbId}
           progress={progress}
           onPlayEpisodes={onPlayEpisodes}

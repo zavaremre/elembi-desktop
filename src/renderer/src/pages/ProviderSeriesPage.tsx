@@ -5,22 +5,25 @@ import { FavoriteButton } from '@/components/FavoriteButton'
 import { PersonCard } from '@/components/PersonCard'
 import { RelatedRow } from '@/components/RelatedRow'
 import { Row } from '@/components/Row'
-import { TitleStage } from '@/components/TitleStage'
+import { TitleStage, VersionCards } from '@/components/TitleStage'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
 import { useAsync } from '@/hooks/useAsync'
 import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import type { EpisodeSource } from '@/hooks/usePlayback'
 import type { EpisodeTarget } from '@/lib/episodes'
 import { useProviderSeries, type ProviderSeason } from '@/hooks/useProviderSeries'
 import { score } from '@/lib/fmt'
 import { backdrop, poster } from '@/lib/img'
 import { episodeStill, titlePoster } from '@/lib/seriesArt'
+import { versionCards } from '@/lib/versions'
 import { episodeName } from '@shared/episodes'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
 /** Watched this far, an episode counts as seen and Play moves on to the next (core isWatched). */
 const WATCHED = 0.95
+const NO_SEASONS: ProviderSeason[] = []
 
 interface ProviderSeriesPageProps {
   item: VodItem
@@ -70,6 +73,7 @@ function playTarget(seasons: ProviderSeason[], progress: Progress[]): { season: 
  * left off) and the heart; then "Episodes" with the seasons as one sideways row of chips and the season's
  * episodes one under another as on the phones, then the cast and the related rows the provider has titles for
  * (useRelatedRows: the creator's other series, the channel, the provider category, the similar series).
+ * A series the provider files several times (4K, dubbed) has them as versions: the picked one's episodes are read.
  */
 export function ProviderSeriesPage({
   item,
@@ -83,12 +87,18 @@ export function ProviderSeriesPage({
   catalogue
 }: ProviderSeriesPageProps): React.JSX.Element {
   const t = useT()
-  const view = useProviderSeries(item)
-  const seasons = view.data?.seasons ?? []
+  const versions = useTitleGroups().copies(item)
+  const [pickedCopy, setPickedCopy] = useState(item.id)
+  const copy = versions.find((version) => version.id === pickedCopy) ?? item
+  const view = useProviderSeries(copy)
+  /* While another copy is read, the last one's episodes must not be played as its own; the artwork is the same. */
+  const seasons = view.loading ? NO_SEASONS : (view.data?.seasons ?? NO_SEASONS)
+  const artPending = view.loading && !view.data
   const tmdb = view.data?.tmdb ?? null
   const target = playTarget(seasons, progress)
   const [picked, setPicked] = useState<number | null>(null)
-  const current = picked ?? target?.season ?? seasons[0]?.season ?? 1
+  const isPickedThere = seasons.some((season) => season.season === picked)
+  const current = (isPickedThere ? picked : target?.season) ?? seasons[0]?.season ?? 1
   const episodes = seasons.find((season) => season.season === current)?.episodes ?? []
   const full = useAsync(async () => (tmdb ? window.elembi.tmdb.full('tv', tmdb.id) : null), [tmdb?.id])
   /* Tagged with what it answers: useAsync keeps the last answer while the next is read, and the season before's
@@ -102,7 +112,7 @@ export function ProviderSeriesPage({
   const seasonFacts = seasonAnswer?.detail ?? null
   const named = new Map((seasonFacts?.episodes ?? []).map((episode) => [episode.number, episode]))
   /* TMDB's and the panel's names: either may lead a panel's episode title ("Simpsonlar S01E01"). */
-  const seriesWords = `${tmdb?.title ?? ''} ${item.name}`
+  const seriesWords = `${tmdb?.title ?? ''} ${copy.name}`
   const shares = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
   const detail = full.data
   const related = useRelatedRows(detail, item, catalogue, progress, isPlayable)
@@ -110,18 +120,18 @@ export function ProviderSeriesPage({
   const queueOf = (seasonNumber: number): EpisodeTarget[] =>
     (seasons.find((season) => season.season === seasonNumber)?.episodes ?? []).map((episode) => ({
       url: episode.url,
-      title: item.name,
+      title: copy.name,
       sub: [
         t('episode.seasonEpisode', { season: seasonNumber, episode: episode.num }),
         episodeName(episode, seasonNumber === current ? named.get(episode.num)?.name : null, seriesWords)
       ]
         .filter(Boolean)
         .join(' · '),
-      image: episode.still ?? item.cover,
+      image: episode.still ?? copy.cover,
       episodeId: episode.id,
       season: seasonNumber,
       episode: episode.num,
-      adult: item.adult
+      adult: copy.adult
     }))
 
   /** Everything is already loaded, so season switching inside the player is local. */
@@ -142,13 +152,13 @@ export function ProviderSeriesPage({
   return (
     <main className="pb-[calc(var(--u)*96)]">
       <TitleStage
-        stageSrc={view.loading ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
+        stageSrc={artPending ? null : (backdrop(tmdb?.backdrop, 'w1280') ?? poster(tmdb?.poster, 'w500') ?? item.cover)}
         /* As on a film's page: nothing until TMDB answers, so the provider's cover does not flash before the poster. */
-        posterSrc={view.loading ? null : titlePoster(tmdb?.poster, item.cover)}
-        logo={view.loading ? null : tmdb?.logo}
+        posterSrc={artPending ? null : titlePoster(tmdb?.poster, item.cover)}
+        logo={artPending ? null : tmdb?.logo}
         title={tmdb?.title || title}
         art={{ name: item.name, kind: 'series' }}
-        detailsLoading={view.loading}
+        detailsLoading={artPending}
         kicker={[
           t('hero.kind.tv'),
           seasons.length ? `${t('season.seasons', { n: seasons.length })} · ${t('season.episodeCount', { n: episodeTotal })}` : null,
@@ -158,6 +168,16 @@ export function ProviderSeriesPage({
         rating={item.rating ? score(item.rating, t) : tmdb?.rating ? score(tmdb.rating, t) : null}
         genres={tmdb?.genres ?? []}
         plot={tmdb?.overview}
+        extra={
+          versions.length > 1 ? (
+            <VersionCards
+              heading={t('detail.versions')}
+              picked={copy.id}
+              onPick={setPickedCopy}
+              versions={versionCards(versions, t('detail.version'))}
+            />
+          ) : null
+        }
         actions={
           <>
             {target ? (

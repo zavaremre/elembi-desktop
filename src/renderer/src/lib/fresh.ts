@@ -1,4 +1,5 @@
 import type { VodItem } from '@shared/types'
+import { onePerTitle, type TitleGroups } from './titleGroups'
 
 /**
  * What the provider has just put in the catalogue.
@@ -28,18 +29,22 @@ export interface FreshOptions {
  * trick: a series' stamp moves with every episode, so the daily Turkish serials
  * refresh themselves to the top every day. Merging by date alone gave a row of
  * 17 series and 3 films. Each side gets half, and whatever one side cannot fill
- * the other takes.
+ * the other takes. A title added in several copies is there once, by its newest.
  */
 export function recentlyAdded(
   films: VodItem[],
   series: VodItem[],
+  groups: TitleGroups,
   { days = 30, limit = 20 }: FreshOptions = {}
 ): VodItem[] {
   const cutoff = Date.now() - days * DAY_MS
   const newest = (pool: VodItem[]): VodItem[] =>
-    pool
-      .filter((item) => typeof item.added === 'number' && item.added >= cutoff)
-      .sort((a, b) => (b.added ?? 0) - (a.added ?? 0))
+    onePerTitle(
+      pool
+        .filter((item) => typeof item.added === 'number' && item.added >= cutoff)
+        .sort((a, b) => (b.added ?? 0) - (a.added ?? 0)),
+      groups
+    )
 
   const freshFilms = newest(films)
   const freshSeries = newest(series)

@@ -1,7 +1,7 @@
-import { splitTitleYear } from '@shared/title'
 import type { Translate } from '@/i18n'
 import type { ListView } from '@/pages/ListPage'
 import type { MediaKind, TmdbItem, VodItem } from '@shared/types'
+import { onePerTitle, type TitleGroups } from './titleGroups'
 
 /**
  * The lists behind the Films and Series bento's many-title tiles. A tile that previews several titles opens
@@ -58,33 +58,19 @@ export function talkedAbout(trending: readonly TmdbItem[], popular: readonly Tmd
   return known.length > week.length ? known : week
 }
 
-/** One entry per title, in the order given: a film's copies (4K, dubbed) share its name and year. */
-function onePerTitle(items: readonly VodItem[], limit: number): VodItem[] {
-  const seen = new Set<string>()
-  const picked: VodItem[] = []
-  for (const item of items) {
-    const { title, year } = splitTitleYear(item.name)
-    const key = `${item.kind}:${title.toLocaleLowerCase('tr').trim()}:${year ?? ''}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    picked.push(item)
-    if (picked.length === limit) break
-  }
-  return picked
-}
-
 /** The provider's own best rated: rated, its tens left out, highest first, one entry per title, at most [limit]. */
-export function catalogueBestRated(items: readonly VodItem[], limit: number): VodItem[] {
+export function catalogueBestRated(items: readonly VodItem[], groups: TitleGroups, limit: number): VodItem[] {
   const rated = items
     .filter((item) => (item.rating ?? 0) > 0 && (item.rating ?? 0) < NOISY_RATING)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-  return onePerTitle(rated, limit)
+  return onePerTitle(rated, groups, limit)
 }
 
 /** The catalogue's latest additions, newest first, one entry per title, at most [limit]. */
-export function latestAdditions(items: readonly VodItem[], limit: number): VodItem[] {
+export function latestAdditions(items: readonly VodItem[], groups: TitleGroups, limit: number): VodItem[] {
   return onePerTitle(
     [...items].sort((a, b) => b.added - a.added),
+    groups,
     limit
   )
 }
@@ -95,6 +81,7 @@ export interface BentoSources {
   talked: { movie: TmdbItem[]; tv: TmdbItem[] }
   topRated: { movie: TmdbItem[]; tv: TmdbItem[] }
   catalogue: { movie: VodItem[]; tv: VodItem[] }
+  groups: TitleGroups
 }
 
 type BentoListView = Extract<ListView, { kind: 'tmdb' | 'provider' }>
@@ -121,7 +108,7 @@ export function bentoListView(list: BentoList, kind: MediaKind, sources: BentoSo
     }
   }
   if (list === 'latest') {
-    const items = latestAdditions(sources.catalogue[kind], CATALOGUE_LIST)
+    const items = latestAdditions(sources.catalogue[kind], sources.groups, CATALOGUE_LIST)
     return {
       kind: 'provider',
       caption: t('bento.latest'),
@@ -130,7 +117,7 @@ export function bentoListView(list: BentoList, kind: MediaKind, sources: BentoSo
       items
     }
   }
-  const items = catalogueBestRated(sources.catalogue[kind], CATALOGUE_LIST)
+  const items = catalogueBestRated(sources.catalogue[kind], sources.groups, CATALOGUE_LIST)
   return {
     kind: 'provider',
     title: t('bento.topRated'),

@@ -7,8 +7,10 @@ import { norm } from '@/lib/match'
 import { poster } from '@/lib/img'
 import type { Channel, Genre, PersonHit, VodItem } from '@shared/types'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
+import { onePerTitle } from '@/lib/titleGroups'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import { ChannelLogo } from './ChannelLogo'
@@ -70,6 +72,7 @@ export function SearchPalette({
 }: SearchPaletteProps): React.JSX.Element | null {
   const t = useT()
   const metaOf = useTitleMeta(genres)
+  const groups = useTitleGroups()
   const [query, setQuery] = useState('')
   const [peopleHits, setPeopleHits] = useState<PersonHit[]>([])
   const [cursor, setCursor] = useState(0)
@@ -142,9 +145,9 @@ export function SearchPalette({
   /* The panel's own names first: they show at once, before TMDB answers. */
   const localTitles = useMemo(() => {
     const q = norm(query)
-    return q ? [...vod, ...series].filter((v) => norm(v.name).includes(q)).slice(0, LIMIT_PER_GROUP) : []
-  }, [query, vod, series])
-  const listed = useMemo(() => new Set(localTitles.map(entryKey)), [localTitles])
+    return q ? onePerTitle([...vod, ...series].filter((v) => norm(v.name).includes(q)), groups, LIMIT_PER_GROUP) : []
+  }, [query, vod, series, groups])
+  const listed = useMemo(() => new Set(localTitles.map(groups.keyOf)), [localTitles, groups])
   /* Then what TMDB knows by another name: "room" finds the panel's "Oda". */
   const viaTmdb = useTmdbAtProvider(query, providerIndex, listed)
   const providerTitles = useMemo(

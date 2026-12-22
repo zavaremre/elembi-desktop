@@ -37,14 +37,15 @@ import { usePageScroll } from './hooks/usePageScroll'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders } from './hooks/useReminders'
 import { useWatchHistory } from './hooks/useWatchHistory'
+import { TitleGroupsContext } from './hooks/useTitleGroups'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
 import type { RelatedCatalogue } from './hooks/useRelatedRows'
 import type { RecentActions } from './components/RecentCards'
 import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
-import { categorySizes, platformShelves } from './lib/platforms'
+import { categorySizes, countShelfTitles, platformShelves } from './lib/platforms'
 import { recentEntries } from './lib/recent'
-import { splitTitleYear } from '@shared/title'
+import { onePerTitle } from './lib/titleGroups'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
 import { LiveTvPage } from './pages/LiveTvPage'
@@ -87,21 +88,6 @@ const DEFAULT_FILTERS: DiscoverFilters = {
   language: null,
   sort: 'popularity.desc',
   page: 1
-}
-
-/**
- * A film's copies at the provider, the one asked for first: the same name and year under other categories
- * (4K, dubbed, subtitled), as the TV's catalogue filmVersions does.
- */
-function filmVersions(film: VodItem, all: VodItem[]): VodItem[] {
-  const named = splitTitleYear(film.name)
-  const key = named.title.toLocaleLowerCase('tr').trim()
-  const same = all.filter((item) => {
-    if (item.kind !== 'vod' || item.id === film.id) return false
-    const other = splitTitleYear(item.name)
-    return other.title.toLocaleLowerCase('tr').trim() === key && (!named.year || !other.year || named.year === other.year)
-  })
-  return [film, ...same]
 }
 
 export function App(): React.JSX.Element {
@@ -348,13 +334,26 @@ export function App(): React.JSX.Element {
   )
 
   /* The TV's platforms (core platformShelves): one card per service, films and series together. */
-  const platforms = useMemo(
+  const shelves = useMemo(
     () => platformShelves(categorySizes(catalogue), data.watchProviders.data ?? [], data.channels.data ?? []),
     [catalogue, data.watchProviders.data, data.channels.data]
   )
+  const platforms = useMemo(() => countShelfTitles(shelves, catalogue, data.groups), [shelves, catalogue, data.groups])
+
+  /* The whole of the provider's films, only while their page is open. */
+  const isFilmListOpen = collection === 'provider-vod'
+  const filmList = useMemo(
+    () => (isFilmListOpen ? onePerTitle(data.vod.data ?? [], data.groups) : []),
+    [isFilmListOpen, data.vod.data, data.groups]
+  )
 
   /* What a title page's related rows are matched against and filled from: the catalogue already loaded. */
-  const relatedCatalogue: RelatedCatalogue = { index: data.providerIndex, pool: catalogue, facts: data.genreRails.facts }
+  const relatedCatalogue: RelatedCatalogue = {
+    index: data.providerIndex,
+    pool: catalogue,
+    groups: data.groups,
+    facts: data.genreRails.facts
+  }
 
   /**
    * Nothing plays straight from a card. A series opens its episode list and a
@@ -579,7 +578,8 @@ export function App(): React.JSX.Element {
         {
           talked,
           topRated: data.topRated,
-          catalogue: { movie: data.vod.data ?? [], tv: data.providerSeries.data ?? [] }
+          catalogue: { movie: data.vod.data ?? [], tv: data.providerSeries.data ?? [] },
+          groups: data.groups
         },
         t
       )
@@ -593,6 +593,7 @@ export function App(): React.JSX.Element {
           platforms,
           vod: data.vod.data ?? [],
           series: data.providerSeries.data ?? [],
+          groups: data.groups,
           people: data.people.data ?? []
         },
         t
@@ -600,7 +601,7 @@ export function App(): React.JSX.Element {
     }
     if (collection && !isBentoCollection(collection)) {
       if (collection === 'provider-vod') {
-        return { kind: 'provider', title: t(COLLECTION_TITLES[collection]), meta: t('row.meta.titles', { n: data.vod.data?.length ?? 0 }), items: data.vod.data ?? [] }
+        return { kind: 'provider', title: t(COLLECTION_TITLES[collection]), meta: t('row.meta.titles', { n: filmList.length }), items: filmList }
       }
       return { kind: 'tmdb', title: t(COLLECTION_TITLES[collection]), meta: 'TMDB', items: collectionList.data ?? [] }
     }
@@ -652,6 +653,7 @@ export function App(): React.JSX.Element {
   return (
     <LanguageProvider lang={lang}>
       <AdultGateContext.Provider value={adultGate}>
+      <TitleGroupsContext.Provider value={data.groups}>
       <div id="page" ref={pageRef} className="scroll-y relative flex-1">
         <AppHeader
           section={detailRef || providerSeries || providerMovie || person ? null : section}
@@ -700,7 +702,7 @@ export function App(): React.JSX.Element {
             progress={playback.progress}
             isPlayable={data.isPlayable}
             catalogue={relatedCatalogue}
-            versions={providerMatchState.kind === 'found' && providerMatchState.item.kind === 'vod' ? filmVersions(providerMatchState.item, data.vod.data ?? []) : []}
+            versions={providerMatchState.kind === 'found' ? data.groups.copies(providerMatchState.item) : []}
             onManualSearch={(title) => {
               setPaletteQuery(title)
               setPaletteOpen(true)
@@ -753,6 +755,7 @@ export function App(): React.JSX.Element {
           <main className="shell min-h-[60vh]" aria-hidden="true" />
         ) : providerSeries ? (
           <ProviderSeriesPage
+            key={providerSeries.id}
             favorites={favorites}
             item={providerSeries}
             onPlayEpisodes={playback.playEpisodeList}
@@ -765,11 +768,12 @@ export function App(): React.JSX.Element {
           />
         ) : providerMovie ? (
           <ProviderMoviePage
+            key={providerMovie.id}
             favorites={favorites}
             item={providerMovie}
             progress={playback.progress}
             catalogue={data.vod.data ?? []}
-            onPlay={() => playVod(providerMovie)}
+            onPlay={playVod}
             onResolved={handoverToTmdb}
           />
         ) : person ? (
@@ -1010,6 +1014,7 @@ export function App(): React.JSX.Element {
           onDismiss={playback.dismissLineFull}
         />
       ) : null}
+      </TitleGroupsContext.Provider>
       </AdultGateContext.Provider>
     </LanguageProvider>
   )

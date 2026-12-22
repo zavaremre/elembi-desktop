@@ -114,8 +114,9 @@ export function createCatalogueFacts({
 
   const toFact = ({ kind, key, year }: Entry): CatalogueFact => {
     const row = store.get(key)
-    if (!row) return { genres: null, year, budget: null }
+    if (!row) return { tmdbId: null, genres: null, year, budget: null }
     return {
+      tmdbId: row.tmdbId,
       genres: row.genres,
       year: row.year ?? year,
       budget: kind === 'series' || row.tmdbId === null ? 0 : (row.budget ?? null)

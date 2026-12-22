@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAsync, type AsyncState } from './useAsync'
 import { useGenreRails, type GenreRails } from './useGenreRails'
 import { useTeamBadges } from './useTeamBadges'
+import { useCatalogueGroups } from './useTitleGroups'
 import { pickFeatured } from '@/lib/channels'
 import { buildProviderIndex, type ProviderIndex } from '@/lib/providerIndex'
 import { newestWithArt, providerSlide, type HeroSlide } from '@/lib/heroSlides'
 import { matchTmdb } from '@/lib/providerTmdb'
+import type { TitleGroups } from '@/lib/titleGroups'
 import { withoutAdult } from '@/lib/adult'
 import type {
   Channel,
@@ -43,6 +45,8 @@ export interface HomeData {
   allChannels: AsyncState<Channel[]>
   allVod: AsyncState<VodItem[]>
   allSeries: AsyncState<VodItem[]>
+  /** Which entries of the whole catalogue are one title: every list shows one card for them. */
+  groups: TitleGroups
   /** TMDB's services for the region, for logos on the platform cards. */
   watchProviders: AsyncState<WatchProvider[]>
   /** TMDB's best rated films and series the provider carries, for the Films and Series bento. */
@@ -138,7 +142,8 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
   const people = useAsync(() => window.elembi.tmdb.trendingPeople(), [nonce], TMDB_RETRY)
   const status = useAsync(() => window.elembi.iptv.status(), [nonce])
   const teamBadges = useTeamBadges(matches.data ?? [])
-  const genreRails = useGenreRails(genres.data, vod.data, providerSeries.data)
+  const groups = useCatalogueGroups(allVod.data, allSeries.data)
+  const genreRails = useGenreRails(genres.data, vod.data, providerSeries.data, groups)
 
   /* Indexed once per refresh: a per-title scan of ~11k entries would stall rendering. */
   const providerIndex = useMemo(
@@ -283,6 +288,7 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
     allChannels,
     allVod,
     allSeries,
+    groups,
     watchProviders,
     people,
     genres,

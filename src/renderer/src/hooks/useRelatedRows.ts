@@ -10,7 +10,7 @@ import { collectionPartNames, collectionRow, collectionTitle, type WatchState } 
 import { franchiseSource } from '@/lib/franchise'
 import { buildRelatedRows, type RelatedCard, type RelatedRowKind } from '@/lib/relatedRows'
 import { catalogueFill, rankSimilar } from '@/lib/similarRank'
-import { copyKey, groupCopies } from '@/lib/titleCopies'
+import type { TitleGroups } from '@/lib/titleGroups'
 import { FINISHED_SHARE } from '@shared/watched'
 import type { ProviderIndex } from '@/lib/providerIndex'
 import type { Progress, TitleFacts, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
@@ -20,6 +20,8 @@ export interface RelatedCatalogue {
   index: ProviderIndex
   /** Films and series as the page may show them: adult entries out until the viewer said they are over 18. */
   pool: readonly VodItem[]
+  /** Which entries are one title, so that it is never shown twice and is watched whichever copy was. */
+  groups: TitleGroups
   /** TMDB genres of the provider's best rated titles, read for Home's genre rows (useGenreRails). */
   facts: ReadonlyMap<string, TitleFacts>
 }
@@ -71,14 +73,12 @@ export function useRelatedRows(
   const finished = useFinished(progress)
 
   /* The catalogue runs to ~11k entries: grouped, filtered and ranked once per catalogue and title, not per render. */
-  const copies = useMemo(() => groupCopies(catalogue.pool), [catalogue.pool])
-  const ownKey = own ? copyKey(own) : null
+  const { pool, groups } = catalogue
   const category = useMemo(() => {
-    if (!own || !ownKey) return null
-    const groups = [own.group, ...(copies.get(ownKey) ?? []).map((copy) => copy.group)]
-    const name = pickCategory(groups)
-    return name ? { name, titles: categoryTitles(catalogue.pool, name, own.kind) } : null
-  }, [own, ownKey, copies, catalogue.pool])
+    if (!own) return null
+    const name = pickCategory(groups.copies(own).map((copy) => copy.group))
+    return name ? { name, titles: categoryTitles(pool, name, own.kind, groups) } : null
+  }, [own, pool, groups])
   const fill = useMemo(
     () => (detail ? catalogueFill(catalogue.pool, catalogue.facts, { kind: detail.kind, genreIds: detail.genreIds ?? [] }) : []),
     [detail, catalogue.pool, catalogue.facts]
@@ -90,28 +90,33 @@ export function useRelatedRows(
   const settled = <T,>(state: { data: T[] | null; loading: boolean }): T[] => (state.loading ? [] : (state.data ?? []))
   /* A series' film is also looked for by its number after the first film's name ("Felekten Bir Gece 2"). */
   const partNames = collectionPartNames(settled(collection))
-  const keys = new Map<string, string | null>()
-  const providerKeyOf = (item: TmdbItem): string | null => {
+  const entries = new Map<string, VodItem | null>()
+  const providerEntryOf = (item: TmdbItem): VodItem | null => {
+    if (own && item.id === detail.id) return own
     const id = `${item.kind}:${item.id}`
-    if (keys.has(id)) return keys.get(id) ?? null
+    const kept = entries.get(id)
+    if (kept !== undefined) return kept
     const found = catalogue.index.find(
       [item.title, item.originalTitle, item.catalogueTitle, ...(partNames.get(item.id) ?? [])],
       item.year ? Number(item.year) : null,
       item.kind === 'tv' ? 'series' : 'vod'
     )
-    const key = item.id === detail.id && ownKey ? ownKey : found ? copyKey(found) : null
-    keys.set(id, key)
-    return key
+    entries.set(id, found)
+    return found
+  }
+  const providerKeyOf = (item: TmdbItem): string | null => {
+    const entry = providerEntryOf(item)
+    return entry && groups.keyOf(entry)
   }
 
   const playable = (item: TmdbItem): boolean =>
-    isPlayable(item) || (partNames.has(item.id) && providerKeyOf(item) !== null)
+    isPlayable(item) || (partNames.has(item.id) && providerEntryOf(item) !== null)
 
   const shares = new Map(progress.map((row) => [row.key, row.duration > 0 ? row.position / row.duration : 0]))
   /* A film's state from all of its copies: watching the 4K copy counts for the film. */
   const watchState = (item: TmdbItem): WatchState => {
-    const key = providerKeyOf(item)
-    const states = (key ? (copies.get(key) ?? []) : []).map((copy): WatchState => {
+    const entry = providerEntryOf(item)
+    const states = (entry ? groups.copies(entry) : []).map((copy): WatchState => {
       const progressKey = `${copy.kind === 'series' ? 'series' : 'vod'}:${copy.id}`
       if (finished.has(progressKey) || (shares.get(progressKey) ?? 0) >= FINISHED_SHARE) return 'finished'
       return (shares.get(progressKey) ?? 0) > 0 ? 'started' : 'none'
@@ -121,7 +126,7 @@ export function useRelatedRows(
 
   const rows = buildRelatedRows({
     current: detail,
-    ownKeys: ownKey ? [ownKey] : [],
+    ownKey: own && groups.keyOf(own),
     collection: collectionRow(
       settled(collection),
       detail.id,
@@ -134,6 +139,7 @@ export function useRelatedRows(
     similar: rankSimilar({ id: detail.id, kind: detail.kind, year: detail.year, genreIds }, detail.recommendations, detail.similar),
     fill,
     isPlayable: playable,
+    keyOf: groups.keyOf,
     providerKeyOf
   })
 

@@ -14,6 +14,7 @@ import {
   type Category
 } from './browseFilter'
 import type { FactsByTitle } from './catalogueFacts'
+import { buildTitleGroups, EACH_ITS_OWN } from './titleGroups'
 import type { CatalogueFact, Genre, VodItem } from '@shared/types'
 
 const ACTION = 28
@@ -48,7 +49,7 @@ const title = (id: number, patch: Partial<VodItem> = {}): VodItem => ({
 })
 
 const facts = (entries: Record<string, Partial<CatalogueFact>>): FactsByTitle =>
-  new Map(Object.entries(entries).map(([key, fact]) => [key, { genres: null, year: null, budget: null, ...fact }]))
+  new Map(Object.entries(entries).map(([key, fact]) => [key, { tmdbId: null, genres: null, year: null, budget: null, ...fact }]))
 
 const ids = (titles: VodItem[]): number[] => titles.map((item) => item.id)
 
@@ -61,7 +62,7 @@ describe('genreFacets', () => {
     'vod-4': {}
   })
   const facets = (chosen: Category | null) =>
-    genreFacets(titles, known, { kind: 'vod', names: genreNames(GENRES, 'vod'), chosen, collator })
+    genreFacets(titles, known, EACH_ITS_OWN, { kind: 'vod', names: genreNames(GENRES, 'vod'), chosen, collator })
 
   it('counts each genre once per title, in alphabetical order', () => {
     expect(facets(null)).toEqual([
@@ -76,13 +77,19 @@ describe('genreFacets', () => {
       ['Komedi', 1]
     ])
   })
+  it('counts a film’s copies once', () => {
+    const copies = [title(1, { name: 'Örnek (2021)' }), title(2, { name: 'Örnek 4K (2021)' }), title(3, { name: 'Örnek (1984)' })]
+    const known = facts({ 'vod-1': { tmdbId: 5, genres: [DRAMA] }, 'vod-2': { tmdbId: 5, genres: [DRAMA] }, 'vod-3': { tmdbId: 6, genres: [DRAMA] } })
+    const listed = genreFacets(copies, known, buildTitleGroups(copies, known), { kind: 'vod', names: genreNames(GENRES, 'vod'), chosen: null, collator })
+    expect(listed).toEqual([{ value: DRAMA, label: 'Dram', count: 2 }])
+  })
   it('says nothing of the adult titles, which TMDB gives no genre', () => {
     expect(facets(ADULT)).toEqual(facets(null))
   })
   it('sorts by the interface language’s alphabet', () => {
     const series = [title(1, { kind: 'series' })]
     const known = facts({ 'series-1': { genres: [DRAMA, TV_KIDS, TV_ACTION_ADVENTURE] } })
-    const listed = genreFacets(series, known, { kind: 'series', names: genreNames(GENRES, 'series'), chosen: null, collator })
+    const listed = genreFacets(series, known, EACH_ITS_OWN, { kind: 'series', names: genreNames(GENRES, 'series'), chosen: null, collator })
     expect(listed.map(({ label }) => label)).toEqual(['Aksiyon & Macera', 'Çocuklar', 'Dram'])
   })
 })
@@ -116,10 +123,22 @@ describe('titleYear', () => {
 describe('countryFacets', () => {
   it('puts the busiest first and keeps the chosen one', () => {
     const titles = [title(1, { country: 'Türkiye' }), title(2, { country: 'Türkiye' }), title(3, { country: 'Fransa' }), title(4)]
-    expect(countryFacets(titles, 'İtalya', collator).map(({ value, count }) => [value, count])).toEqual([
+    expect(countryFacets(titles, EACH_ITS_OWN, { chosen: 'İtalya', collator }).map(({ value, count }) => [value, count])).toEqual([
       ['Türkiye', 2],
       ['Fransa', 1],
       ['İtalya', 0]
+    ])
+  })
+})
+
+describe('countryFacets of a film with copies', () => {
+  it('counts the film once in each country one of its copies is from', () => {
+    const name = 'Örnek (2021)'
+    const copies = [title(1, { name, country: 'Türkiye' }), title(2, { name, country: 'Türkiye' }), title(3, { name, country: 'Fransa' })]
+    const listed = countryFacets(copies, buildTitleGroups(copies, new Map()), { chosen: null, collator })
+    expect(listed.map(({ value, count }) => [value, count])).toEqual([
+      ['Fransa', 1],
+      ['Türkiye', 1]
     ])
   })
 })

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { TmdbItem, VodItem } from '@shared/types'
 import { buildProviderIndex } from './providerIndex'
 import { ROW_MAX, ROW_MIN, SIMILAR_TARGET, buildRelatedRows, type RelatedInput, type RelatedRow } from './relatedRows'
-import { copyKey } from './titleCopies'
 
 const film = (id: number, title = `Film ${id}`, year = '2010', extra: Partial<TmdbItem> = {}): TmdbItem => ({
   id,
@@ -29,11 +28,12 @@ const vod = (id: number, name: string, group = 'Disney+ Filmleri'): VodItem => (
 })
 
 /* A provider with a film per TMDB id: "Film <id> (2010)", so providerKeyOf finds it by name. */
-const providerKey = (item: TmdbItem): string => copyKey(vod(item.id, `${item.title} (${item.year})`))
+const keyOf = (item: VodItem): string => `${item.kind}:${item.name}`
+const providerKey = (item: TmdbItem): string => keyOf(vod(item.id, `${item.title} (${item.year})`))
 
 const input = (patch: Partial<RelatedInput>): RelatedInput => ({
   current: { id: 1, kind: 'movie' },
-  ownKeys: [providerKey(film(1))],
+  ownKey: providerKey(film(1)),
   collection: { items: [], nextId: null },
   person: [],
   franchise: [],
@@ -41,6 +41,7 @@ const input = (patch: Partial<RelatedInput>): RelatedInput => ({
   similar: [],
   fill: [],
   isPlayable: () => true,
+  keyOf,
   providerKeyOf: providerKey,
   ...patch
 })
@@ -132,7 +133,7 @@ describe('buildRelatedRows', () => {
     const nolan = (id: number, title: string, year: string, catalogueTitle?: string): TmdbItem =>
       film(id, title, year, { originalTitle: title, catalogueTitle })
     const run = (person: TmdbItem[]): number[] =>
-      buildRelatedRows(input({ current: { id: 0, kind: 'movie' }, ownKeys: [], person, isPlayable: index.has, providerKeyOf: () => null })).flatMap(
+      buildRelatedRows(input({ current: { id: 0, kind: 'movie' }, ownKey: null, person, isPlayable: index.has, providerKeyOf: () => null })).flatMap(
         (row) => row.cards.map((card) => card.item.id)
       )
     expect(run([nolan(157336, 'Interstellar', '2014'), nolan(27205, 'Inception', '2010'), nolan(872585, 'Oppenheimer', '2023')])).toEqual([872585])

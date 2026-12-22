@@ -1,5 +1,4 @@
 import type { TmdbItem, VodItem } from '@shared/types'
-import { copyKey } from './titleCopies'
 
 /**
  * A title page's related rows, in this order, each holding only titles the provider has (decision 2026-12-10:
@@ -38,8 +37,8 @@ export interface RelatedRow {
 export interface RelatedInput {
   /** The page's title: never in a row. */
   current: Pick<TmdbItem, 'id' | 'kind'>
-  /** The page's title at the provider (copyKey of each copy): never in a row either. */
-  ownKeys: readonly string[]
+  /** The page's title at the provider (keyOf): never in a row either. */
+  ownKey: string | null
   /** The series row's films (collectionRow), and the one marked "Sıradaki". */
   collection: { items: readonly TmdbItem[]; nextId: number | null }
   /** The director's films or the creator's series, as TMDB lists them. */
@@ -54,7 +53,9 @@ export interface RelatedInput {
   fill: readonly VodItem[]
   /** Whether the provider has a TMDB title. */
   isPlayable: (item: TmdbItem) => boolean
-  /** The copyKey of the provider entry a TMDB title matches, or null: joins a TMDB title to its provider card. */
+  /** Which title a provider entry is, whichever copy (TitleGroups keyOf). */
+  keyOf: (item: VodItem) => string
+  /** keyOf the provider entry a TMDB title matches, or null: joins a TMDB title to its provider card. */
   providerKeyOf: (item: TmdbItem) => string | null
 }
 
@@ -70,7 +71,7 @@ interface Spec {
 
 /** Builds the rows in their order; see the file's comment for the rules. */
 export function buildRelatedRows(input: RelatedInput): RelatedRow[] {
-  const seen = new Set<string>([`tmdb:${input.current.kind}:${input.current.id}`, ...input.ownKeys])
+  const seen = new Set<string>([`tmdb:${input.current.kind}:${input.current.id}`, ...(input.ownKey ? [input.ownKey] : [])])
   const specs: Spec[] = [
     { kind: 'collection', tmdb: input.collection.items, provider: [], min: 1, nextId: input.collection.nextId },
     { kind: 'person', tmdb: input.person, provider: [], min: 1 },
@@ -95,7 +96,7 @@ export function buildRelatedRows(input: RelatedInput): RelatedRow[] {
     const limit = Math.min(ROW_MAX, spec.fillTo ?? ROW_MAX)
     for (const item of spec.provider) {
       if (cards.length >= limit) break
-      const key = copyKey(item)
+      const key = input.keyOf(item)
       if (!free([key])) continue
       taken.add(key)
       cards.push({ source: 'provider', item })

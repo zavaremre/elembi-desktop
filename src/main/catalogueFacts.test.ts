@@ -163,11 +163,11 @@ describe('createCatalogueFacts', () => {
     facts.offer('vod', [item(1, 'Film 1'), item(2, 'Unknown (2004)')])
     const before = await facts.snapshot()
     expect(before).toMatchObject({ isFull: true, state: 'active' })
-    expect(before.facts['vod-2']).toEqual({ genres: null, year: 2004, budget: null })
+    expect(before.facts['vod-2']).toEqual({ tmdbId: null, genres: null, year: 2004, budget: null })
     await pass(9000)
     const { facts: after } = await facts.snapshot()
-    expect(after['vod-1']).toEqual({ genres: [18], year: 1999, budget: null })
-    expect(after['vod-2']).toEqual({ genres: [], year: 2004, budget: 0 })
+    expect(after['vod-1']).toEqual({ tmdbId: 1, genres: [18], year: 1999, budget: null })
+    expect(after['vod-2']).toEqual({ tmdbId: null, genres: [], year: 2004, budget: 0 })
   })
 
   it('sends the page only what changed, together', async () => {

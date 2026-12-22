@@ -1,4 +1,5 @@
 import type { Genre, TitleFacts, VodItem } from '@shared/types'
+import type { TitleGroups } from './titleGroups'
 
 /** A row's worth: enough to scroll through before "See all". */
 export const GENRE_RAIL_SIZE = 20
@@ -27,27 +28,30 @@ export function byRating(a: VodItem, b: VodItem): number {
  * One row per TMDB movie genre, in TMDB's own order, of the provider's best
  * rated titles, with no title in two rows. Most titles carry several genres,
  * so read alone each row repeated the posters of the rows above it; each title
- * stays in the first row it fits. `ranked` is expected best first.
+ * stays in the first row it fits, whichever of its copies is met first.
+ * `ranked` is expected best first.
  */
 export function buildGenreRails(
   genres: readonly Genre[],
   ranked: readonly VodItem[],
-  facts: ReadonlyMap<string, TitleFacts>
+  facts: ReadonlyMap<string, TitleFacts>,
+  groups: TitleGroups
 ): GenreRail[] {
   const shown = new Set<string>()
   const rails: GenreRail[] = []
   for (const genre of genres) {
     if (genre.kind !== 'movie' || genre.id === TV_MOVIE_GENRE) continue
-    const items: VodItem[] = []
+    const inRow = new Map<string, VodItem>()
     for (const item of ranked) {
-      if (items.length === GENRE_RAIL_SIZE) break
-      const key = titleKey(item)
-      if (shown.has(key) || !facts.get(key)?.genres.includes(genre.id)) continue
-      items.push(item)
+      if (inRow.size === GENRE_RAIL_SIZE) break
+      if (!facts.get(titleKey(item))?.genres.includes(genre.id)) continue
+      const title = groups.keyOf(item)
+      if (shown.has(title) || inRow.has(title)) continue
+      inRow.set(title, item)
     }
-    if (items.length < GENRE_RAIL_MIN) continue
-    for (const item of items) shown.add(titleKey(item))
-    rails.push({ genre, items })
+    if (inRow.size < GENRE_RAIL_MIN) continue
+    for (const title of inRow.keys()) shown.add(title)
+    rails.push({ genre, items: [...inRow.values()] })
   }
   return rails
 }

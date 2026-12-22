@@ -429,6 +429,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'detail.upNext': 'Up next',
   'detail.errorTitle': 'This page could not be opened',
   'detail.inProvider': '{n} at the provider',
+  'detail.version': 'Version',
   'detail.versions': 'Versions',
   'detail.trailer': 'Trailer',
   'detail.seeDetails': 'See details',

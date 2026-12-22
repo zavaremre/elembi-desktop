@@ -432,6 +432,7 @@ export const tr = {
   'detail.upNext': 'Sıradaki',
   'detail.errorTitle': 'Bu sayfa açılamadı',
   'detail.inProvider': 'Sağlayıcıda {n}',
+  'detail.version': 'Sürüm',
   'detail.versions': 'Sürümler',
   'detail.trailer': 'Fragman',
   'detail.seeDetails': 'Detayları gör',

@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { useT } from '@/i18n'
 import { useAsync } from '@/hooks/useAsync'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { catalogueBestRated, latestAdditions, type BentoList } from '@/lib/bentoLists'
 import { matchTmdb } from '@/lib/providerTmdb'
 import { backdrop, poster } from '@/lib/img'
@@ -77,6 +78,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const [settled, setSettled] = useState(!loading)
   if (!loading && !settled) setSettled(true)
   const busy = loading && !settled
+  const groups = useTitleGroups()
 
   const lead = useMemo(() => items.reduce<VodItem | null>((best, item) => (!best || item.added > best.added ? item : best), null), [items])
   /* An adult title is never sent to TMDB (mobile 851e2df). */
@@ -84,13 +86,14 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const detail = tmdb.data ?? null
   const kind = series ? 'series' : 'vod'
 
-  /* The catalogue's own facts, for the tiles TMDB cannot fill: never the lead, unless it is all there is. */
+  /* The catalogue's own facts, for the tiles TMDB cannot fill: never the lead or a copy of it, unless it is all there is. */
   const others = useMemo(() => {
-    const rest = items.filter((item) => item.id !== lead?.id)
+    const leadTitle = lead ? groups.keyOf(lead) : null
+    const rest = items.filter((item) => groups.keyOf(item) !== leadTitle)
     return rest.length ? rest : items
-  }, [items, lead?.id])
-  const providerRated = useMemo(() => catalogueBestRated(others, TOP_CANDIDATES), [others])
-  const latest = useMemo(() => latestAdditions(others, LATEST_CANDIDATES), [others])
+  }, [items, lead, groups])
+  const providerRated = useMemo(() => catalogueBestRated(others, groups, TOP_CANDIDATES), [others, groups])
+  const latest = useMemo(() => latestAdditions(others, groups, LATEST_CANDIDATES), [others, groups])
   const providerArt = useProviderPosters(useMemo(() => [...providerRated, ...latest], [providerRated, latest]))
   /* TMDB's poster where it matched the title, else the provider's own cover; null draws the typographic poster. */
   const artOf = (item: VodItem): string | null => poster(providerArt.paths.get(`${item.kind}-${item.id}`)) ?? item.cover ?? null
@@ -101,7 +104,7 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const tmdbRanked: Ranked[] = topRated
     .filter((item) => item.poster && item.id !== detail?.id)
     .map((item) => ({ key: `tmdb-${item.id}`, title: item.title, poster: poster(item.poster), backdrop: backdrop(item.backdrop, 'w780'), rating: item.rating, open: () => onOpenTmdb(item) }))
-  /* A film's copies (4K, dubbed) share one poster: the first stands for them. Titles with art come first. */
+  /* Copies whose names differ too much to be joined still share one poster. Titles with art come first. */
   const seenArt = new Set<string>()
   const catalogueAll: Ranked[] = providerRated.flatMap((item) => {
     const art = artOf(item)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeT } from '@/i18n'
 import { homeListView, isHomeList, type HomeListSources } from './homeLists'
+import { EACH_ITS_OWN } from './titleGroups'
 import type { TrendingPerson, VodItem } from '@shared/types'
 
 const title = (kind: VodItem['kind'], id: number): VodItem => ({
@@ -21,6 +22,7 @@ const sources = (over: Partial<HomeListSources> = {}): HomeListSources => ({
   platforms: [{ key: 'netflix', name: 'Netflix', count: 12, categories: ['NETFLIX'], logo: null }],
   vod: [title('vod', 1), title('vod', 3)],
   series: [title('series', 2)],
+  groups: EACH_ITS_OWN,
   people: [person],
   ...over
 })

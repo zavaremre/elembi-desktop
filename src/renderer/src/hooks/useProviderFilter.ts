@@ -18,6 +18,7 @@ import {
   type LookupProgress
 } from '@/lib/browseFilter'
 import type { FactsByTitle } from '@/lib/catalogueFacts'
+import { countTitles, onePerTitle, type TitleGroups } from '@/lib/titleGroups'
 import { ALL_YEARS, isInYears, isNarrowed, yearBounds, type YearBounds, type YearRange } from '@/lib/yearRange'
 import type { Genre, VodItem } from '@shared/types'
 
@@ -39,14 +40,18 @@ export interface ProviderFilter {
   sort: BrowseSort
   /** A country, a genre or a run of years is chosen. */
   isFiltered: boolean
+  /** One card per title, as far as the page is drawn. */
   visible: VodItem[]
+  /** How many titles the choices and the typed search leave. */
   total: number
   /** Everything the page scope and the choices allow, before the typed search narrows it. */
   pool: VodItem[]
-  /** Every title the typed search matched by name, beyond the page shown. */
+  /** Every entry the typed search matched by name, beyond the page shown. */
   matched: VodItem[]
-  /** The page's titles as its bento may show them: without adult ones while they are hidden. */
+  /** The page's entries as its bento may show them: without adult ones while they are hidden. */
   shown: VodItem[]
+  /** How many titles those are. */
+  shownCount: number
   genresKnown: LookupProgress
   budgetsKnown: LookupProgress
   setCountry: (value: string | null) => void
@@ -66,6 +71,8 @@ interface ProviderFilterOptions {
    */
   scope: string[] | null
   facts: FactsByTitle
+  /** Every number and every card is a title, whose copies count and show once. */
+  groups: TitleGroups
   genres: readonly Genre[]
   /** Until the viewer says they are over 18: adult titles are in no list, and only their own choice leads to them. */
   hideAdult: boolean
@@ -78,9 +85,10 @@ const NO_FACTS: FactsByTitle = new Map()
 
 /**
  * What a Films, Series or platform page lists: TMDB's genres, the provider's countries, a run of years, an order and
- * a typed search over the provider's titles, with a render cap, because the list runs to thousands of titles.
+ * a typed search over the provider's titles, with a render cap, because the list runs to thousands of titles. The
+ * choices are gone through copy by copy, so that a film is found by the country of any of them.
  */
-export function useProviderFilter(items: VodItem[], { kind, scope, facts, genres, hideAdult, locale }: ProviderFilterOptions): ProviderFilter {
+export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups, genres, hideAdult, locale }: ProviderFilterOptions): ProviderFilter {
   const [country, setCountry] = useState<string | null>(null)
   const [category, setCategory] = useState<Category | null>(null)
   const [years, setYears] = useState<YearRange>(ALL_YEARS)
@@ -128,19 +136,21 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, genres
     const inBoth = inYears.filter(isInCountry)
     const adultInBoth = adultInYears.filter(isInCountry)
     return {
-      countries: countryFacets(ofCategory(inYears, adultInYears), country, collator),
-      genres: genreFacets(inBoth, facts, { kind, names, chosen: openCategory, collator }),
-      adultCount: adultInBoth.length,
-      allCount: inBoth.length,
+      countries: countryFacets(ofCategory(inYears, adultInYears), groups, { chosen: country, collator }),
+      genres: genreFacets(inBoth, facts, groups, { kind, names, chosen: openCategory, collator }),
+      adultCount: countTitles(adultInBoth, groups),
+      allCount: countTitles(inBoth, groups),
       pool: ofCategory(inBoth, adultInBoth)
     }
-  }, [shown, adults, facts, kind, names, country, openCategory, chosenYears, thisYear, collator])
+  }, [shown, adults, facts, groups, kind, names, country, openCategory, chosenYears, thisYear, collator])
 
   const { pool } = choices
   const matched = useMemo(() => {
     const needle = norm(query)
     return needle ? pool.filter((item) => norm(item.name).includes(needle)) : pool
   }, [pool, query])
+  const titles = useMemo(() => onePerTitle(matched, groups), [matched, groups])
+  const shownCount = useMemo(() => countTitles(shown, groups), [shown, groups])
 
   const genresKnown = useMemo(() => genreProgress(shown, facts), [shown, facts])
   const budgetsKnown = useMemo(() => budgetProgress(shown, facts), [shown, facts])
@@ -163,10 +173,11 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, genres
     query,
     sort,
     isFiltered: country !== null || openCategory !== null || isNarrowed(years),
-    visible: matched.slice(0, limit),
-    total: matched.length,
+    visible: titles.slice(0, limit),
+    total: titles.length,
     matched,
     shown,
+    shownCount,
     genresKnown,
     budgetsKnown,
     setCountry: change(setCountry),

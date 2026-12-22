@@ -1,6 +1,7 @@
 import { recentlyAdded } from './fresh'
 import type { Platform } from './platforms'
 import type { RecentEntry } from './recent'
+import type { TitleGroups } from './titleGroups'
 import type { Translate } from '@/i18n'
 import type { ListView } from '@/pages/ListPage'
 import type { TrendingPerson, VodItem } from '@shared/types'
@@ -24,6 +25,7 @@ export interface HomeListSources {
   platforms: Platform[]
   vod: VodItem[]
   series: VodItem[]
+  groups: TitleGroups
   people: TrendingPerson[]
 }
 
@@ -47,7 +49,7 @@ export function homeListView(list: HomeList, sources: HomeListSources, t: Transl
     return { kind: 'people', title: t('row.people'), meta: t('row.tagline.week'), items: sources.people }
   }
   const isMixed = list === 'new-titles'
-  const items = recentlyAdded(isMixed ? sources.vod : [], sources.series, { limit: Infinity })
+  const items = recentlyAdded(isMixed ? sources.vod : [], sources.series, sources.groups, { limit: Infinity })
   return {
     kind: 'provider',
     note: 'added',

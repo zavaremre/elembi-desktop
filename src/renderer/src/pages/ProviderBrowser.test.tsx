@@ -25,7 +25,7 @@ const film = (id: number, patch: Partial<VodItem> = {}): VodItem => ({
   added: id,
   ...patch
 })
-const fact = (genres: number[] | null, year: number | null = null): CatalogueFact => ({ genres, year, budget: null })
+const fact = (genres: number[] | null, year: number | null = null): CatalogueFact => ({ tmdbId: null, genres, year, budget: null })
 
 const FILMS = [
   film(1, { name: 'Uzak Kıyı', rating: 8.1 }),
@@ -65,6 +65,7 @@ async function mount({ update = {}, isOver18 = false, items = FILMS, page = { ki
   vi.resetModules()
   const { ProviderBrowser } = await import('./ProviderBrowser')
   const { AdultGateContext } = await import('@/hooks/useAdultGate')
+  const { TitleGroupsContext, useCatalogueGroups } = await import('@/hooks/useTitleGroups')
   const { LanguageProvider } = await import('@/i18n')
   const asked = vi.fn()
   /* As the app does it: the answer is kept, then what was asked for goes on. */
@@ -78,12 +79,17 @@ async function mount({ update = {}, isOver18 = false, items = FILMS, page = { ki
     }
     return <AdultGateContext.Provider value={{ confirmed, request, revoke: () => setConfirmed(false) }}>{children}</AdultGateContext.Provider>
   }
+  function Titles({ children }: { children: React.ReactNode }): React.JSX.Element {
+    return <TitleGroupsContext.Provider value={useCatalogueGroups(items, null)}>{children}</TitleGroupsContext.Provider>
+  }
   await act(
     async () =>
       void render(
         <LanguageProvider lang="tr">
           <AdultGate>
-            <ProviderBrowser title="Filmler" items={items} genres={GENRES} loading={false} onPlayVod={vi.fn()} {...page} />
+            <Titles>
+              <ProviderBrowser title="Filmler" items={items} genres={GENRES} loading={false} onPlayVod={vi.fn()} {...page} />
+            </Titles>
           </AdultGate>
         </LanguageProvider>
       )
@@ -153,6 +159,21 @@ describe('ProviderBrowser', () => {
     await mount()
     expect(screen.getByText('1994 · Dram')).toBeTruthy()
     expect(screen.getByText('2008 · Komedi')).toBeTruthy()
+  })
+
+  it('shows a film the provider lists several times once, and counts it once', async () => {
+    const copies = [
+      film(1, { name: 'Uzak Kıyı (1994)', group: 'Paket A' }),
+      film(2, { name: 'Uzak Kıyı 4K (1994)', group: 'Paket B' }),
+      film(3, { name: 'Uzak Kıyı (2015)' })
+    ]
+    await mount({
+      items: copies,
+      update: { facts: { 'vod-1': fact([DRAMA], 1994), 'vod-2': fact([DRAMA], 1994), 'vod-3': fact([DRAMA], 2015) } }
+    })
+    expect(chips()).toEqual(['Tümü, 2 film', 'Dram, 2 film'])
+    expect(screen.getAllByText('1994 · Dram')).toHaveLength(1)
+    expect(screen.getAllByText('2015 · Dram')).toHaveLength(1)
   })
 
   it('says how far the genres are while they are looked up', async () => {

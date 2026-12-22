@@ -1,18 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { favoriteKey, type Favorites } from '@/hooks/useFavorites'
-import { TitleStage } from '@/components/TitleStage'
+import { TitleStage, VersionCards } from '@/components/TitleStage'
 import { useProviderMovie } from '@/hooks/useProviderMovie'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { dur, score } from '@/lib/fmt'
 import { backdrop, poster } from '@/lib/img'
+import { copyLeftOff, isUnfinished, versionCards, watchedShare } from '@/lib/versions'
 import { splitTitleYear } from '@shared/title'
 import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
 interface ProviderMoviePageProps {
   item: VodItem
   progress: Progress[]
-  onPlay: () => void
+  /** Plays the copy of the film that is picked on the page. */
+  onPlay: (film: VodItem) => void
   favorites: Favorites
   /** The provider's films, for another copy of this film TMDB knows by its name when it does not know this one's. */
   catalogue: VodItem[]
@@ -47,11 +50,13 @@ export function ProviderMoviePage({
   useEffect(() => {
     if (tmdb) onResolved(tmdb, item)
   }, [tmdb, item, onResolved])
-  const watched = progress.find((row) => row.key === `vod:${item.id}`)
-  const ratio = watched && watched.duration > 0 ? watched.position / watched.duration : 0
+  const [picked, setPicked] = useState<number | null>(null)
+  const versions = useTitleGroups().copies(item)
+  const chosen = versions.find((version) => version.id === picked) ?? copyLeftOff(versions, progress) ?? item
+  const share = watchedShare(chosen, progress)
 
   const { title, year } = splitTitleYear(item.name)
-  const resuming = ratio > 0 && ratio < 0.95
+  const resuming = isUnfinished(share)
 
   return (
     <main className="pb-[calc(var(--u)*96)]">
@@ -68,9 +73,19 @@ export function ProviderMoviePage({
         rating={item.rating ? score(item.rating, t) : null}
         genres={tmdb?.genres ?? []}
         plot={tmdb?.overview}
+        extra={
+          versions.length > 1 ? (
+            <VersionCards
+              heading={t('detail.versions')}
+              picked={chosen.id}
+              onPick={setPicked}
+              versions={versionCards(versions, t('detail.version'))}
+            />
+          ) : null
+        }
         actions={
           <>
-            <button type="button" onClick={onPlay} className="btn-primary">
+            <button type="button" onClick={() => onPlay(chosen)} className="btn-primary">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
               {resuming ? t('common.resume') : t('common.play')}
             </button>
@@ -88,7 +103,7 @@ export function ProviderMoviePage({
             />
             {resuming ? (
               <span className="block h-[max(3px,calc(var(--u)*4))] w-[calc(var(--u)*120)] overflow-hidden rounded-full bg-white/15">
-                <i className="block h-full bg-live" style={{ width: `${Math.round(ratio * 100)}%` }} />
+                <i className="block h-full bg-live" style={{ width: `${Math.round(share * 100)}%` }} />
               </span>
             ) : null}
           </>

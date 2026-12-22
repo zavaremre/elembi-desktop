@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LanguageProvider } from '@/i18n'
 import { TitleBento } from './TitleBento'
+import { TitleGroupsContext } from '@/hooks/useTitleGroups'
+import { buildTitleGroups } from '@/lib/titleGroups'
 import type { ArtworkRequest, TmdbItem, VodItem } from '@shared/types'
 
 const film = (id: number, title: string, rating = 8): TmdbItem => ({
@@ -40,13 +42,17 @@ const mount = (props: Partial<Props> = {}) => {
   const base: Props = { items: ITEMS, series: false, talked: TALKED, topRated: TOP_RATED, progress: [], loading: false, ...handlers, ...props }
   const view = render(
     <LanguageProvider lang="tr">
-      <TitleBento {...base} />
+      <TitleGroupsContext.Provider value={buildTitleGroups(base.items, new Map())}>
+        <TitleBento {...base} />
+      </TitleGroupsContext.Provider>
     </LanguageProvider>
   )
   const rerender = (patch: Partial<Props>) =>
     view.rerender(
       <LanguageProvider lang="tr">
-        <TitleBento {...base} {...patch} />
+        <TitleGroupsContext.Provider value={buildTitleGroups(patch.items ?? base.items, new Map())}>
+          <TitleBento {...base} {...patch} />
+        </TitleGroupsContext.Provider>
       </LanguageProvider>
     )
   return { handlers, rerender }
@@ -150,6 +156,20 @@ describe('TitleBento', () => {
 
       expect(screen.getByRole('button', { name: /^Bugün için önerimiz: Katalog/ })).toBeTruthy()
       expect(emptyCells()).toHaveLength(0)
+    })
+
+    it('does not fan another copy of the newest film, which leads the page', async () => {
+      const items = [
+        entry(1, 'Eski Film', null, 'https://panel.example/1.jpg'),
+        entry(2, 'Önceki Film', null, 'https://panel.example/2.jpg'),
+        entry(3, 'En Yeni Film 4K', null, 'https://panel.example/3.jpg'),
+        entry(4, 'En Yeni Film', null, 'https://panel.example/4.jpg')
+      ]
+      mount({ items, talked: [], topRated: [] })
+      const latest = await screen.findByRole('button', { name: 'Kataloğa son eklenenler' })
+      await waitFor(() =>
+        expect([...latest.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['https://panel.example/2.jpg', 'https://panel.example/1.jpg'])
+      )
     })
 
     it('fans the latest additions the best-rated tile does not already show', async () => {

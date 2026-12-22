@@ -10,6 +10,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useDiscover } from '@/hooks/useDiscover'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useSearchSuggestions } from '@/hooks/useSearchSuggestions'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { poster } from '@/lib/img'
 import type { DiscoverFilters, Genre, Keyword, SortOption, TmdbItem, VodItem } from '@shared/types'
@@ -17,6 +18,7 @@ import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { entryKey, hitKey } from '@/lib/tmdbAtProvider'
 import { searchCatalogue, searchableNames } from '@/lib/catalogueSearch'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
+import { onePerTitle } from '@/lib/titleGroups'
 import type { ProviderIndex } from '@/lib/providerIndex'
 
 /* Every option is a TMDB discover sort. */
@@ -70,6 +72,7 @@ export function SearchPage({
 }: SearchPageProps): React.JSX.Element {
   const t = useT()
   const metaOf = useTitleMeta(genres)
+  const groups = useTitleGroups()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [text, setText] = useState(filters.query)
   const suggestions = useSearchSuggestions(text)
@@ -121,9 +124,9 @@ export function SearchPage({
   const ownMatches = useMemo(() => {
     const kind = filters.kind === 'movie' ? 'vod' : filters.kind === 'tv' ? 'series' : null
     const found = searchCatalogue(names, filters.query)
-    return kind ? found.filter((item) => item.kind === kind) : found
-  }, [names, filters.query, filters.kind])
-  const listed = useMemo(() => new Set(ownMatches.map(entryKey)), [ownMatches])
+    return onePerTitle(kind ? found.filter((item) => item.kind === kind) : found, groups)
+  }, [names, filters.query, filters.kind, groups])
+  const listed = useMemo(() => new Set(ownMatches.map(groups.keyOf)), [ownMatches, groups])
   const viaTmdb = useTmdbAtProvider(filters.query, providerIndex, searching ? listed : NOTHING_LISTED)
   const kindOk = (item: VodItem): boolean =>
     filters.kind === 'all' || (filters.kind === 'movie' ? item.kind === 'vod' : item.kind === 'series')

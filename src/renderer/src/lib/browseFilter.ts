@@ -4,6 +4,7 @@ import { splitTitleYear } from '@shared/title'
 import type { CatalogueFact, Genre, VodItem } from '@shared/types'
 import type { FactsByTitle } from './catalogueFacts'
 import { TV_MOVIE_GENRE } from './genreRails'
+import type { TitleGroups } from './titleGroups'
 import { plausibleYear } from './yearRange'
 
 /** The adult titles, the one choice among the genres that TMDB does not give. */
@@ -73,20 +74,34 @@ export function genreNames(genres: readonly Genre[], kind: BrowseKind): Map<numb
   return new Map(genres.filter((genre) => genre.kind === listed).map((genre) => [genre.id, genre.name]))
 }
 
+/** How many titles carry each value. A title's copies count once, and one of them is enough to carry it. */
+function titlesPer<Value>(
+  items: readonly VodItem[],
+  groups: TitleGroups,
+  valuesOf: (item: VodItem) => readonly Value[]
+): Map<Value, number> {
+  const titles = new Map<Value, Set<string>>()
+  for (const item of items) {
+    for (const value of valuesOf(item)) {
+      const carriers = titles.get(value) ?? new Set()
+      titles.set(value, carriers.add(groups.keyOf(item)))
+    }
+  }
+  return new Map([...titles].map(([value, carriers]) => [value, carriers.size]))
+}
+
 /**
  * The genres among the titles with how many each has, in alphabetical order: ordered by count, the row would shuffle
  * under the pointer while titles are still looked up. The chosen one stays, even when nothing is left in it.
  */
 export function genreFacets(
-  titles: readonly VodItem[],
+  items: readonly VodItem[],
   facts: FactsByTitle,
+  groups: TitleGroups,
   { kind, names, chosen, collator }: { kind: BrowseKind; names: ReadonlyMap<number, string>; chosen: Category | null; collator: Intl.Collator }
 ): Facet<number>[] {
-  const counts = new Map<number, number>()
-  if (typeof chosen === 'number') counts.set(chosen, 0)
-  for (const title of titles) {
-    for (const id of titleGenres(title, facts, kind)) counts.set(id, (counts.get(id) ?? 0) + 1)
-  }
+  const counts = titlesPer(items, groups, (item) => titleGenres(item, facts, kind))
+  if (typeof chosen === 'number' && !counts.has(chosen)) counts.set(chosen, 0)
   return [...counts]
     .flatMap(([value, count]) => {
       const label = names.get(value)
@@ -96,12 +111,13 @@ export function genreFacets(
 }
 
 /** The countries among the titles, the busiest first; the chosen one stays, even when nothing is left in it. */
-export function countryFacets(titles: readonly VodItem[], chosen: string | null, collator: Intl.Collator): Facet<string>[] {
-  const counts = new Map<string, number>()
-  if (chosen !== null) counts.set(chosen, 0)
-  for (const { country } of titles) {
-    if (country) counts.set(country, (counts.get(country) ?? 0) + 1)
-  }
+export function countryFacets(
+  items: readonly VodItem[],
+  groups: TitleGroups,
+  { chosen, collator }: { chosen: string | null; collator: Intl.Collator }
+): Facet<string>[] {
+  const counts = titlesPer(items, groups, ({ country }) => (country ? [country] : []))
+  if (chosen !== null && !counts.has(chosen)) counts.set(chosen, 0)
   return [...counts]
     .map(([value, count]) => ({ value, label: value, count }))
     .sort((a, b) => b.count - a.count || collator.compare(a.label, b.label))

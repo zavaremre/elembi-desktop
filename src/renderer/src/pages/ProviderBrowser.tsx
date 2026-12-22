@@ -12,6 +12,7 @@ import { useHeld } from '@/hooks/useHeld'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useProviderFilter } from '@/hooks/useProviderFilter'
 import { useScrolledPast } from '@/hooks/useScrolledPast'
+import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { ADULT, titleGenres, titleMeta, titleYear, type BrowseKind, type BrowseSort, type Category, type SortField } from '@/lib/browseFilter'
 import { lookupNote, type LookupNote } from '@/lib/lookupNote'
@@ -68,11 +69,14 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
   const adult = useAdultGate()
   const { facts, state } = useCatalogueFacts()
   /* Titles looked up while the viewer is down in the grid join it once they are back at its top, not under the pointer. */
-  const listFacts = useHeld(facts, useScrolledPast(gridTop))
+  const isDownInGrid = useScrolledPast(gridTop)
+  const listFacts = useHeld(facts, isDownInGrid)
+  const groups = useHeld(useTitleGroups(), isDownInGrid)
   const filter = useProviderFilter(items, {
     kind,
     scope: categories ?? null,
     facts: listFacts,
+    groups,
     genres,
     hideAdult: !adult.confirmed,
     locale: t('locale')
@@ -103,7 +107,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
    */
   const searching = filter.query.trim().length > 0
   const titleIndex = useMemo(() => (searching ? buildProviderIndex(filter.pool) : null), [searching, filter.pool])
-  const listed = useMemo(() => new Set(filter.matched.map(entryKey)), [filter.matched])
+  const listed = useMemo(() => new Set(filter.matched.map(groups.keyOf)), [filter.matched, groups])
   const viaTmdb = useTmdbAtProvider(searching ? filter.query : '', titleIndex, listed)
   const hasMore = filter.visible.length < filter.total
   /* After every name match, so what the panel itself calls the title still comes first. */
@@ -135,7 +139,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
       <BrowseTitle
         title={title}
         mark={categories ? wordmarkFor(categories) : null}
-        count={loading ? null : t(text.count, { n: filter.shown.length.toLocaleString(t('locale')) })}
+        count={loading ? null : t(text.count, { n: filter.shownCount.toLocaleString(t('locale')) })}
       />
 
       {bento ? (

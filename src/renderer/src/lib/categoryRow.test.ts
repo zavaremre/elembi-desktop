@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VodItem } from '@shared/types'
 import { categoryLabel, categoryTitles, isMeaningfulCategory, pickCategory } from './categoryRow'
-import { copyKey, groupCopies } from './titleCopies'
+import { buildTitleGroups } from './titleGroups'
 
 const vod = (id: number, name: string, group: string, rating: number | null = 7, added = 0, kind: VodItem['kind'] = 'vod'): VodItem => ({
   id,
@@ -89,16 +89,7 @@ describe('categoryTitles', () => {
       vod(6, 'Dune (2021)', 'Aksiyon', 9),
       vod(7, 'Bambi (1942)', 'Disney+ Filmleri', null)
     ]
-    expect(categoryTitles(pool, 'Disney+ Filmleri', 'vod').map((item) => item.id)).toEqual([1, 3, 2, 7])
-  })
-})
-
-describe('copyKey', () => {
-  it('joins a film’s copies and keeps a remake apart', () => {
-    expect(copyKey(vod(1, 'Dune 4K (2021)', ''))).toBe(copyKey(vod(2, 'Dune (2021)', '')))
-    expect(copyKey(vod(1, 'Dune (1984)', ''))).not.toBe(copyKey(vod(2, 'Dune (2021)', '')))
-    expect(copyKey(vod(1, 'Dune (2021)', '', 7, 0, 'series'))).not.toBe(copyKey(vod(2, 'Dune (2021)', '')))
-    expect(groupCopies([vod(1, 'Dune (2021)', 'A'), vod(2, 'Dune 4K (2021)', 'B')]).get(copyKey(vod(0, 'Dune (2021)', '')))?.map((item) => item.id)).toEqual([1, 2])
+    expect(categoryTitles(pool, 'Disney+ Filmleri', 'vod', buildTitleGroups(pool, new Map())).map((item) => item.id)).toEqual([1, 3, 2, 7])
   })
 })
 

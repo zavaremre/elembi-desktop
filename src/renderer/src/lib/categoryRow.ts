@@ -1,5 +1,5 @@
 import type { VodItem } from '@shared/types'
-import { copyKey } from './titleCopies'
+import { onePerTitle, type TitleGroups } from './titleGroups'
 
 /**
  * A title page's category row ("Disney+ Filmleri kategorisinden"): other titles from the provider category the
@@ -72,17 +72,11 @@ export function pickCategory(groups: readonly string[]): string | null {
 
 /**
  * The category's titles for the row, best rated first (the provider's rating, which panels copy from TMDB; then the
- * newest), one card per title (copyKey: a film's 4K and dubbed copies are one), of the same kind as the page.
+ * newest), one card per title (a film's 4K and dubbed copies are one), of the same kind as the page.
  */
-export function categoryTitles(pool: readonly VodItem[], category: string, kind: VodItem['kind']): VodItem[] {
-  const seen = new Set<string>()
-  return pool
+export function categoryTitles(pool: readonly VodItem[], category: string, kind: VodItem['kind'], groups: TitleGroups): VodItem[] {
+  const bestFirst = pool
     .filter((item) => item.kind === kind && item.group === category)
     .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || b.added - a.added)
-    .filter((item) => {
-      const key = copyKey(item)
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
+  return onePerTitle(bestFirst, groups)
 }

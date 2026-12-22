@@ -2,6 +2,7 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildProviderIndex } from '@/lib/providerIndex'
+import { EACH_ITS_OWN } from '@/lib/titleGroups'
 import type { TmdbDetail, TmdbItem } from '@shared/types'
 import { useRelatedRows } from './useRelatedRows'
 
@@ -37,7 +38,7 @@ const old = (kind: 'movie' | 'tv'): TmdbDetail =>
 
 describe('useRelatedRows with an answer from an older main process', () => {
   it.each(['movie', 'tv'] as const)('opens a %s page and keeps the rows it can build', (kind) => {
-    const catalogue = { index: buildProviderIndex([]), pool: [], facts: new Map() }
+    const catalogue = { index: buildProviderIndex([]), pool: [], groups: EACH_ITS_OWN, facts: new Map() }
     const detail = old(kind)
     /* A new progress array each render, as a careless caller would pass: it must not ask again each time. */
     const { result } = renderHook(() => useRelatedRows(detail, null, catalogue, [], () => true))
