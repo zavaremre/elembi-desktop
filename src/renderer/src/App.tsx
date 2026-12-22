@@ -833,8 +833,6 @@ export function App(): React.JSX.Element {
           next={playback.next ? { title: playback.next.title, sub: playback.next.sub, image: playback.next.image } : null}
           browser={playback.browser}
           progress={playback.progress}
-          /* None in the Mac App Store build, whose sandbox cannot start another app. */
-          externalPlayer={appConfig.data?.store === 'mas' ? null : appConfig.data?.externalPlayer || 'VLC'}
           onMode={playback.setMode}
           onClose={playback.close}
           onNext={playback.advance}

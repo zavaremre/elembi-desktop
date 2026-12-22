@@ -13,7 +13,6 @@ export interface Config {
   XTREAM_OUTPUT: string
   /** Requests per minute allowed to the panel; it locks out bursts. */
   XTREAM_MAX_PER_MINUTE: string
-  EXTERNAL_PLAYER: string
   /** Interface language. Empty means follow the system. */
   UI_LANG: string
   /** '0' switches off the release check, and with it the only call to GitHub. */
@@ -48,8 +47,6 @@ const DEFAULTS: Config = {
   XTREAM_PASS: '',
   XTREAM_OUTPUT: 'hls',
   XTREAM_MAX_PER_MINUTE: '60',
-  /** Chromium cannot switch audio tracks in progressive files; this player can. */
-  EXTERNAL_PLAYER: 'VLC',
   /*
    * Empty means follow the system. The renderer sets TMDB_LANG alongside this,
    * so artwork and overviews follow the interface; that costs provider matches

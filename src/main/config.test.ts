@@ -10,4 +10,9 @@ describe('fromProjectEnv', () => {
     )
     expect(values).toEqual({ TMDB_LANG: 'tr-TR', XTREAM_OUTPUT: 'hls' })
   })
+
+  it('reads a .env that still names a setting the app dropped', () => {
+    const values = fromProjectEnv(['TMDB_LANG=tr-TR', 'EXTERNAL_PLAYER=VLC'].join('\n'))
+    expect(values.TMDB_LANG).toBe('tr-TR')
+  })
 })

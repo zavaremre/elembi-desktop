@@ -337,7 +337,6 @@ export const tr = {
   'player.audioSubs': 'Ses ve altyazı',
   'player.episodes': 'Bölümler',
   'player.nextEpisode': 'Sıradaki bölüm',
-  'player.openExternal': '{player} ile aç',
   'player.live': 'canlı yayın',
   'player.failed': 'Yayın açılamadı',
   'player.quality': 'Kalite',

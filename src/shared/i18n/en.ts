@@ -335,7 +335,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'player.audioSubs': 'Audio and subtitles',
   'player.episodes': 'Episodes',
   'player.nextEpisode': 'Next episode',
-  'player.openExternal': 'Open in {player}',
   'player.live': 'live',
   'player.failed': 'The stream would not open',
   'player.quality': 'Quality',

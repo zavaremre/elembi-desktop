@@ -10,8 +10,6 @@ interface PlayerAudioMenuProps {
   subs: SubtitleState
   audioDelay: AudioDelay
   subtitleStyle: SubtitleStyleState
-  onExternal: () => void
-  externalPlayer: string | null
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
@@ -62,9 +60,7 @@ export function PlayerAudioMenu({
   engine,
   subs,
   audioDelay,
-  subtitleStyle,
-  onExternal,
-  externalPlayer
+  subtitleStyle
 }: PlayerAudioMenuProps): React.JSX.Element {
   const t = useT()
   return (
@@ -77,12 +73,7 @@ export function PlayerAudioMenu({
         ) : engine.mode === 'hls' ? (
           <div className="px-3 py-1.5 text-[11.5px] leading-snug text-tx3">{t('audio.singleStream')}</div>
         ) : (
-          <>
-            <div className="px-3 py-1.5 text-[11.5px] leading-snug text-tx3">{t('audio.single')}</div>
-            {externalPlayer ? (
-              <Option label={t('player.openExternal', { player: externalPlayer })} active={false} onClick={onExternal} />
-            ) : null}
-          </>
+          <div className="px-3 py-1.5 text-[11.5px] leading-snug text-tx3">{t('audio.single')}</div>
         )}
         {!audioDelay.available ? (
           <div className="mt-1 border-t border-line px-3 pt-2 text-[10.5px] leading-snug text-tx3">

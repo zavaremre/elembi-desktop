@@ -242,7 +242,6 @@ export interface RecentChannel {
 export interface AppConfig {
   xtream: { host: string; user: string; pass: string; output: string }
   tmdb: { lang: string; region: string }
-  externalPlayer: string
   /** 'tr' | 'en', already resolved against the system when unset. */
   language: string
   /** Whether the daily release check is allowed to run. */

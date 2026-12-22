@@ -58,8 +58,6 @@ interface PlayerProps {
     loading: boolean
   } | null
   progress: Progress[]
-  /** null where no external player can be started. */
-  externalPlayer: string | null
   onSeason: (season: number) => void
   onPickEpisode: (index: number) => void
   onMode: (mode: 'full' | 'mini') => void
@@ -111,7 +109,6 @@ export function Player({
   next,
   browser,
   progress,
-  externalPlayer,
   onMode,
   onClose,
   onNext,
@@ -560,11 +557,6 @@ export function Player({
                     subs={subs}
                     audioDelay={audioDelay}
                     subtitleStyle={subtitleStyle}
-                    externalPlayer={externalPlayer}
-                    onExternal={() => {
-                      setMenu(null)
-                      void window.elembi.app.openInPlayer(target.url)
-                    }}
                   />
                 ) : null}
               </div>
@@ -619,15 +611,6 @@ export function Player({
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                     <path d="M6 5l9 7-9 7z" fill="currentColor" stroke="none" />
                     <path d="M18 5v14" />
-                  </svg>
-                </IconButton>
-              ) : null}
-
-              {engine.mode === 'native' && externalPlayer ? (
-                <IconButton label={t('player.openExternal', { player: externalPlayer })} onClick={() => void window.elembi.app.openInPlayer(target.url)}>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path d="M15 3h6v6M21 3l-9 9" />
-                    <path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
                   </svg>
                 </IconButton>
               ) : null}

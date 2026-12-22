@@ -1,5 +1,4 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, screen, session, shell } from 'electron'
-import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { config, patchConfig } from './config'
 import { clearCache } from './http'
@@ -354,7 +353,6 @@ function registerIpc(): void {
     return {
       xtream: { host: c.XTREAM_HOST, user: c.XTREAM_USER, pass: c.XTREAM_PASS ? '•'.repeat(8) : '', output: c.XTREAM_OUTPUT },
       tmdb: { lang: c.TMDB_LANG, region: c.TMDB_REGION },
-      externalPlayer: c.EXTERNAL_PLAYER,
       /* Resolved here so the renderer never has to know what the system said. */
       language: uiLang(),
       updateCheck: config().UPDATE_CHECK !== '0',
@@ -389,24 +387,6 @@ function registerIpc(): void {
     clipboard.writeText(text)
     return true
   })
-  /**
-   * Chromium exposes no audio-track API for progressive files, so a stream with
-   * several dubs can only be switched in a native player.
-   */
-  on('app:openInPlayer', (url: string) => {
-    /* The sandbox does not let the Mac App Store build start another app
-       with a URL; the player hides the control there, and this refuses it. */
-    if (process.mas) return false
-    const player = config().EXTERNAL_PLAYER
-    if (process.platform === 'darwin' && player) {
-      /* argv form, never a shell string, so the URL cannot be interpreted */
-      spawn('open', ['-a', player, url], { detached: true, stdio: 'ignore' }).unref()
-      return true
-    }
-    void shell.openExternal(url)
-    return true
-  })
-
   on('app:refresh', () => {
     clearCache()
     xtream.resetGuideCache()
