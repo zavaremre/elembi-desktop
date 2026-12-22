@@ -234,6 +234,9 @@
   .art > img.anchor-top {
     object-position: top center;
   }
+  .art > img.anchor-upper {
+    object-position: 50% 20%;
+  }
   .art::after {
     content: '';
     position: absolute;
@@ -397,6 +400,35 @@
     color: rgb(246 247 249 / 0.34);
     transform: none;
     cursor: default;
+  }
+  /* The hero's glass pill: "3 / 10", pause and the two arrows, 44 px with 36 px targets. */
+  .hero-pager {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: max(38px, calc(var(--u) * 58.67));
+    padding: 0 max(3px, calc(var(--u) * 5.33)) 0 max(14px, calc(var(--u) * 21.33));
+    border-radius: 999px;
+    font-size: max(12px, calc(var(--u) * 17.33));
+    font-weight: 500;
+    background: rgb(12 13 16 / 0.58);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    backdrop-filter: blur(22px) saturate(140%);
+  }
+  .hero-pager button {
+    display: grid;
+    place-items: center;
+    width: max(32px, calc(var(--u) * 48));
+    height: max(32px, calc(var(--u) * 48));
+    border-radius: 999px;
+    transition: background-color 0.15s ease;
+  }
+  .hero-pager button:hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .hero-pager svg {
+    width: max(15px, calc(var(--u) * 22.67));
+    height: max(15px, calc(var(--u) * 22.67));
   }
   /* A frosted surface for menus, sheets and the header's capsule. */
   .glass {

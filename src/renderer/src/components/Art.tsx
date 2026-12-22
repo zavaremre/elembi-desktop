@@ -16,9 +16,10 @@ interface ArtProps {
   /**
    * Which edge of the image to keep when `cover` has to crop it. Backdrops are
    * wider than the stage they fill, so the default centre crop eats the top of
-   * the frame — where the subject usually is.
+   * the frame — where the subject usually is. 'upper' keeps the part a fifth
+   * of the way down, for a card nearly as tall as the picture.
    */
-  anchor?: 'top'
+  anchor?: 'top' | 'upper'
   /** Drops the darkening scrim; for tiles that carry no text. */
   flat?: boolean
   className?: string
@@ -57,7 +58,7 @@ export function Art({ src, srcSet, sizes, priority, alt, shape = 'poster', conta
           fetchPriority={priority ? 'high' : undefined}
           decoding="async"
           draggable={false}
-          className={`${ready ? 'ready' : ''} ${contain ? 'contain' : ''} ${anchor === 'top' ? 'anchor-top' : ''}`}
+          className={`${ready ? 'ready' : ''} ${contain ? 'contain' : ''} ${anchor ? `anchor-${anchor}` : ''}`}
           onLoad={() => setReady(true)}
           onError={() => {
             setReady(false)

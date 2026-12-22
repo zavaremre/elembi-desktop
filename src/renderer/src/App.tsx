@@ -152,6 +152,7 @@ export function App(): React.JSX.Element {
    */
   const windowVisible = useDocumentVisible()
   const [heroSlide, setHeroSlide] = useState(0)
+  const [heroStopped, setHeroStopped] = useState(false)
   const heroPaused = isHeroHeld({
     windowHidden: !windowVisible,
     player: playback.target ? playback.mode : null,
@@ -394,8 +395,11 @@ export function App(): React.JSX.Element {
 
   /** Row headings route to the page that holds the full list. */
   const seeAll = (target: SeeAllTarget): void => {
-    if (target === 'favorites') {
-      go({ section: 'favorites', person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null })
+    if (target === 'favorites' || target === 'live-matches') {
+      go({
+        section: target === 'favorites' ? 'favorites' : 'sports',
+        person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null
+      })
       return
     }
     go({
@@ -783,6 +787,8 @@ export function App(): React.JSX.Element {
             offline={!online}
             heroSlide={heroSlide}
             onHeroSlide={setHeroSlide}
+            heroStopped={heroStopped}
+            onHeroStopped={setHeroStopped}
             onPlayHero={(item) => {
               /* A slide taken from the provider's own list plays that entry. */
               if (item.vod) return playVod(item.vod)

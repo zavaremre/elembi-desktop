@@ -4,6 +4,7 @@ import { RecentChannelCard } from '@/components/RecentChannelCard'
 import { CardMenu, type CardMenuItem } from '@/components/CardMenu'
 import { ContinueCard } from '@/components/ContinueCard'
 import { Hero } from '@/components/Hero'
+import { LiveMatchesPanel } from '@/components/LiveMatchesPanel'
 import { MatchCard } from '@/components/MatchCard'
 import { PersonCard } from '@/components/PersonCard'
 import { PlatformCard } from '@/components/PlatformCard'
@@ -11,6 +12,7 @@ import { PosterCard } from '@/components/PosterCard'
 import { PageProblem } from '@/components/PageProblem'
 import { Row } from '@/components/Row'
 import { RowsUnavailable } from '@/components/RowsUnavailable'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
 import { useNow } from '@/hooks/useNow'
@@ -30,7 +32,7 @@ import type { HeroSlide } from '@/lib/heroSlides'
 import type { Channel, Favorite, Genre, LineHealth, Match, Progress, RecentChannel, TmdbItem, VodItem } from '@shared/types'
 
 /** Where a row's "see all" control should land. */
-export type SeeAllTarget = 'popular-movies' | 'popular-series' | 'favorites'
+export type SeeAllTarget = 'live-matches' | 'popular-movies' | 'popular-series' | 'favorites'
 
 interface HomeProps {
   data: HomeData
@@ -47,6 +49,9 @@ interface HomeProps {
   /** The hero's slide, kept by the app so Home comes back on the slide it left. */
   heroSlide: number
   onHeroSlide: Dispatch<SetStateAction<number>>
+  /** The hero's own pause button, kept with its slide. */
+  heroStopped: boolean
+  onHeroStopped: Dispatch<SetStateAction<boolean>>
   onPlayMatch: (match: Match) => void
   onPlayVod: (item: VodItem) => void
   onPlayProgress: (item: Progress) => void
@@ -69,6 +74,8 @@ interface OpenMenu {
   origin: HTMLElement
 }
 
+/* From this window width the live matches fit beside the hero; under it they are the row below. */
+const PANEL_BESIDE = '(min-width: 1200px)'
 /** Skeleton rows held for the genres while TMDB's first answers are on their way. */
 const GENRE_PLACEHOLDERS = 3
 /* The shelf shows the latest; the full list stays with playback so older titles still resume. */
@@ -81,8 +88,8 @@ const POPULAR_MOVIES = 'popular-movies'
 const POPULAR_SERIES = 'popular-series'
 
 /**
- * The home screen in the TV's order (elembi-mobile apps/native/src/tv/TvHomeScreen.tsx): the hero, what
- * was watched lately, the matches on now, the platforms, popular films and the series the provider
+ * The home screen, drawn as the board "02 · Vitrin" (Emre, 2026-12-22) in the TV's order (elembi-mobile
+ * apps/native/src/tv/TvHomeScreen.tsx): the hero with the matches on now beside it, what was watched lately, the platforms, popular films and the series the provider
  * updated lately; then what the desktop had beside them (favourites, new in the catalogue, popular
  * series, the people of the week and a row per genre).
  */
@@ -97,6 +104,8 @@ export function Home({
   offline,
   heroSlide,
   onHeroSlide,
+  heroStopped,
+  onHeroStopped,
   onPlayMatch,
   onPlayVod,
   onPlayProgress,
@@ -184,6 +193,13 @@ export function Home({
   const liveMatches = (data.matches.data ?? []).filter(
     (match) => match.start <= now && match.stop > now && match.tag !== 'replay' && match.tag !== 'highlights'
   )
+  const heroItems = data.hero.data ?? []
+  /* Loaded with nothing to show (no popular film at the provider and no film with a picture): no hero at all. */
+  const hasHero = data.hero.loading || heroItems.length > 0
+  /* Only the first read holds the panel's place; a refresh leaves the matches on screen. */
+  const matchesLoading = data.matches.loading && !data.matches.data
+  const isPanelBeside = useMediaQuery(PANEL_BESIDE) && hasHero
+  const hasPanel = isPanelBeside && (matchesLoading || liveMatches.length > 0)
   const { rails: genreRails, loading: genresLoading, facts } = data.genreRails
   const tmdbPosters = useProviderPosters(fresh)
   /* Nothing until the lookup answers: showing the provider cover first and
@@ -233,21 +249,55 @@ export function Home({
 
   return (
     <>
-      {/* Loaded with nothing to show (no popular film at the provider and no film with a picture): no hero at all. */}
-      {data.hero.loading || (data.hero.data?.length ?? 0) > 0 ? (
-        <Hero
-          items={data.hero.data ?? []}
-          loading={data.hero.loading}
-          onPlay={onPlayHero}
-          /* A slide TMDB does not know opens the provider's page, as its card would. */
-          onOpen={(slide) => (slide.cover && slide.vod ? onPlayVod(slide.vod) : onOpenTmdb(slide))}
-          paused={heroPaused}
-          slide={heroSlide}
-          onSlide={onHeroSlide}
-        />
+      {hasHero ? (
+        /* 876 : 400 of the content's 1296 at 1440, and 560 tall there; a low window takes what 84 % of it leaves. */
+        <div
+          className={`mb-[var(--section-gap)] grid h-[calc(min(calc(var(--u)*746.67),84vh-var(--header)))] flex-none gap-[var(--rail-gap)] px-[var(--pad)] ${
+            hasPanel ? 'grid-cols-[minmax(0,876fr)_minmax(0,400fr)]' : 'grid-cols-[minmax(0,1fr)]'
+          }`}
+        >
+          <Hero
+            items={heroItems}
+            loading={data.hero.loading}
+            onPlay={onPlayHero}
+            /* A slide TMDB does not know opens the provider's page, as its card would. */
+            onOpen={(slide) => (slide.cover && slide.vod ? onPlayVod(slide.vod) : onOpenTmdb(slide))}
+            paused={heroPaused}
+            slide={heroSlide}
+            onSlide={onHeroSlide}
+            stopped={heroStopped}
+            onStopped={onHeroStopped}
+            isNarrow={hasPanel}
+          />
+          {hasPanel ? (
+            <LiveMatchesPanel
+              matches={liveMatches}
+              loading={matchesLoading}
+              badges={data.teamBadges}
+              onPlay={onPlayMatch}
+              onSeeAll={() => onSeeAll('live-matches')}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <main className="shell relative z-4 pb-[calc(var(--u)*96)]">
+        {!isPanelBeside && liveMatches.length > 0 ? (
+          <Row
+            title={t('home.liveMatches')}
+            note={t('home.liveMatches.count', { n: liveMatches.length })}
+            onSeeAll={() => onSeeAll('live-matches')}
+          >
+            {liveMatches.map((match) => (
+              <div
+                key={`${match.channelId}-${match.start}-${match.home}`}
+                className="h-[max(140px,calc(var(--u)*200))] w-[max(260px,calc(var(--u)*400))]"
+              >
+                <MatchCard match={match} badges={data.teamBadges} onPlay={() => onPlayMatch(match)} />
+              </div>
+            ))}
+          </Row>
+        ) : null}
 
         {recent.length > 0 ? (
           <Row title={t('row.continue')} note={t('row.tagline.continue')}>
@@ -272,20 +322,6 @@ export function Home({
           </Row>
         ) : null}
         {menu ? <CardMenu label={menu.label} items={menu.items} at={menu.at} onClose={closeMenu} /> : null}
-
-        {liveMatches.length > 0 ? (
-          <Row title={t('home.liveMatches')}>
-            {liveMatches.map((match) => (
-              <MatchCard
-                key={`${match.channelId}-${match.start}-${match.home}`}
-                match={match}
-                badges={data.teamBadges}
-                now={now}
-                onPlay={() => onPlayMatch(match)}
-              />
-            ))}
-          </Row>
-        ) : null}
 
         {platforms.length > 0 ? (
           <Row title={t('home.platforms')} note={t('home.platforms.tagline')}>

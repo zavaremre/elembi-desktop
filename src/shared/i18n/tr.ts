@@ -53,6 +53,7 @@ export const tr = {
   'home.platforms.tagline': 'Sağlayıcıda ne varsa',
   'home.fresh': 'Yeni Eklenenler',
   'home.liveMatches': 'Şu an canlı maçlar',
+  'home.liveMatches.count': '{n} canlı',
   'home.newEpisodes': 'Yeni bölümler',
   'home.newEpisodes.meta': 'Sağlayıcının yeni güncellediği diziler',
   'home.fresh.tagline': 'Son 30 günde kataloğa girenler',
@@ -107,6 +108,8 @@ export const tr = {
   'hero.details': 'Detaylar',
   'hero.prev': 'Önceki öne çıkan',
   'hero.next': 'Sonraki öne çıkan',
+  'hero.pause': 'Öne çıkanları durdur',
+  'hero.resume': 'Öne çıkanları sürdür',
 
   /* ── filters ───────────────────────────────────────────────────── */
   'filter.sheet': 'Sırala ve filtrele',

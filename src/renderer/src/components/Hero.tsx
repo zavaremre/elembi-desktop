@@ -1,6 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { useT } from '@/i18n'
 import { useHeroRotation } from '@/hooks/useHeroRotation'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Art } from './Art'
 import { TitleTone } from './TitleTone'
 import { dur, score } from '@/lib/fmt'
@@ -19,13 +20,18 @@ interface HeroProps {
   /** The slide shown, kept above Home so it is still there when the viewer comes back. */
   slide: number
   onSlide: Dispatch<SetStateAction<number>>
+  /** The viewer's own pause button, kept above Home for the same reason. */
+  stopped: boolean
+  onStopped: Dispatch<SetStateAction<boolean>>
+  /** The live matches stand beside it, so the card is about two thirds as wide. */
+  isNarrow: boolean
 }
 
 /** Past 170 characters the overview is cut, at its last full sentence when that keeps 90 (HomeHero.kt). */
 const OVERVIEW_MAX = 170
 const OVERVIEW_CUT = 167
 const SENTENCE_MIN = 90
-/** Past twelve characters the text title steps down from 60 to 52. */
+/** Past twelve characters the text title steps down from 52 to 44. */
 const LONG_TITLE = 12
 
 function shortened(text: string): string {
@@ -35,22 +41,21 @@ function shortened(text: string): string {
   return end + 1 >= SENTENCE_MIN ? head.slice(0, end + 1) : `${text.slice(0, OVERVIEW_CUT).trimEnd()}…`
 }
 
-/* The scrims in the page's colour (HomeHero.kt): across from the left where the copy sits, and up from the foot,
-   where the picture has fully given way to the page by the card's last pixel. The foot's fade is long and eased so
-   the picture melts into the page rather than ending on a line. Inside the card the left one is lighter than the
-   TV's full-window one (solid to 26 %): a solid band there would hide the card's own rounded left edge
-   (Emre, 2026-12-21: the hero sits inside a rounded card, the picture filling it edge to edge). */
+/* The home board's two scrims ("02 · Vitrin"): up from the foot and across from the left, where the copy sits. They
+   darken the picture without covering it, so the card keeps its own rounded edge all round; a little deeper than
+   drawn there, so the copy stays above 4.5:1 on a white picture too. */
 const SCRIMS = [
-  'linear-gradient(to top, rgb(8 9 11) 0%, rgb(8 9 11) 4%, rgb(8 9 11 / .78) 14%, rgb(8 9 11 / .4) 28%, rgb(8 9 11 / .12) 40%, rgb(8 9 11 / 0) 52%)',
-  'linear-gradient(to right, rgb(8 9 11 / .9) 0%, rgb(8 9 11 / .78) 22%, rgb(8 9 11 / .45) 40%, rgb(8 9 11 / 0) 64%)'
+  'linear-gradient(180deg, transparent 34%, rgb(8 9 11 / .88))',
+  'linear-gradient(90deg, rgb(8 9 11 / .62), transparent 72%)'
 ].join(', ')
 
-/* How wide the card is drawn, for the browser to pick a backdrop with enough pixels: the content width (the
-   window less the gutters, at most 1840 px). */
-const CARD_SIZES = 'min(87.5vw, 1840px)'
-/* The logo's widest: 480 board px (one board px being 1/1920 of the window, up to 1 px), and never over a quarter
-   of the window, which keeps it under about 30 % of the card at 1024. */
-const LOGO_SIZES = 'min(25vw, 480px)'
+/* How wide the picture is drawn, for the browser to pick a backdrop with enough pixels: the content width (at most
+   1840 px) when the hero has the row to itself. Beside the matches the card is less wide than 16:9, so the
+   picture is as wide as its height asks for (747 board px). */
+const FULL_SIZES = 'min(90vw, 1840px)'
+const NARROW_SIZES = 'min(70vw, 1328px)'
+/* The logo's widest: 400 board px (heroLogo.ts), one board px being 1/1920 of the window and at most 1 px. */
+const LOGO_SIZES = 'max(240px, min(21vw, 400px))'
 
 /** The picture a slide draws: the provider's cover when TMDB does not know the title, else TMDB's backdrop in sizes. */
 function slideArt(item: HeroSlide): { src: string | null; srcSet?: string } {
@@ -59,35 +64,36 @@ function slideArt(item: HeroSlide): { src: string | null; srcSet?: string } {
 }
 
 /**
- * The home hero (apps/tv-android home/HomeHero.kt) as a card within the page's content width, under the header:
- * rounded corners clipping the picture, which melts into the page at its foot, the title's logo art (its name when TMDB
- * has none), one meta line with the rating in gold, the overview in three lines, Play and Details, and at
- * the right "3 / 10", the line of dots and the two arrows. Slides turn every 7.6 s and hold while the
- * pointer or focus is on the hero, and while Home is out of sight.
+ * The home hero (apps/tv-android home/HomeHero.kt) as the board's rounded card, filling the box the page gives it:
+ * the picture edge to edge, the title's logo art (its name when TMDB has none), one meta line with the rating in
+ * gold, the overview in up to three lines, Play and Details, and at the right a glass pill with "3 / 10", pause and
+ * the two arrows. Slides turn every 7.6 s and hold while the pointer or focus is on the hero, while the viewer has
+ * paused them, and while Home is out of sight.
  */
-export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }: HeroProps): React.JSX.Element {
+export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide, stopped, onStopped, isNarrow }: HeroProps): React.JSX.Element {
   const t = useT()
   const [held, setHeld] = useState(false)
+  /* Nothing turns by itself with less motion asked for, so there is nothing to pause. */
+  const isStill = useMediaQuery('(prefers-reduced-motion: reduce)')
   /* The logo's shape (width / height), read from the file once it loads: its box depends on it (heroLogoBox). */
   const [logoShape, setLogoShape] = useState<{ src: string; ratio: number } | null>(null)
-  const { index, step } = useHeroRotation({ count: items.length, running: !held && !paused, slide, onSlide })
+  const { index, step } = useHeroRotation({ count: items.length, running: !held && !paused && !stopped, slide, onSlide })
 
   const item = items[index]
-  /* The card ends where the full-window hero used to (840 board px or 84 % of the window, header included), so
-     the first row stays where it was. */
-  const height = 'h-[calc(min(calc(var(--u)*840),84vh)-var(--header))]'
-  const card = `relative mx-[var(--pad)] ${height} shrink-0`
-  /* The copy's inset from the card's edge. */
-  const inset = 'px-[max(28px,calc(var(--u)*64))]'
+  const card = 'relative h-full min-w-0'
+  /* The copy's inset from the card's edge (36 and 34 px at 1440). */
+  const inset = 'px-[max(26px,calc(var(--u)*48))] pb-[max(24px,calc(var(--u)*45.33))]'
+  const sizes = isNarrow ? NARROW_SIZES : FULL_SIZES
 
   if (loading || !item) {
     return (
-      <section aria-busy="true" className={card}>
-        <div className={`flex h-full flex-col justify-end gap-[calc(var(--u)*18)] ${inset} pb-[calc(var(--u)*118)]`}>
-          <span className="h-[calc(var(--u)*96)] w-[calc(var(--u)*420)] rounded-full bg-surf" />
-          <span className="h-[calc(var(--u)*20)] w-[calc(var(--u)*300)] rounded-full bg-surf" />
-          <span className="h-[calc(var(--u)*22)] w-[calc(var(--u)*680)] max-w-full rounded-full bg-surf" />
-          <span className="h-[calc(var(--u)*22)] w-[calc(var(--u)*620)] max-w-full rounded-full bg-surf" />
+      <section aria-busy="true" className={`${card} rounded-[var(--radius-hero)] bg-surf`}>
+        <div className={`flex h-full flex-col justify-end gap-[calc(var(--u)*18)] ${inset}`}>
+          <span className="h-[calc(var(--u)*80)] w-[calc(var(--u)*300)] rounded-full bg-surf2" />
+          <span className="h-[calc(var(--u)*20)] w-[calc(var(--u)*300)] rounded-full bg-surf2" />
+          <span className="h-[calc(var(--u)*22)] w-[calc(var(--u)*600)] max-w-full rounded-full bg-surf2" />
+          <span className="mb-[calc(var(--u)*28)] h-[calc(var(--u)*22)] w-[calc(var(--u)*520)] max-w-full rounded-full bg-surf2" />
+          <span className="h-[max(38px,calc(var(--u)*60))] w-[calc(var(--u)*300)] rounded-full bg-surf2" />
         </div>
       </section>
     )
@@ -107,7 +113,8 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
     item.genres.slice(0, 3).join(', ')
   ].filter(Boolean)
   const overview = shortened(item.overview.trim())
-  const titleSize = item.title.length > LONG_TITLE ? 52 : 60
+  const pauseLabel = t(stopped ? 'hero.resume' : 'hero.pause')
+  const titleSize = item.title.length > LONG_TITLE ? 44 : 52
 
   return (
     <section
@@ -119,31 +126,28 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      {/* The art fades out by the card's own foot, so the first row ("Son izlediklerin") starts below it on the page's ground. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[var(--radius-bento)]"
-      >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[var(--radius-hero)]">
         <div key={item.id} className="fadein absolute inset-0">
           <Art
             src={picture.src}
             srcSet={picture.srcSet}
-            sizes={CARD_SIZES}
+            sizes={sizes}
             priority
+            anchor="upper"
             alt=""
             shape="fill"
             flat
             fallback={<TitleTone name={item.title} />}
           />
         </div>
-        <div className="absolute inset-0" style={{ backgroundImage: SCRIMS }} />
+        <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]" style={{ backgroundImage: SCRIMS }} />
       </div>
       {nextPicture?.src ? (
         <img
           key={`next-${next?.id}`}
           src={nextPicture.src}
           srcSet={nextPicture.srcSet}
-          sizes={nextPicture.srcSet ? CARD_SIZES : undefined}
+          sizes={nextPicture.srcSet ? sizes : undefined}
           alt=""
           aria-hidden="true"
           decoding="async"
@@ -154,8 +158,8 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
         <img key={`next-logo-${next?.id}`} src={nextLogo.src} srcSet={nextLogo.srcSet} sizes={LOGO_SIZES} alt="" aria-hidden="true" className="hidden" />
       ) : null}
 
-      <div className={`relative z-3 flex h-full flex-col justify-end ${inset} pb-[calc(var(--u)*88)]`}>
-        <div key={item.id} className="fadein mb-[calc(var(--u)*24)] w-[min(calc(var(--u)*820),100%)]">
+      <div className={`relative z-3 flex h-full flex-col justify-end ${inset}`}>
+        <div key={item.id} className="fadein mb-[calc(var(--u)*29.33)] w-[min(max(400px,calc(var(--u)*613.33)),100%)]">
           {art ? (
             <img
               src={art.src}
@@ -168,25 +172,32 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
                 if (naturalWidth > 0 && naturalHeight > 0) setLogoShape({ src: art.src, ratio: naturalWidth / naturalHeight })
               }}
               /* Hidden until its shape is known, so a logo never shows at the wrong size and then jumps. */
-              className={`block max-w-[25vw] object-contain object-left-bottom ${shapeKnown ? '' : 'opacity-0'}`}
+              className={`block object-contain object-left-bottom ${shapeKnown ? '' : 'opacity-0'}`}
               style={{ width: `calc(var(--u) * ${logoBox.width})`, height: `calc(var(--u) * ${logoBox.height})` }}
             />
           ) : (
             <h1
-              className="leading-[1.12] font-bold tracking-[-0.025em]"
-              style={{ fontSize: `max(30px, calc(var(--u) * ${titleSize}))` }}
+              className="line-clamp-2 leading-[1.12] font-semibold tracking-[-0.025em]"
+              style={{ fontSize: `max(26px, calc(var(--u) * ${titleSize}))` }}
             >
               {item.title}
             </h1>
           )}
 
-          <p className="mt-[calc(var(--u)*18)] text-[max(13px,calc(var(--u)*18))] font-medium text-tx">
-            {item.rating > 0 ? <span className="text-gold">★ {score(item.rating, t)}&nbsp;&nbsp;&nbsp;</span> : null}
-            {meta.join(' · ')}
+          <p className="mt-[calc(var(--u)*26.67)] flex items-center gap-[calc(var(--u)*16)] text-[max(13px,calc(var(--u)*18.67))] leading-[1.43] font-medium text-tx">
+            {item.rating > 0 ? (
+              <span className="flex flex-none items-center gap-[calc(var(--u)*8)] font-semibold">
+                <svg className="h-[max(12px,calc(var(--u)*18.67))] w-[max(12px,calc(var(--u)*18.67))] text-gold" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z" />
+                </svg>
+                {score(item.rating, t)}
+              </span>
+            ) : null}
+            <span className="min-w-0 truncate">{meta.join(' · ')}</span>
           </p>
 
           {overview ? (
-            <p className="mt-[calc(var(--u)*16)] line-clamp-3 w-[min(calc(var(--u)*640),100%)] text-[max(14px,calc(var(--u)*22))] leading-[1.77] font-medium text-white/70">
+            <p className="mt-[calc(var(--u)*13.33)] line-clamp-3 text-[max(13.5px,calc(var(--u)*20))] leading-[1.6] text-white/85">
               {overview}
             </p>
           ) : null}
@@ -206,32 +217,27 @@ export function Hero({ items, loading, onPlay, onOpen, paused, slide, onSlide }:
           </button>
 
           {items.length > 1 ? (
-            <div className="ml-auto flex items-center">
-              <span className="mr-[calc(var(--u)*10)] text-[max(12px,calc(var(--u)*15))] font-medium text-white/55 tabular-nums">
+            <div className="hero-pager ml-auto">
+              <span className="mr-[calc(var(--u)*13.33)] whitespace-nowrap tabular-nums">
                 {index + 1} / {items.length}
               </span>
-              <span aria-hidden="true" className="mr-[calc(var(--u)*16)] flex items-center gap-[calc(var(--u)*6)]">
-                {items.map((slide, i) => (
-                  <span
-                    key={slide.id}
-                    className={`block h-[max(2px,calc(var(--u)*3))] rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none ${
-                      i === index ? 'w-[calc(var(--u)*40)] bg-tx' : 'w-[calc(var(--u)*18)] bg-white/14'
-                    }`}
-                  />
-                ))}
-              </span>
-              <span className="flex gap-[calc(var(--u)*10)]">
-                <button type="button" onClick={() => step(-1)} aria-label={t('hero.prev')} title={t('hero.prev')} className="btn-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M19 12H5M11 6l-6 6 6 6" />
+              {isStill ? null : (
+                <button type="button" onClick={() => onStopped((value) => !value)} aria-label={pauseLabel} title={pauseLabel}>
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    {stopped ? <path d="M8 5.5v13l10.5-6.5z" /> : <path d="M8 6h2.2v12H8zM13.8 6H16v12h-2.2z" />}
                   </svg>
                 </button>
-                <button type="button" onClick={() => step(1)} aria-label={t('hero.next')} title={t('hero.next')} className="btn-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </button>
-              </span>
+              )}
+              <button type="button" onClick={() => step(-1)} aria-label={t('hero.prev')} title={t('hero.prev')}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+              </button>
+              <button type="button" onClick={() => step(1)} aria-label={t('hero.next')} title={t('hero.next')}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
             </div>
           ) : null}
         </div>

@@ -50,6 +50,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'home.platforms.tagline': 'Whatever the provider carries',
   'home.fresh': 'Recently Added',
   'home.liveMatches': 'Live matches now',
+  'home.liveMatches.count': '{n} live',
   'home.newEpisodes': 'New episodes',
   'home.newEpisodes.meta': 'Series the provider updated lately',
   'home.fresh.tagline': 'What the catalogue gained in 30 days',
@@ -104,6 +105,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'hero.details': 'Details',
   'hero.prev': 'Previous feature',
   'hero.next': 'Next feature',
+  'hero.pause': 'Pause the features',
+  'hero.resume': 'Resume the features',
 
   /* ── filters ───────────────────────────────────────────────────── */
   'filter.sheet': 'Sort and filter',

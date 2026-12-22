@@ -1,12 +1,12 @@
 /*
  * The home hero's title logo, in board px (one board px = var(--u)). Logos come in every shape, from a thin
  * wide wordmark to a stacked square badge; giving each the same area (not the same width or height) gives them
- * about the same optical weight, the idea behind wordmarkHeight. Both caps keep it well under the copy below it:
- * at 1440 (u = 0.75) at most 360 x 114 CSS px. The width cap is also held to a quarter of the window in Hero.tsx.
+ * about the same optical weight, the idea behind wordmarkHeight. A common wordmark is 225 px wide at 1440 (u = 0.75),
+ * about the 220 of the home board "02 · Vitrin", and no logo is over 300 x 94 there.
  */
-const LOGO_AREA = 400 * 133
-export const LOGO_MAX_W = 480
-export const LOGO_MAX_H = 152
+const LOGO_AREA = 300 * 100
+export const LOGO_MAX_W = 400
+export const LOGO_MAX_H = 125
 /* Before the file has told its shape: a common wordmark's. */
 export const LOGO_DEFAULT_RATIO = 3
 
