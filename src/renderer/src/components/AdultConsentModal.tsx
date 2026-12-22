@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { useT } from '@/i18n'
+import { useModalFocus } from '@/hooks/useModalFocus'
 
 interface AdultConsentModalProps {
   onConfirm: () => void
@@ -8,41 +9,13 @@ interface AdultConsentModalProps {
 
 /**
  * "18 yaşından büyük müsünüz?" before adult content (decision 2026-12-19; the phones' AdultConsentModal and the
- * TVs' card). Focus starts on "Hayır", stays inside the dialog, and Esc answers "Hayır". The keys are caught on
- * the window's capture phase so the player's and the search shortcut's own Esc and Tab handlers never see them.
+ * TVs' card). Focus starts on "Hayır", and Esc answers it.
  */
 export function AdultConsentModal({ onConfirm, onDecline }: AdultConsentModalProps): React.JSX.Element {
   const t = useT()
   const dialog = useRef<HTMLDivElement>(null)
   const decline = useRef<HTMLButtonElement>(null)
-  const latestDecline = useRef(onDecline)
-  latestDecline.current = onDecline
-
-  useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    decline.current?.focus()
-    const handleKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        latestDecline.current()
-        return
-      }
-      if (e.key !== 'Tab') return
-      const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-      if (buttons.length === 0) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      const step = e.shiftKey ? -1 : 1
-      buttons[(at + step + buttons.length) % buttons.length].focus()
-    }
-    window.addEventListener('keydown', handleKey, true)
-    return () => {
-      window.removeEventListener('keydown', handleKey, true)
-      before?.focus()
-    }
-  }, [])
+  useModalFocus(dialog, decline, onDecline)
 
   return (
     <div className="win-clip modal-scrim fixed inset-0 z-100 grid place-items-center p-6">

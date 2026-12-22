@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { useT } from '@/i18n'
+import { useModalFocus } from '@/hooks/useModalFocus'
 
 interface LineFullModalProps {
   /** Connections other devices hold, ours taken off. */
@@ -11,41 +12,13 @@ interface LineFullModalProps {
 
 /**
  * Shown instead of opening a title when the kept account answer says other devices hold every connection
- * (src/shared/lineUsage.ts). Same pattern as AdultConsentModal: focus starts on "Tamam", stays inside the
- * dialog, and Esc answers "Tamam"; keys are caught on the capture phase so the player's own Esc never sees them.
+ * (src/shared/lineUsage.ts). Focus starts on "Tamam", and Esc answers it.
  */
 export function LineFullModal({ others, max, onTryAnyway, onDismiss }: LineFullModalProps): React.JSX.Element {
   const t = useT()
   const dialog = useRef<HTMLDivElement>(null)
   const dismiss = useRef<HTMLButtonElement>(null)
-  const latestDismiss = useRef(onDismiss)
-  latestDismiss.current = onDismiss
-
-  useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    dismiss.current?.focus()
-    const handleKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        latestDismiss.current()
-        return
-      }
-      if (e.key !== 'Tab') return
-      const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-      if (buttons.length === 0) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      const step = e.shiftKey ? -1 : 1
-      buttons[(at + step + buttons.length) % buttons.length].focus()
-    }
-    window.addEventListener('keydown', handleKey, true)
-    return () => {
-      window.removeEventListener('keydown', handleKey, true)
-      before?.focus()
-    }
-  }, [])
+  useModalFocus(dialog, dismiss, onDismiss)
 
   return (
     <div className="win-clip modal-scrim fixed inset-0 z-100 grid place-items-center p-6">
