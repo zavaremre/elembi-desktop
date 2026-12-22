@@ -136,10 +136,11 @@ describe('titleByNumber', () => {
 })
 
 describe('filmBudget', () => {
-  it('reads the film\'s page, and 0 when it gives none', async () => {
-    const { ask, asked } = tmdb({ '/movie/7': { budget: 1_500_000 }, '/movie/8': {} })
+  it('reads the film\'s page, and 0 when it gives none or a slip', async () => {
+    const { ask, asked } = tmdb({ '/movie/7': { budget: 1_500_000 }, '/movie/8': {}, '/movie/9': { budget: 90 } })
     expect(await filmBudget(7, ask)).toBe(1_500_000)
     expect(await filmBudget(8, ask)).toBe(0)
-    expect(asked.map(({ path }) => path)).toEqual(['/movie/7', '/movie/8'])
+    expect(await filmBudget(9, ask)).toBe(0)
+    expect(asked.map(({ path }) => path)).toEqual(['/movie/7', '/movie/8', '/movie/9'])
   })
 })

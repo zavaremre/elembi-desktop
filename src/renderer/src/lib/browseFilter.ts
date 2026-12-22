@@ -1,3 +1,4 @@
+import { knownBudget } from '@shared/budget'
 import { catalogueKey } from '@shared/catalogueKey'
 import { movieGenreIds } from '@shared/genres'
 import { splitTitleYear } from '@shared/title'
@@ -43,9 +44,6 @@ export interface LookupProgress {
   known: number
   total: number
 }
-
-/** TMDB writes 0 for a film whose budget nobody gave, which says nothing of what it cost. */
-const knownBudget = (fact: CatalogueFact | undefined): number | null => fact?.budget || null
 
 /* An adult title has no facts, only the year in its name, which takes long enough to read to be kept. */
 const yearsInNames = new WeakMap<VodItem, number | null>()
@@ -163,7 +161,7 @@ export function sortTitles(
     case 'score':
       return byNumber(titles, direction, (title) => title.rating || null)
     case 'budget':
-      return byNumber(titles, direction, (title) => knownBudget(facts.get(catalogueKey(title))))
+      return byNumber(titles, direction, (title) => knownBudget(facts.get(catalogueKey(title))?.budget))
     case 'name':
       return byName(titles, direction, collator)
   }

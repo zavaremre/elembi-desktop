@@ -1,3 +1,4 @@
+import { knownBudget } from '../shared/budget'
 import { nameVariants, parseTitle, sameTitle, type ParsedTitle } from '../shared/title'
 import type { ArtworkRequest } from '../shared/types'
 import { CATALOGUE_LANG, speaksCatalogueLanguage } from './catalogueTitles'
@@ -143,8 +144,8 @@ export async function titleByNumber(
   return { ...toFound(title), genres: (title.genres ?? []).map(({ id }) => id) }
 }
 
-/** A film's budget in dollars, 0 when TMDB has no figure: only its own page carries one. */
+/** A film's budget in dollars, 0 when TMDB has no figure to go by: only its own page carries one. */
 export async function filmBudget(tmdbId: number, ask: AskTmdb): Promise<number> {
   const film = await ask<{ budget?: number }>(`/movie/${tmdbId}`)
-  return film.budget ?? 0
+  return knownBudget(film.budget) ?? 0
 }

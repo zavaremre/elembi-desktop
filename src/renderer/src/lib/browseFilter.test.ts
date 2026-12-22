@@ -172,6 +172,12 @@ describe('sortTitles', () => {
     expect(sorted(titles, { field: 'budget', direction: 'desc' }, known)).toEqual([3, 1, 4, 2])
     expect(sorted(titles, { field: 'budget', direction: 'asc' }, known)).toEqual([1, 3, 4, 2])
   })
+  it('takes a budget kept from before the floor as unknown', () => {
+    const titles = [title(1), title(2), title(3)]
+    const known = facts({ 'vod-1': { budget: 60_000 }, 'vod-2': { budget: 90 }, 'vod-3': { budget: 5_000 } })
+    expect(sorted(titles, { field: 'budget', direction: 'asc' }, known)).toEqual([3, 1, 2])
+    expect(sorted(titles, { field: 'budget', direction: 'desc' }, known)).toEqual([1, 3, 2])
+  })
   it('puts the newest first among equals, whichever way the order runs', () => {
     const titles = [title(1, { rating: 7 }), title(2, { rating: 7 })]
     expect(sorted(titles, { field: 'score', direction: 'desc' })).toEqual([2, 1])
