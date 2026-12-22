@@ -174,13 +174,13 @@ export function VersionCards<T extends { id: number; label: string; sub: string 
               type="button"
               onClick={() => onPick(version.id)}
               aria-pressed={chosen}
-              className={`group/version flex h-[max(46px,calc(var(--u)*64))] flex-col justify-center rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] text-left transition-[background-color,transform] duration-150 hover:scale-[1.035] hover:bg-white ${
-                chosen ? 'bg-white/90' : 'border border-white/30 bg-white/10'
+              className={`group/version flex h-[max(46px,calc(var(--u)*64))] flex-col justify-center rounded-[calc(var(--u)*20)] px-[calc(var(--u)*22)] text-left transition-[background-color,transform] duration-150 hover:scale-[1.035] ${
+                chosen ? 'bg-white/90' : 'border border-white/30 bg-white/10 hover:bg-white/20'
               }`}
             >
-              <span className={`text-[max(13px,calc(var(--u)*18))] font-bold group-hover/version:text-ink ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
+              <span className={`text-[max(13px,calc(var(--u)*18))] font-bold ${chosen ? 'text-ink' : 'text-tx'}`}>{version.label}</span>
               {version.sub ? (
-                <span className={`text-[max(11px,calc(var(--u)*14))] font-semibold group-hover/version:text-ink/55 ${chosen ? 'text-ink/55' : 'text-white/55'}`}>{version.sub}</span>
+                <span className={`text-[max(11px,calc(var(--u)*14))] font-semibold ${chosen ? 'text-ink/55' : 'text-white/55 group-hover/version:text-white/75'}`}>{version.sub}</span>
               ) : null}
             </button>
           )

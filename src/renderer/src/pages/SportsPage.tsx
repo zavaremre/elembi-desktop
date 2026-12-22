@@ -164,8 +164,8 @@ export function SportsPage({ matches: guideMatches, channels, loading, reminders
             role="tab"
             aria-selected={item.id === tab}
             onClick={() => setTab(item.id)}
-            className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-[max(13.5px,calc(var(--u)*19))] font-semibold whitespace-nowrap transition-colors duration-150 hover:bg-white hover:text-ink ${
-              item.id === tab ? 'bg-white/18 text-tx' : 'text-white/70'
+            className={`h-[max(32px,calc(var(--u)*44))] rounded-full px-[calc(var(--u)*20)] text-[max(13.5px,calc(var(--u)*19))] font-semibold whitespace-nowrap transition-colors duration-150 ${
+              item.id === tab ? 'bg-white/18 text-tx' : 'text-white/70 hover:text-tx'
             }`}
           >
             {item.label}

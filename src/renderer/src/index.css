@@ -494,18 +494,16 @@
       background-color 0.15s ease,
       color 0.15s ease;
   }
-  .chip:hover,
+  /* Lighter glass, never the white of the chosen one: a chip under the pointer must not read as a second choice. */
+  .chip:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
   .chip[aria-pressed='true'],
   .chip[aria-selected='true'],
   .chip[aria-current='true'],
   .chip.is-on {
     background: #fff;
     color: var(--color-ink);
-  }
-  .chip[aria-pressed='true'],
-  .chip[aria-selected='true'],
-  .chip[aria-current='true'],
-  .chip.is-on {
     font-weight: 600;
   }
   /*
