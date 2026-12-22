@@ -6,20 +6,16 @@ import { createCatalogueFacts, type CatalogueFacts } from './catalogueFacts'
 import { config } from './config'
 import { createFactsStore } from './factsStore'
 import { isNoSuchThing } from './httperror'
-import { createPacedPool, type Priority } from './pacedPool'
+import { createPacedPool } from './pacedPool'
 import { createTitleFacts, type TitleFactsService } from './titleFacts'
-import { filmBudget, type AskTmdb } from './titleLookup'
+import { filmBudget } from './titleLookup'
 import { askTmdb } from './tmdb'
 
-/** At once, and at most some 33 a second in all: TMDB asks for no more than about 40. */
+/** At once, for the page on screen and for the rest; some 33 a second in all, as TMDB takes about 40. */
 const CONCURRENCY = 6
 const SPACING_MS = 30
 
 const pool = createPacedPool({ concurrency: CONCURRENCY, spacingMs: SPACING_MS })
-const ask =
-  (priority: Priority): AskTmdb =>
-  (path, params) =>
-    pool.run(() => askTmdb(path, params), priority)
 
 const isEnabled = (): boolean => Boolean(config().TMDB_TOKEN || config().TMDB_KEY)
 
@@ -38,16 +34,25 @@ function open(): Artwork {
   /* The file of 0.14.0 and older, one entry for a provider's number and rewritten whole at each lookup. */
   void rm(join(folder, 'artwork.json'), { force: true }).catch(() => undefined)
   const store = createFactsStore(join(folder, 'title-facts.jsonl'))
-  const titles = createTitleFacts({ store, ask, language: () => config().TMDB_LANG, isEnabled })
+  const titles = createTitleFacts({
+    store,
+    asker: pool.asker,
+    ask: askTmdb,
+    language: () => config().TMDB_LANG,
+    isEnabled
+  })
   const catalogue = createCatalogueFacts({
     store,
     look: (request) => titles.look(request, 'background'),
     /* A film TMDB has taken down since has no budget to wait for. */
     askBudget: (tmdbId) =>
-      filmBudget(tmdbId, ask('background')).catch((error: unknown) => {
-        if (isNoSuchThing(error)) return 0
-        throw error
-      }),
+      pool
+        .asker('background')
+        .run(() => filmBudget(tmdbId, askTmdb))
+        .catch((error: unknown) => {
+          if (isNoSuchThing(error)) return 0
+          throw error
+        }),
     isEnabled,
     push: (update) => {
       for (const listener of listeners) listener(update)

@@ -1,23 +1,48 @@
-/** What asks: the page on screen, or a job nobody is waiting on. */
-export type Priority = 'viewer' | 'background'
+/** Who waits for the answer: the page on screen, Home's genre rows while they fill, or nobody. */
+export type Priority = 'screen' | 'rows' | 'background'
+
+/** The most urgent first. */
+const PRIORITIES: readonly Priority[] = ['screen', 'rows', 'background']
+
+/** One asker's place in the queue, for all the tasks it has to run. */
+export interface Asker {
+  run: <T>(task: () => Promise<T>) => Promise<T>
+  /** Moves what it still waits for forward, when somebody more urgent turns out to want the same thing. */
+  raise: (priority: Priority) => void
+}
 
 export interface PacedPool {
-  run: <T>(task: () => Promise<T>, priority: Priority) => Promise<T>
+  asker: (priority: Priority) => Asker
 }
 
 /**
- * Runs tasks a few at a time and never two starts closer than the spacing. TMDB refuses more than some forty requests
- * a second, and the page on screen, Home's rows and the catalogue's filler all ask it at once: one pool keeps their sum
- * under that, and what the viewer is looking at goes before the filler's work.
+ * Runs tasks a few at a time and keeps their starts apart. TMDB refuses more than some forty requests a second, and
+ * Home's rows and the catalogue's filler ask it for hundreds at once: they share one spacing, the rows first. The posters
+ * on screen, a few dozen at a time, wait for neither; the others make up for them, so the sum stays the same.
  */
 export function createPacedPool({ concurrency, spacingMs }: { concurrency: number; spacingMs: number }): PacedPool {
-  const waiting: Record<Priority, (() => void)[]> = { viewer: [], background: [] }
-  let running = 0
+  const waiting: { place: { priority: Priority }; begin: () => Promise<void> }[] = []
+  const running = { screen: 0, paced: 0 }
   let nextStartAt = 0
   let timer: ReturnType<typeof setTimeout> | null = null
 
+  const startNext = (priority: Priority): boolean => {
+    const index = waiting.findIndex(({ place }) => place.priority === priority)
+    if (index < 0) return false
+    const [{ begin }] = waiting.splice(index, 1)
+    const lane = priority === 'screen' ? 'screen' : 'paced'
+    running[lane] += 1
+    nextStartAt = Math.max(nextStartAt, Date.now()) + spacingMs
+    void begin().finally(() => {
+      running[lane] -= 1
+      pump()
+    })
+    return true
+  }
+
   const pump = (): void => {
-    if (timer || running >= concurrency || waiting.viewer.length + waiting.background.length === 0) return
+    while (running.screen < concurrency) if (!startNext('screen')) break
+    if (timer || waiting.length === 0 || running.paced >= concurrency) return
     const wait = nextStartAt - Date.now()
     if (wait > 0) {
       timer = setTimeout(() => {
@@ -26,26 +51,24 @@ export function createPacedPool({ concurrency, spacingMs }: { concurrency: numbe
       }, wait)
       return
     }
-    const start = waiting.viewer.shift() ?? waiting.background.shift()
-    if (!start) return
-    running += 1
-    nextStartAt = Date.now() + spacingMs
-    start()
-    pump()
+    if (startNext('rows') || startNext('background')) pump()
   }
 
   return {
-    run: (task, priority) =>
-      new Promise((resolve, reject) => {
-        waiting[priority].push(() => {
-          void task()
-            .then(resolve, reject)
-            .finally(() => {
-              running -= 1
-              pump()
-            })
-        })
-        pump()
-      })
+    asker: (priority) => {
+      const place = { priority }
+      return {
+        run: (task) =>
+          new Promise((resolve, reject) => {
+            waiting.push({ place, begin: () => task().then(resolve, reject) })
+            pump()
+          }),
+        raise: (wanted) => {
+          if (PRIORITIES.indexOf(wanted) >= PRIORITIES.indexOf(place.priority)) return
+          place.priority = wanted
+          pump()
+        }
+      }
+    }
   }
 }

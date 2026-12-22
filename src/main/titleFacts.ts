@@ -3,7 +3,7 @@ import { parseTitle } from '../shared/title'
 import type { ArtworkRequest, TitleFacts } from '../shared/types'
 import type { FactsRow, FactsStore } from './factsStore'
 import { isNoSuchThing } from './httperror'
-import type { Priority } from './pacedPool'
+import type { Asker, Priority } from './pacedPool'
 import { findTitle, type AskTmdb, type FoundTitle } from './titleLookup'
 
 const DAY_MS = 24 * 3600_000
@@ -45,28 +45,35 @@ function toRow(found: FoundTitle | null, previous: FactsRow | undefined, lang: s
 
 export function createTitleFacts({
   store,
+  asker,
   ask,
   language,
   isEnabled,
   now = Date.now
 }: {
   store: FactsStore
-  ask: (priority: Priority) => AskTmdb
+  /** A place in TMDB's queue for one title. */
+  asker: (priority: Priority) => Asker
+  ask: AskTmdb
   /** The interface's language as TMDB writes it ("tr-TR"). */
   language: () => string
   /** False without a TMDB key: what is kept still answers, nothing is asked. */
   isEnabled: () => boolean
   now?: () => number
 }): TitleFactsService {
-  const inFlight = new Map<string, Promise<FactsRow>>()
+  const inFlight = new Map<string, { task: Promise<FactsRow>; place: Asker }>()
 
   const look = (request: LookupRequest, priority: Priority): Promise<FactsRow> => {
     const tmdbLang = language()
     const lang = tmdbLang.slice(0, 2)
     const key = factsKey(request)
     const running = inFlight.get(`${key}@${lang}`)
-    if (running) return running
-    const task = findTitle(request, tmdbLang, ask(priority))
+    if (running) {
+      running.place.raise(priority)
+      return running.task
+    }
+    const place = asker(priority)
+    const task = findTitle(request, tmdbLang, (path, params) => place.run(() => ask(path, params)))
       .catch((error: unknown) => {
         /* A question TMDB will never take must not stop the filler at the same title for ever. */
         if (isNoSuchThing(error)) return null
@@ -78,7 +85,7 @@ export function createTitleFacts({
         return row
       })
       .finally(() => inFlight.delete(`${key}@${lang}`))
-    inFlight.set(`${key}@${lang}`, task)
+    inFlight.set(`${key}@${lang}`, { task, place })
     return task
   }
 
@@ -87,20 +94,21 @@ export function createTitleFacts({
     return row.tmdbId === null ? age < MISS_TTL_MS : age < HIT_TTL_MS && row.posters[lang] !== undefined
   }
 
-  const answer = async (request: ArtworkRequest): Promise<FactsRow | undefined> => {
+  const answer = async (request: ArtworkRequest, priority: Priority): Promise<FactsRow | undefined> => {
     const kept = store.get(factsKey(request))
     if (!isEnabled() || (kept && isFresh(kept, language().slice(0, 2)))) return kept
     /* A failure (already logged by http.ts) leaves the provider's own cover and is not kept, so the next look asks again. */
-    return look(request, 'viewer').catch(() => kept)
+    return look(request, priority).catch(() => kept)
   }
 
   const answerAll = async <T>(
     requests: ArtworkRequest[],
+    priority: Priority,
     read: (row: FactsRow | undefined, request: ArtworkRequest) => T
   ): Promise<Record<string, T>> => {
     await store.load()
     const entries = await Promise.all(
-      requests.map(async (request) => [request.key, read(await answer(request), request)] as const)
+      requests.map(async (request) => [request.key, read(await answer(request, priority), request)] as const)
     )
     return Object.fromEntries(entries)
   }
@@ -109,9 +117,9 @@ export function createTitleFacts({
 
   return {
     look,
-    posters: (requests) => answerAll(requests, posterOf),
+    posters: (requests) => answerAll(requests, 'screen', posterOf),
     titleFacts: (requests) =>
-      answerAll(requests, (row, { kind }) => ({
+      answerAll(requests, 'rows', (row, { kind }) => ({
         poster: posterOf(row),
         /* Series carry TMDB's TV genres; Home's genre rows are the movie list, so a series is read as both halves. */
         genres: movieGenreIds(kind === 'vod' ? 'movie' : 'tv', row?.genres ?? [])

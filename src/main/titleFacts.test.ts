@@ -4,7 +4,6 @@ import type { FactsRow, FactsStore } from './factsStore'
 import { AnswerError } from './httperror'
 import type { Priority } from './pacedPool'
 import { createTitleFacts, factsKey } from './titleFacts'
-import type { AskTmdb } from './titleLookup'
 
 vi.mock('./i18n', () => ({ t: (key: string) => key }))
 vi.mock('./ratelimit', () => ({ isProviderUrl: () => false }))
@@ -14,7 +13,9 @@ let clock = 0
 let lang = 'tr-TR'
 let isEnabled = true
 let failure: Error | null = null
-let asked: { priority: Priority; params?: Record<string, string> }[] = []
+let asked: (Record<string, string> | undefined)[] = []
+/** The place each lookup was given, and what it was raised to. */
+let places: Priority[] = []
 let rows: Map<string, FactsRow>
 
 beforeEach(() => {
@@ -23,6 +24,7 @@ beforeEach(() => {
   isEnabled = true
   failure = null
   asked = []
+  places = []
   rows = new Map()
 })
 
@@ -41,15 +43,18 @@ const service = () =>
     language: () => lang,
     isEnabled: () => isEnabled,
     now: () => clock,
-    ask: (priority): AskTmdb =>
-      async <T,>(_path: string, params?: Record<string, string>): Promise<T> => {
-        asked.push({ priority, params })
-        await Promise.resolve()
-        if (failure) throw failure
-        const query = params?.query ?? ''
-        const results = query === 'unknown' ? [] : [{ id: 5, name: query, poster_path: `/${params?.language}.jpg`, genre_ids: [10759, 18] }]
-        return { results } as T
-      }
+    asker: (priority) => {
+      const index = places.push(priority) - 1
+      return { run: (task) => task(), raise: (wanted) => void (places[index] = wanted) }
+    },
+    ask: async <T,>(_path: string, params?: Record<string, string>): Promise<T> => {
+      asked.push(params)
+      await Promise.resolve()
+      if (failure) throw failure
+      const query = params?.query ?? ''
+      const results = query === 'unknown' ? [] : [{ id: 5, name: query, poster_path: `/${params?.language}.jpg`, genre_ids: [10759, 18] }]
+      return { results } as T
+    }
   })
 
 const request = (name: string, kind: ArtworkRequest['kind'] = 'vod', key = `${kind}-1`): ArtworkRequest => ({ key, name, kind })
@@ -70,7 +75,17 @@ describe('createTitleFacts', () => {
     expect(both).toEqual({ 'vod-1': '/tr-TR.jpg', 'vod-2': '/tr-TR.jpg' })
     await facts.posters([request('Silver Harbour')])
     expect(asked).toHaveLength(1)
-    expect(asked[0].priority).toBe('viewer')
+    expect(places[0]).toBe('screen')
+  })
+
+  it('joins a lookup already under way and moves it forward for the page on screen', async () => {
+    const facts = service()
+    const rowsAsk = facts.titleFacts([request('Silver Harbour')])
+    await Promise.resolve()
+    expect(places).toEqual(['rows'])
+    await Promise.all([rowsAsk, facts.posters([request('Silver Harbour')])])
+    expect(places).toEqual(['screen'])
+    expect(asked).toHaveLength(1)
   })
 
   it('gives Home the movie genres of a series, and keeps TMDB\'s own', async () => {
