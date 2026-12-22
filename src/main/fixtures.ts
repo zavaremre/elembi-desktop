@@ -239,17 +239,18 @@ export function parseFixture(rawTitle: string, description = ''): ParsedFixture 
  * since a guide entry seldom names its sport: "BSL (26-27) 10.Hafta Tofaş - Galatasaray" is basketball only
  * because of the league. The specific sports come first, as "Şampiyonlar Ligi" is volleyball's or
  * basketball's too, and every word is matched whole: "lig" or "cup" inside a German sentence ("möglich",
- * "Cupcake") names no sport. After the mobile app's sport.ts; combat sports and "other" (darts, snooker)
- * are the desktop's own.
+ * "Cupcake") names no sport. The hand games are known in the languages of the broadcasters abroad too: a word
+ * unknown there left the "Liga" beside it to football. After the mobile app's sport.ts; combat sports and
+ * "other" (darts, snooker) are the desktop's own.
  */
 const SPORT_WORDS: { sport: Sport; re: RegExp }[] = [
-  { sport: 'volleyball', re: /voley|volley|(?<!\p{L})(cev|fivb|vnl)(?!\p{L})|sultanlar ligi|efeler ligi/u },
+  { sport: 'volleyball', re: /vole(y|ib)|volley|pallavolo|odbojk|(?<!\p{L})(cev|fivb|vnl)(?!\p{L})|sultanlar ligi|efeler ligi/u },
   {
     sport: 'basketball',
-    re: /basket|(?<!\p{L})(nba|wnba|bsl|kbsl|tbl|bcl|acb|fiba|ncaa|thy)(?!\p{L})|euroleague|eurocup|euroliga|turkish airlines/u
+    re: /basket|b[aà]squet|baloncesto|pallacanestro|ko[sš]ark|(?<!\p{L})(nba|wnba|bsl|kbsl|tbl|bcl|acb|fiba|ncaa|thy)(?!\p{L})|euroleague|eurocup|euroliga|turkish airlines/u
   },
   { sport: 'tennis', re: /tenis|tennis|(?<!\p{L})(atp|wta)(?!\p{L})|wimbledon|roland garros|davis cup|billie jean king/u },
-  { sport: 'handball', re: /hentbol|handball|handbal|starligue|(?<!\p{L})ehf(?!\p{L})/u },
+  { sport: 'handball', re: /hentbol|handbal|andebol|balonmano|pallamano|rukomet|starligue|(?<!\p{L})ehf(?!\p{L})/u },
   {
     sport: 'motorsport',
     re: /formula|(?<!\p{L})(f1|f2|f3|wrc|wec|dtm|nascar|indycar)(?!\p{L})|moto ?gp|moto ?[23](?!\p{N})|grand prix|ralli|rally|superbike/u

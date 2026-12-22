@@ -359,6 +359,21 @@ describe('a broadcaster’s own replays of games no fixture fits', () => {
     expect(match).not.toHaveProperty('airedAt')
   })
 
+  it('takes the sport the listing says over what its competition’s name reads as', () => {
+    // 2026-12-22: a "Liga Portuguesa de Basquetebol" game carried the football icon.
+    const schedule = parseFeedSchedule({
+      schedule: [
+        { ...shown('Kuzey Sports 1', sides, at(12), true), description: 'Kuzey Ligi', sport: 'basketball' },
+        { ...shown('Poyraz Spor', 'Çınarlı - Pınarbaşı', at(12), true), sport: 'chess' }
+      ]
+    })
+    expect(schedule.map((entry) => entry.sport)).toEqual(['basketball', undefined])
+    expect(dayOf(schedule).map(({ tag, sport }) => ({ tag, sport }))).toEqual([
+      { tag: 'replay', sport: 'basketball' },
+      { tag: 'replay', sport: 'other' }
+    ])
+  })
+
   it('takes the sport the feed knows both sides by', () => {
     const sportWith = (...fixtures: FeedFixture[]): string | undefined =>
       dayOf([shown('Kuzey Sports 1', sides, at(12), true)], [elsewhere, ...fixtures])[0]?.sport

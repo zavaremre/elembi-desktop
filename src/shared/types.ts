@@ -82,6 +82,8 @@ export interface EpgEntry {
   description: string
   start: number
   stop: number
+  /** What it is a game of, when a broadcaster's own listing says so (officialSchedule.ts); a panel's guide has none. */
+  sport?: Sport
 }
 
 export interface NowNext {

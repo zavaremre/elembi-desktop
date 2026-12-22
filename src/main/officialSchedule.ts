@@ -27,6 +27,7 @@ export interface ScheduleEntry {
   live?: boolean
   home?: string
   away?: string
+  /** What it is a game of: a listed game's, and a replay's where its listing's competition tells it. */
   sport?: Sport
   /**
    * The country of the channel it names ("uk" for Sky Sports Main Event), for a broadcaster abroad; none is a
@@ -79,7 +80,10 @@ export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
       entry.home = home
       entry.away = away
       if (isSport(item.sport)) entry.sport = item.sport
-    } else if (item.replay === true) entry.replay = true
+    } else if (item.replay === true) {
+      entry.replay = true
+      if (isSport(item.sport)) entry.sport = item.sport
+    }
     entries.push(entry)
   }
   return entries
@@ -325,7 +329,8 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
         stop: entry.stop,
         // A replay the Worker found is marked the way a guide writes one, so the title reads as one (fixtures.ts).
         title: entry.replay ? asReplayTitle(entry.title) : entry.title,
-        description: (entry.live && entry.sport && SPORT_SAID[entry.sport]) || entry.description
+        description: (entry.live && entry.sport && SPORT_SAID[entry.sport]) || entry.description,
+        ...(entry.sport ? { sport: entry.sport } : {})
       }))
     )
     for (const entry of entries) {

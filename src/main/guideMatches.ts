@@ -60,7 +60,7 @@ export function readGuide(
       const isRecorded = fixture.tag === 'replay' || fixture.tag === 'highlights' || (channelMarksLive && fixture.tag === 'scheduled')
       const isLive = onAir && !isRecorded
       const tag: FixtureTag = isRecorded ? (fixture.tag === 'scheduled' ? 'replay' : fixture.tag) : isLive ? 'live' : 'scheduled'
-      const sport = detectSport(fixture.league ?? '', entry.title, entry.description, channel.name)
+      const sport = entry.sport ?? detectSport(fixture.league ?? '', entry.title, entry.description, channel.name)
       found.push({
         known: sport !== null,
         kind: programmeKind(entry.title, entry.description),

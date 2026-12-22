@@ -17,6 +17,13 @@ describe('detectSport', () => {
     expect(detectSport('Shakhtar Donetsk - Fenerbahçe', 'UEFA Şampiyonlar Ligi maçında')).toBe('football')
   })
 
+  it('knows the hand games in the languages of the broadcasters abroad', () => {
+    for (const league of ['Liga Portuguesa de Basquetebol', 'Liga de Baloncesto Endesa', 'Košarkaška liga']) expect(detectSport(league)).toBe('basketball')
+    for (const league of ['Liga Una Seguros Voleibol', 'Serie A Pallavolo', 'Odbojkaška liga']) expect(detectSport(league)).toBe('volleyball')
+    for (const league of ['Liga Asobal de balonmano', 'Rukometna liga']) expect(detectSport(league)).toBe('handball')
+    expect(detectSport('Liga Portugal Betclic')).toBe('football')
+  })
+
   it('falls back on later texts and on the channel', () => {
     expect(detectSport('SUPER LIG (26-27) 12. HAFTA KONYASPOR - BESIKTAS')).toBe('football')
     expect(detectSport('Glasgow Rangers - FC Aberdeen', '', 'Sportdigital Fussball')).toBe('football')
