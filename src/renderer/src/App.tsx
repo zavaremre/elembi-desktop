@@ -39,6 +39,7 @@ import { usePageScroll } from './hooks/usePageScroll'
 import type { PreviewDock } from './hooks/usePreviewDock'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders, type Reminders } from './hooks/useReminders'
+import { useRecentSearches } from './hooks/useRecentSearches'
 import { useWatchHistory } from './hooks/useWatchHistory'
 import { TitleGroupsContext } from './hooks/useTitleGroups'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
@@ -177,6 +178,7 @@ export function App(): React.JSX.Element {
   const lang: Lang = appConfig.data?.language === 'en' ? 'en' : 'tr'
   /* makeT, not useT: this component renders the provider, so it is outside it. */
   const t = makeT(lang)
+  const recentSearches = useRecentSearches(setupNonce, t)
   /* On unless the settings say otherwise, as in the main process. */
   const watchHistory = useWatchHistory(appConfig.data?.watchHistory !== false, playback.reloadHistory, t)
   /* Waits for the config, so a check is never made while it is switched off. */
@@ -843,6 +845,7 @@ export function App(): React.JSX.Element {
             genres={data.genres.data ?? NO_GENRES}
             people={data.people.data ?? []}
             providerIndex={data.providerIndex}
+            recentSearches={recentSearches}
             onPlayChannel={playChannel}
             onOpenVod={openVod}
             onOpenTmdb={openDetail}
@@ -864,6 +867,7 @@ export function App(): React.JSX.Element {
             onReset={() => stack.replace({ filters: { ...DEFAULT_FILTERS, kind: filters.kind } })}
             onOpenItem={openDetail}
             onOpenPerson={openPerson}
+            onRemember={recentSearches.remember}
           />
         ) : listView ? (
           <ListPage
@@ -1007,6 +1011,7 @@ export function App(): React.JSX.Element {
         open={paletteOpen}
         initialQuery={paletteQuery}
         hints={paletteHints}
+        recentSearches={recentSearches}
         onClose={() => setPaletteOpen(false)}
         channels={data.channels.data ?? []}
         vod={data.vod.data ?? []}

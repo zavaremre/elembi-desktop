@@ -893,5 +893,10 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'season.pick': 'Choose a season: {name}',
   'season.resumeEpisode': 'Continue episode {n}',
   'season.resumeInSeason': 'Continue season {season}, episode {n}',
-  'season.listOf': 'Episodes of {name}'
+  'season.listOf': 'Episodes of {name}',
+  'search.recent': 'Recent searches',
+  'search.clearRecent': 'Clear',
+  'search.clearHistory': 'Clear search history',
+  'search.historyCleared': 'Search history cleared',
+  'search.removeRecent': 'Remove search'
 }

@@ -899,5 +899,10 @@ export const tr = {
   'season.pick': 'Sezon seç: {name}',
   'season.resumeEpisode': '{n}. bölüme devam et',
   'season.resumeInSeason': '{season}. sezon {n}. bölüme devam et',
-  'season.listOf': '{name} bölümleri'
+  'season.listOf': '{name} bölümleri',
+  'search.recent': 'Son aramalar',
+  'search.clearRecent': 'Temizle',
+  'search.clearHistory': 'Arama geçmişini temizle',
+  'search.historyCleared': 'Arama geçmişi temizlendi',
+  'search.removeRecent': 'Aramayı sil'
 } as const

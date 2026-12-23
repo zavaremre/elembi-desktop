@@ -13,7 +13,9 @@ import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
 import { onePerTitle } from '@/lib/titleGroups'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import type { ProviderIndex } from '@/lib/providerIndex'
+import type { RecentSearches } from '@/hooks/useRecentSearches'
 import { ChannelLogo } from './ChannelLogo'
+import { RecentSearchList } from './RecentSearchList'
 import { TitleArt } from './TitleArt'
 
 export interface PaletteHit {
@@ -50,6 +52,8 @@ interface SearchPaletteProps {
    * provider carries, so typing one in always finds something.
    */
   hints: string[]
+  /** Listed while the field is empty. */
+  recentSearches: RecentSearches
 }
 
 const LIMIT_PER_GROUP = 4
@@ -68,7 +72,8 @@ export function SearchPalette({
   onSeeAll,
   providerIndex,
   initialQuery = '',
-  hints
+  hints,
+  recentSearches
 }: SearchPaletteProps): React.JSX.Element | null {
   const t = useT()
   const metaOf = useTitleMeta(genres)
@@ -197,11 +202,31 @@ export function SearchPalette({
 
   if (!open) return null
 
+  /* Before anything is typed the arrows move through the last searches, and Enter makes one again. */
+  const offered = query.trim() ? [] : recentSearches.queries
+  const rowCount = offered.length || hits.length
+  const pickSearch = (search: string): void => {
+    setQuery(search)
+    inputRef.current?.focus()
+  }
+  const removeSearch = (search: string): void => {
+    recentSearches.remove(search)
+    /* The row that had the focus is gone; the last one may have been the cursor's. */
+    setCursor((c) => Math.max(0, Math.min(c, offered.length - 2)))
+    inputRef.current?.focus()
+  }
+  const openHit = (hit: PaletteHit): void => {
+    recentSearches.remember(query)
+    hit.run()
+    onClose()
+  }
+
   const onKey = (e: React.KeyboardEvent): void => {
     if (e.key === 'Escape') onClose()
-    if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, hits.length - 1)) }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.max(0, Math.min(c + 1, rowCount - 1))) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)) }
-    if (e.key === 'Enter' && hits[cursor]) { hits[cursor].run(); onClose() }
+    if (e.key === 'Enter' && offered[cursor]) pickSearch(offered[cursor])
+    else if (e.key === 'Enter' && hits[cursor]) openHit(hits[cursor])
   }
 
   return (
@@ -233,7 +258,19 @@ export function SearchPalette({
         </div>
 
         <div className="scroll-list max-h-[62vh] p-2">
-          {hits.length === 0 ? (
+          {offered.length > 0 ? (
+            <RecentSearchList
+              queries={offered}
+              cursor={cursor}
+              onCursor={setCursor}
+              onPick={pickSearch}
+              onRemove={removeSearch}
+              onClear={() => {
+                recentSearches.clear()
+                inputRef.current?.focus()
+              }}
+            />
+          ) : hits.length === 0 ? (
             <p className="px-2 py-6 text-center text-14 font-medium text-tx3">
               {query ? t('palette.none') : t('palette.placeholder')}
             </p>
@@ -244,7 +281,7 @@ export function SearchPalette({
                   key={hit.id}
                   type="button"
                   onMouseEnter={() => setCursor(i)}
-                  onClick={() => { hit.run(); onClose() }}
+                  onClick={() => openHit(hit)}
                   className={`flex w-full items-center gap-3.5 rounded-[14px] px-2.5 py-2 text-left ${i === cursor ? 'bg-white/10' : ''}`}
                 >
                   {/* Big enough to know a film by its poster, which is how people tell same-named titles apart. */}
@@ -277,6 +314,7 @@ export function SearchPalette({
           <button
             type="button"
             onClick={() => {
+              recentSearches.remember(query)
               onSeeAll(query)
               onClose()
             }}

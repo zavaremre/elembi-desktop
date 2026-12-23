@@ -25,6 +25,8 @@ import type {
   RecentChannel,
   Reminder,
   RemindersChange,
+  SearchHistoryChange,
+  SearchHistoryEntry,
   ProviderStatus,
   SearchResult,
   TitleHit,
@@ -183,7 +185,10 @@ const api = {
     changeFavorites: (change: FavoritesChange) => call<Favorite[]>('store:changeFavorites', change),
     /** Matches and programmes to be reminded of; those already over are left out. */
     reminders: () => call<Reminder[]>('store:reminders'),
-    changeReminders: (change: RemindersChange) => call<Reminder[]>('store:changeReminders', change)
+    changeReminders: (change: RemindersChange) => call<Reminder[]>('store:changeReminders', change),
+    /** What was searched for lately, newest first. */
+    searches: () => call<SearchHistoryEntry[]>('store:searches'),
+    changeSearches: (change: SearchHistoryChange) => call<SearchHistoryEntry[]>('store:changeSearches', change)
   },
   app: {
     config: () => call<AppConfig>('app:config'),

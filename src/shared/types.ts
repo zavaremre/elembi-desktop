@@ -280,6 +280,18 @@ export interface RemindersChange {
   add: Reminder[]
 }
 
+/** Something typed in search, and when: offered again while the field is empty (shared/searchHistory.ts). */
+export interface SearchHistoryEntry {
+  query: string
+  at: number
+}
+
+/** Searches taken out by their words, and rows put in. */
+export interface SearchHistoryChange {
+  remove: string[]
+  add: SearchHistoryEntry[]
+}
+
 /** Everything the app remembers as watched, newest first: what "Geçmişi temizle" removes. */
 export interface WatchHistory {
   /** Half watched, or watched to the end; a title the viewer marked watched by hand is not among them. */

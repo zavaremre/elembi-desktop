@@ -49,6 +49,8 @@ interface SearchPageProps {
   onOpenItem: (item: TmdbItem) => void
   /** A name typed here opens that person's own page. */
   onOpenPerson: (person: { id: number; name: string }) => void
+  /** A typed search that led to a title or a person, kept among the recent ones. */
+  onRemember: (query: string) => void
 }
 
 const QUERY_DEBOUNCE_MS = 320
@@ -68,7 +70,8 @@ export function SearchPage({
   onChange,
   onReset,
   onOpenItem,
-  onOpenPerson
+  onOpenPerson,
+  onRemember
 }: SearchPageProps): React.JSX.Element {
   const t = useT()
   const metaOf = useTitleMeta(genres)
@@ -145,6 +148,11 @@ export function SearchPage({
     setIdleLoads(0)
     countAtLoad.current = 0
   }, [filterKey])
+
+  const openPerson: SearchPageProps['onOpenPerson'] = (person) => {
+    onRemember(text)
+    onOpenPerson(person)
+  }
 
   const addKeyword = (keyword: Keyword): void => {
     if (filters.keywordIds.includes(keyword.id)) return
@@ -273,7 +281,7 @@ export function SearchPage({
               <button
                 key={person.id}
                 type="button"
-                onClick={() => onOpenPerson({ id: person.id, name: person.name })}
+                onClick={() => openPerson({ id: person.id, name: person.name })}
                 title={person.known || undefined}
                 className="chip h-8 pr-3.5 pl-1 text-14"
               >
@@ -336,7 +344,7 @@ export function SearchPage({
             searching={searching}
             hits={suggestions.people}
             trending={trendingPeople}
-            onOpenPerson={onOpenPerson}
+            onOpenPerson={openPerson}
           />
         ) : searching ? (
           <>
@@ -358,7 +366,10 @@ export function SearchPage({
                       rating={item.rating}
                       meta={metaOf(item)}
                       layout="grid"
-                      onOpen={() => onOpenVod(item)}
+                      onOpen={() => {
+                        onRemember(filters.query)
+                        onOpenVod(item)
+                      }}
                     />
                   ))}
                 </div>

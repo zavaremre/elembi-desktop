@@ -1985,4 +1985,73 @@
     width: calc(var(--u) * 20);
     height: calc(var(--u) * 20);
   }
+  /*
+   * Recent searches. The pill is the .chip's ground with two buttons on it: the search, and the ✕ that forgets it.
+   */
+  .recent-searches {
+    padding: 0 var(--pad) calc(var(--section-gap) - var(--u) * 16);
+  }
+  .recent-searches-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--u) * 24);
+    min-height: max(32px, calc(var(--u) * 42.67));
+    padding-bottom: calc(var(--u) * 10.67);
+  }
+  .recent-searches-clear {
+    flex: none;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    color: rgb(245 245 247 / 0.8);
+    font-size: var(--text-14);
+    font-weight: 500;
+    transition: color 0.15s ease;
+  }
+  .recent-searches-clear:hover {
+    color: var(--color-tx);
+  }
+  /* The word itself ends on the page's edge, as "See all" does over the rows below. */
+  .recent-searches-head .recent-searches-clear {
+    margin-right: -12px;
+  }
+  .recent-searches-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--u) * 10);
+  }
+  .recent-search {
+    display: flex;
+    max-width: min(100%, 320px);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+    transition: background-color 0.15s ease;
+  }
+  .recent-search:hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .recent-search-query {
+    overflow: hidden;
+    height: max(36px, calc(var(--u) * 50));
+    padding: 0 4px 0 calc(var(--u) * 20);
+    border-radius: 999px;
+    font-size: var(--text-14);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent-search-remove {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    color: var(--color-tx2);
+    transition: color 0.15s ease;
+  }
+  .recent-search-remove:hover {
+    color: var(--color-tx);
+  }
 }

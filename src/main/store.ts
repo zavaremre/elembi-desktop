@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { keepsWatchHistory, savedAccount } from './config'
 import { isFinished } from '../shared/watched'
 import { changedReminders, isReminder, isReminderPast } from '../shared/reminders'
+import { changedSearches, isSearchHistoryEntry } from '../shared/searchHistory'
 import type {
   Favorite,
   FavoritesChange,
@@ -11,6 +12,8 @@ import type {
   RecentChannel,
   Reminder,
   RemindersChange,
+  SearchHistoryChange,
+  SearchHistoryEntry,
   SubtitleSync,
   WatchedMark,
   WatchHistory
@@ -36,6 +39,8 @@ interface Shape {
   recentChannels?: { account: string; rows: RecentChannel[] }
   /** Matches and programmes to be reminded of, kept with their subscription for the same reason. */
   reminders?: { account: string; rows: Reminder[] }
+  /** The last searches, kept with their subscription as on the phones: they are looked for in its catalogue. */
+  searches?: { account: string; rows: SearchHistoryEntry[] }
 }
 
 /** As on the phones and TVs: the last three channels stand beside the half-watched titles. */
@@ -250,5 +255,18 @@ export const store = {
     s.reminders = { account: savedAccount(), rows: changedReminders(this.reminders(), change, Date.now()) }
     write()
     return s.reminders.rows
+  },
+  /** The saved subscription's searches, newest first. */
+  searches(): SearchHistoryEntry[] {
+    const saved = read().searches
+    if (saved?.account !== savedAccount() || !Array.isArray(saved.rows)) return []
+    return saved.rows.filter(isSearchHistoryEntry).sort((a, b) => b.at - a.at)
+  },
+  /* Not watch history either: clearHistory() promises to leave the searches, which have a "Temizle" of their own. */
+  changeSearches(change: SearchHistoryChange): SearchHistoryEntry[] {
+    const s = read()
+    s.searches = { account: savedAccount(), rows: changedSearches(this.searches(), change) }
+    write()
+    return s.searches.rows
   }
 }

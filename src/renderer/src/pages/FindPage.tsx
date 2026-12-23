@@ -3,9 +3,11 @@ import { useT } from '@/i18n'
 import { ChannelCard } from '@/components/ChannelCard'
 import { PersonCard } from '@/components/PersonCard'
 import { PosterCard } from '@/components/PosterCard'
+import { RecentSearches } from '@/components/RecentSearches'
 import { Row } from '@/components/Row'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
+import type { RecentSearches as RecentSearchControls } from '@/hooks/useRecentSearches'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
@@ -36,6 +38,8 @@ interface FindPageProps {
   genres: Genre[]
   people: TrendingPerson[]
   providerIndex: ProviderIndex | null
+  /** The last searches, over the chart while nothing is typed. */
+  recentSearches: RecentSearchControls
   onPlayChannel: (channel: Channel) => void
   onOpenVod: (item: VodItem) => void
   onOpenTmdb: (item: TmdbItem) => void
@@ -49,7 +53,7 @@ interface FindPageProps {
 
 /**
  * Search as the TV's page (apps/tv-android search/SearchScreen.kt, board P05-Ara): the big field, then
- * before anything is typed this week's chart as ranked posters, the genres as tiles and the people of the
+ * before anything is typed the last searches, this week's chart as ranked posters, the genres as tiles and the people of the
  * week; once typed, the matches as rows: people, channels, the provider's films and its series.
  */
 export function FindPage({
@@ -60,6 +64,7 @@ export function FindPage({
   genres,
   people,
   providerIndex,
+  recentSearches,
   onPlayChannel,
   onOpenVod,
   onOpenTmdb,
@@ -136,6 +141,31 @@ export function FindPage({
   }, [trending])
   const genreTiles = genres.filter((genre) => genre.kind === 'movie' && genre.id !== TV_MOVIE)
 
+  /* The pill or the ✕ pressed is gone after it, so the focus goes to the field. */
+  const pickSearch = (search: string): void => {
+    setText(search)
+    setQuery(search)
+    input.current?.focus()
+  }
+  const removeSearch = (search: string): void => {
+    recentSearches.remove(search)
+    input.current?.focus()
+  }
+  const clearSearches = (): void => {
+    recentSearches.clear()
+    input.current?.focus()
+  }
+  /* A search is worth remembering once it led somewhere. */
+  const openPerson = (person: PersonHit): void => {
+    recentSearches.remember(query)
+    onOpenPerson({ id: person.id, name: person.name })
+  }
+
+  const playChannel = (channel: Channel): void => {
+    recentSearches.remember(query)
+    onPlayChannel(channel)
+  }
+
   const posterCard = (item: VodItem): React.JSX.Element => {
     const key = `${item.kind}-${item.id}`
     return (
@@ -147,7 +177,10 @@ export function FindPage({
         pending={!posters.resolved.has(key)}
         rating={item.rating}
         meta={metaOf(item)}
-        onOpen={() => onOpenVod(item)}
+        onOpen={() => {
+          recentSearches.remember(query)
+          onOpenVod(item)
+        }}
       />
     )
   }
@@ -160,7 +193,9 @@ export function FindPage({
           role="search"
           onSubmit={(event) => {
             event.preventDefault()
-            if (text.trim()) onSeeAll(text.trim())
+            if (!text.trim()) return
+            recentSearches.remember(text)
+            onSeeAll(text.trim())
           }}
           className="flex h-[max(56px,calc(var(--u)*80))] items-center gap-[calc(var(--u)*14)] rounded-full bg-surf pr-[calc(var(--u)*8)] pl-[calc(var(--u)*30)] shadow-[inset_0_0_0_1px_rgb(255_255_255/.1)] focus-within:shadow-[0_0_0_calc(var(--u)*4)_#fff]"
         >
@@ -208,14 +243,14 @@ export function FindPage({
           {peopleHits.length > 0 ? (
             <Row title={t('detail.castTitle')}>
               {peopleHits.map((person) => (
-                <PersonCard key={person.id} id={person.id} name={person.name} profile={person.profile} note={person.known} onOpen={() => onOpenPerson({ id: person.id, name: person.name })} />
+                <PersonCard key={person.id} id={person.id} name={person.name} profile={person.profile} note={person.known} onOpen={() => openPerson(person)} />
               ))}
             </Row>
           ) : null}
           {channelHits.length > 0 ? (
             <Row title={t('row.liveTv')}>
               {channelHits.map((channel) => (
-                <ChannelCard key={channel.id} channel={channel} guide={guide.get(channel.id) ?? null} onPlay={() => onPlayChannel(channel)} />
+                <ChannelCard key={channel.id} channel={channel} guide={guide.get(channel.id) ?? null} onPlay={() => playChannel(channel)} />
               ))}
             </Row>
           ) : null}
@@ -224,6 +259,7 @@ export function FindPage({
         </>
       ) : (
         <div className="pt-[calc(var(--u)*4)]">
+          <RecentSearches queries={recentSearches.queries} onPick={pickSearch} onRemove={removeSearch} onClear={clearSearches} />
           {chart.length > 0 ? (
             <Row title={t('search.popular')}>
               {chart.map((item, i) => (

@@ -131,6 +131,40 @@ describe('the reminders', () => {
   })
 })
 
+describe('the searches', () => {
+  const queries = (): string[] => store.searches().map((entry) => entry.query)
+  const forget = (): void => void store.changeSearches({ remove: queries(), add: [] })
+
+  beforeEach(() => {
+    account = 'http://one.example:8080|demo'
+    forget()
+  })
+  afterEach(() => {
+    isHistoryKept = true
+  })
+
+  it('are still there after a restart, the latest first', async () => {
+    store.changeSearches({ remove: [], add: [{ query: 'göl', at: 1 }] })
+    store.changeSearches({ remove: [], add: [{ query: 'oda', at: 2 }] })
+    vi.resetModules()
+    const { store: afterRestart } = await import('./store')
+    expect(afterRestart.searches().map((entry) => entry.query)).toEqual(['oda', 'göl'])
+  })
+
+  it('belong to their own subscription', () => {
+    store.changeSearches({ remove: [], add: [{ query: 'göl', at: 1 }] })
+    account = 'http://two.example:8080|demo'
+    expect(queries()).toEqual([])
+  })
+
+  it('are not watch history: kept while it is off, and not cleared with it', () => {
+    isHistoryKept = false
+    store.changeSearches({ remove: [], add: [{ query: 'göl', at: 1 }] })
+    store.clearHistory()
+    expect(queries()).toEqual(['göl'])
+  })
+})
+
 describe('the watch history', () => {
   const row = (key: string, position: number) => ({ key, kind: 'vod' as const, id: 1, url: 'u', title: key, position, duration: 100 })
   const titles = () => store.history().titles.map((entry) => entry.key)
