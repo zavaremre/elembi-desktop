@@ -1,5 +1,5 @@
 import { useT } from '@/i18n'
-import { RemoveSearchButton } from './RemoveSearchButton'
+import { RemoveButton } from './RemoveButton'
 
 interface RecentSearchesProps {
   queries: string[]
@@ -30,7 +30,7 @@ export function RecentSearches({ queries, onPick, onRemove, onClear }: RecentSea
             <button type="button" onClick={() => onPick(query)} className="recent-search-query">
               {query}
             </button>
-            <RemoveSearchButton query={query} onRemove={onRemove} />
+            <RemoveButton label={`${t('search.removeRecent')}: ${query}`} onRemove={() => onRemove(query)} />
           </li>
         ))}
       </ul>

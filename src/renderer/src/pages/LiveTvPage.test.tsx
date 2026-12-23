@@ -56,6 +56,7 @@ const page = (props: Partial<Props>, isAdult: boolean): ReactNode => (
     <AdultGateContext value={{ confirmed: isAdult, request: ask, revoke: () => undefined }}>
       <LiveTvPage
         initialGroup={null}
+        initialChannelId={null}
         channels={CHANNELS}
         recentChannels={[]}
         favorites={{ rows: [], has: () => false, toggle: () => undefined }}
@@ -110,6 +111,13 @@ describe('LiveTvPage', () => {
     expect(new Set(guide.mock.calls.map(([id]) => id)).size).toBeLessThan(15)
     expect(rows()[0]?.getAttribute('aria-setsize')).toBe('1000')
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Program 100')
+  })
+
+  it('opens on the channel it was sent to, in its own group, and plays nothing', async () => {
+    await show({ initialChannelId: MANY[400]?.id ?? null })
+    expect(rows().find((row) => row.getAttribute('aria-selected') === 'true')?.getAttribute('aria-posinset')).toBe('401')
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Program 500')
+    expect(playback.previewChannel).not.toHaveBeenCalled()
   })
 
   it('starts the channel the viewer stops at, muted in the frame', async () => {

@@ -2067,7 +2067,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .recent-search-remove {
+  .remove-button {
     display: grid;
     flex: none;
     place-items: center;
@@ -2077,7 +2077,7 @@
     color: var(--color-tx2);
     transition: color 0.15s ease;
   }
-  .recent-search-remove:hover {
+  .remove-button:hover {
     color: var(--color-tx);
   }
 
@@ -2104,5 +2104,32 @@
   }
   .reminder-picker .title-options {
     max-height: 256px;
+  }
+
+  /* Settings' list of reminders: the panes' cards, the whole of one opening what it is about but for its cross. */
+  .reminder-row {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 8);
+    margin-bottom: calc(var(--u) * 12);
+    padding-right: calc(var(--u) * 16);
+    border-radius: calc(var(--u) * 20);
+    background: var(--color-surf);
+  }
+  .reminder-row:last-child {
+    margin-bottom: 0;
+  }
+  .reminder-row-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: calc(var(--u) * 20);
+    min-width: 0;
+    padding: calc(var(--u) * 20) calc(var(--u) * 24);
+    border-radius: inherit;
+    text-align: left;
+  }
+  .reminder-row:has(button.reminder-row-main:hover) {
+    background: var(--color-surf2);
   }
 }

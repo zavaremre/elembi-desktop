@@ -21,7 +21,7 @@ import { ReminderToast } from './components/ReminderToast'
 import { TitleReminderDialog } from './components/TitleReminderDialog'
 import { TitleReminderToast } from './components/TitleReminderToast'
 import { SearchPalette } from './components/SearchPalette'
-import { SettingsPanel } from './components/SettingsPanel'
+import { SettingsPanel, type SettingsPane } from './components/SettingsPanel'
 import { AdultConsentModal } from './components/AdultConsentModal'
 import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
@@ -68,7 +68,7 @@ import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
 import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
-import type { Channel, DiscoverFilters, Favorite, Genre, Match, Progress, Reminder, TitleReminder, TmdbItem, VodItem } from '@shared/types'
+import type { AnyReminder, Channel, DiscoverFilters, Favorite, Genre, Match, Progress, Reminder, TitleReminder, TmdbItem, VodItem } from '@shared/types'
 
 /* Keys, not text: this table is built once, outside any language. The bento's and the home rows' lists carry their own words. */
 const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection | HomeList>, Key> = {
@@ -162,6 +162,9 @@ export function App(): React.JSX.Element {
   const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
   /** The group Live TV opens with, when another page sent the viewer to it. */
   const [liveGroup, setLiveGroup] = useState<string | null>(null)
+  /** The channel it opens on, sent there for its guide. */
+  const [liveChannel, setLiveChannel] = useState<number | null>(null)
+  const [settingsPane, setSettingsPane] = useState<SettingsPane>('provider')
   /* A film's or a series' page carries its own way back, on its picture. */
   const onTitlePage = Boolean(detailRef || ((providerSeries || providerMovie) && !adultPage))
 
@@ -448,6 +451,8 @@ export function App(): React.JSX.Element {
 
   const goSection = (next: Section): void => {
     setLiveGroup(null)
+    setLiveChannel(null)
+    if (next === 'settings') setSettingsPane('provider')
     /* Tapping Settings again closes it rather than doing nothing. */
     if (next === 'settings' && section === 'settings' && stack.canGoBack) {
       back()
@@ -463,6 +468,25 @@ export function App(): React.JSX.Element {
   const openSportChannels = (): void => {
     goSection('live')
     setLiveGroup(SPORT_KEY)
+  }
+
+  /** Live TV standing on a channel, for its guide; nothing plays until it is pressed there. */
+  const openLiveChannel = (channel: Channel): void => {
+    const open = (): void => {
+      goSection('live')
+      setLiveChannel(channel.id)
+    }
+    if (channel.adult) adultGate.request(open)
+    else open()
+  }
+
+  const reminderOpener = (reminder: AnyReminder): (() => void) | null => {
+    if (isTitleReminder(reminder)) {
+      const item = titleOf(reminder)
+      return item ? () => openVod(item) : null
+    }
+    const channel = channelOf(reminder)
+    return channel ? () => openLiveChannel(channel) : null
   }
 
   /** Someone's own page: portraits, biography and what they played in. */
@@ -757,6 +781,8 @@ export function App(): React.JSX.Element {
           />
         ) : section === 'settings' && !providerSeries && !providerMovie && !person ? (
           <SettingsPanel
+            pane={settingsPane}
+            onPane={setSettingsPane}
             onLanguage={(next) => {
               /*
                * TMDB follows the interface. Measured cost: of 180 popular
@@ -785,6 +811,7 @@ export function App(): React.JSX.Element {
                 .then(() => window.location.reload())
             }}
             watchHistory={watchHistory}
+            reminders={{ reminders: storedReminders.waiting, openerOf: reminderOpener, onRemove: titleReminders.remove }}
             onRefresh={refresh}
             onEditProvider={() => setSetupOpen(true)}
             onNewGuide={data.reloadGuide}
@@ -822,6 +849,7 @@ export function App(): React.JSX.Element {
         ) : section === 'live' && !collection ? (
           <LiveTvPage
             initialGroup={liveGroup}
+            initialChannelId={liveChannel}
             channels={data.allChannels.data ?? []}
             favorites={shownFavorites}
             recentChannels={recentHistory.channels}

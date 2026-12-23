@@ -1,5 +1,5 @@
 import { useT } from '@/i18n'
-import { RemoveSearchButton } from './RemoveSearchButton'
+import { RemoveButton } from './RemoveButton'
 
 interface RecentSearchListProps {
   queries: string[]
@@ -36,7 +36,7 @@ export function RecentSearchList({ queries, cursor, onCursor, onPick, onRemove, 
               </svg>
               <span className="truncate text-14 font-medium">{query}</span>
             </button>
-            <RemoveSearchButton query={query} onRemove={onRemove} />
+            <RemoveButton label={`${t('search.removeRecent')}: ${query}`} onRemove={() => onRemove(query)} />
           </li>
         ))}
       </ul>

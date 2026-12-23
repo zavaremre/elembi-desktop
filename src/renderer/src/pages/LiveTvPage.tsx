@@ -32,6 +32,8 @@ const LONG_COUNTRY = 20
 interface LiveTvPageProps {
   /** The group to start with, when another page opened its channels here; else the first one. */
   initialGroup: string | null
+  /** The channel to stand on, when a reminder or a card opened the page for its guide. It is not played. */
+  initialChannelId: number | null
   channels: Channel[]
   recentChannels: RecentChannel[]
   favorites: Favorites
@@ -55,7 +57,7 @@ interface LiveTvPageProps {
  * picked channel opens the line's one stream, in the page's frame (useLivePreview).
  */
 export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
-  const { initialGroup, channels, recentChannels, favorites, loading, playback, dock, reminders, providerIndex, genres, onWatch, onOpenFilm } = props
+  const { initialGroup, initialChannelId, channels, recentChannels, favorites, loading, playback, dock, reminders, providerIndex, genres, onWatch, onOpenFilm } = props
   const t = useT()
   const locale = useLocale()
   const adult = useAdultGate()
@@ -63,7 +65,7 @@ export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
   const titleMeta = useTitleMeta(genres)
   const preview = useLivePreview(playback, onWatch)
   const [openKey, setOpenKey] = useState(initialGroup)
-  const [pickedId, setPickedId] = useState<number | null>(null)
+  const [pickedId, setPickedId] = useState(initialChannelId)
 
   /* Thousands of channels: sorted into groups only when one of these changes, not on every tick of the clock. */
   const groups = useMemo(() => {
@@ -93,7 +95,7 @@ export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
     () => new Map([...groups.home, ...groups.foreign].filter((group) => !group.isLocked).flatMap((group) => group.channels.map((channel) => [channel.id, channel]))),
     [groups]
   )
-  /* Nothing picked yet: the channel in the small window, else the one watched last, else the first one. */
+  /* Nothing picked, or its channel is gone: the channel in the small window, else the one watched last, else the first one. */
   const playingId = playback.target?.kind === 'live' ? playback.target.id : null
   const selected = visible.get(pickedId ?? -1) ?? visible.get(playingId ?? -1) ?? firstChannel(groups)
   const group = openGroup(groups, openKey, selected?.id ?? null)

@@ -6,6 +6,7 @@ import { useNow } from '@/hooks/useNow'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
 import type { WatchHistoryControls } from '@/hooks/useWatchHistory'
 import { ClearHistoryButton } from './ClearHistoryButton'
+import { RemindersPane, type RemindersPaneProps } from './RemindersPane'
 import { NoticeGlyph } from './NoticeCard'
 import { Switch } from './Switch'
 import { useToast } from './toast/ToastContext'
@@ -15,6 +16,9 @@ import { guideLine } from '@/lib/guideLine'
 import { lineSummary } from '@/lib/lineSummary'
 
 interface SettingsPanelProps {
+  /** The open section. Kept above the page, so Back from a reminder's title returns to the list. */
+  pane: SettingsPane
+  onPane: (pane: SettingsPane) => void
   onRefresh: () => void
   /** Opens the setup screen again, for a changed or second provider. */
   onEditProvider: () => void
@@ -24,17 +28,19 @@ interface SettingsPanelProps {
   /** Switches the daily release check, and with it the only call to GitHub. */
   onUpdateCheck: (on: boolean) => void
   watchHistory: WatchHistoryControls
+  reminders: RemindersPaneProps
 }
 
-type Pane = 'provider' | 'language' | 'history' | 'updates' | 'advanced' | 'about'
+export type SettingsPane = 'provider' | 'language' | 'reminders' | 'history' | 'updates' | 'advanced' | 'about'
 
 /* The TV's rail in its groups (settings/SettingsScreen.kt): connection, the app, and the rest. */
-const NAV: { group: Key; items: { id: Pane; label: Key }[] }[] = [
+const NAV: { group: Key; items: { id: SettingsPane; label: Key }[] }[] = [
   { group: 'set.group.connection', items: [{ id: 'provider', label: 'set.nav.provider' }] },
   {
     group: 'set.group.app',
     items: [
       { id: 'language', label: 'set.nav.language' },
+      { id: 'reminders', label: 'set.nav.reminders' },
       { id: 'history', label: 'set.nav.history' },
       { id: 'updates', label: 'set.nav.updates' },
       { id: 'advanced', label: 'set.nav.advanced' }
@@ -524,16 +530,18 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
  * a new setting costs a row in its own pane rather than another screenful.
  */
 export function SettingsPanel({
+  pane,
+  onPane,
   onRefresh,
   onEditProvider,
   onNewGuide,
   onLanguage,
   onUpdateCheck,
-  watchHistory
+  watchHistory,
+  reminders
 }: SettingsPanelProps): React.JSX.Element {
   const t = useT()
   const lang = useLang()
-  const [pane, setPane] = useState<Pane>('provider')
   const status = useAsync<ProviderStatus>(() => window.elembi.iptv.status(), [])
   const config = useAsync<AppConfig>(() => window.elembi.app.config(), [])
   /* Read once the status has answered, from the answer it kept: Settings sends nothing of its own. */
@@ -564,7 +572,7 @@ export function SettingsPanel({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setPane(item.id)}
+                    onClick={() => onPane(item.id)}
                     aria-current={pane === item.id}
                     className={`${RAIL_ITEM} ${pane === item.id ? 'bg-white/18' : ''}`}
                   >
@@ -582,7 +590,7 @@ export function SettingsPanel({
           ))}
 
           <RailGroup>{t('set.group.about')}</RailGroup>
-          <button type="button" onClick={() => setPane('about')} aria-current={pane === 'about'} className={`${RAIL_ITEM} ${pane === 'about' ? 'bg-white/18' : ''}`}>
+          <button type="button" onClick={() => onPane('about')} aria-current={pane === 'about'} className={`${RAIL_ITEM} ${pane === 'about' ? 'bg-white/18' : ''}`}>
             <span className="min-w-0 flex-1">Elembi IPTV</span>
             <span className="text-12 font-medium text-white/55 tabular-nums">{config.data?.version ?? ''}</span>
           </button>
@@ -610,6 +618,8 @@ export function SettingsPanel({
               <ProviderPane t={t} status={status.data} account={account.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} onNewGuide={onNewGuide} />
             ) : pane === 'language' ? (
               <LanguagePane t={t} lang={lang} config={config.data} onLanguage={onLanguage} />
+            ) : pane === 'reminders' ? (
+              <RemindersPane {...reminders} />
             ) : pane === 'history' ? (
               <HistoryPane t={t} watchHistory={watchHistory} />
             ) : pane === 'updates' ? (

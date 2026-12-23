@@ -928,5 +928,9 @@ export const tr = {
   'reminder.title.setAt': 'Hatırlatıcı: {when}',
   'reminder.title.setFor': '{when}. Elembi açıkken hatırlatılır.',
   'reminder.title.updated': 'Hatırlatıcı güncellendi',
-  'reminder.title.now': 'İzleme vakti geldi.'
+  'reminder.title.now': 'İzleme vakti geldi.',
+  'set.nav.reminders': 'Hatırlatıcılar',
+  'reminder.list.lead': 'Kurduğun hatırlatıcılar, en yakını başta. Elembi açıkken hatırlatılır.',
+  'reminder.list.none': 'Kurulu hatırlatıcı yok. Film ve dizi sayfasındaki zilden, bir maçın ya da programın yanındaki zilden kurabilirsin.',
+  'reminder.list.remove': '{title} hatırlatıcısını kaldır'
 } as const
