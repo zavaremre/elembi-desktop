@@ -15,7 +15,7 @@ const LEADING_LABEL = /^\s*(?:[[(]\s*([a-z]{2})\s*[\])]|([a-z]{2})\s*[|:\-/]|([a
 const TRAILING_LABEL = /[|:\-/]\s*([a-z]{2})\s*$/i
 
 /** The country a group is labelled with ("DE | KINO" → "de"), or null; a code inside the name is a word. */
-function groupCountry(groupName: string): string | null {
+export function groupCountry(groupName: string): string | null {
   const leading = LEADING_LABEL.exec(groupName)
   if (leading) {
     const [, bracketed, separated, bare] = leading
@@ -26,7 +26,8 @@ function groupCountry(groupName: string): string | null {
   return trailing && COUNTRIES.has(trailing) ? trailing : null
 }
 
-function normalizeForSearch(text: string): string {
+/** Folded as the phones fold a search: dotted and dotless i alike, no accents, no punctuation. */
+export function normalizeForSearch(text: string): string {
   return text
     .replace(/[İIı]/g, 'i')
     .normalize('NFD')

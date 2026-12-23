@@ -1,33 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useT } from '@/i18n'
-import { ChannelCard } from '@/components/ChannelCard'
-import { LiveHero } from '@/components/LiveHero'
-import { Row } from '@/components/Row'
+import type { RefObject } from 'react'
+import { useLocale, useT } from '@/i18n'
 import { AdultLockedCard } from '@/components/AdultLockedCard'
+import { ChannelDay } from '@/components/live/ChannelDay'
+import { ChannelList } from '@/components/live/ChannelList'
+import { GroupList } from '@/components/live/GroupList'
+import { LiveTvSkeleton } from '@/components/live/LiveTvSkeleton'
+import { PreviewFrame } from '@/components/live/PreviewFrame'
+import { ProgrammeDetails } from '@/components/live/ProgrammeDetails'
 import { useAdultGate } from '@/hooks/useAdultGate'
-import { adultGroups } from '@/lib/adult'
-import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
-import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { useChannelDay } from '@/hooks/useChannelDay'
 import type { Favorites } from '@/hooks/useFavorites'
-import { isNoticeGroup, isRealChannel, isSportChannel } from '@/lib/channels'
-import type { Channel, RecentChannel } from '@shared/types'
+import { useLivePreview } from '@/hooks/useLivePreview'
+import { useNow } from '@/hooks/useNow'
+import type { Playback } from '@/hooks/usePlayback'
+import type { PreviewDock } from '@/hooks/usePreviewDock'
+import type { Reminders } from '@/hooks/useReminders'
+import { useTitleMeta } from '@/hooks/useTitleMeta'
+import { firstChannel, liveGroups, openGroup } from '@/lib/liveGroups'
+import { programmeFilm } from '@/lib/programmeFilm'
+import type { ProviderIndex } from '@/lib/providerIndex'
+import { nowNextAt } from '@/lib/recent'
+import { regionName, regionNames } from '@/lib/regionName'
+import type { Channel, Genre, RecentChannel, VodItem } from '@shared/types'
 
-/** Cards in one row; a longer category ends in "See all" for its full grid. */
-const ROW_LIMIT = 30
-/** Cards drawn at first in a category's full grid, and added per step as it scrolls. */
-const PAGE_SIZE = 60
-/** A row is drawn once it comes this close to the window, so a provider's hundreds of rows cost nothing. */
-const ROW_MARGIN = '600px 0px'
-/** The pointer rests this long on a card before the hero follows it (LivePage.kt HERO_FOLLOW_MS). */
-const HERO_FOLLOW_MS = 250
-
-interface Section {
-  key: string
-  title: string
-  channels: Channel[]
-  /** An adult group before the over-18 answer: one asking card in place of its channels. */
-  locked?: boolean
-}
+/** How often the times left and the progress lines move on. */
+const CLOCK_MS = 30_000
+/** A country's name past this many letters is cut in the groups' column: "ABD" then, though never "BK" for Britain. */
+const LONG_COUNTRY = 20
 
 interface LiveTvPageProps {
   channels: Channel[]
@@ -35,217 +35,138 @@ interface LiveTvPageProps {
   favorites: Favorites
   /* A failed or held channel list with nothing to show is App's one notice in place of the page (PageProblem). */
   loading: boolean
-  onPlay: (channel: Channel) => void
+  playback: Pick<Playback, 'target' | 'mode' | 'previewFull' | 'previewChannel' | 'closePreview' | 'close' | 'tryAnyway'>
+  /** Where the player finds the page's preview frame. */
+  dock: RefObject<PreviewDock | null>
+  reminders: Reminders
+  /** The provider's catalogue, to tell which film a programme is. */
+  providerIndex: Pick<ProviderIndex, 'findAll'>
+  genres: readonly Genre[]
+  /** Plays a channel in full. */
+  onWatch: (channel: Channel) => void
+  onOpenFilm: (film: VodItem) => void
 }
 
 /**
- * The Live TV page as on the TV (apps/tv-android live/LivePage.kt): the channel watched last as the hero,
- * then rows of channel cards: the favourite channels, the sport channels, and one row per provider
- * category, a sport channel not shown again under its category. The hero follows the card the pointer
- * rests on, as it follows focus on the TV; a click plays.
+ * Live TV as a guide to go through: the groups, the open group's channels with what each shows now, and the picked
+ * channel's picture, programme and evening. Opening the page and pointing at things ask the panel for nothing; a
+ * picked channel opens the line's one stream, in the page's frame (useLivePreview).
  */
-export function LiveTvPage({ channels, recentChannels, favorites, loading, onPlay }: LiveTvPageProps): React.JSX.Element {
+export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
+  const { channels, recentChannels, favorites, loading, playback, dock, reminders, providerIndex, genres, onWatch, onOpenFilm } = props
   const t = useT()
+  const locale = useLocale()
   const adult = useAdultGate()
-  const hideAdult = !adult.confirmed
-  const [group, setGroup] = useState<string | null>(null)
-  const [heroId, setHeroId] = useState<number | null>(null)
-  const [shown, setShown] = useState(PAGE_SIZE)
-  const follow = useRef<number | undefined>(undefined)
+  const now = useNow(CLOCK_MS)
+  const titleMeta = useTitleMeta(genres)
+  const preview = useLivePreview(playback, onWatch)
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [pickedId, setPickedId] = useState<number | null>(null)
 
-  useEffect(() => () => window.clearTimeout(follow.current), [])
-
-  const sections = useMemo((): Section[] => {
-    const real = channels.filter((channel) => isRealChannel(channel.name))
-    /* Until the over-18 answer an adult channel is in no mixed row; a group of nothing else keeps its row, locked. */
-    const lockedGroups = hideAdult ? adultGroups(real) : new Set<string>()
-    const shown = hideAdult ? real.filter((channel) => !channel.adult) : real
-    const sport = shown.filter(isSportChannel)
-    const sportIds = new Set(sport.map((channel) => channel.id))
-    const starred = new Set(favorites.rows.filter((row) => row.kind === 'live').map((row) => row.id))
-    const byGroup = new Map<string, Channel[]>()
-    for (const channel of real) {
-      if (sportIds.has(channel.id) || isNoticeGroup(channel.group)) continue
-      if (hideAdult && channel.adult && !lockedGroups.has(channel.group)) continue
-      const list = byGroup.get(channel.group)
-      if (list) list.push(channel)
-      else byGroup.set(channel.group, [channel])
+  /* Thousands of channels: sorted into groups only when one of these changes, not on every tick of the clock. */
+  const groups = useMemo(() => {
+    const regions = regionNames(locale)
+    const shortRegions = regionNames(locale, 'short')
+    const country = (code: string): string | null => {
+      const name = regionName(regions, code)
+      return name && name.length > LONG_COUNTRY ? (regionName(shortRegions, code) ?? name) : name
     }
-    const favourite = shown.filter((channel) => starred.has(channel.id))
-    return [
-      ...(favourite.length ? [{ key: '\u0000favourites', title: t('live.favouriteChannels'), channels: favourite }] : []),
-      ...(sport.length ? [{ key: '\u0000sport', title: t('row.sportChannels'), channels: sport }] : []),
-      ...[...byGroup].map(([name, list]) => ({ key: name, title: name || t('live.channels'), channels: list, locked: lockedGroups.has(name) }))
-    ]
-  }, [channels, favorites.rows, t, hideAdult])
+    return liveGroups({
+      channels,
+      favouriteIds: new Set(favorites.rows.filter((row) => row.kind === 'live').map((row) => row.id)),
+      recentIds: recentChannels.map((entry) => entry.id),
+      hideAdult: !adult.confirmed,
+      labels: {
+        favourites: t('fav.title'),
+        recent: t('live.recent'),
+        sport: t('nav.sports'),
+        unnamed: t('live.channels'),
+        /* A panel's "AR" is the Arabic channels, not Argentina's. */
+        country: (code) => (code === 'ar' ? t('live.arabic') : country(code))
+      }
+    })
+  }, [channels, favorites.rows, recentChannels, adult.confirmed, locale, t])
 
-  const last = useMemo(() => {
-    const byId = new Map(channels.map((channel) => [channel.id, channel]))
-    return (
-      recentChannels
-        .flatMap((entry) => byId.get(entry.id) ?? [])
-        .find((channel) => isRealChannel(channel.name) && !(hideAdult && channel.adult)) ?? null
-    )
-  }, [channels, recentChannels, hideAdult])
-
-  const hovered = channels.find((channel) => channel.id === heroId)
-  const hero =
-    (hovered && !(hideAdult && hovered.adult) ? hovered : null) ?? last ?? sections.find((section) => !section.locked)?.channels[0] ?? null
-  const heroFavorite = hero ? favorites.has({ kind: 'live', id: hero.id }) : false
-
-  const followWith = (channel: Channel): void => {
-    window.clearTimeout(follow.current)
-    follow.current = window.setTimeout(() => setHeroId(channel.id), HERO_FOLLOW_MS)
-  }
-
-  const listed = useMemo(
-    () => sections.find((section) => section.key === group && !section.locked)?.channels ?? [],
-    [sections, group]
+  const visible = useMemo(
+    () => new Map([...groups.home, ...groups.foreign].filter((group) => !group.isLocked).flatMap((group) => group.channels.map((channel) => [channel.id, channel]))),
+    [groups]
   )
-  const hasMore = group !== null && shown < listed.length
-  const sentinelRef = useInfiniteScroll({ onMore: () => setShown((n) => n + PAGE_SIZE), enabled: hasMore, drawn: shown })
+  /* Nothing picked yet: the channel in the small window, else the one watched last, else the first one. */
+  const playingId = playback.target?.kind === 'live' ? playback.target.id : null
+  const selected = visible.get(pickedId ?? -1) ?? visible.get(playingId ?? -1) ?? firstChannel(groups)
+  const group = openGroup(groups, openKey, selected?.id ?? null)
+  const entries = useChannelDay(selected?.id ?? null, now)
 
-  if (loading && channels.length === 0) {
-    return (
-      <main aria-busy="true" className="shell px-[var(--pad)] pt-8">
-        <p className="text-14 font-medium text-tx3">{t('search.loading')}</p>
-      </main>
-    )
-  }
-
-  return (
-    <>
-      <LiveHero
-        channel={hero}
-        favorite={heroFavorite}
-        onPlay={() => hero && onPlay(hero)}
-        onToggleFavorite={() => hero && favorites.toggle({ kind: 'live', id: hero.id, title: hero.name, image: hero.logo })}
-      />
-
-      <main className="shell relative pb-[calc(var(--u)*96)]">
-        {group !== null ? (
-          <>
-            <div className="flex items-center gap-[calc(var(--u)*12)] px-[var(--pad)] pt-[calc(var(--u)*40)] pb-[calc(var(--u)*20)]">
-              <button
-                type="button"
-                className="chip"
-                onClick={() => {
-                  setGroup(null)
-                  setShown(PAGE_SIZE)
-                }}
-              >
-                {t('live.allCategories')}
-              </button>
-              <span className="chip is-on" aria-current="true">
-                {sections.find((section) => section.key === group)?.title}
-              </span>
-            </div>
-            <ChannelGrid channels={listed.slice(0, shown)} onPlay={onPlay} onHover={followWith} />
-          </>
-        ) : (
-          sections.map((section, index) =>
-            section.locked ? (
-              <Row key={section.key} title={section.title} skeleton="still">
-                <AdultLockedCard count={section.channels.length} onAsk={() => adult.request(() => undefined)} />
-              </Row>
-            ) : (
-            <ChannelRow
-              key={section.key}
-              title={section.title}
-              channels={section.channels.slice(0, ROW_LIMIT)}
-              eager={index < 2}
-              onSeeAll={
-                section.channels.length > ROW_LIMIT
-                  ? () => {
-                      setGroup(section.key)
-                      setShown(PAGE_SIZE)
-                    }
-                  : undefined
-              }
-              onPlay={onPlay}
-              onHover={followWith}
-            />
-            )
-          )
-        )}
-        <div ref={sentinelRef} className="h-px" aria-hidden="true" />
-      </main>
-    </>
-  )
-}
-
-interface ChannelRowProps {
-  title: string
-  channels: Channel[]
-  /** Drawn at once; other rows wait until they come near the window. */
-  eager?: boolean
-  onSeeAll?: () => void
-  onPlay: (channel: Channel) => void
-  onHover: (channel: Channel) => void
-}
-
-/** One row. Its cards and their guide are drawn once it nears the window. */
-function ChannelRow({ title, channels, eager, onSeeAll, onPlay, onHover }: ChannelRowProps): React.JSX.Element {
-  const [near, setNear] = useState(Boolean(eager))
-  const holder = useRef<HTMLDivElement>(null)
-
+  const isFull = playback.target !== null && playback.mode === 'full'
+  const focused = useRef<HTMLElement | null>(null)
+  /* The page is inert under the full player; coming back, the keyboard goes on from where it was. */
   useEffect(() => {
-    const node = holder.current
-    if (near || !node) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setNear(true)
-      },
-      { root: document.getElementById('page'), rootMargin: ROW_MARGIN }
+    if (!isFull) return
+    return () => focused.current?.focus({ preventScroll: true })
+  }, [isFull])
+
+  if (loading && channels.length === 0) return <LiveTvSkeleton />
+  if (!group || (!selected && !group.isLocked)) {
+    return (
+      <main className="shell px-[var(--pad)] pt-3">
+        <h1 className="live-heading">{t('nav.live')}</h1>
+        <p className="mt-3 text-14 text-tx2">{t('live.empty')}</p>
+      </main>
     )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [near])
+  }
+
+  const pick = (channel: Channel): void => {
+    setPickedId(channel.id)
+    preview.pick(channel)
+  }
+  const watch = (channel: Channel): void => {
+    setPickedId(channel.id)
+    preview.watch(channel)
+  }
+
+  const programme = selected && !selected.adult ? nowNextAt(entries ?? [], now).now : null
+  const film = programme ? programmeFilm(programme, providerIndex) : null
+  const held = playback.previewFull && playback.previewFull.channelId === selected?.id ? playback.previewFull : null
 
   return (
-    <div ref={holder} className={near ? undefined : 'min-h-[calc(var(--u)*330)]'}>
-      {near ? (
-        <GuidedRow title={title} channels={channels} onSeeAll={onSeeAll} onPlay={onPlay} onHover={onHover} />
-      ) : (
-        <h2 className="section-title px-[var(--pad)]">{title}</h2>
-      )}
-    </div>
-  )
-}
+    <main inert={isFull} onFocus={(event) => (focused.current = event.target)} className="live-page shell">
+      <GroupList groups={groups} openKey={group.key} onOpen={setOpenKey} />
 
-function GuidedRow({ title, channels, onSeeAll, onPlay, onHover }: Omit<ChannelRowProps, 'eager'>): React.JSX.Element {
-  /* What each card shows now, from the XMLTV guide on disk: never a panel request. */
-  const guide = useRecentGuide(channels.map((channel) => channel.id))
-  return (
-    <Row title={title} skeleton="still" onSeeAll={onSeeAll}>
-      {channels.map((channel) => (
-        <ChannelCard
-          key={channel.id}
-          channel={channel}
-          guide={guide.get(channel.id) ?? null}
-          onPlay={() => onPlay(channel)}
-          onHover={() => onHover(channel)}
-        />
-      ))}
-    </Row>
-  )
-}
+      <div className="live-panel">
+        {group.isLocked ? (
+          <AdultLockedCard count={group.channels.length} onAsk={() => adult.request(() => undefined)} />
+        ) : (
+          <ChannelList key={group.key} group={group} selectedId={selected?.id ?? null} now={now} onPick={pick} onWatch={watch} />
+        )}
+      </div>
 
-/** A category's full list, as a grid of the same cards. */
-function ChannelGrid({ channels, onPlay, onHover }: { channels: Channel[]; onPlay: (channel: Channel) => void; onHover: (channel: Channel) => void }): React.JSX.Element {
-  const guide = useRecentGuide(channels.map((channel) => channel.id))
-  return (
-    <div className="grid grid-cols-[repeat(var(--wides),minmax(0,1fr))] gap-[var(--rail-gap)] px-[var(--pad)]">
-      {channels.map((channel) => (
-        <ChannelCard
-          key={channel.id}
-          channel={channel}
-          guide={guide.get(channel.id) ?? null}
-          layout="grid"
-          onPlay={() => onPlay(channel)}
-          onHover={() => onHover(channel)}
-        />
-      ))}
-    </div>
+      {selected ? (
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <PreviewFrame
+            channelId={selected.id}
+            channelName={selected.name}
+            dock={dock}
+            isPlaying={playback.mode === 'preview' && preview.isPlaying(selected.id)}
+            isWaiting={preview.waitingId === selected.id}
+            held={held}
+            onStart={() => pick(selected)}
+            onRetry={playback.tryAnyway}
+          />
+          <div key={selected.id} className="live-scroll live-details">
+            <ProgrammeDetails
+              channel={selected}
+              entries={entries}
+              now={now}
+              filmMeta={film ? titleMeta(film) : null}
+              isFavorite={favorites.has({ kind: 'live', id: selected.id })}
+              onToggleFavorite={() => favorites.toggle({ kind: 'live', id: selected.id, title: selected.name, image: selected.logo })}
+              onWatch={() => watch(selected)}
+              onOpenFilm={film ? () => onOpenFilm(film) : null}
+            />
+            {entries ? <ChannelDay channel={selected} entries={entries} now={now} reminders={reminders} /> : null}
+          </div>
+        </div>
+      ) : null}
+    </main>
   )
 }

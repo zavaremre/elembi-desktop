@@ -31,8 +31,11 @@ export interface Playback {
   setMode: (mode: PlayerMode) => void
   close: () => void
   playChannel: (channel: Channel) => void
-  /** Plays a channel in the Live TV page's own frame. The same stream goes on when the mode changes. */
-  previewChannel: (channel: Channel) => void
+  /**
+   * Plays a channel in the Live TV page's own frame. The same stream goes on when the mode changes. Settles once the
+   * channel has opened, waits for a free connection (previewFull) or was called off.
+   */
+  previewChannel: (channel: Channel) => Promise<void>
   /** The preview's stream ends, or never starts: another channel was picked, or the page was left. */
   closePreview: () => void
   /** A preview watched for a while counts as a channel watched. */
@@ -170,9 +173,9 @@ export function usePlayback(): Playback {
   }, [keepAsRecent, resetQueue, start])
 
   /* Not kept as recent: a look through the channels would fill the row with ones nobody watched. */
-  const previewChannel = useCallback((channel: Channel): void => {
+  const previewChannel = useCallback((channel: Channel): Promise<void> => {
     resetQueue()
-    void start(channelTarget(channel), 'preview')
+    return start(channelTarget(channel), 'preview')
   }, [resetQueue, start])
 
   const closePreview = useCallback((): void => {

@@ -1,3 +1,4 @@
+import { normalizeForSearch } from '@shared/titleTwins'
 import type { Channel } from '@shared/types'
 
 /** Names are already cleaned in the main process, so these match the display form. */
@@ -44,19 +45,9 @@ const NOTICE_GROUPS = new Set([
   'notices'
 ])
 
-/** Folded as the phones fold a search: Turkish dotted and dotless i alike, no accents, no punctuation. */
-const foldGroup = (name: string): string =>
-  name
-    .replace(/[İIı]/g, 'i')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-
 /** Whether a channel group is the provider's notice board ("info", "Duyuru") rather than channels. */
 export function isNoticeGroup(group: string): boolean {
-  return NOTICE_GROUPS.has(foldGroup(group))
+  return NOTICE_GROUPS.has(normalizeForSearch(group))
 }
 
 /** How a channel is sent or where, at either end of its name: "TR:", "HD", "FHD", "4K", "(Yedek)". */

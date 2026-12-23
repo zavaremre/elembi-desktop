@@ -7,8 +7,8 @@ interface AdultLockedCardProps {
 }
 
 /**
- * An adult Live TV group before the over-18 answer: one card in place of its channels, sized as a channel card
- * (the TVs' asking card, apps/native TvAdultRow.tsx). No logo, name or programme of the channels shows on it.
+ * An adult Live TV group before the over-18 answer: the question in place of its channels, filling their panel (the
+ * TVs' asking card, apps/native TvAdultRow.tsx). No logo, name or programme of the channels shows on it.
  */
 export function AdultLockedCard({ count, onAsk }: AdultLockedCardProps): React.JSX.Element {
   const t = useT()
@@ -17,13 +17,11 @@ export function AdultLockedCard({ count, onAsk }: AdultLockedCardProps): React.J
       type="button"
       onClick={onAsk}
       aria-label={`${t('adult.title')}, ${t('live.channelCount', { n: count })}. ${t('adult.show')}`}
-      className="flex h-[max(200px,calc(var(--u)*262))] w-[var(--wide-w)] flex-none flex-col justify-between rounded-[var(--radius-card)] border border-white/12 bg-surf px-[calc(var(--u)*22)] py-[calc(var(--u)*20)] text-left transition-[transform,background-color,box-shadow] duration-150 hover:scale-[1.035] hover:bg-surf2 hover:shadow-[0_0_0_calc(var(--u)*4)_#fff] motion-reduce:transition-none motion-reduce:hover:scale-100"
+      className="flex w-full flex-1 flex-col items-center justify-center gap-1.5 rounded-[16px] px-6 text-center transition-colors hover:bg-white/5"
     >
-      <span className="text-[max(22px,calc(var(--u)*34))] font-semibold text-live">18+</span>
-      <span>
-        <span className="block text-16 font-semibold">{t('adult.title')}</span>
-        <span className="mt-[calc(var(--u)*6)] block text-12 font-medium text-white/70">{t('adult.show')}</span>
-      </span>
+      <span className="live-heading">18+</span>
+      <span className="text-16 font-semibold">{t('adult.title')}</span>
+      <span className="text-14 font-medium text-tx2">{t('adult.show')}</span>
     </button>
   )
 }

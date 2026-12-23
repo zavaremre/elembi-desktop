@@ -1,4 +1,5 @@
 import { useLocale, useT, type Key } from '@/i18n'
+import { regionName, regionNames } from '@/lib/regionName'
 import type { Match, Sport } from '@shared/types'
 
 export const SPORT_LABEL: Record<Sport, Key> = {
@@ -21,27 +22,6 @@ const HOME_NATIONS: Record<string, Key> = {
   'gb-sct': 'region.gbSct',
   'gb-wls': 'region.gbWls',
   'gb-nir': 'region.gbNir'
-}
-
-/** The country names in the interface's language, where the runtime has them. */
-function regionNames(locale: string): Intl.DisplayNames | null {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'region' })
-  } catch {
-    return null
-  }
-}
-
-/** A two-letter country code as its name; "uk"/"en" are Britain's, anything else unknown is left out. */
-function regionName(names: Intl.DisplayNames | null, code: string): string | null {
-  const region = code === 'uk' || code === 'en' ? 'GB' : code.toUpperCase()
-  if (!names || !/^[A-Z]{2}$/.test(region)) return null
-  try {
-    const name = names.of(region)
-    return name && name !== region ? name : null
-  } catch {
-    return null
-  }
 }
 
 type Competitive = Pick<Match, 'league' | 'sport'> & { leagueCountry?: string | null }

@@ -810,7 +810,13 @@ export function App(): React.JSX.Element {
             favorites={shownFavorites}
             recentChannels={recentHistory.channels}
             loading={data.allChannels.loading}
-            onPlay={playChannel}
+            playback={playback}
+            dock={previewDock}
+            reminders={reminders}
+            providerIndex={data.providerIndex}
+            genres={data.genres.data ?? NO_GENRES}
+            onWatch={playChannel}
+            onOpenFilm={openVod}
           />
         ) : browser ? (
           <ProviderBrowser

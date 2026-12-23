@@ -1,3 +1,4 @@
+import { REPLAY_WORDS } from '../shared/replayWords'
 import type { AudioVariant, FixtureTag, Sport } from '../shared/types'
 
 const ENTITIES: Record<string, string> = {
@@ -26,7 +27,7 @@ export function decodeXmlText(value: string): string {
 const LIVE_MARKER = /(?<!\p{L})(CANL[Iı]|LIVE|EN DIRECT|(?:EN )?DIRECTO|EN VIVO|(?:IN )?DIRETTA|AO VIVO)(?!\p{L})/iu
 const MARKERS: { re: RegExp; tag: FixtureTag }[] = [
   { re: LIVE_MARKER, tag: 'live' },
-  { re: /(?<!\p{L})(BANT|TEKRA?R|TKR|REPLAY|RE-?LIVE|RE-?RUN|WDH|WIEDERHOLUNG|REDIFFUSION|DIFERIDO|REPLICA|REPETICI[OÓ]N|\(T\))(?!\p{L})/iu, tag: 'replay' },
+  { re: REPLAY_WORDS, tag: 'replay' },
   { re: /(?<!\p{L})(GEN[İIı]Ş?\s*[ÖO]ZET|[ÖO]ZET|HIGHLIGHTS)(?!\p{L})/iu, tag: 'highlights' }
 ]
 
@@ -71,7 +72,6 @@ const GLUED_HEADING = /^.*?(?:kar[şs][ıi]la[şs]mas[ıi]|m[üu]sabakas[ıi])\s
 /** Marks a panel or a guide writes for "live" that are no word: "ᴸᶦᵛᵉ", "(L)", "[LIVE]", a red dot. */
 const LIVE_MARK = /ᴸᶦᵛᵉ|ᴸᴵⱽᴱ|🔴|\((?:L|LIVE)\)|\[(?:L|LIVE)\]/giu
 const LIVE_WORDS = new RegExp(LIVE_MARKER.source, 'giu')
-const REPLAY_WORDS = MARKERS[1]?.re ?? /(?!)/u
 
 /**
  * A title as a guide writes a game shown again ("Arsenal - Chelsea / Tekrar"), for a listing the sports feed

@@ -2,7 +2,7 @@ import { candidateVariants, parseName } from './match'
 import { titleKeys } from '@shared/title'
 import type { TmdbItem, VodItem } from '@shared/types'
 
-interface Entry {
+export interface IndexedTitle {
   item: VodItem
   year: number | null
 }
@@ -20,6 +20,8 @@ export interface ProviderIndex {
    * to the series of the same name.
    */
   find: (titles: (string | null | undefined)[], year: number | null, kind?: VodItem['kind']) => VodItem | null
+  /** Every entry of a kind under a name with the year each carries, for a caller that must know whether they agree. */
+  findAll: (title: string, kind: VodItem['kind']) => IndexedTitle[]
   has: (item: TmdbItem) => boolean
 }
 
@@ -28,12 +30,12 @@ export interface ProviderIndex {
  * rails. It is indexed once per refresh instead.
  */
 export function buildProviderIndex(pool: VodItem[]): ProviderIndex {
-  const byKey = new Map<string, Entry[]>()
+  const byKey = new Map<string, IndexedTitle[]>()
 
   for (const item of pool) {
     for (const variant of candidateVariants(item.name)) {
       for (const key of titleKeys(variant)) {
-        const entry: Entry = { item, year: variant.year }
+        const entry: IndexedTitle = { item, year: variant.year }
         const bucket = byKey.get(key)
         if (bucket) bucket.push(entry)
         else byKey.set(key, [entry])
@@ -71,6 +73,9 @@ export function buildProviderIndex(pool: VodItem[]): ProviderIndex {
   return {
     size: byKey.size,
     find,
+    findAll: (title, kind) => [
+      ...new Set(titleKeys(parseName(title)).flatMap((key) => (byKey.get(key) ?? []).filter((entry) => entry.item.kind === kind)))
+    ],
     has: (item) =>
       find(
         [item.title, item.originalTitle, item.catalogueTitle],
