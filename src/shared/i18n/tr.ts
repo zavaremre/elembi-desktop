@@ -932,5 +932,6 @@ export const tr = {
   'set.nav.reminders': 'Hatırlatıcılar',
   'reminder.list.lead': 'Kurduğun hatırlatıcılar, en yakını başta. Elembi açıkken hatırlatılır.',
   'reminder.list.none': 'Kurulu hatırlatıcı yok. Film ve dizi sayfasındaki zilden, bir maçın ya da programın yanındaki zilden kurabilirsin.',
-  'reminder.list.remove': '{title} hatırlatıcısını kaldır'
+  'reminder.list.remove': '{title} hatırlatıcısını kaldır',
+  'menu.guide': 'Yayın akışı'
 } as const

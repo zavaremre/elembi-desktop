@@ -5,8 +5,11 @@ import { ContinueCard } from './ContinueCard'
 import { RecentChannelCard } from './RecentChannelCard'
 import type { Favorites } from '@/hooks/useFavorites'
 import { useRecentGuide } from '@/hooks/useRecentGuide'
+import { useShareText } from '@/hooks/useShareText'
+import { useTitleReminders } from '@/hooks/useTitleReminders'
+import { shareText } from '@/lib/shareText'
 import { isFinished } from '@shared/watched'
-import { titleWithoutYear } from '@shared/title'
+import { splitTitleYear, titleWithoutYear } from '@shared/title'
 import type { CardLayout } from './PosterCard'
 import type { RecentEntry } from '@/lib/recent'
 import type { Channel, Favorite, Progress, VodItem } from '@shared/types'
@@ -15,6 +18,8 @@ import type { Channel, Favorite, Progress, VodItem } from '@shared/types'
 export interface RecentActions {
   onPlayProgress: (item: Progress) => void
   onPlayChannel: (channel: Channel) => void
+  /** The channel's guide: Live TV standing on it, not playing. */
+  onOpenChannel: (channel: Channel) => void
   /** The title's own page at the provider. */
   onOpenVod: (item: VodItem) => void
   onForgetProgress: (key: string) => void
@@ -47,13 +52,13 @@ export function RecentCards({ entries, layout = 'rail', vod, series, favorites, 
   const t = useT()
   const [menu, setMenu] = useState<OpenMenu | null>(null)
   const guide = useRecentGuide(entries.flatMap((entry) => (entry.kind === 'channel' ? [entry.channel.id] : [])))
+  const reminders = useTitleReminders()
+  const share = useShareText()
   const closeMenu = useCallback(() => {
-    setMenu((open) => {
-      /* Back to the card it came from, as a menu does; after this render, so the card is still there. */
-      if (open) window.requestAnimationFrame(() => open.origin.isConnected && open.origin.focus())
-      return null
-    })
-  }, [])
+    /* Back to the card it came from, as a menu does, and before the item runs: a dialog it opens takes the focus from there. */
+    menu?.origin.focus()
+    setMenu(null)
+  }, [menu])
 
   /* The provider's own page for a title in the row: a film by its id, a series by its name (progress keeps the episode). */
   const pageFor = (item: Progress): VodItem | null =>
@@ -67,17 +72,23 @@ export function RecentCards({ entries, layout = 'rail', vod, series, favorites, 
 
   const play = (item: Progress): void => actions.onPlayProgress(isFinished(item) ? { ...item, position: 0 } : item)
 
-  /** The phones' set (useCardActions.ts): play, details, favourite, and out of the row; plus counting it as seen. */
+  /** What the title's own page offers beside playing it. An adult title has no reminder: its name would come up over any page. */
+  const pageItems = (page: VodItem): CardMenuItem[] => {
+    const { title, year } = splitTitleYear(page.name)
+    return [
+      { key: 'details', label: t('hero.details'), run: () => actions.onOpenVod(page) },
+      favoriteItem(page.kind === 'series' ? 'series' : 'vod', page.id, page.name, page.cover),
+      ...(page.adult ? [] : [{ key: 'remind', label: t('match.remind'), run: () => reminders.ask(page, { title, image: page.cover }) }]),
+      { key: 'share', label: t('share.label'), run: () => share(shareText(title, year, null)) }
+    ]
+  }
+
+  /** The phones' set (useCardActions.ts): play, details, favourite, reminder, sharing, and out of the row; plus counting it as seen. */
   const openProgressMenu = (item: Progress, at: OpenMenu['at'], origin: HTMLElement): void => {
     const page = pageFor(item)
     const isSeen = isFinished(item)
     const items: CardMenuItem[] = [{ key: 'play', label: t(isSeen ? 'common.play' : 'common.resume'), run: () => play(item) }]
-    if (page) {
-      items.push(
-        { key: 'details', label: t('hero.details'), run: () => actions.onOpenVod(page) },
-        favoriteItem(page.kind === 'series' ? 'series' : 'vod', page.id, page.name, page.cover)
-      )
-    }
+    if (page) items.push(...pageItems(page))
     if (!isSeen) items.push({ key: 'watched', label: t('menu.markWatched'), run: () => actions.onMarkWatched(item.key) })
     items.push({ key: 'forget', label: t('menu.removeRecent'), danger: true, run: () => actions.onForgetProgress(item.key) })
     setMenu({ label: t('menu.cardOptions', { name: titleWithoutYear(item.title) }), items, at, origin })
@@ -88,6 +99,7 @@ export function RecentCards({ entries, layout = 'rail', vod, series, favorites, 
       label: t('menu.cardOptions', { name: channel.name }),
       items: [
         { key: 'play', label: t('common.play'), run: () => actions.onPlayChannel(channel) },
+        { key: 'guide', label: t('menu.guide'), run: () => actions.onOpenChannel(channel) },
         favoriteItem('live', channel.id, channel.name, channel.logo),
         { key: 'forget', label: t('menu.removeRecent'), danger: true, run: () => actions.onForgetRecentChannel(channel.id) }
       ],

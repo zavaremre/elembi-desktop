@@ -926,5 +926,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.nav.reminders': 'Reminders',
   'reminder.list.lead': 'The reminders you have set, the soonest first. You will be told while Elembi is open.',
   'reminder.list.none': 'No reminders set. Set one with the bell on a film or series page, or beside a match or a programme.',
-  'reminder.list.remove': 'Remove the reminder for {title}'
+  'reminder.list.remove': 'Remove the reminder for {title}',
+  'menu.guide': 'TV guide'
 }

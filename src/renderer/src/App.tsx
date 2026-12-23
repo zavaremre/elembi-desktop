@@ -440,15 +440,6 @@ export function App(): React.JSX.Element {
     else playback.playProgress(item)
   }
 
-  const recentActions: RecentActions = {
-    onPlayProgress: playProgress,
-    onPlayChannel: playChannel,
-    onOpenVod: openVod,
-    onForgetProgress: playback.forgetProgress,
-    onMarkWatched: playback.markWatched,
-    onForgetRecentChannel: playback.forgetRecentChannel
-  }
-
   const goSection = (next: Section): void => {
     setLiveGroup(null)
     setLiveChannel(null)
@@ -478,6 +469,16 @@ export function App(): React.JSX.Element {
     }
     if (channel.adult) adultGate.request(open)
     else open()
+  }
+
+  const recentActions: RecentActions = {
+    onPlayProgress: playProgress,
+    onPlayChannel: playChannel,
+    onOpenChannel: openLiveChannel,
+    onOpenVod: openVod,
+    onForgetProgress: playback.forgetProgress,
+    onMarkWatched: playback.markWatched,
+    onForgetRecentChannel: playback.forgetRecentChannel
   }
 
   const reminderOpener = (reminder: AnyReminder): (() => void) | null => {

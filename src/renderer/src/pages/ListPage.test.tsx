@@ -47,6 +47,7 @@ function mount(view: ListView, loading = false) {
         recentActions={{
           onPlayProgress: vi.fn(),
           onPlayChannel: vi.fn(),
+          onOpenChannel: vi.fn(),
           onOpenVod: vi.fn(),
           onForgetProgress: vi.fn(),
           onMarkWatched: vi.fn(),
