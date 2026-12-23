@@ -1014,7 +1014,7 @@ export function App(): React.JSX.Element {
           onUpdateDetails={updateDetails}
           mode={playback.mode}
           dock={previewDock}
-          next={playback.next ? { title: playback.next.title, sub: playback.next.sub, image: playback.next.image } : null}
+          next={playback.next ? { title: playback.next.title, sub: playback.next.sub, image: playback.next.still ?? playback.next.image } : null}
           browser={playback.browser}
           progress={playback.progress}
           onMode={playback.setMode}

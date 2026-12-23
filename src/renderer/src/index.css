@@ -36,7 +36,7 @@
   --color-tab-open: rgba(255, 255, 255, 0.18);
   --color-tab-focus: rgba(255, 255, 255, 0.3);
 
-  /* The TV's one family for headings and text: Manrope (SIL OFL). The player keeps Roboto (.player-classic). */
+  /* The TV's one family for headings and text: Manrope (SIL OFL). */
   --font-disp: 'Manrope', system-ui, sans-serif;
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -737,36 +737,598 @@
   }
 
   /*
-   * The player kept its look when the rest took the TV design (Emre, 2026-12-16): inside it the colour
-   * tokens and the focus ring are the ones it was drawn with.
+   * The video player (Emre, 2026-12-23, "Çizgi"): no panel over the picture, one line with its buttons under it, and
+   * shade only where text stands. The gutter keeps the controls inside the app's 1728 px container on a wide window.
    */
-  .player-classic {
-    font-family: 'Roboto', ui-sans-serif, system-ui, sans-serif;
-    --color-ink: #08080c;
-    --color-ink2: #0e0f15;
-    --color-surf: #15171f;
-    --color-surf2: #1c1f29;
-    --color-tx: #f7f8fb;
-    --color-tx2: #a8aebe;
-    --color-tx3: #6e7486;
-    --color-acc: #00d8ff;
-    --color-accd: #0094c9;
-    --color-live: #ff2047;
-    --color-score: #19e57a;
-    --color-rec: #ff6b2c;
-    --color-glass: rgba(8, 8, 12, 0.6);
-    letter-spacing: normal;
+  .player {
+    --gutter: max(clamp(24px, 3.34vw, 48px), calc((100vw - 1728px) / 2));
+    --foot: 28px;
   }
-  .player-classic h1,
-  .player-classic h2,
-  .player-classic h3,
-  .player-classic .disp {
-    font-family: 'Roboto', ui-sans-serif, system-ui, sans-serif;
+  .player.has-drawer {
+    --foot: 272px;
   }
-  .player-classic :focus-visible {
-    outline: 2px solid #00d8ff;
+  .player-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: linear-gradient(180deg, rgb(0 0 0 / 0.62) 0, transparent 22%, transparent 62%, rgb(0 0 0 / 0.76) 100%);
+    pointer-events: none;
+  }
+  .player.has-drawer .player-shade {
+    background: linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.5) 0,
+      transparent 18%,
+      transparent 32%,
+      rgb(8 9 11 / 0.9) 68%,
+      var(--color-ink) 100%
+    );
+  }
+  .player-shade,
+  .player-top,
+  .player-foot {
+    transition: opacity 0.3s;
+  }
+  .player-shade.is-away,
+  .player-top.is-away,
+  .player-foot.is-away {
+    opacity: 0;
+  }
+  .player-foot.is-away,
+  .player-top.is-away .player-top-buttons {
+    pointer-events: none;
+  }
+
+  /* Below the traffic lights, which macOS draws over the picture. */
+  .player-top {
+    position: absolute;
+    top: 52px;
+    right: calc(var(--gutter) - 11px);
+    left: var(--gutter);
+    z-index: 20;
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    pointer-events: none;
+  }
+  .player-top-buttons {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    margin: -1px 0 0 auto;
+    pointer-events: auto;
+  }
+  .player-title {
+    overflow: hidden;
+    font-size: var(--text-18);
+    font-weight: 600;
+    line-height: 24px;
+    letter-spacing: -0.015em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .player-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+    color: #dfe0e3;
+    font-size: var(--text-14);
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .player-live-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-live);
+  }
+
+  .player-foot {
+    position: absolute;
+    right: var(--gutter);
+    bottom: var(--foot);
+    left: var(--gutter);
+    z-index: 10;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .player-foot {
+      transition:
+        opacity 0.3s,
+        bottom 0.3s var(--ease-out2);
+    }
+  }
+  .player-line {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 14px;
+  }
+  .player-time {
+    flex: none;
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The buttons are 44 px round, their icons 22: pulled out by the difference, the icons stand under the line's ends. */
+  .player-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 -11px;
+  }
+  .player-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .player-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: #fff;
+    transition: background-color 0.15s ease;
+  }
+  .player-button:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .player-button[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.2);
+  }
+  .player-speed {
+    margin-right: 4px;
+    font-size: var(--text-14);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The line itself: thin to look at, 20 px tall to hit. */
+  .player-seek {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 20px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .player-track {
+    position: absolute;
+    inset: 8px 0;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.28);
+  }
+  .player-track > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 2px;
+    background: #fff;
+  }
+  .player-track > .is-buffered {
+    background: rgb(255 255 255 / 0.3);
+  }
+  .player-knob {
+    position: absolute;
+    top: 3px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+    pointer-events: none;
+  }
+  /* The range input over the line is invisible, its focus ring with it: the knob shows it instead. */
+  .player-seek:has(input:focus-visible) .player-knob {
+    outline: 3px solid #fff;
     outline-offset: 3px;
+  }
+  .player-seek-time {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    padding: 3px 9px;
+    border-radius: 10px;
+    background: rgb(17 19 24 / 0.86);
+    font-size: var(--text-12);
+    font-weight: 600;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+
+  .player-volume {
+    width: 88px;
+    height: 20px;
+    margin: 0 8px 0 0;
+    appearance: none;
+    background: none;
+    cursor: pointer;
+  }
+  .player-volume::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #fff var(--fill), rgb(255 255 255 / 0.28) var(--fill));
+  }
+  .player-volume::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+  }
+  .player-volume:focus-visible {
     border-radius: 6px;
+  }
+
+  /* A menu stands over its buttons, at the end of the line. The one glass surface of the player. */
+  .player-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 26px);
+    width: min(300px, 100%);
+    max-height: calc(100vh - 252px);
+    overflow: hidden auto;
+    padding: 20px 12px 12px;
+    border-radius: 24px;
+    background: rgb(17 19 24 / 0.8);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.09),
+      0 24px 60px rgb(0 0 0 / 0.34);
+    scrollbar-width: none;
+    backdrop-filter: blur(40px) saturate(1.5);
+  }
+  .player-menu.is-wide {
+    width: min(440px, 100%);
+  }
+  .player-menu::-webkit-scrollbar {
+    display: none;
+  }
+  .player-menu-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+  }
+  .player-menu-section {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-line);
+  }
+  .player-menu-head {
+    margin-bottom: 8px;
+    padding: 0 12px;
+    color: var(--color-tx2);
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .player-menu-note {
+    padding: 4px 12px 8px;
+    color: var(--color-tx2);
+    font-size: var(--text-12);
+    font-weight: 500;
+    line-height: 18px;
+  }
+  .player-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    color: #dcdde0;
+    font-size: var(--text-14);
+    font-weight: 500;
+    line-height: 20px;
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  .player-option:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .player-option[aria-checked='true'] {
+    color: #fff;
+    font-weight: 600;
+  }
+  .player-option:disabled {
+    background: none;
+    opacity: 0.5;
+  }
+  .player-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    color: #dcdde0;
+    font-size: var(--text-14);
+    font-weight: 500;
+  }
+  .player-stepper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .player-stepper > span {
+    min-width: 56px;
+    color: #fff;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .player-stepper > button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.12);
+    color: #fff;
+    font-size: var(--text-12);
+    font-weight: 600;
+    transition: background-color 0.15s ease;
+  }
+  .player-stepper > button:hover:enabled {
+    background: rgb(255 255 255 / 0.22);
+  }
+  .player-stepper > button:disabled {
+    opacity: 0.4;
+  }
+  .player-reset {
+    margin-left: auto;
+    color: var(--color-tx2);
+    font-size: var(--text-12);
+    font-weight: 600;
+  }
+  .player-reset:hover {
+    color: #fff;
+  }
+  .player-segments,
+  .player-speeds {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 17px;
+    background: rgb(255 255 255 / 0.1);
+  }
+  .player-speeds {
+    margin: 0 12px;
+  }
+  .player-segments > button,
+  .player-speeds > button {
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 14px;
+    color: #dcdde0;
+    font-size: var(--text-12);
+    font-weight: 600;
+    transition: background-color 0.15s ease;
+  }
+  .player-speeds > button {
+    flex: 1 1 0;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .player-segments > button:hover,
+  .player-speeds > button:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .player-segments > [aria-checked='true'],
+  .player-speeds > [aria-checked='true'] {
+    background: #fff;
+    color: #14161b;
+  }
+  .player-swatches {
+    display: flex;
+    gap: 10px;
+    padding-right: 4px;
+  }
+  .player-swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+  }
+  .player-swatch[aria-checked='true'] {
+    box-shadow:
+      0 0 0 2px #15171c,
+      0 0 0 4px #fff;
+  }
+  .player-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.14);
+    color: #fff;
+    font-size: var(--text-14);
+    font-weight: 600;
+    transition: background-color 0.15s ease;
+  }
+  .player-pill:hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+  .player-pill.is-main {
+    background: #fff;
+    color: #14161b;
+  }
+  .player-pill.is-main:hover {
+    background: rgb(255 255 255 / 0.88);
+  }
+
+  /* The next episode, counting down over the end of this one; above the line, and above the drawer when it is open. */
+  .player-next {
+    position: absolute;
+    right: var(--gutter);
+    bottom: calc(var(--foot) + 108px);
+    z-index: 20;
+    display: flex;
+    gap: 16px;
+    width: 400px;
+    padding: 16px;
+    border-radius: 24px;
+    background: rgb(17 19 24 / 0.8);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.09),
+      0 24px 60px rgb(0 0 0 / 0.34);
+    backdrop-filter: blur(40px) saturate(1.5);
+  }
+
+  .player-stats {
+    position: absolute;
+    top: 118px;
+    left: var(--gutter);
+    z-index: 10;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: rgb(17 19 24 / 0.8);
+    color: var(--color-tx2);
+    font-size: var(--text-12);
+    font-weight: 500;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    backdrop-filter: blur(40px) saturate(1.5);
+  }
+
+  /* The episodes rise from below: the line and its buttons move up, the cards take their place. */
+  .player-drawer {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    left: 0;
+    height: 244px;
+  }
+  .player-drawer-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 36px;
+    margin-bottom: 8px;
+  }
+  .player-rail {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    overflow-x: auto;
+    /* 4 px round the cards for the ring of the one playing and the keyboard's. */
+    margin: 0 -6px;
+    padding: 6px;
+    scroll-padding-inline: 6px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  /* Where the gutter is the window's own edge, the cards run out of the window rather than stopping short of it. */
+  @media (max-width: 1824px) {
+    .player-rail {
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      scroll-padding-inline: var(--gutter);
+    }
+  }
+  .player-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .player-card {
+    flex: none;
+    width: 236px;
+    border-radius: 12px;
+    text-align: left;
+    scroll-snap-align: start;
+  }
+  .player-card-picture {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.08);
+  }
+  .player-card[aria-current='true'] .player-card-picture {
+    box-shadow:
+      0 0 0 2px #0d0f13,
+      0 0 0 4px #fff;
+  }
+  .player-card:hover .player-card-picture::after {
+    position: absolute;
+    inset: 0;
+    background: rgb(255 255 255 / 0.08);
+    content: '';
+  }
+  .player-card-line {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.32);
+  }
+  .player-card-line > span {
+    display: block;
+    height: 100%;
+    background: #fff;
+  }
+  .player-card-name,
+  .player-card-note {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .player-card-name {
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .player-card-note {
+    color: var(--color-tx2);
+    font-size: var(--text-12);
+    font-weight: 500;
+    line-height: 18px;
+  }
+  .player-seasons {
+    position: relative;
+  }
+  .player-seasons .title-picker {
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px 0 16px;
+    border-radius: 18px;
+    background: rgb(255 255 255 / 0.12);
+    font-size: var(--text-14);
+    font-weight: 600;
+  }
+  .player-seasons .title-picker:hover,
+  .player-seasons .title-picker[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.2);
+  }
+  .player-seasons .title-picker > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .player-seasons .title-options {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 8px);
+    width: 240px;
+    max-height: min(420px, 50vh);
   }
 
   /* Full-bleed overlays escape #root's clip, so they carry their own. */

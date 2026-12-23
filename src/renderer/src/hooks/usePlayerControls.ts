@@ -30,6 +30,17 @@ export interface PlayerControls {
   }
 }
 
+/** What a slider moves with; every other key stays the player's while a slider has the focus. */
+const SLIDER_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
+
+/** Whether a key pressed on this element is the element's own, and no shortcut. */
+function isOwnKey(target: EventTarget | null, key: string): boolean {
+  if (target instanceof HTMLInputElement && target.type === 'range') return SLIDER_KEYS.has(key)
+  if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return true
+  /* Reached with Tab, a button is pressed with Space. One that was only clicked leaves Space to the picture. */
+  return key === ' ' && target instanceof HTMLButtonElement && target.matches(':focus-visible')
+}
+
 const IDLE_MS = 2800
 const SEEK_SMALL = 5
 const SEEK_BIG = 10
@@ -216,8 +227,7 @@ export function usePlayerControls(
   useEffect(() => {
     if (!enabled) return
     const onKey = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (isOwnKey(e.target, e.key)) return
       const video = videoRef.current
       if (!video) return
 

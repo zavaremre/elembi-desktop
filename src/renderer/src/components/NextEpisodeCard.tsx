@@ -32,19 +32,21 @@ export function NextEpisodeCard({ title, sub, image, seconds, onPlay, onCancel }
   }, [left])
 
   return (
-    <div className="absolute right-[var(--pad)] bottom-28 z-20 flex w-[352px] gap-3.5 rounded-[16px] border border-white/16 bg-ink2/92 p-3.5 shadow-[0_26px_60px_-20px_rgba(0,0,0,.95)] backdrop-blur-[22px]">
-      <div className="w-[116px] shrink-0">
-        <Art src={image ?? null} alt={title} shape="still" className="rounded-[10px]" />
+    <div className="player-next">
+      <div className="w-[128px] shrink-0">
+        <Art src={image ?? null} alt="" shape="still" flat className="rounded-[10px]" />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="mono text-12 tracking-[0.14em] text-acc uppercase">{t('episode.next')} · {left}</div>
-        <div className="mt-1 truncate text-14 font-bold">{title}</div>
-        {sub ? <div className="mono mt-0.5 truncate text-12 text-tx3">{sub}</div> : null}
-        <div className="mt-2.5 flex gap-2">
-          <button type="button" onClick={onPlay} className="h-8 rounded-[9px] bg-tx px-3.5 text-12 font-bold text-ink">
+        <p className="text-12 font-semibold text-tx2 tabular-nums">
+          {t('episode.nextIn', { n: Math.max(left, 0) })}
+        </p>
+        <p className="truncate text-14 font-semibold">{title}</p>
+        {sub ? <p className="truncate text-12 text-tx2">{sub}</p> : null}
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onPlay} className="player-pill is-main">
             {t('player.playNow')}
           </button>
-          <button type="button" onClick={onCancel} className="h-8 rounded-[9px] border border-line bg-white/8 px-3.5 text-12 font-bold">
+          <button type="button" onClick={onCancel} className="player-pill">
             {t('player.cancel')}
           </button>
         </div>

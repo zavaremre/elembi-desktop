@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isCancelledError } from '@shared/cancelled'
-import { useLang, useT, type Translate } from '@/i18n'
-import { languageKey } from '@shared/i18n/languages'
+import { useLang, useT } from '@/i18n'
+import { audioTrackLabel } from '@/lib/audioTrack'
 import Hls from 'hls.js'
 import { LOCAL_TRACK_ID } from './useSubtitles'
 import { lineFailure } from '@/lib/lineFailure'
@@ -96,12 +96,6 @@ async function fullLine(): Promise<LineFull | null> {
 const STATS_INTERVAL_MS = 1000
 /** Past this share of the running time a title counts as watched, as in the main process's progress list. */
 const FINISHED_RATIO = 0.96
-function labelFor(track: AudioTrackInfo, index: number, t: Translate): string {
-  const key = languageKey(track.language)
-  const language = key ? t(key) : track.language
-  const parts = [language || t('track.audio', { n: index + 1 }), track.title, `${track.codec}${track.channels ? ` ${track.channels}ch` : ''}`]
-  return parts.filter(Boolean).join(' · ')
-}
 
 /** Owns playback: hls.js for streams, a local remux for files Chromium cannot handle alone. */
 export function usePlayerEngine(
@@ -460,13 +454,13 @@ export function usePlayerEngine(
         /* The provider sends no CORS headers, so the element must stay untapped. */
         video.removeAttribute('crossorigin')
         video.src = url
-        if (info?.audio.length === 1) setAudioTracks([{ id: 0, label: labelFor(info.audio[0], 0, t) }])
+        if (info?.audio.length === 1) setAudioTracks([{ id: 0, label: audioTrackLabel(info.audio[0], 0, t) }])
         return
       }
 
       setMode('remux')
       setDuration(info.duration)
-      setAudioTracks(info.audio.map((track, index) => ({ id: track.order, label: labelFor(track, index, t) })))
+      setAudioTracks(info.audio.map((track, index) => ({ id: track.order, label: audioTrackLabel(track, index, t) })))
       /* Same bounds as the controls use for native files: past ten seconds, short of the end. */
       const resume = resumeRef.current ?? 0
       await openLocal(0, resume > 10 && resume < info.duration * FINISHED_RATIO ? resume : 0)

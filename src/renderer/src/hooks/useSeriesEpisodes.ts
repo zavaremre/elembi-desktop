@@ -55,22 +55,24 @@ export function useSeriesEpisodes({ copy, seasons, tmdb, isMatching, imdbId, pro
   const seriesWords = `${tmdb?.title ?? ''} ${copy.name}`
 
   const queueOf = (season: number): EpisodeTarget[] =>
-    episodesOf(season).map((episode) => ({
-      url: episode.url,
-      title: copy.name,
-      sub: [
-        t('episode.seasonEpisode', { season, episode: episode.num }),
-        episodeName(episode, season === current ? known.get(episode.num)?.name : null, seriesWords)
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      image: episode.still ?? copy.cover,
-      episodeId: episode.id,
-      season,
-      episode: episode.num,
-      imdbId,
-      adult: copy.adult
-    }))
+    episodesOf(season).map((episode) => {
+      const fact = season === current ? known.get(episode.num) : undefined
+      const name = episodeName(episode, fact?.name, seriesWords)
+      return {
+        url: episode.url,
+        title: copy.name,
+        sub: [t('episode.seasonEpisode', { season, episode: episode.num }), name].filter(Boolean).join(' · '),
+        image: episode.still ?? copy.cover,
+        name,
+        still: backdrop(fact?.still, 'w300') ?? episode.still,
+        length: fact?.runtime ? t('time.m', { m: fact.runtime }) : null,
+        episodeId: episode.id,
+        season,
+        episode: episode.num,
+        imdbId,
+        adult: copy.adult
+      }
+    })
 
   /** Everything is already loaded, so season switching inside the player is local. */
   const sourceFor = (season: number): EpisodeSource => ({

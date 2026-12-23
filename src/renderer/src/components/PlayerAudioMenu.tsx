@@ -1,9 +1,15 @@
+import { useState } from 'react'
 import { subtitleTrackLabel } from '@/lib/fmt'
 import { useT } from '@/i18n'
 import type { PlayerEngine } from '@/hooks/usePlayerEngine'
 import type { AudioDelay } from '@/hooks/useAudioDelay'
 import type { SubtitleStyleState } from '@/hooks/useSubtitleStyle'
 import type { SubtitleState } from '@/hooks/useSubtitles'
+import { PlayerIcon } from './PlayerIcon'
+import { PlayerMenu } from './PlayerMenu'
+import { PlayerMenuOption } from './PlayerMenuOption'
+import { PlayerStepper } from './PlayerStepper'
+import { PlayerSubtitleLook } from './PlayerSubtitleLook'
 
 interface PlayerAudioMenuProps {
   engine: PlayerEngine
@@ -12,225 +18,142 @@ interface PlayerAudioMenuProps {
   subtitleStyle: SubtitleStyleState
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="border-b border-line py-2 last:border-b-0">
-      <div className="mono px-3 pb-1.5 text-12 tracking-[0.14em] text-tx3 uppercase">{title}</div>
-      {children}
-    </div>
-  )
-}
+const AUDIO_STEP_MS = 50
+const SUBTITLE_STEP_S = 0.25
 
-function Row({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="flex items-center gap-1.5 px-3 py-1">
-      <span className="mono w-14 shrink-0 text-12 text-tx3">{label}</span>
-      <div className="flex flex-wrap items-center gap-1">{children}</div>
-    </div>
-  )
-}
-
-function Chip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-[6px] px-1.5 py-0.5 text-12 font-semibold ${active ? 'bg-acc text-ink' : 'bg-white/10 text-tx2 hover:text-tx'}`}
-    >
-      {label}
-    </button>
-  )
-}
-
-function Option({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-12 ${active ? 'text-acc' : 'text-tx2 hover:text-tx'}`}
-    >
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${active ? 'bg-acc' : 'bg-transparent'}`} />
-      <span className="truncate">{label}</span>
-    </button>
-  )
-}
+type Page = 'tracks' | 'look'
 
 /** Audio and subtitle picking, one click from the control bar. */
-export function PlayerAudioMenu({
-  engine,
-  subs,
-  audioDelay,
-  subtitleStyle
-}: PlayerAudioMenuProps): React.JSX.Element {
+export function PlayerAudioMenu({ engine, subs, audioDelay, subtitleStyle }: PlayerAudioMenuProps): React.JSX.Element {
   const t = useT()
+  const [page, setPage] = useState<Page>('tracks')
+  /** Coming back from the look, the keyboard stands on the row that led there. */
+  const [hasLooked, setHasLooked] = useState(false)
+
+  /*
+   * Subtitles in the file come first: they travel inside the stream, so the player times them against the picture
+   * itself. The one chosen comes back as a track of the stream too, so the stream's own list would only repeat it.
+   */
+  const inFile = engine.embedded.map((track) => {
+    const label = subtitleTrackLabel(track)
+    return {
+      id: track.order,
+      label: label.key ? t(label.key) : label.fallback || t('track.subtitleLabel'),
+      isChosen: engine.embeddedTrack === track.order,
+      choose: () => engine.setEmbeddedTrack(track.order)
+    }
+  })
+  const inStream = engine.subtitleTracks.map((track) => ({
+    id: track.id,
+    label: track.label,
+    isChosen: engine.subtitleTrack === track.id,
+    choose: () => engine.setSubtitleTrack(track.id)
+  }))
+  const tracks = inFile.length > 0 ? inFile : inStream
+  const chosen = tracks.find((track) => track.isChosen)
+
+  /** A loaded file is shown in place of any track, so choosing a track lets the file go. */
+  const pickTrack = (track: (typeof tracks)[number]): void => {
+    subs.clear()
+    if (!track.isChosen) track.choose()
+  }
+
+  const turnOff = (): void => {
+    subs.clear()
+    if (!chosen) return
+    if (inFile.length > 0) engine.setEmbeddedTrack(null)
+    else engine.setSubtitleTrack(-1)
+  }
+
+  if (page === 'look') {
+    return (
+      <PlayerMenu label={t('audio.subtitleStyle')}>
+        <PlayerSubtitleLook look={subtitleStyle} onBack={() => setPage('tracks')} />
+      </PlayerMenu>
+    )
+  }
+
   return (
-    <div className="scroll-list absolute right-0 bottom-12 z-20 max-h-[56vh] w-[268px] rounded-[14px] border border-white/14 bg-ink2/95 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[20px]">
-      <Section title={engine.mode === 'remux' ? t('audio.local') : t('audio.title')}>
-        {engine.audioTracks.length > 1 ? (
-          engine.audioTracks.map((track) => (
-            <Option key={track.id} label={track.label} active={engine.audioTrack === track.id} onClick={() => engine.setAudioTrack(track.id)} />
-          ))
-        ) : engine.mode === 'hls' ? (
-          <div className="px-3 py-1.5 text-12 leading-snug text-tx3">{t('audio.singleStream')}</div>
-        ) : (
-          <div className="px-3 py-1.5 text-12 leading-snug text-tx3">{t('audio.single')}</div>
-        )}
-        {!audioDelay.available ? (
-          <div className="mt-1 border-t border-line px-3 pt-2 text-12 leading-snug text-tx3">
-            {t('audio.delayUnavailable')}
-          </div>
-        ) : (
-          <>
-        <div className="mt-1 flex items-center gap-1.5 border-t border-line px-3 pt-2">
-          <span className="mono text-12 text-tx3">gecikme</span>
-          <button type="button" onClick={() => audioDelay.nudge(-50)} className="rounded-[6px] bg-white/10 px-2 text-12 font-bold">
-            −
-          </button>
-          <span className="mono w-16 text-center text-12">{audioDelay.ms} ms</span>
-          <button type="button" onClick={() => audioDelay.nudge(50)} className="rounded-[6px] bg-white/10 px-2 text-12 font-bold">
-            +
-          </button>
-          {audioDelay.ms > 0 ? (
-            <button type="button" onClick={audioDelay.reset} className="mono ml-auto text-12 text-acc">
-              {t('style.reset')}
-            </button>
-          ) : null}
-        </div>
-        <div className="px-3 pt-1 pb-1 text-12 leading-snug text-tx3">
-          {t('audio.delayNote')}
-        </div>
-          </>
-        )}
-      </Section>
-
-      <Section title={t('audio.subtitle')}>
-        {/*
-          * Offered first: these come out of the file and travel inside the
-          * stream, so the player times them against the picture itself. Nothing
-          * to adjust, and nothing to download.
-          */}
-        {engine.embedded.length > 0 ? (
-          <>
-            <div className="px-3 pb-1 text-12 leading-snug text-score">
-              {t('audio.embedded')}
-            </div>
-            <Option
-              label={t('audio.off')}
-              active={engine.embeddedTrack === null}
-              onClick={() => engine.setEmbeddedTrack(null)}
-            />
-            {engine.embedded.map((track) => (
-              <Option
-                key={track.order}
-                label={(() => {
-                  const label = subtitleTrackLabel(track)
-                  return label.key ? t(label.key) : label.fallback || t('track.subtitleLabel')
-                })()}
-                active={engine.embeddedTrack === track.order}
-                onClick={() => engine.setEmbeddedTrack(track.order)}
-              />
-            ))}
-            {engine.embedded.length > 1 ? (
-              <div className="px-3 pt-0.5 pb-1 text-12 leading-snug text-tx3">
-                {t('audio.switchNote')}
-              </div>
-            ) : null}
-            <div className="mt-1 mb-1 border-t border-line" />
-          </>
-        ) : null}
-
-        {engine.subtitleTracks.length > 0 ? (
-          <>
-            <Option label={t('audio.subtitleOff')} active={engine.subtitleTrack === -1} onClick={() => engine.setSubtitleTrack(-1)} />
-            {engine.subtitleTracks.map((track) => (
-              <Option
+    <PlayerMenu label={t('player.audioSubs')} isWide>
+      <div className="player-menu-columns">
+        <div role="radiogroup" aria-labelledby="player-audio" className="min-w-0">
+          <h3 id="player-audio" className="player-menu-head">
+            {t('audio.title')}
+          </h3>
+          {engine.audioTracks.length > 1 ? (
+            engine.audioTracks.map((track) => (
+              <PlayerMenuOption
                 key={track.id}
                 label={track.label}
-                active={engine.subtitleTrack === track.id}
-                onClick={() => engine.setSubtitleTrack(track.id)}
+                isChosen={engine.audioTrack === track.id}
+                onClick={() => engine.setAudioTrack(track.id)}
               />
+            ))
+          ) : (
+            <p className="player-menu-note">{engine.mode === 'hls' ? t('audio.singleStream') : t('audio.single')}</p>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <div role="radiogroup" aria-labelledby="player-subtitles">
+            <h3 id="player-subtitles" className="player-menu-head">
+              {t('audio.subtitle')}
+            </h3>
+            <PlayerMenuOption label={t('audio.off')} isChosen={!subs.active && !chosen} onClick={turnOff} />
+            {tracks.map((track) => (
+              <PlayerMenuOption key={track.id} label={track.label} isChosen={!subs.active && track.isChosen} onClick={() => pickTrack(track)} />
             ))}
-          </>
-        ) : null}
+            {subs.active && <PlayerMenuOption label={subs.active} isChosen onClick={() => undefined} />}
+          </div>
+          <button type="button" className="player-option" disabled={subs.busy} onClick={subs.loadLocal}>
+            <PlayerIcon name="upload" className="size-4 flex-none" />
+            {subs.busy ? t('audio.working') : t('audio.subtitleLoad')}
+          </button>
+          {inFile.length > 1 && <p className="player-menu-note">{t('audio.switchNote')}</p>}
+          {subs.error && (
+            <p role="alert" className="player-menu-note text-tx!">
+              {subs.error}
+            </p>
+          )}
+        </div>
+      </div>
 
-        {subs.active ? (
-          <>
-            <div className="truncate px-3 py-1 text-12 text-acc">{subs.active}</div>
-            <div className="flex items-center gap-1 px-3 py-1.5">
-                <span className="mono mr-1 text-12 text-tx3">gecikme</span>
-                <Chip active={false} onClick={() => subs.nudgeDelay(-1)} label="−1" />
-                <Chip active={false} onClick={() => subs.nudgeDelay(-0.25)} label="−¼" />
-                <span className="mono w-16 text-center text-12">{subs.delay.toFixed(2)} sn</span>
-                <Chip active={false} onClick={() => subs.nudgeDelay(0.25)} label="+¼" />
-              <Chip active={false} onClick={() => subs.nudgeDelay(1)} label="+1" />
-            </div>
-            {subs.remembered ? (
-              <div className="px-3 pb-1 text-12 leading-snug text-tx3">
-                {t('audio.syncRemembered')}
-              </div>
-            ) : null}
-            {subs.delay !== 0 ? (
-              <Option label={t('audio.syncReset')} active={false} onClick={subs.resetSync} />
-            ) : null}
-            <Option label={t('audio.subtitleRemove')} active={false} onClick={subs.clear} />
-          </>
-        ) : null}
-
-        <Option label={subs.busy ? t('audio.working') : t('audio.subtitleLoad')} active={false} onClick={subs.loadLocal} />
-
-        {subs.error ? <div className="px-3 py-1.5 text-12 leading-snug text-live">{subs.error}</div> : null}
-      </Section>
-
-      <Section title={t('audio.subtitleStyle')}>
-        <Row label="Boyut">
-          {[0.75, 1, 1.25, 1.5, 2].map((scale) => (
-            <Chip
-              key={scale}
-              active={subtitleStyle.style.scale === scale}
-              onClick={() => subtitleStyle.set({ scale })}
-              label={`${Math.round(scale * 100)}%`}
-            />
-          ))}
-        </Row>
-        <Row label="Renk">
-          {['#ffffff', '#ffe14d', '#9fe8ff', '#b7ff9f'].map((color) => (
-            <button
-              key={color}
-              type="button"
-              onClick={() => subtitleStyle.set({ color })}
-              aria-label={`Renk ${color}`}
-              className={`h-5 w-5 rounded-full border ${subtitleStyle.style.color === color ? 'border-acc' : 'border-white/25'}`}
-              style={{ backgroundColor: color }}
-            />
-          ))}
-        </Row>
-        <Row label="Zemin">
-          {[0, 0.35, 0.55, 0.85].map((background) => (
-            <Chip
-              key={background}
-              active={subtitleStyle.style.background === background}
-              onClick={() => subtitleStyle.set({ background })}
-              label={background === 0 ? 'yok' : `${Math.round(background * 100)}%`}
-            />
-          ))}
-        </Row>
-        <Row label="Kenar">
-          {(['shadow', 'outline', 'none'] as const).map((edge) => (
-            <Chip
-              key={edge}
-              active={subtitleStyle.style.edge === edge}
-              onClick={() => subtitleStyle.set({ edge })}
-              label={edge === 'shadow' ? t('style.shadow') : edge === 'outline' ? t('style.outline') : t('style.flat')}
-            />
-          ))}
-        </Row>
-        <Row label="Konum">
-          <Chip active={false} onClick={() => subtitleStyle.set({ bottom: Math.max(2, subtitleStyle.style.bottom - 3) })} label={t('style.down')} />
-          <span className="mono w-10 text-center text-12">{subtitleStyle.style.bottom}%</span>
-          <Chip active={false} onClick={() => subtitleStyle.set({ bottom: Math.min(45, subtitleStyle.style.bottom + 3) })} label={t('style.up')} />
-        </Row>
-        <Option label={t('audio.styleReset')} active={false} onClick={subtitleStyle.reset} />
-      </Section>
-    </div>
+      <div className="player-menu-section">
+        {audioDelay.available && (
+          <PlayerStepper
+            label={t('player.audioDelay')}
+            value={t('player.milliseconds', { n: audioDelay.ms })}
+            hint={t('audio.delayNote')}
+            canLess={audioDelay.ms > 0}
+            onLess={() => audioDelay.nudge(-AUDIO_STEP_MS)}
+            onMore={() => audioDelay.nudge(AUDIO_STEP_MS)}
+            onReset={audioDelay.ms > 0 ? audioDelay.reset : undefined}
+          />
+        )}
+        {subs.active && (
+          <PlayerStepper
+            label={t('player.subtitleTiming')}
+            value={t('player.seconds', { n: subs.delay.toFixed(2) })}
+            hint={subs.remembered ? t('audio.syncRemembered') : undefined}
+            onLess={() => subs.nudgeDelay(-SUBTITLE_STEP_S)}
+            onMore={() => subs.nudgeDelay(SUBTITLE_STEP_S)}
+            large={{ less: '−1', more: '+1', onLess: () => subs.nudgeDelay(-1), onMore: () => subs.nudgeDelay(1) }}
+            onReset={subs.delay !== 0 ? subs.resetSync : undefined}
+          />
+        )}
+        <button
+          type="button"
+          autoFocus={hasLooked}
+          className="player-option min-h-11! justify-between"
+          onClick={() => {
+            setHasLooked(true)
+            setPage('look')
+          }}
+        >
+          {t('audio.subtitleStyle')}
+          <PlayerIcon name="right" className="size-4 flex-none" />
+        </button>
+      </div>
+    </PlayerMenu>
   )
 }

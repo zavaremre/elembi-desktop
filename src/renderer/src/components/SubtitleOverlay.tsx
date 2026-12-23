@@ -3,8 +3,8 @@ import type { SubtitleStyle } from '@/hooks/useSubtitleStyle'
 interface SubtitleOverlayProps {
   lines: string[]
   style: SubtitleStyle
-  /** Lifts the text clear of the control bar while it is on screen. */
-  raised: boolean
+  /** Pixels at the bottom taken by the controls: the text stands clear of them. */
+  clearance: number
 }
 
 const EDGE: Record<SubtitleStyle['edge'], string> = {
@@ -15,13 +15,13 @@ const EDGE: Record<SubtitleStyle['edge'], string> = {
 }
 
 /** Subtitles drawn by the app, so their size, colour and position are ours. */
-export function SubtitleOverlay({ lines, style, raised }: SubtitleOverlayProps): React.JSX.Element | null {
+export function SubtitleOverlay({ lines, style, clearance }: SubtitleOverlayProps): React.JSX.Element | null {
   if (lines.length === 0) return null
 
   return (
     <div
       className="pointer-events-none absolute inset-x-0 z-5 flex flex-col items-center gap-1 px-[8%] text-center"
-      style={{ bottom: `${style.bottom + (raised ? 9 : 0)}%` }}
+      style={{ bottom: `max(${style.bottom}%, ${clearance}px)` }}
     >
       {lines.map((line, index) => (
         <span
