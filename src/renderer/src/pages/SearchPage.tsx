@@ -12,6 +12,7 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useSearchSuggestions } from '@/hooks/useSearchSuggestions'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useTitleMeta } from '@/hooks/useTitleMeta'
+import { chosenGenre } from '@/lib/chosenGenre'
 import { poster } from '@/lib/img'
 import type { DiscoverFilters, Genre, Keyword, SortOption, TmdbItem, VodItem } from '@shared/types'
 import { useTmdbAtProvider } from '@/hooks/useTmdbAtProvider'
@@ -211,7 +212,7 @@ export function SearchPage({
 
       <div className="min-w-0">
         <div className="flex items-baseline gap-4">
-          <h1 className="page-title">{t('search.title')}</h1>
+          <h1 className="page-title">{(peopleScope ? null : chosenGenre(filters, genres)?.name) ?? t('search.title')}</h1>
           {!searching && !discover.loading ? (
             <span className="text-14 font-medium text-tx3 tabular-nums">{t('filter.resultCount', { n: visible.length })}</span>
           ) : null}
