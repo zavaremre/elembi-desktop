@@ -26,9 +26,7 @@ export function FirstFilmCard({ earlier: { item, isFirst }, isWide, onOpen }: Fi
       <span aria-hidden="true" className={`title-picture-shade ${still ? '' : 'is-poster'}`} />
       <span className="absolute inset-x-[calc(var(--u)*26.67)] bottom-[calc(var(--u)*26.67)] text-left">
         <span className="block text-16 leading-[22px] font-bold">{t(isFirst ? 'title.first.film' : 'title.first.earlier')}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 text-12 font-medium text-tx2">
-          <DottedFacts facts={facts} />
-        </span>
+        <DottedFacts facts={facts} className="mt-1 text-12 font-medium text-tx2" />
       </span>
     </button>
   )

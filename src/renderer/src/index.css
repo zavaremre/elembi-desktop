@@ -1541,6 +1541,32 @@
     gap: calc(var(--u) * 21.33);
     min-width: min(100%, 260px);
   }
+  /* DottedFacts: the row stands one dot and its gap to the left of its box, which cuts the dot off every line's first fact. */
+  .dotted-facts {
+    display: block;
+    overflow-x: clip;
+  }
+  .dotted-facts-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px var(--fact-gap, 8px);
+    margin-left: calc(-3px - var(--fact-gap, 8px));
+  }
+  .dotted-fact {
+    display: flex;
+    align-items: center;
+    gap: var(--fact-gap, 8px);
+    min-width: 0;
+  }
+  .dotted-fact::before {
+    content: '';
+    flex: none;
+    width: 3px;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-tx) 55%, transparent);
+  }
   .title-stage-logo {
     display: block;
     width: auto;
