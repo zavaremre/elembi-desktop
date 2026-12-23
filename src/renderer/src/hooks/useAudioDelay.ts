@@ -24,7 +24,6 @@ export function useAudioDelay(
   onTap?: () => void
 ): AudioDelay {
   const [ms, setMs] = useState(0)
-  const [available, setAvailable] = useState(false)
   const context = useRef<AudioContext | null>(null)
   const delayNode = useRef<DelayNode | null>(null)
 
@@ -41,11 +40,9 @@ export function useAudioDelay(
       delay.connect(ctx.destination)
       context.current = ctx
       delayNode.current = delay
-      setAvailable(true)
       onTap?.()
       return true
     } catch {
-      setAvailable(false)
       return false
     }
   }, [videoRef, enabled, onTap])
@@ -73,7 +70,7 @@ export function useAudioDelay(
 
   return {
     ms,
-    available: enabled && (available || ms > 0),
+    available: enabled,
     nudge: (deltaMs) => apply(Math.min(STEP_LIMIT_MS, Math.max(0, ms + deltaMs))),
     reset: () => apply(0)
   }
