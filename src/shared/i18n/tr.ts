@@ -896,5 +896,10 @@ export const tr = {
   'line.status.expired': 'Süresi dolmuş',
   'line.status.banned': 'Engellenmiş',
   'line.status.disabled': 'Devre dışı',
-  'line.status.trial': 'Deneme'
+  'line.status.trial': 'Deneme' as const,
+  /* ── the redesigned Live TV and Sport pages, and the bells on both ── */
+  'reminder.on': 'Hatırlatıcı kuruldu',
+  'reminder.off': 'Hatırlatıcı kaldırıldı',
+  'reminder.before': 'Başlamadan 15 dakika önce, Elembi açıkken hatırlatılır.',
+  'reminder.atStart': 'Başladığı anda, Elembi açıkken hatırlatılır.'
 } as const

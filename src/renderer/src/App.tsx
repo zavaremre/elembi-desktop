@@ -36,7 +36,7 @@ import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
 import { usePageScroll } from './hooks/usePageScroll'
 import { usePointerFx } from './hooks/useFx'
-import { useReminders } from './hooks/useReminders'
+import { useReminders, type Reminders } from './hooks/useReminders'
 import { useWatchHistory } from './hooks/useWatchHistory'
 import { TitleGroupsContext } from './hooks/useTitleGroups'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
@@ -46,6 +46,7 @@ import { useViewStack } from './hooks/useViewStack'
 import { isReleased, type ProviderMatchState } from './lib/match'
 import { categorySizes, countShelfTitles, platformShelves } from './lib/platforms'
 import { recentEntries } from './lib/recent'
+import { remindAtOf } from './lib/reminders'
 import { onePerTitle, tmdbKey } from './lib/titleGroups'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
@@ -157,7 +158,7 @@ export function App(): React.JSX.Element {
   })
   const onHome = section === 'home' && !detailRef && !providerSeries && !providerMovie && !person && !collection
   const data = useHomeData(adultConfirmed, onHome && !heroPaused)
-  const reminders = useReminders(data.matches.data ?? [])
+  const storedReminders = useReminders(setupNonce)
   const line = useLineHealth()
   /* The main process resolves this against the system when nothing is stored. */
   const lang: Lang = appConfig.data?.language === 'en' ? 'en' : 'tr'
@@ -267,6 +268,22 @@ export function App(): React.JSX.Element {
       })
     }
   }
+
+  /* Every bell says what it did, on both pages that have them. */
+  const reminders: Reminders = {
+    has: storedReminders.has,
+    toggle: (target) => {
+      const isSet = storedReminders.toggle(target)
+      const isAtStart = remindAtOf(target.start, Date.now()) === target.start
+      toast(t(isSet ? 'reminder.on' : 'reminder.off'), {
+        icon: 'reminder',
+        caption: target.title,
+        detail: isSet ? t(isAtStart ? 'reminder.atStart' : 'reminder.before') : undefined
+      })
+    }
+  }
+  const dueReminder = storedReminders.due
+  const dueChannel = dueReminder ? data.allChannels.data?.find((channel) => channel.id === dueReminder.channelId) : undefined
 
   /*
    * A favourite row carries only what draws a card, so opening one goes back
@@ -961,14 +978,18 @@ export function App(): React.JSX.Element {
             to sit over a video. */}
         {update && !playback.target ? <UpdateToast update={update} onDismiss={dismissUpdate} onInstall={installUpdate} /> : null}
 
-        {reminders.due ? (
+        {dueReminder ? (
           <ReminderToast
-            match={reminders.due}
-            onPlay={() => {
-              if (reminders.due) playMatch(reminders.due)
-              reminders.dismiss()
-            }}
-            onDismiss={reminders.dismiss}
+            reminder={dueReminder}
+            onPlay={
+              dueChannel
+                ? () => {
+                    playChannel(dueChannel)
+                    storedReminders.dismiss()
+                  }
+                : undefined
+            }
+            onDismiss={storedReminders.dismiss}
           />
         ) : null}
       </ToastStack>

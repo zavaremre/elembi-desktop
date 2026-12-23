@@ -255,6 +255,28 @@ export interface RecentChannel {
   at: number
 }
 
+/** A match or a programme the viewer asked to be reminded of (shared/reminders.ts). */
+export interface Reminder {
+  channelId: number
+  channelName: string
+  /** "Home – Away", or the programme's name. */
+  title: string
+  /** A match's competition. */
+  caption?: string
+  start: number
+  stop: number
+  /** When it goes off: a quarter of an hour before the start, or at the start when it was set later than that. */
+  remindAt: number
+  /** The viewer has seen the notice; the bell stays set until the programme is over. */
+  dismissed?: boolean
+}
+
+/** Reminders taken out by key, and rows put in (one kept under the same key is replaced). */
+export interface RemindersChange {
+  remove: string[]
+  add: Reminder[]
+}
+
 /** Everything the app remembers as watched, newest first: what "Geçmişi temizle" removes. */
 export interface WatchHistory {
   /** Half watched, or watched to the end; a title the viewer marked watched by hand is not among them. */

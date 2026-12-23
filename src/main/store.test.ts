@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Favorite } from '../shared/types'
+import type { Favorite, Reminder } from '../shared/types'
 
 const userData = mkdtempSync(join(tmpdir(), 'elembi-store-'))
 let account = 'http://one.example:8080|demo'
@@ -73,6 +73,53 @@ describe('the favourites', () => {
     store.changeFavorites({ remove: store.favorites().map((favorite) => favorite.key), add: [row('vod:1', 1)] })
     store.changeFavorites({ remove: [], add: [row('vod:1', 5)] })
     expect(keys()).toEqual(['vod:1'])
+  })
+})
+
+describe('the reminders', () => {
+  const HOUR = 3_600_000
+  const NOON = Date.UTC(2026, 5, 1, 12)
+  const row = (channelId: number, start: number): Reminder => ({
+    channelId,
+    channelName: `Kanal ${channelId}`,
+    title: 'Göl Evi',
+    start,
+    stop: start + HOUR,
+    remindAt: start - HOUR / 4
+  })
+
+  beforeEach(() => {
+    account = 'http://one.example:8080|demo'
+    vi.useFakeTimers()
+    vi.setSystemTime(NOON)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    isHistoryKept = true
+  })
+
+  it('are still there after a restart, the soonest first', async () => {
+    store.changeReminders({ remove: [], add: [row(5, NOON + 2 * HOUR), row(4, NOON + HOUR)] })
+    vi.resetModules()
+    const { store: afterRestart } = await import('./store')
+    expect(afterRestart.reminders().map((entry) => entry.channelId)).toEqual([4, 5])
+  })
+
+  it('leave when their programme is over', () => {
+    vi.setSystemTime(NOON + 2 * HOUR)
+    expect(store.reminders().map((entry) => entry.channelId)).toEqual([5])
+  })
+
+  it('belong to their own subscription, whose ids name other channels elsewhere', () => {
+    account = 'http://two.example:8080|demo'
+    expect(store.reminders()).toEqual([])
+  })
+
+  it('are not watch history: kept while it is off, and not cleared with it', () => {
+    isHistoryKept = false
+    store.changeReminders({ remove: [], add: [row(6, NOON + HOUR)] })
+    store.clearHistory()
+    expect(store.reminders().map((entry) => entry.channelId)).toContain(6)
   })
 })
 

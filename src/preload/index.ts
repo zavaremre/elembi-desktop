@@ -23,6 +23,8 @@ import type {
   PersonHit,
   Progress,
   RecentChannel,
+  Reminder,
+  RemindersChange,
   ProviderStatus,
   SearchResult,
   TitleHit,
@@ -173,7 +175,10 @@ const api = {
     history: () => call<WatchHistory>('store:history'),
     clearHistory: () => call<boolean>('store:clearHistory'),
     favorites: () => call<Favorite[]>('store:favorites'),
-    changeFavorites: (change: FavoritesChange) => call<Favorite[]>('store:changeFavorites', change)
+    changeFavorites: (change: FavoritesChange) => call<Favorite[]>('store:changeFavorites', change),
+    /** Matches and programmes to be reminded of; those already over are left out. */
+    reminders: () => call<Reminder[]>('store:reminders'),
+    changeReminders: (change: RemindersChange) => call<Reminder[]>('store:changeReminders', change)
   },
   app: {
     config: () => call<AppConfig>('app:config'),

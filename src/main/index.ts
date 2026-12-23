@@ -14,6 +14,7 @@ import { holdAccount, onSecondCopy } from './instanceLock'
 import { resolveProviderLink } from './resolve'
 import { isProviderUrl } from './ratelimit'
 import { PANEL_USER_AGENT } from './userAgent'
+import { isReminder } from '../shared/reminders'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
 import { lineAccount, lineUsage, noteOwnStream } from './lineAccount'
@@ -356,6 +357,13 @@ function registerIpc(): void {
   })
   on('store:favorites', () => store.favorites())
   on('store:changeFavorites', (change: FavoritesChange) => store.changeFavorites(change))
+  on('store:reminders', () => store.reminders())
+  on('store:changeReminders', (change: unknown) => {
+    const { remove, add } = (change ?? {}) as { remove?: unknown; add?: unknown }
+    if (!Array.isArray(remove) || !remove.every((key) => typeof key === 'string')) throw new Error('Invalid reminder keys')
+    if (!Array.isArray(add) || !add.every(isReminder)) throw new Error('Invalid reminders')
+    return store.changeReminders({ remove, add })
+  })
 
   /* settings */
   on('provider:resolve', (link: string) => resolveProviderLink(link))

@@ -890,5 +890,10 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'line.status.expired': 'Expired',
   'line.status.banned': 'Banned',
   'line.status.disabled': 'Disabled',
-  'line.status.trial': 'Trial'
+  'line.status.trial': 'Trial',
+  /* ── the redesigned Live TV and Sport pages, and the bells on both ── */
+  'reminder.on': 'Reminder set',
+  'reminder.off': 'Reminder removed',
+  'reminder.before': 'You will be told 15 minutes before it starts, while Elembi is open.',
+  'reminder.atStart': 'You will be told when it starts, while Elembi is open.'
 }

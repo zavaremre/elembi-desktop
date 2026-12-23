@@ -1,52 +1,70 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { Match } from '@shared/types'
+import { useCallback, useEffect, useState } from 'react'
+import { changedReminders, isReminderPast, reminderKey } from '@shared/reminders'
+import { dueReminder, remindAtOf, type ReminderTarget } from '@/lib/reminders'
+import type { Reminder, RemindersChange } from '@shared/types'
+import { useNow } from './useNow'
 
-const DUE_WINDOW_MS = 15 * 60_000
 const TICK_MS = 30_000
 
 export interface Reminders {
-  ids: Set<string>
-  toggle: (match: Match) => void
-  has: (match: Match) => boolean
-  due: Match | null
+  has: (target: Pick<Reminder, 'channelId' | 'start'>) => boolean
+  toggle: (target: ReminderTarget) => void
+}
+
+interface StoredReminders extends Omit<Reminders, 'toggle'> {
+  /** Says whether the bell is now set. */
+  toggle: (target: ReminderTarget) => boolean
+  /** The one whose time has come, until it is dismissed or its programme is over. */
+  due: Reminder | null
   dismiss: () => void
 }
 
-const keyOf = (match: Match): string => `${match.channelId}:${match.start}`
-
-/** Reminder set for upcoming fixtures, plus the one that is about to start. */
-export function useReminders(matches: Match[]): Reminders {
-  const [ids, setIds] = useState<Set<string>>(new Set())
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
-  const [now, setNow] = useState(() => Date.now())
+/**
+ * The viewer's reminders of matches and programmes, kept in the main process so they survive a restart, and the one
+ * to show now. They go off only while the app is open: the desktop has no system notifications and asks for none.
+ *
+ * [revision] changes when another subscription was saved; its reminders are its own.
+ */
+export function useReminders(revision: number): StoredReminders {
+  const [rows, setRows] = useState<Reminder[]>([])
+  const now = useNow(TICK_MS)
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => window.clearInterval(timer)
+    let isAlive = true
+    window.elembi.store
+      .reminders()
+      .then((kept) => isAlive && setRows(kept))
+      .catch((error: unknown) => console.warn('[reminders] not read:', error))
+    return () => {
+      isAlive = false
+    }
+  }, [revision])
+
+  /* The bell answers the click at once; the kept list replaces the guess when it lands, as for favourites. */
+  const change = useCallback((next: RemindersChange): void => {
+    setRows((current) => changedReminders(current, next, Date.now()))
+    window.elembi.store
+      .changeReminders(next)
+      .then(setRows)
+      .catch((error: unknown) => console.warn('[reminders] not kept:', error))
   }, [])
 
-  const due = useMemo(() => {
-    const upcoming = matches.filter((m) => {
-      const k = keyOf(m)
-      return ids.has(k) && !dismissed.has(k) && m.start - now <= DUE_WINDOW_MS && m.stop > now
-    })
-    return upcoming[0] ?? null
-  }, [matches, ids, dismissed, now])
+  const has: Reminders['has'] = (target) => {
+    const key = reminderKey(target)
+    return rows.some((row) => reminderKey(row) === key && !isReminderPast(row, now))
+  }
+  const due = dueReminder(rows, now)
 
   return {
-    ids,
-    has: (match) => ids.has(keyOf(match)),
-    toggle: (match) =>
-      setIds((prev) => {
-        const next = new Set(prev)
-        const k = keyOf(match)
-        if (next.has(k)) next.delete(k)
-        else next.add(k)
-        return next
-      }),
+    has,
+    toggle: (target) => {
+      const isSet = !has(target)
+      change(isSet ? { remove: [], add: [{ ...target, remindAt: remindAtOf(target.start, Date.now()) }] } : { remove: [reminderKey(target)], add: [] })
+      return isSet
+    },
     due,
     dismiss: () => {
-      if (due) setDismissed((prev) => new Set(prev).add(keyOf(due)))
+      if (due) change({ remove: [], add: [{ ...due, dismissed: true }] })
     }
   }
 }

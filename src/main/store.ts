@@ -3,7 +3,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keepsWatchHistory, savedAccount } from './config'
 import { isFinished } from '../shared/watched'
-import type { Favorite, FavoritesChange, Progress, RecentChannel, SubtitleSync, WatchHistory } from '../shared/types'
+import { changedReminders, isReminder, isReminderPast } from '../shared/reminders'
+import type {
+  Favorite,
+  FavoritesChange,
+  Progress,
+  RecentChannel,
+  Reminder,
+  RemindersChange,
+  SubtitleSync,
+  WatchHistory
+} from '../shared/types'
 
 /** A progress row as kept on disk. */
 interface ProgressRow extends Progress {
@@ -21,6 +31,8 @@ interface Shape {
   subtitleSync: Record<string, SubtitleSync>
   /** The last channels played and whose they are: another subscription's ids name other channels. */
   recentChannels?: { account: string; rows: RecentChannel[] }
+  /** Matches and programmes to be reminded of, kept with their subscription for the same reason. */
+  reminders?: { account: string; rows: Reminder[] }
 }
 
 /** As on the phones and TVs: the last three channels stand beside the half-watched titles. */
@@ -194,5 +206,19 @@ export const store = {
     s.favorites = [...s.favorites.filter((row) => !replaced.has(row.key)), ...add]
     write()
     return this.favorites()
+  },
+  /** The saved subscription's reminders, the soonest first; one whose programme is over is not among them. */
+  reminders(): Reminder[] {
+    const saved = read().reminders
+    if (saved?.account !== savedAccount() || !Array.isArray(saved.rows)) return []
+    const now = Date.now()
+    return saved.rows.filter((row) => isReminder(row) && !isReminderPast(row, now)).sort((a, b) => a.start - b.start)
+  },
+  /* Not watch history: a reminder is something the viewer asked for, so it is kept with the history switched off. */
+  changeReminders(change: RemindersChange): Reminder[] {
+    const s = read()
+    s.reminders = { account: savedAccount(), rows: changedReminders(this.reminders(), change, Date.now()) }
+    write()
+    return s.reminders.rows
   }
 }

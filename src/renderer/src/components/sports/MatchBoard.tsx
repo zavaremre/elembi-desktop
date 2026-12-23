@@ -11,6 +11,8 @@ import {
   type BoardFilter,
   type BoardSection
 } from '@/lib/sportBoard'
+import { matchReminder } from '@/lib/reminders'
+import { useCompetitionLabel } from '@/hooks/useCompetitionLabel'
 import { useViewportWidth } from '@/hooks/useViewportWidth'
 import { useWindowedList } from '@/hooks/useWindowedList'
 import type { Reminders } from '@/hooks/useReminders'
@@ -43,6 +45,7 @@ interface MatchBoardProps {
 export function MatchBoard({ entries, filter, now, canJump, badges, reminders, onPlay, toolbar, lead = null }: MatchBoardProps): React.JSX.Element {
   const t = useT()
   const locale = useLocale()
+  const competitionOf = useCompetitionLabel()
   const columns = boardColumns(useViewportWidth())
   const [menu, setMenu] = useState<{ match: Match; anchor: HTMLElement } | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -125,7 +128,7 @@ export function MatchBoard({ entries, filter, now, canJump, badges, reminders, o
                     now={now}
                     badges={badges}
                     reminded={reminders.has(entry.match)}
-                    onRemind={reminders.toggle}
+                    onRemind={(match) => reminders.toggle(matchReminder(match, competitionOf(match)))}
                     onPlay={onPlay}
                     onChannels={(chosen, anchor) => setMenu({ match: chosen, anchor })}
                   />
