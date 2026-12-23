@@ -5,6 +5,7 @@ export type PlayerIconName =
   | 'forward10'
   | 'sound'
   | 'muted'
+  | 'audioTracks'
   | 'subtitles'
   | 'episodes'
   | 'next'
@@ -66,6 +67,7 @@ const SHAPES: Record<PlayerIconName, React.JSX.Element> = {
       <path d="m16 9.5 5 5M21 9.5l-5 5" />
     </>
   ),
+  audioTracks: <path d="M4 10v4M8 6.5v11M12 4v16M16 8v8M20 10.5v3" />,
   subtitles: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2.5" />

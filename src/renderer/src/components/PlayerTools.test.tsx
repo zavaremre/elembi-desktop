@@ -23,6 +23,7 @@ function Harness(): React.JSX.Element {
               </button>
             </PlayerMenu>
           ),
+          subtitles: <PlayerMenu label="Subtitle menu">Off</PlayerMenu>,
           episodes: null,
           settings: <PlayerMenu label="Settings menu">Quality</PlayerMenu>,
           cast: <PlayerMenu label="Cast menu">TVs</PlayerMenu>
@@ -56,7 +57,7 @@ describe('PlayerTools', () => {
 
   it('hands the focus back to the button when a menu opened from the keyboard closes', () => {
     render(<Harness />)
-    const audio = screen.getByRole('button', { name: 'Audio and subtitles' })
+    const audio = screen.getByRole('button', { name: 'Audio language' })
     audio.focus()
     fireEvent.click(audio)
     const pick = screen.getByRole('button', { name: 'Pick' })
@@ -67,7 +68,7 @@ describe('PlayerTools', () => {
 
   it('leaves the focus off the button for a mouse, so Space still pauses', () => {
     render(<Harness />)
-    const audio = screen.getByRole('button', { name: 'Audio and subtitles' })
+    const audio = screen.getByRole('button', { name: 'Audio language' })
     // False: the press was prevented, which is what keeps a browser from focusing the button.
     expect(fireEvent.mouseDown(audio)).toBe(false)
     fireEvent.click(audio)

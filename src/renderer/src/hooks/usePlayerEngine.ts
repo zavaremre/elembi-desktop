@@ -4,7 +4,7 @@ import { LOCAL_CLOCK_START_S } from '@shared/localClock'
 import { useLang, useT } from '@/i18n'
 import { audioTrackLabel } from '@/lib/audioTrack'
 import Hls from 'hls.js'
-import { LOCAL_TRACK_ID } from './useSubtitles'
+import { useStreamCues } from './useStreamCues'
 import { lineFailure } from '@/lib/lineFailure'
 import type { AudioTrackInfo, LineHealth, SubtitleTrackInfo } from '@shared/types'
 
@@ -109,7 +109,9 @@ export function usePlayerEngine(
   /** The subscription line; a held one (refused password, block) starts nothing. */
   line: LineHealth = { state: 'ok' },
   /** While a TV plays the title the element opens nothing: the subscription allows one connection. */
-  suspended = false
+  suspended = false,
+  /** Seconds the subtitles inside the stream come later, or sooner below zero. */
+  subtitleDelay = 0
 ): PlayerEngine {
   /* Read when a title starts: a line that changes mid-title does not restart it. */
   const lineRef = useRef(line)
@@ -143,63 +145,12 @@ export function usePlayerEngine(
   const [preparing, setPreparing] = useState(false)
   const [embedded, setEmbedded] = useState<SubtitleTrackInfo[]>([])
   const [embeddedTrack, setEmbeddedTrackState] = useState<number | null>(null)
-  const [embeddedCues, setEmbeddedCues] = useState<string[]>([])
+  const { lines: embeddedCues, clear: clearCues } = useStreamCues(videoRef, subtitleDelay)
   const chosenSub = useRef<SubtitleTrackInfo | null>(null)
-  const cueUnbind = useRef<(() => void) | null>(null)
   const [audioInfo, setAudioInfo] = useState<AudioTrackInfo[]>([])
   const [attempt, setAttempt] = useState(0)
   const [offset, setOffset] = useState(0)
   const [duration, setDuration] = useState(0)
-
-  /**
-   * Feeds the overlay from whatever the player parsed out of the stream.
-   *
-   * Bound through `addtrack` rather than once on an event: the track element does
-   * not exist yet when the subtitle list is announced, so reading `textTracks`
-   * then found nothing and the cues never arrived — subtitles were on and
-   * invisible. Our own loaded-from-disk track is skipped by id, since mixing the
-   * two is what made them look scrambled once before. Chromium's own painting is
-   * switched off in CSS, so leaving the mode alone costs nothing.
-   */
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    const list = video.textTracks
-    const bound = new Set<TextTrack>()
-
-    const read = (): void => {
-      const texts: string[] = []
-      for (const track of bound) {
-        const cues = track.activeCues
-        for (let i = 0; i < (cues?.length ?? 0); i++) {
-          const cue = cues?.[i] as VTTCue | undefined
-          if (cue?.text) texts.push(cue.text)
-        }
-      }
-      setEmbeddedCues(texts)
-    }
-
-    const attach = (track: TextTrack): void => {
-      if (bound.has(track) || track.id === LOCAL_TRACK_ID) return
-      if (track.kind !== 'subtitles' && track.kind !== 'captions') return
-      bound.add(track)
-      /* A disabled track is parsed by nobody, so cues would never show up. */
-      if (track.mode === 'disabled') track.mode = 'hidden'
-      track.addEventListener('cuechange', read)
-    }
-
-    for (let i = 0; i < list.length; i++) attach(list[i])
-    const onAdd = (event: Event): void => {
-      const track = (event as TrackEvent).track
-      if (track instanceof TextTrack) attach(track)
-    }
-    list.addEventListener('addtrack', onAdd)
-
-    return () => {
-      list.removeEventListener('addtrack', onAdd)
-      for (const track of bound) track.removeEventListener('cuechange', read)
-    }
-  }, [videoRef])
 
   /**
    * Starts a local HLS session at a position with a chosen track. The playlist
@@ -287,9 +238,7 @@ export function usePlayerEngine(
     setAudioTracks([])
     setEmbedded([])
     setEmbeddedTrackState(null)
-    setEmbeddedCues([])
-    cueUnbind.current?.()
-    cueUnbind.current = null
+    clearCues()
     chosenSub.current = null
     setAudioInfo([])
     setSubtitleTracks([])
@@ -495,7 +444,7 @@ export function usePlayerEngine(
       video.removeAttribute('src')
       video.load()
     }
-  }, [url, attempt, videoRef, openLocal, lang, t, suspended])
+  }, [url, attempt, videoRef, openLocal, lang, t, suspended, clearCues])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -572,11 +521,11 @@ export function usePlayerEngine(
       const next = order === null ? null : (embedded.find((track) => track.order === order) ?? null)
       chosenSub.current = next
       setEmbeddedTrackState(next?.order ?? null)
-      setEmbeddedCues([])
+      clearCues()
       const at = offset + (videoRef.current?.currentTime ?? 0)
       void openLocal(audioTrack, at)
     },
-    [embedded, audioTrack, offset, openLocal, videoRef]
+    [embedded, audioTrack, offset, openLocal, videoRef, clearCues]
   )
 
   const timeline: Timeline | null = mode === 'remux' ? { offset, duration, seek } : null

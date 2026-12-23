@@ -3,7 +3,7 @@ import { useT } from '@/i18n'
 import { PlayerButton } from './PlayerButton'
 import type { PlayerIconName } from './PlayerIcon'
 
-export type PlayerMenuName = 'audio' | 'episodes' | 'settings' | 'cast'
+export type PlayerMenuName = 'audio' | 'subtitles' | 'episodes' | 'settings' | 'cast'
 
 interface PlayerToolsProps {
   open: PlayerMenuName | null
@@ -34,7 +34,8 @@ export function PlayerTools({ open, onToggle, menus, speed, onNext, isFullscreen
   return (
     <>
       {speed !== null && <span className="player-speed">{speed}×</span>}
-      {opener('audio', t('player.audioSubs'), 'subtitles')}
+      {opener('audio', t('player.audioLanguage'), 'audioTracks')}
+      {opener('subtitles', t('audio.subtitle'), 'subtitles')}
       {opener('episodes', t('player.episodes'), 'episodes')}
       {onNext && <PlayerButton label={t('player.nextEpisode')} icon="next" onClick={onNext} />}
       {opener('settings', t('player.settings'), 'settings')}

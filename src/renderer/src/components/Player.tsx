@@ -15,6 +15,7 @@ import { PlayerIcon } from './PlayerIcon'
 import { PlayerLoading } from './PlayerLoading'
 import { PlayerSettingsMenu } from './PlayerSettingsMenu'
 import { PlayerStats } from './PlayerStats'
+import { PlayerSubtitleMenu } from './PlayerSubtitleMenu'
 import { PlayerTools, type PlayerMenuName } from './PlayerTools'
 import { PlayerTopBar } from './PlayerTopBar'
 import { SubtitleOverlay } from './SubtitleOverlay'
@@ -28,6 +29,7 @@ import { usePreviewSound } from '@/hooks/usePreviewSound'
 import { usePlayerControls } from '@/hooks/usePlayerControls'
 import { useAudioDelay } from '@/hooks/useAudioDelay'
 import { usePlayerEngine } from '@/hooks/usePlayerEngine'
+import { useSubtitleDelay } from '@/hooks/useSubtitleDelay'
 import { useSubtitleStyle } from '@/hooks/useSubtitleStyle'
 import { useSubtitles } from '@/hooks/useSubtitles'
 import { syncKeyFor } from '@/lib/subtitleTiming'
@@ -96,8 +98,13 @@ const GUIDE_TICK_MS = 30_000
 
 /** What stands at the bottom of the picture, for the subtitles to keep clear of: the line and the time over it. */
 const BAR_CLEARANCE_PX = 142
-/** The episodes lift the line. With the subtitle menu open the text stands where its look puts it, so a step shows. */
-const MENU_CLEARANCE_PX: Partial<Record<PlayerMenuName, number>> = { episodes: 390, audio: 0 }
+/** The episodes lift the line. */
+const DRAWER_CLEARANCE_PX = 390
+/** With the subtitles' look open the text stands where the look puts it, so that a step shows. */
+const LOOK_CLEARANCE_PX = 0
+
+/** As far as the lines of a stream can be moved: they come with the picture, so those further ahead may not be here yet. */
+const STREAM_DELAY_LIMIT_S = 10
 
 /**
  * One video element for all three modes, so moving between full screen, the mini
@@ -134,8 +141,13 @@ export function Player({
   const [waiting, setWaiting] = useState(true)
   const [showStats, setShowStats] = useState(false)
   const [nextPrompt, setNextPrompt] = useState(false)
+  /** The subtitle menu's second page; the menu always opens on its first. */
+  const [isLookOpen, setIsLookOpen] = useState(false)
   /** One open menu at a time, so clicking the same control closes it again. */
-  const toggleMenu = (name: PlayerMenuName): void => setMenu((current) => (current === name ? null : name))
+  const toggleMenu = (name: PlayerMenuName): void => {
+    setIsLookOpen(false)
+    setMenu((current) => (current === name ? null : name))
+  }
   const isLive = target.kind === 'live'
   const full = mode === 'full'
   const isPreview = mode === 'preview'
@@ -168,17 +180,15 @@ export function Player({
     return () => window.removeEventListener('keydown', onKey)
   }, [menu])
 
-  const engine = usePlayerEngine(videoRef, target.url, tapped, resumeAt, line, cast.active)
+  const syncKey = syncKeyFor(target.kind, target.id, target.title)
+  /* Kept apart from the loaded file's: what puts a file from elsewhere right would put these wrong. */
+  const streamDelay = useSubtitleDelay(`${syncKey}:stream`, STREAM_DELAY_LIMIT_S)
+  const engine = usePlayerEngine(videoRef, target.url, tapped, resumeAt, line, cast.active, streamDelay.seconds)
   /* A tapped element stays tapped, so later titles must keep using the pipe. */
   const audioDelay = useAudioDelay(videoRef, engine.mode === 'remux' || engine.mode === 'hls', () => setTapped(true))
-  const syncKey = syncKeyFor(target.kind, target.id, target.title)
   /* A film's or series' name as everywhere else (displayTitle); a channel's is shown as the panel writes it. */
   const shownTitle = target.kind === 'live' ? target.title : titleWithoutYear(target.title)
-  const subs = useSubtitles(
-    videoRef,
-    { imdbId: target.imdbId, query: target.title, season: target.season, episode: target.episode, syncKey },
-    engine.timeline?.offset ?? 0
-  )
+  const subs = useSubtitles(videoRef, syncKey, engine.timeline?.offset ?? 0)
   const subtitleStyle = useSubtitleStyle()
   const controls = usePlayerControls(videoRef, {
     isLive,
@@ -280,7 +290,8 @@ export function Player({
   }
 
   const isShown = controls.controlsVisible || menu !== null || !controls.playing
-  const clearance = (menu && MENU_CLEARANCE_PX[menu]) ?? BAR_CLEARANCE_PX
+  const clearance =
+    menu === 'episodes' ? DRAWER_CLEARANCE_PX : menu === 'subtitles' && isLookOpen ? LOOK_CLEARANCE_PX : BAR_CLEARANCE_PX
   const chrome = full
     ? `player win-clip fixed inset-0 z-80 bg-black ${menu === 'episodes' ? 'has-drawer' : ''} ${isShown ? '' : 'cursor-none'}`
     : isPreview
@@ -483,7 +494,17 @@ export function Player({
                 onPip={controls.togglePip}
                 onFullscreen={controls.toggleFullscreen}
                 menus={{
-                  audio: <PlayerAudioMenu engine={engine} subs={subs} audioDelay={audioDelay} subtitleStyle={subtitleStyle} />,
+                  audio: <PlayerAudioMenu engine={engine} delay={audioDelay} />,
+                  subtitles: (
+                    <PlayerSubtitleMenu
+                      engine={engine}
+                      subs={subs}
+                      streamDelay={streamDelay}
+                      look={subtitleStyle}
+                      isLookOpen={isLookOpen}
+                      onLookOpen={setIsLookOpen}
+                    />
+                  ),
                   episodes: browser && (
                     <PlayerEpisodeDrawer
                       seasons={browser.seasons}

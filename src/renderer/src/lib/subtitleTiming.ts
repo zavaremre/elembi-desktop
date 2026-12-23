@@ -19,3 +19,20 @@ export function syncKeyFor(kind: 'live' | 'vod' | 'series', id: number, title: s
   const base = parsed.title || title.trim().toLowerCase()
   return `series:${parsed.year ? `${base}:${parsed.year}` : base}`
 }
+
+/** What a track says at a moment of its own clock, for a delay the element's `activeCues` knows nothing of. */
+export function cuesAt(cues: ArrayLike<TextTrackCue> | null, seconds: number): TextTrackCue[] {
+  return Array.from(cues ?? []).filter((cue) => cue.startTime <= seconds && seconds < cue.endTime)
+}
+
+/** The words of cues; only a VTTCue carries any. */
+export function cueLines(cues: ArrayLike<TextTrackCue> | null): string[] {
+  return Array.from(cues ?? []).flatMap((cue) => ('text' in cue && typeof cue.text === 'string' && cue.text ? [cue.text] : []))
+}
+
+/** Which way a delay goes and how far: "+0,25", "−1", and a bare "0" where there is none. */
+export function signedSeconds(seconds: number, locale: string): string {
+  const written = seconds.toLocaleString(locale, { signDisplay: 'exceptZero', maximumFractionDigits: 2 })
+  /* A real minus: the hyphen the locales write is shorter than the plus beside it. */
+  return written.replace('-', '−')
+}

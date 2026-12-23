@@ -975,7 +975,7 @@
     right: 0;
     bottom: calc(100% + 26px);
     width: min(300px, 100%);
-    max-height: calc(100vh - 252px);
+    max-height: calc(100vh - 240px);
     overflow: hidden auto;
     padding: 20px 12px 12px;
     border-radius: 24px;
@@ -986,16 +986,29 @@
     scrollbar-width: none;
     backdrop-filter: blur(40px) saturate(1.5);
   }
-  .player-menu.is-wide {
-    width: min(440px, 100%);
-  }
   .player-menu::-webkit-scrollbar {
     display: none;
   }
-  .player-menu-columns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 8px;
+  /* The tracks give way first when the window is low: what stands under them must not leave the card. */
+  .player-menu:has(.player-menu-tracks) {
+    display: flex;
+    flex-direction: column;
+  }
+  .player-menu:has(.player-menu-tracks) > * {
+    flex: none;
+  }
+  /* Six rows and a half, so that a longer list shows there is more. The inner edge is for the focus ring. */
+  .player-menu > .player-menu-tracks {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 266px;
+    margin: -6px;
+    padding: 6px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .player-menu-tracks::-webkit-scrollbar {
+    display: none;
   }
   .player-menu-section {
     margin-top: 12px;
@@ -1085,11 +1098,35 @@
   .player-stepper > button:disabled {
     opacity: 0.4;
   }
+  .player-delay {
+    padding: 0 12px;
+    color: #dcdde0;
+    font-size: var(--text-14);
+    font-weight: 500;
+  }
+  .player-delay-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    line-height: 20px;
+  }
+  .player-delay > .player-stepper > span {
+    flex: 1 1 0;
+  }
+  .player-delay > .player-stepper > button {
+    width: 32px;
+    height: 32px;
+  }
+  /* The margins give back what the padding takes: easy to hit, and the head stays as high as without it. */
   .player-reset {
-    margin-left: auto;
+    margin: -4px -8px;
+    padding: 4px 8px;
     color: var(--color-tx2);
     font-size: var(--text-12);
     font-weight: 600;
+    line-height: 16px;
   }
   .player-reset:hover {
     color: #fff;
