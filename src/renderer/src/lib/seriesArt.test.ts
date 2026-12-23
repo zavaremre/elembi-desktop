@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { episodeStill, titlePoster } from './seriesArt'
+import { titlePoster } from './seriesArt'
 
 describe('titlePoster', () => {
   it('takes TMDB’s poster first', () => {
@@ -11,23 +11,8 @@ describe('titlePoster', () => {
     expect(titlePoster(undefined, ' http://panel.example/cover.jpg ')).toBe('http://panel.example/cover.jpg')
   })
 
-  it('is none when neither has a picture, so the typographic poster stands in', () => {
+  it('is none when neither has a picture, so the card stands on the title’s tone', () => {
     expect(titlePoster(null, null)).toBeNull()
     expect(titlePoster('', '   ')).toBeNull()
-  })
-})
-
-describe('episodeStill', () => {
-  it('takes TMDB’s still first, at the size the player asks for too', () => {
-    expect(episodeStill('/still.jpg', 'http://panel.example/e1.jpg')).toBe('https://image.tmdb.org/t/p/w780/still.jpg')
-  })
-
-  it('falls back to the panel’s picture of the episode', () => {
-    expect(episodeStill(null, 'http://panel.example/e1.jpg')).toBe('http://panel.example/e1.jpg')
-  })
-
-  it('is none when neither has one, so the row draws its typographic still', () => {
-    expect(episodeStill(undefined, '')).toBeNull()
-    expect(episodeStill(null, null)).toBeNull()
   })
 })
