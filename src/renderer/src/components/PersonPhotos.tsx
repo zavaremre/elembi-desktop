@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Art } from './Art'
+import { PersonPlaceholder } from './PersonPlaceholder'
 import { useT } from '@/i18n'
 import { poster } from '@/lib/img'
 
@@ -12,7 +13,7 @@ interface PersonPhotosProps {
 /**
  * The portrait at the top of someone's page, with the rest of their photos as
  * thumbnails under it to switch to. A single portrait stands alone; none at
- * all leaves the skeleton's empty frame, so the name never jumps sideways.
+ * all leaves a drawn figure in the frame, so the name never jumps sideways.
  */
 export function PersonPhotos({ name, photos, loading }: PersonPhotosProps): React.JSX.Element {
   const t = useT()
@@ -27,6 +28,7 @@ export function PersonPhotos({ name, photos, loading }: PersonPhotosProps): Reac
         alt={name}
         shape="poster"
         flat
+        fallback={loading ? null : <PersonPlaceholder />}
         className="rounded-[18px] shadow-[0_30px_70px_-30px_rgba(0,0,0,.9)]"
       />
       {photos.length > 1 ? (
