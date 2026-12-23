@@ -198,6 +198,7 @@ function logoOf(kind: MediaKind, item: TmdbItem, raw: { original_language?: stri
 interface RawImages {
   logos?: RawArtwork[]
   posters?: RawArtwork[]
+  backdrops?: RawArtwork[]
 }
 
 interface RawWatchProvider {
@@ -789,6 +790,8 @@ export const tmdb = {
         .slice(0, 4)
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
       trailerKey: trailer?.key ?? null,
+      /* From the same answer. One in a language has the title printed on it: the page already says the title. */
+      secondBackdrop: r.images?.backdrops?.find((b) => !b.iso_639_1 && b.file_path !== r.backdrop_path)?.file_path ?? null,
       certification,
       countries: (r.production_countries ?? []).map((c) => countryName(c)).slice(0, 2),
       networks: (r.networks ?? r.production_companies ?? []).map((n) => n.name).slice(0, 3),

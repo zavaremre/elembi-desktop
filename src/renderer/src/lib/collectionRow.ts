@@ -66,6 +66,30 @@ export function collectionRow(
   return { items: [next, ...playable.filter((part) => part.id !== next.id)], nextId: next.id }
 }
 
+/** The film to watch before the page's: `isFirst` when it opens the series. */
+export interface EarlierFilm {
+  item: TmdbItem
+  isFirst: boolean
+}
+
+/**
+ * "Önce ilk filmi izle": for a later film of a series, the earliest film released before it that the provider has and
+ * the viewer has not finished. None for the first film, and none once the viewer has started the page's own film:
+ * they chose where to begin.
+ */
+export function earlierFilm(
+  parts: readonly TmdbItem[],
+  currentId: number,
+  isPlayable: (item: TmdbItem) => boolean,
+  watchState: (item: TmdbItem) => WatchState
+): EarlierFilm | null {
+  const ordered = orderCollection(parts.filter((part) => part.kind === 'movie'))
+  const at = ordered.findIndex((part) => part.id === currentId)
+  if (at <= 0 || watchState(ordered[at]) !== 'none') return null
+  const item = ordered.slice(0, at).find((part) => isPlayable(part) && watchState(part) !== 'finished')
+  return item ? { item, isFirst: item.id === ordered[0].id } : null
+}
+
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
 
 /**

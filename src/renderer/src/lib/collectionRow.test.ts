@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TmdbItem } from '@shared/types'
-import { collectionPartNames, collectionRow, collectionTitle, orderCollection, type WatchState } from './collectionRow'
+import { collectionPartNames, collectionRow, collectionTitle, earlierFilm, orderCollection, type WatchState } from './collectionRow'
 
 const part = (id: number, releaseDate: string | null, year: string | null = releaseDate?.slice(0, 4) ?? null): TmdbItem => ({
   id,
@@ -98,5 +98,29 @@ describe('collectionPartNames', () => {
       item.id === 18785 ? { ...item, title: 'The Hangover', catalogueTitle: 'Felekten Bir Gece' } : item
     )
     expect(collectionPartNames(english).get(45243)).toContain('Felekten Bir Gece 2')
+  })
+})
+
+describe('earlierFilm', () => {
+  it('is the first film of the series for a later one', () => {
+    expect(earlierFilm(spiderMan, 559, all, none)).toEqual({ item: spiderMan[1], isFirst: true })
+    expect(earlierFilm(spiderMan, 558, all, none)?.item.id).toBe(557)
+  })
+
+  it('is none for the first film and for a film outside the series', () => {
+    expect(earlierFilm(spiderMan, 557, all, none)).toBeNull()
+    expect(earlierFilm(spiderMan, 1, all, none)).toBeNull()
+    expect(earlierFilm([], 557, all, none)).toBeNull()
+  })
+
+  it('steps over a finished film and one the provider lacks, and says it is not the first', () => {
+    expect(earlierFilm(spiderMan, 559, all, states({ 557: 'finished' }))).toEqual({ item: spiderMan[2], isFirst: false })
+    expect(earlierFilm(spiderMan, 559, (item) => item.id !== 557, none)).toEqual({ item: spiderMan[2], isFirst: false })
+    expect(earlierFilm(spiderMan, 558, all, states({ 557: 'finished' }))).toBeNull()
+  })
+
+  it('still names a film left half way, and none once the page’s film is started', () => {
+    expect(earlierFilm(spiderMan, 558, all, states({ 557: 'started' }))?.item.id).toBe(557)
+    expect(earlierFilm(spiderMan, 558, all, states({ 558: 'started' }))).toBeNull()
   })
 })

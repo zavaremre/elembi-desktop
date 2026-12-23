@@ -429,6 +429,8 @@ export interface TmdbDetail extends TmdbItem {
   languages: string[]
   studios: string[]
   trailerKey: string | null
+  /** Another picture of the title without words on it, for the trailer beside its backdrop; null when TMDB has one only. */
+  secondBackdrop: string | null
   certification: string | null
   countries: string[]
   networks: string[]

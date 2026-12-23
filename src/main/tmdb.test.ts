@@ -46,6 +46,14 @@ vi.mock('./http', () => ({
         original_title: 'A Film',
         budget: 190_000_000,
         revenue: 0,
+        backdrop_path: '/first.jpg',
+        images: {
+          backdrops: [
+            { iso_639_1: 'en', file_path: '/with-title.jpg' },
+            { iso_639_1: null, file_path: '/first.jpg' },
+            { iso_639_1: null, file_path: '/second.jpg' }
+          ]
+        },
         genres: [{ id: 28, name: 'Action' }, { id: 878, name: 'Science Fiction' }],
         keywords: { keywords: Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `k${i + 1}` })) },
         production_companies: [{ id: 420, name: 'Marvel Studios' }, { id: 5, name: 'Columbia Pictures' }],
@@ -306,6 +314,12 @@ describe('a title page’s facts', () => {
     expect([film.budget, film.revenue, film.lastAirDate, film.episodeCount]).toEqual([190_000_000, null, null, null])
     const series = await tmdb.full('tv', 2)
     expect([series.budget, series.lastAirDate, series.episodeCount]).toEqual([null, '2013-09-29', 62])
+  })
+
+  it('takes a second picture without words on it, never the page’s own again', async () => {
+    const { tmdb } = await import('./tmdb')
+    expect((await tmdb.full('movie', 1)).secondBackdrop).toBe('/second.jpg')
+    expect((await tmdb.full('tv', 2)).secondBackdrop).toBeNull()
   })
 })
 
