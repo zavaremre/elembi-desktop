@@ -35,6 +35,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   /* ── favourites ────────────────────────────────────────────────── */
   'fav.add': 'Add to favourites',
   'fav.remove': 'Remove from favourites',
+  'share.label': 'Share',
+  'share.copied': 'Copied, paste it wherever you like',
   'fav.title': 'Favourites',
   'fav.tagline': 'The ones you kept',
   'fav.empty':

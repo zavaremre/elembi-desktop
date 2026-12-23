@@ -38,6 +38,8 @@ export const tr = {
   /* ── favourites ────────────────────────────────────────────────── */
   'fav.add': 'Favorilere ekle',
   'fav.remove': 'Favorilerden çıkar',
+  'share.label': 'Paylaş',
+  'share.copied': 'Kopyalandı, istediğin yere yapıştırabilirsin',
   'fav.title': 'Favorilerim',
   'fav.tagline': 'Kalbe dokunduklarınız',
   'fav.empty':
