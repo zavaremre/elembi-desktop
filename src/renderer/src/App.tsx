@@ -35,6 +35,7 @@ import { useHistoryList } from './hooks/useHistoryList'
 import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
 import { usePageScroll } from './hooks/usePageScroll'
+import type { PreviewDock } from './hooks/usePreviewDock'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders, type Reminders } from './hooks/useReminders'
 import { useWatchHistory } from './hooks/useWatchHistory'
@@ -142,6 +143,13 @@ export function App(): React.JSX.Element {
    * a player target from an older entry. The page or player stays out until the question is answered.
    */
   const adultPage = !adultConfirmed && Boolean(providerMovie?.adult || providerSeries?.adult)
+  /* The Live TV page's preview frame while that page is open; the player docks into it. */
+  const previewDock = useRef<PreviewDock | null>(null)
+  /* Escape in full goes back to where the channel was opened from: the page's frame, or the small window. */
+  const leaveFull = (): void => {
+    const isDocked = playback.target?.kind === 'live' && previewDock.current?.channelId === playback.target.id
+    playback.setMode(isDocked ? 'preview' : 'mini')
+  }
   const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
 
   /*
@@ -946,10 +954,13 @@ export function App(): React.JSX.Element {
           line={line}
           onUpdateDetails={updateDetails}
           mode={playback.mode}
+          dock={previewDock}
           next={playback.next ? { title: playback.next.title, sub: playback.next.sub, image: playback.next.image } : null}
           browser={playback.browser}
           progress={playback.progress}
           onMode={playback.setMode}
+          onLeaveFull={leaveFull}
+          onPreviewCounted={playback.countPreview}
           onClose={playback.close}
           onNext={playback.advance}
           onSeason={playback.browseSeason}
@@ -958,7 +969,7 @@ export function App(): React.JSX.Element {
         />
       ) : null}
 
-      <ToastStack raised={Boolean(playback.target)}>
+      <ToastStack raised={playback.target !== null && playback.mode !== 'preview'}>
         {online && line.state === 'ok' && !line.hint && problem !== 'page' && problem !== 'pending' && section === 'home' && !detailRef && !providerSeries && !providerMovie && !collection ? (
           <ProviderToast
             status={data.status.data}

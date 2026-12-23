@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { CastMenu } from './CastMenu'
 import { CastScreen } from './CastScreen'
+import { PreviewControls } from './live/PreviewControls'
+import { PreviewProblem } from './live/PreviewProblem'
+import { PreviewSpinner } from './live/PreviewSpinner'
 import { NoticeCard } from './NoticeCard'
 import { NextEpisodeCard } from './NextEpisodeCard'
 import { PlayerAudioMenu } from './PlayerAudioMenu'
@@ -12,6 +15,9 @@ import { SubtitleOverlay } from './SubtitleOverlay'
 import { PlayerSettingsMenu } from './PlayerSettingsMenu'
 import { useCast } from '@/hooks/useCast'
 import { useMiniWindow } from '@/hooks/useMiniWindow'
+import { usePreviewCount } from '@/hooks/usePreviewCount'
+import { usePreviewDock, type PreviewDock } from '@/hooks/usePreviewDock'
+import { usePreviewSound } from '@/hooks/usePreviewSound'
 import { usePlayerControls } from '@/hooks/usePlayerControls'
 import { useAudioDelay } from '@/hooks/useAudioDelay'
 import { usePlayerEngine } from '@/hooks/usePlayerEngine'
@@ -41,13 +47,18 @@ export interface PlaybackTarget {
   adult?: boolean
 }
 
+/** Over the whole window, in the small window that floats over the page, or in the Live TV page's own frame. */
+export type PlayerMode = 'full' | 'mini' | 'preview'
+
 interface PlayerProps {
   target: PlaybackTarget
   /** The subscription line; while it is held the player explains why instead of asking the panel. */
   line: LineHealth
   /** Opens the password-only setup, offered in place of a retry the panel would refuse. */
   onUpdateDetails: () => void
-  mode: 'full' | 'mini'
+  mode: PlayerMode
+  /** Where the Live TV page shows its preview; null on every other page. */
+  dock: React.RefObject<PreviewDock | null>
   /** Set when a season list is queued behind the current episode. */
   next: { title: string; sub?: string; image?: string | null } | null
   /** Season and episode browsing; null for channels and single films. */
@@ -60,7 +71,11 @@ interface PlayerProps {
   progress: Progress[]
   onSeason: (season: number) => void
   onPickEpisode: (index: number) => void
-  onMode: (mode: 'full' | 'mini') => void
+  onMode: (mode: PlayerMode) => void
+  /** Escape in full: back to the small window, or to the frame the channel was opened from. */
+  onLeaveFull: () => void
+  /** A preview has played long enough to count as watched. */
+  onPreviewCounted: (channelId: number) => void
   onClose: () => void
   onNext: () => void
   /** Saved under the title it belongs to, which by the time a closing save runs may no longer be the current one. */
@@ -98,18 +113,21 @@ function IconButton({
 }
 
 /**
- * One video element for both modes, so moving between full screen and the mini
- * player never restarts the stream.
+ * One video element for all three modes, so moving between full screen, the mini
+ * player and the Live TV preview never restarts the stream.
  */
 export function Player({
   target,
   line,
   onUpdateDetails,
   mode,
+  dock,
   next,
   browser,
   progress,
   onMode,
+  onLeaveFull,
+  onPreviewCounted,
   onClose,
   onNext,
   onSeason,
@@ -133,8 +151,14 @@ export function Player({
     setMenu((current) => (current === next ? null : next))
   const isLive = target.kind === 'live'
   const full = mode === 'full'
+  const isPreview = mode === 'preview'
+  const isMini = mode === 'mini'
   const t = useT()
-  const mini = useMiniWindow(!full, containerRef)
+  const mini = useMiniWindow(isMini, containerRef)
+  const docked = usePreviewDock(isPreview, dock)
+  /* The title whose picture has come; until then the preview leaves the page's still picture in view. */
+  const [pictureFor, setPictureFor] = useState<string | null>(null)
+  const hasPicture = pictureFor === target.key
   const cast = useCast()
   /*
    * The title a TV last played. Once the cast ends its status keeps the TV's place, and the element starts
@@ -173,8 +197,10 @@ export function Player({
     timeline: engine.timeline,
     /* Escape closes an open menu first, so the player must not minimise then. */
     menuOpen: menu !== null,
-    onExit: () => onMode('mini')
+    onExit: onLeaveFull
   })
+  const previewSound = usePreviewSound({ targetKey: target.key, isPreview, isFull: full, setMuted: controls.setMuted })
+  usePreviewCount(isPreview && isLive && hasPicture && !engine.error ? target.id : null, onPreviewCounted)
 
   /*
    * Where the title is, read off the element rather than from the controls'
@@ -265,7 +291,9 @@ export function Player({
   /* player-classic keeps the player's own palette: the TV redesign left the player as it was. */
   const chrome = full
     ? 'player-classic win-clip fixed inset-0 z-80 bg-black'
-    : `player-classic group/mini fixed z-80 overflow-hidden rounded-[20px] border border-white/15 bg-ink2/70 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[22px] backdrop-saturate-150 ${
+    : isPreview
+      ? 'preview-frame fixed z-10'
+      : `player-classic group/mini fixed z-80 overflow-hidden rounded-[20px] border border-white/15 bg-ink2/70 shadow-[0_26px_60px_-20px_rgba(0,0,0,.9)] backdrop-blur-[22px] backdrop-saturate-150 ${
         mini.dragging ? 'cursor-grabbing select-none' : 'cursor-grab'
       }`
 
@@ -273,24 +301,33 @@ export function Player({
     <div
       ref={containerRef}
       className={chrome}
-      style={full ? undefined : mini.style}
-      onPointerDown={full ? undefined : mini.onDragStart}
+      style={isPreview ? docked : isMini ? mini.style : undefined}
+      onPointerDown={isMini ? mini.onDragStart : undefined}
       onPointerMove={full ? controls.wake : undefined}
     >
       <video
         ref={videoRef}
-        className={full ? 'h-full w-full bg-black object-contain' : 'aspect-video w-full object-cover'}
+        className={
+          full
+            ? 'h-full w-full bg-black object-contain'
+            : isPreview
+              ? `h-full w-full bg-black object-contain ${hasPicture ? '' : 'opacity-0'}`
+              : 'aspect-video w-full object-cover'
+        }
         autoPlay
         playsInline
         onClick={full ? controls.toggle : undefined}
-        onDoubleClick={full ? controls.toggleFullscreen : undefined}
+        onDoubleClick={full ? controls.toggleFullscreen : isPreview ? () => onMode('full') : undefined}
         onPlay={controls.bind.onPlay}
         onPause={controls.bind.onPause}
         onProgress={controls.bind.onProgress}
         onWaiting={() => setWaiting(true)}
         onStalled={() => setWaiting(true)}
         onSeeking={() => setWaiting(true)}
-        onPlaying={() => setWaiting(false)}
+        onPlaying={() => {
+          setWaiting(false)
+          setPictureFor(target.key)
+        }}
         onSeeked={() => setWaiting(false)}
         onCanPlay={() => setWaiting(false)}
         onLoadedMetadata={() => {
@@ -330,8 +367,10 @@ export function Player({
       {full && !cast.active && (engine.preparing || waiting) && !engine.error ? (
         <PlayerLoading preparing={engine.preparing} />
       ) : null}
+      {isPreview && !cast.active && (waiting || !hasPicture) && !engine.error ? <PreviewSpinner /> : null}
 
-      {isLive ? (
+      {/* The preview has its channel and "live" written under it. */}
+      {isLive && !isPreview ? (
         <span
           className={`mono absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-[6px] bg-live px-2 py-1 text-12 font-semibold tracking-[0.08em] text-white transition-opacity ${
             full && !controls.controlsVisible ? 'opacity-0' : 'opacity-100'
@@ -342,7 +381,23 @@ export function Player({
         </span>
       ) : null}
 
-      {engine.error ? (
+      {engine.error && isPreview ? (
+        <PreviewProblem
+          title={engine.lineFull ? t('lineFull.title') : t('player.failed')}
+          message={engine.error}
+          action={
+            line.state === 'badCredentials' || line.hint === 'credentials'
+              ? { label: t('line.update'), onClick: onUpdateDetails }
+              : {
+                  label: t('common.retry'),
+                  onClick: () => {
+                    setPictureFor(null)
+                    engine.retry()
+                  }
+                }
+          }
+        />
+      ) : engine.error ? (
         <div role="alert" className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-ink/80 p-6">
           <NoticeCard
             layout="stacked"
@@ -662,6 +717,17 @@ export function Player({
             </div>
           </div>
         </>
+      ) : isPreview ? (
+        engine.error || cast.active ? null : (
+          <PreviewControls
+            isMuted={controls.muted}
+            onToggleSound={() => {
+              previewSound.release()
+              controls.toggleMute()
+            }}
+            onFull={() => onMode('full')}
+          />
+        )
       ) : (
         <div className="flex items-center gap-2.5 px-3 py-2.5">
           {/*

@@ -16,6 +16,7 @@ export interface PlayerControls {
   nudge: (delta: number) => void
   changeVolume: (value: number) => void
   toggleMute: () => void
+  setMuted: (isMuted: boolean) => void
   changeSpeed: (value: number) => void
   toggleFullscreen: () => void
   togglePip: () => void
@@ -32,6 +33,12 @@ export interface PlayerControls {
 const IDLE_MS = 2800
 const SEEK_SMALL = 5
 const SEEK_BIG = 10
+
+/*
+ * The volume the viewer last set, for as long as the app runs. Going through the channels closes one player and
+ * opens the next, and a volume turned down must not come back at full.
+ */
+let lastVolume = 1
 
 /** Playback state, keyboard shortcuts and auto-hiding controls. */
 export function usePlayerControls(
@@ -52,7 +59,7 @@ export function usePlayerControls(
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [buffered, setBuffered] = useState(0)
-  const [volume, setVolume] = useState(1)
+  const [volume, setVolume] = useState(lastVolume)
   const [muted, setMuted] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [fullscreen, setFullscreen] = useState(false)
@@ -107,6 +114,7 @@ export function usePlayerControls(
       const video = videoRef.current
       if (!video) return
       const next = Math.max(0, Math.min(1, value))
+      lastVolume = next === 0 ? lastVolume : next
       video.volume = next
       video.muted = next === 0
       setVolume(next)
@@ -114,6 +122,21 @@ export function usePlayerControls(
       wake()
     },
     [videoRef, wake]
+  )
+
+  /* A new element starts at full volume whatever the slider says. */
+  useEffect(() => {
+    const video = videoRef.current
+    if (video) video.volume = lastVolume
+  }, [videoRef])
+
+  const applyMuted = useCallback(
+    (isMuted: boolean): void => {
+      const video = videoRef.current
+      if (video) video.muted = isMuted
+      setMuted(isMuted)
+    },
+    [videoRef]
   )
 
   const toggleMute = useCallback((): void => {
@@ -277,6 +300,7 @@ export function usePlayerControls(
     nudge,
     changeVolume,
     toggleMute,
+    setMuted: applyMuted,
     changeSpeed,
     toggleFullscreen,
     togglePip,

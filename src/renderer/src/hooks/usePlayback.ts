@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isCancelledError } from '@shared/cancelled'
 import { splitTitleYear } from '@shared/title'
 import { useT } from '@/i18n'
-import type { PlaybackTarget } from '@/components/Player'
+import type { PlaybackTarget, PlayerMode } from '@/components/Player'
 import type { EpisodeTarget } from '@/lib/episodes'
 
 export interface SeasonOption {
@@ -21,16 +21,24 @@ import type { Channel, Progress, RecentChannel, VodItem } from '@shared/types'
 
 export interface Playback {
   target: PlaybackTarget | null
-  mode: 'full' | 'mini'
+  mode: PlayerMode
   progress: Progress[]
   /** The last channels played, newest first, for the home screen's recent row. */
   recentChannels: RecentChannel[]
   error: string | null
   /** The episode queued after the current one, when playing from a season list. */
   next: EpisodeTarget | null
-  setMode: (mode: 'full' | 'mini') => void
+  setMode: (mode: PlayerMode) => void
   close: () => void
   playChannel: (channel: Channel) => void
+  /** Plays a channel in the Live TV page's own frame. The same stream goes on when the mode changes. */
+  previewChannel: (channel: Channel) => void
+  /** The preview's stream ends, or never starts: another channel was picked, or the page was left. */
+  closePreview: () => void
+  /** A preview watched for a while counts as a channel watched. */
+  countPreview: (channelId: number) => void
+  /** The channel whose preview waits because other devices hold every connection; its frame says so. */
+  previewFull: { channelId: number; others: number; max: number } | null
   playVod: (item: VodItem) => Promise<void>
   playEpisode: (target: EpisodeTarget) => void
   /** Plays one episode and keeps the rest of the season queued behind it. */
@@ -64,12 +72,24 @@ export interface Playback {
 
 interface HeldTarget {
   target: PlaybackTarget
+  mode: PlayerMode
   others: number
   max: number
 }
 
 /** What the player and a TV it casts to say under a film: the year in its name, never the provider's category. */
 const filmLine = (name: string): string | undefined => splitTitleYear(name).year?.toString()
+
+const channelTarget = (channel: Channel): PlaybackTarget => ({
+  key: `live:${channel.id}`,
+  kind: 'live',
+  id: channel.id,
+  url: channel.url,
+  title: channel.name,
+  sub: channel.group,
+  image: channel.logo,
+  adult: channel.adult
+})
 
 /** Owns the single playback target and keeps resume positions in the main process. */
 export function usePlayback(): Playback {
@@ -80,31 +100,46 @@ export function usePlayback(): Playback {
   const [browseSeason, setBrowseSeason] = useState<number | null>(null)
   const [browseList, setBrowseList] = useState<EpisodeTarget[]>([])
   const [browseLoading, setBrowseLoading] = useState(false)
-  const [mode, setMode] = useState<'full' | 'mini'>('full')
+  const [mode, setMode] = useState<PlayerMode>('full')
   const [progress, setProgress] = useState<Progress[]>([])
   const [recentChannels, setRecentChannels] = useState<RecentChannel[]>([])
   const [error, setError] = useState<string | null>(null)
   const [held, setHeld] = useState<HeldTarget | null>(null)
   /* Each start takes a number; a check answered after a newer start says nothing. */
   const startCall = useRef(0)
+  /* What plays now and how, for callers that answer after a check or while a page goes away. */
+  const playing = useRef<{ target: PlaybackTarget | null; mode: PlayerMode }>({ target: null, mode: 'full' })
+  playing.current = { target, mode }
+  /* A preview on its way that has not opened yet; leaving the page calls it off. */
+  const opening = useRef<PlayerMode | null>(null)
   const t = useT()
 
   /**
    * Every title opens through here: when the account answer the main process already holds says other devices
    * hold every connection, the title waits behind a notice instead of being refused by the panel (HTTP 602).
    * The check is an IPC read of that answer, never a panel request.
+   *
+   * A channel that already plays only changes its mode: the stream is open, so there is nothing to check or open.
    */
-  const start = useCallback(async (next: PlaybackTarget): Promise<void> => {
+  const start = useCallback(async (next: PlaybackTarget, nextMode: PlayerMode = 'full'): Promise<void> => {
     const call = ++startCall.current
+    if (next.kind === 'live' && playing.current.target?.url === next.url) {
+      opening.current = null
+      setHeld(null)
+      setMode(nextMode)
+      return
+    }
+    opening.current = nextMode
     const usage = await window.elembi.iptv.lineUsage('beforePlay').catch(() => null)
     if (call !== startCall.current) return
+    opening.current = null
     if (usage?.verdict === 'full' && usage.others !== null && usage.max !== null) {
-      setHeld({ target: next, others: usage.others, max: usage.max })
+      setHeld({ target: next, mode: nextMode, others: usage.others, max: usage.max })
       return
     }
     setHeld(null)
     setTarget(next)
-    setMode('full')
+    setMode(nextMode)
   }, [])
 
   const reloadHistory = useCallback((): void => {
@@ -123,21 +158,40 @@ export function usePlayback(): Playback {
     setBrowseList([])
   }, [])
 
+  /* Losing the recent row is no reason to hold up playback. */
+  const keepAsRecent = useCallback((channelId: number): void => {
+    window.elembi.store.saveRecentChannel(channelId).then(setRecentChannels).catch(() => undefined)
+  }, [])
+
   const playChannel = useCallback((channel: Channel): void => {
     resetQueue()
-    void start({
-      key: `live:${channel.id}`,
-      kind: 'live',
-      id: channel.id,
-      url: channel.url,
-      title: channel.name,
-      sub: channel.group,
-      image: channel.logo,
-      adult: channel.adult
-    })
-    /* Losing the recent row is no reason to hold up playback. */
-    window.elembi.store.saveRecentChannel(channel.id).then(setRecentChannels).catch(() => undefined)
+    void start(channelTarget(channel))
+    keepAsRecent(channel.id)
+  }, [keepAsRecent, resetQueue, start])
+
+  /* Not kept as recent: a look through the channels would fill the row with ones nobody watched. */
+  const previewChannel = useCallback((channel: Channel): void => {
+    resetQueue()
+    void start(channelTarget(channel), 'preview')
   }, [resetQueue, start])
+
+  const closePreview = useCallback((): void => {
+    if (opening.current === 'preview') {
+      startCall.current++
+      opening.current = null
+    }
+    setHeld((current) => (current?.mode === 'preview' ? null : current))
+    if (playing.current.mode !== 'preview') return
+    setTarget(null)
+    setMode('full')
+  }, [])
+
+  /** A preview opened in full is a channel watched, whatever opened it: the button, the row or a double click. */
+  const changeMode = useCallback((next: PlayerMode): void => {
+    const { target: current, mode: before } = playing.current
+    if (before === 'preview' && next === 'full' && current?.kind === 'live') keepAsRecent(current.id)
+    setMode(next)
+  }, [keepAsRecent])
 
   const playVod = useCallback(
     async (item: VodItem): Promise<void> => {
@@ -291,13 +345,18 @@ export function usePlayback(): Playback {
     recentChannels,
     error,
     next,
-    setMode,
+    setMode: changeMode,
     close: () => {
       startCall.current++
+      opening.current = null
       setTarget(null)
       resetQueue()
     },
     playChannel,
+    previewChannel,
+    closePreview,
+    countPreview: keepAsRecent,
+    previewFull: held?.mode === 'preview' ? { channelId: held.target.id, others: held.others, max: held.max } : null,
     playVod,
     playEpisode,
     playEpisodeList,
@@ -318,12 +377,12 @@ export function usePlayback(): Playback {
     reloadHistory,
     saveProgress,
     clearError: () => setError(null),
-    lineFull: held ? { others: held.others, max: held.max } : null,
+    lineFull: held && held.mode !== 'preview' ? { others: held.others, max: held.max } : null,
     tryAnyway: () => {
       if (!held) return
       setHeld(null)
       setTarget(held.target)
-      setMode('full')
+      setMode(held.mode)
     },
     dismissLineFull: () => {
       setHeld(null)
