@@ -9,6 +9,8 @@ import {
   latestAdditions,
   parseBentoCollection,
   talkedAbout,
+  weeklyTop,
+  WEEKLY_TOP,
   type BentoSources
 } from './bentoLists'
 import { buildTitleGroups } from './titleGroups'
@@ -63,6 +65,23 @@ describe('bento collections', () => {
     expect(parseBentoCollection('provider-vod')).toBeNull()
     expect(parseBentoCollection('bento-nothing-movie')).toBeNull()
     expect(isBentoCollection(null)).toBe(false)
+  })
+})
+
+describe('weeklyTop', () => {
+  const week = Array.from({ length: 12 }, (_, i) => film(i + 1, `Film ${i + 1}`))
+  const show: TmdbItem = { ...film(90, 'Dizi 90'), kind: 'tv' }
+
+  it('keeps the first ten of the kind with a poster, in the order of the week', () => {
+    const top = weeklyTop([show, film(50, 'Afişsiz', null), ...week], 'movie')
+    expect(top).toHaveLength(WEEKLY_TOP)
+    expect(top.map((item) => item.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  it('is empty when the week has no more at the provider than the tile already shows', () => {
+    expect(weeklyTop(week.slice(0, 3), 'movie')).toEqual([])
+    expect(weeklyTop(week.slice(0, 4), 'movie')).toHaveLength(4)
+    expect(weeklyTop(week, 'tv')).toEqual([])
   })
 })
 

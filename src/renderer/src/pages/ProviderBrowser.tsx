@@ -5,6 +5,7 @@ import { useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
 import { ProviderFilterSheet } from '@/components/ProviderFilterSheet'
 import { TitleBento } from '@/components/TitleBento'
+import { WeeklyTopTen } from '@/components/WeeklyTopTen'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useAdultGate } from '@/hooks/useAdultGate'
 import { useCatalogueFacts } from '@/hooks/useCatalogueFacts'
@@ -39,6 +40,8 @@ interface ProviderBrowserProps {
   /** The bento's sources; without them (a platform's page) the page has no bento. */
   bento?: {
     talked: TmdbItem[]
+    /** The week's top ten under it (bentoLists weeklyTop). */
+    topTen: { items: TmdbItem[]; loading: boolean }
     topRated: TmdbItem[]
     progress: Progress[]
     loading: boolean
@@ -165,6 +168,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
             onOpenList={bento.onOpenList}
             onAll={toGrid}
           />
+          <WeeklyTopTen items={bento.topTen.items} loading={loading || bento.topTen.loading} onOpen={bento.onOpenTmdb} />
         </div>
       ) : null}
 

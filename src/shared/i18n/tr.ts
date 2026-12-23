@@ -904,5 +904,7 @@ export const tr = {
   'search.clearRecent': 'Temizle',
   'search.clearHistory': 'Arama geçmişini temizle',
   'search.historyCleared': 'Arama geçmişi temizlendi',
-  'search.removeRecent': 'Aramayı sil'
+  'search.removeRecent': 'Aramayı sil',
+  'browse.topTen': 'Bu hafta ilk 10',
+  'browse.topTenNote': 'TMDB’de en popüler'
 } as const

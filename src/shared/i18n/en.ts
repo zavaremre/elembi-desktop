@@ -898,5 +898,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'search.clearRecent': 'Clear',
   'search.clearHistory': 'Clear search history',
   'search.historyCleared': 'Search history cleared',
-  'search.removeRecent': 'Remove search'
+  'search.removeRecent': 'Remove search',
+  'browse.topTen': "This week's top 10",
+  'browse.topTenNote': 'Most popular on TMDB'
 }

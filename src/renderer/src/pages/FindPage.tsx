@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { ChannelCard } from '@/components/ChannelCard'
 import { PersonCard } from '@/components/PersonCard'
 import { PosterCard } from '@/components/PosterCard'
+import { RankedPoster } from '@/components/RankedPoster'
 import { RecentSearches } from '@/components/RecentSearches'
 import { Row } from '@/components/Row'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
@@ -263,18 +264,7 @@ export function FindPage({
           {chart.length > 0 ? (
             <Row title={t('search.popular')}>
               {chart.map((item, i) => (
-                <div key={`${item.kind}-${item.id}`} className="relative w-[var(--wide-w)] flex-none pl-[calc(var(--wide-w)-var(--poster-w))]">
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bottom-[calc(var(--u)*46)] left-0 text-[calc(var(--u)*150)] leading-none font-bold tracking-[-0.06em] text-transparent"
-                    style={{ WebkitTextStroke: '2px rgb(255 255 255 / .35)' }}
-                  >
-                    {i + 1}
-                  </span>
-                  <div className="relative">
-                    <PosterCard title={item.title} image={poster(item.poster)} kind={item.kind} rating={item.rating} meta={item.year} onOpen={() => onOpenTmdb(item)} />
-                  </div>
-                </div>
+                <RankedPoster key={`${item.kind}-${item.id}`} item={item} rank={i + 1} onOpen={() => onOpenTmdb(item)} />
               ))}
             </Row>
           ) : null}

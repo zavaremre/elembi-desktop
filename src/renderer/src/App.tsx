@@ -29,7 +29,7 @@ import { isHeroHeld } from './lib/heroPause'
 import { homeListView, isHomeList, type HomeList } from './lib/homeLists'
 import { SPORT_KEY } from './lib/liveGroups'
 import { catalogueState, problemCause, problemMode } from './lib/pageProblem'
-import { bentoCollection, bentoListView, isBentoCollection, parseBentoCollection, talkedAbout, type BentoCollection } from './lib/bentoLists'
+import { bentoCollection, bentoListView, isBentoCollection, parseBentoCollection, talkedAbout, weeklyTop, type BentoCollection } from './lib/bentoLists'
 import { useAsync, type AsyncState } from './hooks/useAsync'
 import { useCollectionList, type CollectionId } from './hooks/useCollectionLists'
 import { useHistoryList } from './hooks/useHistoryList'
@@ -825,6 +825,7 @@ export function App(): React.JSX.Element {
                 ? undefined
                 : {
                     talked: section === 'movies' ? talked.movie : talked.tv,
+                    topTen: { items: weeklyTop(trendingAtProvider, section === 'movies' ? 'movie' : 'tv'), loading: data.trending.loading },
                     topRated: section === 'movies' ? data.topRated.movie : data.topRated.tv,
                     progress: playback.progress,
                     loading: section === 'movies' ? talkedLoading.movie : talkedLoading.tv,

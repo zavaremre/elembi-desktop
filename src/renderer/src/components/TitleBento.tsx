@@ -1,6 +1,7 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo } from 'react'
 import { useT } from '@/i18n'
 import { useAsync } from '@/hooks/useAsync'
+import { useFirstAnswer } from '@/hooks/useFirstAnswer'
 import { useProviderPosters } from '@/hooks/useProviderPosters'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { catalogueBestRated, latestAdditions, type BentoList } from '@/lib/bentoLists'
@@ -72,13 +73,8 @@ export function TitleBento({ items, series, talked, topRated, progress, loading,
   const t = useT()
   const fanIds = { caption: useId(), note: useId() }
   const rankedIds = { title: useId(), note: useId() }
-  /*
-   * Still tiles only until TMDB's lists first answer: a retry of a failed list (useAsync) must not blank the
-   * tiles again every time it asks.
-   */
-  const [settled, setSettled] = useState(!loading)
-  if (!loading && !settled) setSettled(true)
-  const busy = loading && !settled
+  /* Still tiles only until TMDB's lists first answer. */
+  const busy = useFirstAnswer(loading)
   const groups = useTitleGroups()
 
   const lead = useMemo(() => items.reduce<VodItem | null>((best, item) => (!best || item.added > best.added ? item : best), null), [items])

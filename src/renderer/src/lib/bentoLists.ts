@@ -18,6 +18,8 @@ export type BentoCollection = `bento-${BentoList}-${MediaKind}`
 
 /** The posters the "Çok konuşulanlar" tile fans out (Bento.kt FAN). */
 export const FAN_SIZE = 3
+/** How far "Bu hafta ilk 10" goes. */
+export const WEEKLY_TOP = 10
 /** A provider rating of 10 is noise more often than a masterpiece (Android TV TitleBrowserPage.kt NOISY_RATING). */
 export const NOISY_RATING = 9.95
 /** How many titles a list taken from the catalogue holds, as many as TMDB's popular list keeps at most. */
@@ -56,6 +58,15 @@ export function talkedAbout(trending: readonly TmdbItem[], popular: readonly Tmd
   if (week.length >= FAN_SIZE) return week
   const known = withPosters(popular)
   return known.length > week.length ? known : week
+}
+
+/**
+ * "Bu hafta ilk 10": the week's first trending titles of a kind that the provider carries, in TMDB's order, never
+ * topped up with others as the tile is. None when there are no more than the tile over the row already fans out.
+ */
+export function weeklyTop(trending: readonly TmdbItem[], kind: MediaKind): TmdbItem[] {
+  const week = withPosters(trending.filter((item) => item.kind === kind))
+  return week.length > FAN_SIZE ? week.slice(0, WEEKLY_TOP) : []
 }
 
 /** The provider's own best rated: rated, its tens left out, highest first, one entry per title, at most [limit]. */
