@@ -617,7 +617,7 @@ export function Player({
               </div>
 
               <div className="relative">
-                <IconButton label="Ayarlar" onClick={() => toggleMenu('settings')} active={menu === 'settings'}>
+                <IconButton label={t('player.settings')} onClick={() => toggleMenu('settings')} active={menu === 'settings'}>
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                     <circle cx="12" cy="12" r="3.2" />
                     <path d="M12 3v2.2M12 18.8V21M4.9 7.1l1.9 1.1M17.2 15.8l1.9 1.1M4.9 16.9l1.9-1.1M17.2 8.2l1.9-1.1M3 12h2.2M18.8 12H21" />
@@ -751,7 +751,7 @@ export function Player({
             <div className="truncate text-12 font-bold">{shownTitle}</div>
             {target.sub ? <div className="mono truncate text-12 text-tx3">{target.sub}</div> : null}
           </div>
-          <IconButton label="Tam ekrana al" onClick={() => onMode('full')}>
+          <IconButton label={t('player.expand')} onClick={() => onMode('full')}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M4 14h6v6M20 10h-6V4" />
             </svg>

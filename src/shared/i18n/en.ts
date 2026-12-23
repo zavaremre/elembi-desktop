@@ -302,6 +302,8 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'player.close': 'Close the player',
   'player.mini': 'Shrink to mini player',
   'player.miniResize': 'Resize the mini player',
+  'player.expand': 'Open the full player',
+  'player.settings': 'Settings',
   'player.pip': 'Picture in picture',
   'player.fullscreen': 'Fullscreen',
   'player.exitFullscreen': 'Leave full screen',

@@ -305,6 +305,8 @@ export const tr = {
   'player.close': 'Oynatıcıyı kapat',
   'player.mini': 'Mini oynatıcıya al',
   'player.miniResize': 'Mini oynatıcıyı boyutlandır',
+  'player.expand': 'Tam ekrana al',
+  'player.settings': 'Ayarlar',
   'player.pip': 'Küçük pencere',
   'player.fullscreen': 'Tam ekran',
   'player.exitFullscreen': 'Tam ekrandan çık',
@@ -823,7 +825,7 @@ export const tr = {
   'line.status.expired': 'Süresi dolmuş',
   'line.status.banned': 'Engellenmiş',
   'line.status.disabled': 'Devre dışı',
-  'line.status.trial': 'Deneme' as const,
+  'line.status.trial': 'Deneme',
   /* ── the redesigned Live TV and Sport pages, and the bells on both ── */
   'live.recent': 'Son izlenenler',
   'live.arabic': 'Arapça',
