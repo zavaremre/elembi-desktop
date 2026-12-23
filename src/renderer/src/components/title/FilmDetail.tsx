@@ -11,9 +11,9 @@ import { CreditsList } from './CreditsList'
 import { DirectorFilms } from './DirectorFilms'
 import { FilmActions } from './FilmActions'
 import { FilmLayout } from './FilmLayout'
-import { FirstFilmCard } from './FirstFilmCard'
 import { MatchStatus } from './MatchStatus'
 import { PlotCard } from './PlotCard'
+import { SeriesFilmCard } from './SeriesFilmCard'
 import { TitleCard } from './TitleCard'
 import { TrailerCard } from './TrailerCard'
 import { VersionList } from './VersionList'
@@ -107,8 +107,8 @@ export function FilmDetail({
         return Boolean(detail.overview)
       case 'credits':
         return credits.length > 0
-      case 'first':
-        return related.earlier !== null
+      case 'series':
+        return related.seriesFilm !== null
       case 'cast':
         return cast.length > 0
       case 'director':
@@ -116,7 +116,7 @@ export function FilmDetail({
         return related.isLoading ? Boolean(director) : (directorRow?.cards.length ?? 0) >= DIRECTOR_CARD_MIN
     }
   }
-  const cards: readonly FilmCard[] = ['trailer', 'versions', 'plot', 'credits', 'first', 'cast', 'director']
+  const cards: readonly FilmCard[] = ['trailer', 'versions', 'plot', 'credits', 'series', 'cast', 'director']
   const grid = filmGrid(new Set(cards.filter(isListed)))
 
   const plotBesideCast = grid.rows.some((row) => row.some(({ card }) => card === 'plot') && row.some(({ card }) => card === 'cast')) ? detail.overview : null
@@ -140,8 +140,8 @@ export function FilmDetail({
             <CreditsList rows={credits} />
           </TitleCard>
         )
-      case 'first':
-        return related.earlier ? <FirstFilmCard earlier={related.earlier} isWide={grid.side.includes('first')} onOpen={onOpenItem} /> : null
+      case 'series':
+        return related.seriesFilm ? <SeriesFilmCard film={related.seriesFilm} isWide={grid.side.includes('series')} onOpen={onOpenItem} /> : null
       case 'cast':
         return <CastGrid cast={cast} span={span} plotBeside={plotBesideCast} onPerson={onPerson} onSeeAll={() => setCastOpen(true)} />
       case 'director':
@@ -163,7 +163,7 @@ export function FilmDetail({
   /* What a card already shows is not shown again under it: the director's films, a series' only other film. */
   const isInCard = (row: RelatedRowView): boolean => {
     if (row.kind === 'person') return gridHas(grid, 'director')
-    return row.kind === 'collection' && related.earlier !== null && row.cards.length === 1
+    return row.kind === 'collection' && related.seriesFilm !== null && row.cards.length === 1
   }
   const rails = related.rows.filter((row) => !isInCard(row))
 

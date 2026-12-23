@@ -1,11 +1,11 @@
 /**
  * Which cards a film's page has and how wide each is (board "Film 5 · Bento"): twelve columns, the backdrop over
  * eight of them with a side column beside it, then two rows of cards. A film rarely has everything the board draws
- * (one copy at the provider, no trailer, no earlier film), and a card left out must not leave a hole, so the rest of
- * the cards take its place. Pure: the page and its skeleton draw the same grid.
+ * (one copy at the provider, no trailer, no other film of its series), and a card left out must not leave a hole, so
+ * the rest of the cards take its place. Pure: the page and its skeleton draw the same grid.
  */
 
-export type FilmCard = 'trailer' | 'versions' | 'plot' | 'credits' | 'first' | 'cast' | 'director'
+export type FilmCard = 'trailer' | 'versions' | 'plot' | 'credits' | 'series' | 'cast' | 'director'
 
 export interface FilmCell {
   card: FilmCard
@@ -22,7 +22,7 @@ export interface FilmGrid {
 export const GRID_COLUMNS = 12
 
 /** What fills the side column when it has only the trailer or only the versions, best first. */
-const PARTNERS: readonly FilmCard[] = ['first', 'credits', 'plot']
+const PARTNERS: readonly FilmCard[] = ['series', 'credits', 'plot']
 
 function sideColumn(has: ReadonlySet<FilmCard>): FilmCard[] {
   if (has.has('trailer') && has.has('versions')) return ['trailer', 'versions']
@@ -30,15 +30,15 @@ function sideColumn(has: ReadonlySet<FilmCard>): FilmCard[] {
   if (has.has('trailer')) return partner ? ['trailer', partner] : ['trailer']
   if (!has.has('versions')) return []
   /* A picture stands over the list, as the trailer does; words stand under it. */
-  if (partner === 'first') return ['first', 'versions']
+  if (partner === 'series') return ['series', 'versions']
   return partner ? ['versions', partner] : ['versions']
 }
 
-/** The plot, the credits and the first film, as the side column left them. */
+/** The plot, the credits and the series' other film, as the side column left them. */
 function wordsRow(cards: readonly FilmCard[]): FilmCell[] {
-  if (cards.length === 3) return [{ card: 'plot', span: 5 }, { card: 'credits', span: 4 }, { card: 'first', span: 3 }]
+  if (cards.length === 3) return [{ card: 'plot', span: 5 }, { card: 'credits', span: 4 }, { card: 'series', span: 3 }]
   const [wide, narrow] = cards
-  const narrowSpan = narrow === 'first' ? 3 : 4
+  const narrowSpan = narrow === 'series' ? 3 : 4
   return [{ card: wide, span: GRID_COLUMNS - narrowSpan }, { card: narrow, span: narrowSpan }]
 }
 
@@ -47,7 +47,7 @@ function sharedRow(card: FilmCard, has: ReadonlySet<FilmCard>): FilmCell[] {
   const partner: FilmCard | null = has.has('cast') ? 'cast' : has.has('director') ? 'director' : null
   if (!partner) return [{ card, span: GRID_COLUMNS }]
   if (card === 'plot') return [{ card, span: 5 }, { card: partner, span: 7 }]
-  const span = card === 'first' ? 3 : 4
+  const span = card === 'series' ? 3 : 4
   return [{ card: partner, span: GRID_COLUMNS - span }, { card, span }]
 }
 
@@ -59,7 +59,7 @@ function peopleRow(has: ReadonlySet<FilmCard>): FilmCell[] {
 
 export function filmGrid(has: ReadonlySet<FilmCard>): FilmGrid {
   const side = sideColumn(has)
-  const left = (['plot', 'credits', 'first'] as const).filter((card) => has.has(card) && !side.includes(card))
+  const left = (['plot', 'credits', 'series'] as const).filter((card) => has.has(card) && !side.includes(card))
   const rows = left.length === 1 ? [sharedRow(left[0], has)] : [left.length > 1 ? wordsRow(left) : [], peopleRow(has)]
   return { side, rows: rows.filter((row) => row.length > 0) }
 }

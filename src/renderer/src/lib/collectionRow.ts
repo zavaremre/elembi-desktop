@@ -66,28 +66,40 @@ export function collectionRow(
   return { items: [next, ...playable.filter((part) => part.id !== next.id)], nextId: next.id }
 }
 
-/** The film to watch before the page's: `isFirst` when it opens the series. */
-export interface EarlierFilm {
+/** The film a series' film page puts forward, and what it is to the page's own. */
+export interface SeriesFilm {
   item: TmdbItem
-  isFirst: boolean
+  /** To watch before the page's: the one that opens the series, or a later one; else the film after it or before it. */
+  role: 'first' | 'earlier' | 'next' | 'previous'
 }
 
 /**
- * "Önce ilk filmi izle": for a later film of a series, the earliest film released before it that the provider has and
- * the viewer has not finished. None for the first film, and none once the viewer has started the page's own film:
- * they chose where to begin.
+ * The card of the page's film series, so that a film of one always shows another the provider has:
+ * - "Önce ilk filmi izle" for a later film the viewer has not started: the earliest film released before it that they
+ *   have not finished;
+ * - else the next film they have not finished: the first film of a series, or one they already chose to watch;
+ * - else the film just before it, and for the first film the one just after, whatever was watched.
  */
-export function earlierFilm(
+export function seriesFilm(
   parts: readonly TmdbItem[],
   currentId: number,
   isPlayable: (item: TmdbItem) => boolean,
   watchState: (item: TmdbItem) => WatchState
-): EarlierFilm | null {
+): SeriesFilm | null {
   const ordered = orderCollection(parts.filter((part) => part.kind === 'movie'))
   const at = ordered.findIndex((part) => part.id === currentId)
-  if (at <= 0 || watchState(ordered[at]) !== 'none') return null
-  const item = ordered.slice(0, at).find((part) => isPlayable(part) && watchState(part) !== 'finished')
-  return item ? { item, isFirst: item.id === ordered[0].id } : null
+  if (at < 0) return null
+  const before = ordered.slice(0, at).filter(isPlayable)
+  const after = ordered.slice(at + 1).filter(isPlayable)
+  const isUnfinished = (part: TmdbItem): boolean => watchState(part) !== 'finished'
+
+  const earlier = watchState(ordered[at]) === 'none' ? before.find(isUnfinished) : undefined
+  if (earlier) return { item: earlier, role: earlier.id === ordered[0].id ? 'first' : 'earlier' }
+  const next = after.find(isUnfinished)
+  if (next) return { item: next, role: 'next' }
+  const previous = before[before.length - 1]
+  if (previous) return { item: previous, role: 'previous' }
+  return after[0] ? { item: after[0], role: 'next' } : null
 }
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']

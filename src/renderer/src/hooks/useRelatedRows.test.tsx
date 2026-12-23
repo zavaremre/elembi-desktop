@@ -63,7 +63,7 @@ describe('useRelatedRows while TMDB answers', () => {
   it('says the lists are read, then shows every row at once', async () => {
     window.elembi.tmdb.directorFilms = async () => [film(10)]
     const rows = open()
-    expect(rows.current).toEqual({ rows: [], earlier: null, isLoading: true })
+    expect(rows.current).toEqual({ rows: [], seriesFilm: null, isLoading: true })
     await settle()
     expect(rows.current.isLoading).toBe(false)
     expect(rows.current.rows.map((row) => row.kind)).toEqual(['person', 'similar'])

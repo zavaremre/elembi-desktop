@@ -5,7 +5,7 @@ import { useCreatorSeries } from './useCreatorSeries'
 import { useDirectorFilms } from './useDirectorFilms'
 import { useFranchise } from './useFranchise'
 import { categoryTitles, pickCategory } from '@/lib/categoryRow'
-import { collectionPartNames, collectionRow, collectionTitle, earlierFilm, type EarlierFilm, type WatchState } from '@/lib/collectionRow'
+import { collectionPartNames, collectionRow, collectionTitle, seriesFilm, type SeriesFilm, type WatchState } from '@/lib/collectionRow'
 import { franchiseSource } from '@/lib/franchise'
 import { buildRelatedRows, type RelatedCard, type RelatedRowKind } from '@/lib/relatedRows'
 import { catalogueFill, rankSimilar } from '@/lib/similarRank'
@@ -33,8 +33,8 @@ export interface RelatedRowView {
 
 export interface RelatedRows {
   rows: RelatedRowView[]
-  /** A film of the series to watch before the page's ("Önce ilk filmi izle"). */
-  earlier: EarlierFilm | null
+  /** The film of the page's film series to put forward ("Önce ilk filmi izle", "Serinin devamı"). */
+  seriesFilm: SeriesFilm | null
   /** TMDB's lists are being read for the first time: the page keeps the rows' place meanwhile. */
   isLoading: boolean
 }
@@ -92,9 +92,9 @@ export function useRelatedRows(
     [detail, pool, catalogue.facts]
   )
 
-  if (!detail) return { rows: [], earlier: null, isLoading: false }
+  if (!detail) return { rows: [], seriesFilm: null, isLoading: false }
   /* An answer kept from the page before is not this page's: useAsync holds it while the next one loads. */
-  if ([collection, directorFilms, creatorSeries, franchise].some((list) => list.loading)) return { rows: [], earlier: null, isLoading: true }
+  if ([collection, directorFilms, creatorSeries, franchise].some((list) => list.loading)) return { rows: [], seriesFilm: null, isLoading: true }
 
   const seriesFilms = collection.data ?? []
   /* A series' film is also looked for by its number after the first film's name ("Felekten Bir Gece 2"). */
@@ -171,5 +171,5 @@ export function useRelatedRows(
         return { ...row, title: t(film ? 'detail.similarFilms' : 'detail.similarSeries') }
     }
   })
-  return { rows: views, earlier: film ? earlierFilm(seriesFilms, detail.id, playable, watchState) : null, isLoading: false }
+  return { rows: views, seriesFilm: film ? seriesFilm(seriesFilms, detail.id, playable, watchState) : null, isLoading: false }
 }

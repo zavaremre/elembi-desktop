@@ -24,7 +24,7 @@ const WORDS_HEIGHT = 426.67
 const PEOPLE_HEIGHT = 546.67
 const SIDE_SPAN = 4
 
-const isPicture = (card: FilmCard): boolean => card === 'trailer' || card === 'first'
+const isPicture = (card: FilmCard): boolean => card === 'trailer' || card === 'series'
 
 function sideStyle(card: FilmCard, side: readonly FilmCard[]): CSSProperties {
   if (isPicture(card)) return { flex: `1 1 ${units(PICTURE_HEIGHT)}`, minHeight: units(PICTURE_HEIGHT) }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TmdbItem } from '@shared/types'
-import { collectionPartNames, collectionRow, collectionTitle, earlierFilm, orderCollection, type WatchState } from './collectionRow'
+import { collectionPartNames, collectionRow, collectionTitle, orderCollection, seriesFilm, type WatchState } from './collectionRow'
 
 const part = (id: number, releaseDate: string | null, year: string | null = releaseDate?.slice(0, 4) ?? null): TmdbItem => ({
   id,
@@ -101,26 +101,38 @@ describe('collectionPartNames', () => {
   })
 })
 
-describe('earlierFilm', () => {
+describe('seriesFilm', () => {
   it('is the first film of the series for a later one', () => {
-    expect(earlierFilm(spiderMan, 559, all, none)).toEqual({ item: spiderMan[1], isFirst: true })
-    expect(earlierFilm(spiderMan, 558, all, none)?.item.id).toBe(557)
-  })
-
-  it('is none for the first film and for a film outside the series', () => {
-    expect(earlierFilm(spiderMan, 557, all, none)).toBeNull()
-    expect(earlierFilm(spiderMan, 1, all, none)).toBeNull()
-    expect(earlierFilm([], 557, all, none)).toBeNull()
+    expect(seriesFilm(spiderMan, 559, all, none)).toEqual({ item: spiderMan[1], role: 'first' })
+    expect(seriesFilm(spiderMan, 558, all, none)).toEqual({ item: spiderMan[1], role: 'first' })
   })
 
   it('steps over a finished film and one the provider lacks, and says it is not the first', () => {
-    expect(earlierFilm(spiderMan, 559, all, states({ 557: 'finished' }))).toEqual({ item: spiderMan[2], isFirst: false })
-    expect(earlierFilm(spiderMan, 559, (item) => item.id !== 557, none)).toEqual({ item: spiderMan[2], isFirst: false })
-    expect(earlierFilm(spiderMan, 558, all, states({ 557: 'finished' }))).toBeNull()
+    expect(seriesFilm(spiderMan, 559, all, states({ 557: 'finished' }))).toEqual({ item: spiderMan[2], role: 'earlier' })
+    expect(seriesFilm(spiderMan, 559, (item) => item.id !== 557, none)).toEqual({ item: spiderMan[2], role: 'earlier' })
   })
 
-  it('still names a film left half way, and none once the page’s film is started', () => {
-    expect(earlierFilm(spiderMan, 558, all, states({ 557: 'started' }))?.item.id).toBe(557)
-    expect(earlierFilm(spiderMan, 558, all, states({ 558: 'started' }))).toBeNull()
+  it('is the next film for the first of the series', () => {
+    expect(seriesFilm(spiderMan, 557, all, none)).toEqual({ item: spiderMan[2], role: 'next' })
+    expect(seriesFilm(spiderMan, 557, (item) => item.id !== 558, none)).toEqual({ item: spiderMan[0], role: 'next' })
+    expect(seriesFilm(spiderMan, 557, all, states({ 558: 'finished' }))).toEqual({ item: spiderMan[0], role: 'next' })
+  })
+
+  it('looks ahead once the page’s film is started, or the ones before it are watched', () => {
+    expect(seriesFilm(spiderMan, 558, all, states({ 557: 'started' }))?.role).toBe('first')
+    expect(seriesFilm(spiderMan, 558, all, states({ 558: 'started' }))).toEqual({ item: spiderMan[0], role: 'next' })
+    expect(seriesFilm(spiderMan, 558, all, states({ 557: 'finished' }))).toEqual({ item: spiderMan[0], role: 'next' })
+  })
+
+  it('still shows a film of the series when there is nothing left to watch', () => {
+    const watched = states({ 557: 'finished', 558: 'finished', 559: 'finished' })
+    expect(seriesFilm(spiderMan, 559, all, watched)).toEqual({ item: spiderMan[2], role: 'previous' })
+    expect(seriesFilm(spiderMan, 557, all, watched)).toEqual({ item: spiderMan[2], role: 'next' })
+  })
+
+  it('is none for a film outside the series, and when the provider has no other', () => {
+    expect(seriesFilm(spiderMan, 1, all, none)).toBeNull()
+    expect(seriesFilm([], 557, all, none)).toBeNull()
+    expect(seriesFilm(spiderMan, 557, () => false, none)).toBeNull()
   })
 })
