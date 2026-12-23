@@ -16,6 +16,20 @@ describe('sideColumn', () => {
     expect(side('still', 'series', 'versions')).toEqual(['series', 'versions'])
   })
 
+  it('stands the gallery under a picture that would have the column alone, the director where there is none', () => {
+    expect(side('gallery', 'maker', 'still', 'trailer')).toEqual(['trailer', 'gallery'])
+    expect(side('maker', 'still', 'trailer')).toEqual(['trailer', 'maker'])
+    expect(side('gallery', 'maker', 'still')).toEqual(['still', 'gallery'])
+    expect(side('gallery', 'maker', 'series', 'still')).toEqual(['series', 'gallery'])
+  })
+
+  it('leaves both out where the column is full, and where there is no picture to stand under', () => {
+    expect(side('gallery', 'maker', 'versions', 'still', 'trailer')).toEqual(['trailer', 'versions'])
+    expect(side('gallery', 'maker', 'series', 'still', 'trailer')).toEqual(['trailer', 'series'])
+    expect(side('maker', 'versions')).toEqual(['versions'])
+    expect(side('maker')).toEqual([])
+  })
+
   it('is empty for a film nothing is known of', () => {
     expect(side()).toEqual([])
   })

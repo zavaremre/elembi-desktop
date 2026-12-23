@@ -17,13 +17,31 @@ export function backdrop(path: string | null | undefined, size: StillSize = 'w78
 const ORIGINAL_BACKDROP_W = 3840
 
 /** A backdrop drawn wide: w1280 where that covers every device pixel, TMDB's original file above it. */
-export function backdropSet(path: string | null | undefined): { src: string; srcSet: string } | null {
-  if (!path) return null
+export function wideSet(path: string): { src: string; srcSet: string } {
   return {
     src: `${BASE}/original${path}`,
     srcSet: `${BASE}/w1280${path} 1280w, ${BASE}/original${path} ${ORIGINAL_BACKDROP_W}w`
   }
 }
+
+/** The same for a title that may have none. */
+export function backdropSet(path: string | null | undefined): { src: string; srcSet: string } | null {
+  return path ? wideSet(path) : null
+}
+
+/** TMDB's 'original' poster is 2000 px wide, some older ones 1000. */
+const ORIGINAL_POSTER_W = 2000
+
+/** A poster drawn as high as the window: w780 where that is enough, TMDB's original file above it. */
+export function posterSet(path: string): { src: string; srcSet: string } {
+  return {
+    src: `${BASE}/original${path}`,
+    srcSet: `${BASE}/w780${path} 780w, ${BASE}/original${path} ${ORIGINAL_POSTER_W}w`
+  }
+}
+
+/** Where a picture can be seen on its own, in the size TMDB has it: what sharing one hands on. */
+export const pictureLink = (path: string): string => `${BASE}/original${path}`
 
 const VECTOR_FILE = /\.svg$/i
 

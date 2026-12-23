@@ -6,7 +6,7 @@ import type { Favorites } from '@/hooks/useFavorites'
 import { LanguageProvider } from '@/i18n'
 import { buildProviderIndex } from '@/lib/providerIndex'
 import { EACH_ITS_OWN } from '@/lib/titleGroups'
-import type { MediaKind, SeasonDetail, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
+import type { MediaKind, SeasonDetail, TitlePicture, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
 import { DetailPage } from './DetailPage'
 
 const entry = (id: number, kind: VodItem['kind'], name: string): VodItem => ({
@@ -55,6 +55,7 @@ const record = (kind: MediaKind, over: Partial<TmdbDetail> = {}): TmdbDetail => 
   studios: [],
   trailerKey: null,
   secondBackdrop: null,
+  gallery: [],
   certification: null,
   countries: [],
   networks: [],
@@ -73,6 +74,12 @@ const record = (kind: MediaKind, over: Partial<TmdbDetail> = {}): TmdbDetail => 
   creators: [],
   ...over
 })
+
+/** Scenes /s1.jpg on, then posters /p1.jpg on. */
+const pictures = (scenes: number, posters: number): TitlePicture[] => [
+  ...Array.from({ length: scenes }, (_, at) => ({ path: `/s${at + 1}.jpg`, kind: 'scene' as const })),
+  ...Array.from({ length: posters }, (_, at) => ({ path: `/p${at + 1}.jpg`, kind: 'poster' as const }))
+]
 
 const CAST = Array.from({ length: 14 }, (_, at) => ({ id: at + 1, name: `Oyuncu ${at + 1}`, character: '', profile: null }))
 const SEASON: SeasonDetail = {
@@ -242,6 +249,75 @@ describe('a film’s page', () => {
     expect(headings()).toContain('Nerede izlenir')
     fireEvent.click(screen.getByRole('button', { name: /ara/i }))
     expect(onManualSearch).toHaveBeenCalledWith('Örnek')
+  })
+})
+
+describe('a film’s gallery', () => {
+  const copies: Partial<Props> = { match: { kind: 'found', item: FILM }, versions: [FILM] }
+  const film = record('movie', { trailerKey: 'abc', backdrop: '/s1.jpg', secondBackdrop: '/s2.jpg', gallery: pictures(6, 2) })
+  const DIRECTOR = { id: 40, name: 'Örnek Yönetmen', job: 'Director', profile: null }
+
+  const chosen = (dialog: HTMLElement): (string | null)[] =>
+    [...dialog.querySelectorAll('.gallery-thumb[aria-pressed="true"]')].map((thumb) => thumb.getAttribute('aria-label'))
+
+  it('stands under a trailer with no other card, without the pictures the page already shows', async () => {
+    await open(film, copies)
+    const card = screen.getByRole('region', { name: 'Galeri' })
+    const tiles = within(card).getAllByRole('button').slice(1)
+    expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual(['Afiş 1', 'Sahne 3', 'Sahne 4', 'Sahne 5', 'Sahne 6'])
+    expect(screen.queryByRole('button', { name: 'Galeri' })).toBeNull()
+  })
+
+  it('opens large at the picture pressed, over the whole page, and gives the focus back', async () => {
+    await open(film, copies)
+    const tile = screen.getByRole('button', { name: 'Sahne 4' })
+    tile.focus()
+    fireEvent.click(tile)
+    const dialog = screen.getByRole('dialog', { name: 'Örnek galerisi' })
+    expect(within(dialog).getByRole('img', { name: 'Sahne 4' })).toBeTruthy()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(tile)
+  })
+
+  it('moves with the arrow keys, the arrows and the strip, round at the ends', async () => {
+    await open(film, copies)
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü gör: Galeri' }))
+    const dialog = screen.getByRole('dialog')
+    expect(chosen(dialog)).toEqual(['Sahne 1'])
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(chosen(dialog)).toEqual(['Afiş 2'])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sonraki resim' }))
+    expect(chosen(dialog)).toEqual(['Sahne 1'])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sahne 5' }))
+    expect(chosen(dialog)).toEqual(['Sahne 5'])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Afişler' }))
+    expect(chosen(dialog)).toEqual(['Afiş 1'])
+  })
+
+  it('shares the picture on show as a link', async () => {
+    const copyText = vi.fn(async () => true)
+    await open(film, copies)
+    vi.stubGlobal('elembi', { ...window.elembi, app: { copyText } })
+    fireEvent.click(screen.getByRole('button', { name: 'Afiş 1' }))
+    await act(async () => void fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Paylaş' })))
+    expect(copyText).toHaveBeenCalledWith('Örnek (2010)\n\nhttps://image.tmdb.org/t/p/original/p1.jpg')
+  })
+
+  it('is reached from the picture when the copies have the place', async () => {
+    await open(film, { ...copies, versions: [FILM, entry(2, 'vod', 'Örnek 4K (2010)')] })
+    expect(screen.queryByRole('region', { name: 'Galeri' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Galeri' }))
+    expect(screen.getByRole('dialog', { name: 'Örnek galerisi' })).toBeTruthy()
+  })
+
+  it('leaves its place to the director where TMDB has too few pictures', async () => {
+    const onPerson = vi.fn()
+    await open({ ...film, gallery: pictures(2, 0), directors: [DIRECTOR] }, { ...copies, onPerson })
+    expect(screen.queryByText('Galeri')).toBeNull()
+    fireEvent.click(within(screen.getByRole('region', { name: 'Yönetmen' })).getByRole('button'))
+    expect(onPerson).toHaveBeenCalledWith(expect.objectContaining({ id: 40, name: 'Örnek Yönetmen' }))
   })
 })
 

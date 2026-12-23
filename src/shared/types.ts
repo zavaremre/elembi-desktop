@@ -418,6 +418,17 @@ export interface CrewMember {
   job: string
 }
 
+/** Who made a film, with a photo: the page has a card for them where there are too few pictures for a gallery. */
+export interface TitleMaker extends CrewMember {
+  profile: string | null
+}
+
+/** A picture of a title's gallery: a still of it (16:9) or a poster (2:3), as TMDB's file path. */
+export interface TitlePicture {
+  path: string
+  kind: 'scene' | 'poster'
+}
+
 export interface Keyword {
   id: number
   name: string
@@ -459,7 +470,7 @@ export interface TmdbDetail extends TmdbItem {
   cast: CastMember[]
   /** Everyone TMDB lists, for the details sheet (up to 60). */
   fullCast: CastMember[]
-  directors: CrewMember[]
+  directors: TitleMaker[]
   /** Who made it, by job (director, screenplay, writer, novel, story, producer, music, photography). */
   crew: CrewMember[]
   /** "2014-11-05", a series' first air date. */
@@ -477,6 +488,8 @@ export interface TmdbDetail extends TmdbItem {
   trailerKey: string | null
   /** Another picture of the title without words on it, for the trailer beside its backdrop; null when TMDB has one only. */
   secondBackdrop: string | null
+  /** Its scenes, then its posters, the page's own first in each; up to 30 of a kind. */
+  gallery: TitlePicture[]
   certification: string | null
   countries: string[]
   networks: string[]

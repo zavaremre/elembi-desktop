@@ -2155,7 +2155,8 @@
     text-wrap: balance;
   }
 
-  .title-back {
+  .title-back,
+  .title-gallery-pill {
     position: absolute;
     top: calc(var(--u) * 32);
     left: calc(var(--u) * 32);
@@ -2173,11 +2174,19 @@
       background-color 0.15s ease,
       color 0.15s ease;
   }
-  .title-back:hover {
+  .title-gallery-pill {
+    right: calc(var(--u) * 32);
+    left: auto;
+    gap: 8px;
+    padding: 0 calc(var(--u) * 20) 0 calc(var(--u) * 16);
+  }
+  .title-back:hover,
+  .title-gallery-pill:hover {
     background: #fff;
     color: var(--color-ink);
   }
-  .title-back svg {
+  .title-back svg,
+  .title-gallery-pill svg {
     width: 16px;
     height: 16px;
   }
@@ -2231,6 +2240,180 @@
   .title-disc svg {
     width: calc(var(--u) * 18.67);
     height: calc(var(--u) * 18.67);
+  }
+
+  /* The gallery's card, and the director's in its place: what they hold fills the height the column leaves them. */
+  .title-card.is-gallery {
+    gap: calc(var(--u) * 21.33);
+    container-type: inline-size;
+  }
+  .gallery-tiles {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--u) * 10.67);
+    min-height: 0;
+  }
+  .gallery-tiles.is-poster-and-scene {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .gallery-tiles.is-scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gallery-tiles.is-posters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  /* Narrower, four scenes would be cut to squares: two keep their shape. */
+  @container (max-width: 420px) {
+    .gallery-tiles.is-poster-and-scenes {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .gallery-tiles.is-poster-and-scenes > :nth-child(n + 4) {
+      display: none;
+    }
+  }
+  .gallery-tile {
+    position: relative;
+    display: block;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(var(--u) * 16);
+  }
+  .gallery-tile::after {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    content: '';
+    transition: box-shadow 0.15s ease;
+    pointer-events: none;
+  }
+  .gallery-tiles:not(.is-posters) > .gallery-tile.is-poster,
+  .title-director > .gallery-tile {
+    grid-row: 1 / -1;
+    aspect-ratio: 2 / 3;
+  }
+  button.gallery-tile:hover::after,
+  .title-director:hover > .gallery-tile::after {
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.5);
+  }
+
+  .title-director {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: calc(var(--u) * 29.33);
+    min-height: 0;
+    border-radius: calc(var(--u) * 16);
+    text-align: left;
+  }
+  .title-director > .gallery-tile {
+    flex: none;
+  }
+  .title-director-name {
+    font-size: var(--text-18);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  /* The gallery over the whole window (GalleryViewer.tsx): its bar stands where the app's header does. */
+  .gallery-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-ink);
+  }
+  .gallery-bar {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: calc(var(--u) * 32);
+    height: var(--header);
+    padding: 0 var(--pad);
+  }
+  .gallery-stage {
+    position: relative;
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 0;
+    margin: 0 var(--pad);
+    container-type: size;
+  }
+  /* Whole, in its own shape, clear of the arrows at either side. */
+  .gallery-picture {
+    border-radius: calc(var(--u) * 21.33);
+  }
+  .gallery-picture.is-scene {
+    width: min(100cqw - 2 * var(--gallery-arrows), 100cqh * 16 / 9);
+    aspect-ratio: 16 / 9;
+  }
+  .gallery-picture.is-poster {
+    width: min(100cqw - 2 * var(--gallery-arrows), 100cqh * 2 / 3);
+    aspect-ratio: 2 / 3;
+  }
+  .gallery-viewer {
+    --gallery-arrows: calc(max(38px, var(--u) * 60) + var(--u) * 32);
+  }
+  .gallery-arrow {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .gallery-arrow.is-start {
+    left: 0;
+  }
+  .gallery-arrow.is-end {
+    right: 0;
+  }
+  .gallery-strip {
+    display: flex;
+    flex: none;
+    padding: calc(var(--u) * 32) var(--pad);
+  }
+  .gallery-thumb {
+    position: relative;
+    flex: none;
+    height: max(52px, calc(var(--u) * 85.33));
+    overflow: hidden;
+    border-radius: calc(var(--u) * 10.67);
+    opacity: 0.5;
+    transition: opacity 0.15s ease;
+  }
+  .gallery-thumb.is-scene {
+    aspect-ratio: 16 / 9;
+  }
+  .gallery-thumb.is-poster {
+    aspect-ratio: 2 / 3;
+  }
+  /* A few stand in the middle, under the picture; more than fit start at the left and scroll. */
+  .gallery-thumb:first-child {
+    margin-left: auto;
+  }
+  .gallery-thumb:last-child {
+    margin-right: auto;
+  }
+  .gallery-thumb:hover,
+  .gallery-thumb[aria-pressed='true'] {
+    opacity: 1;
+  }
+  .gallery-thumb[aria-pressed='true']::after {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 2px #fff,
+      inset 0 0 0 3px rgb(8 9 11 / 0.8);
+    content: '';
   }
 
   /* Wider than the card's words by the rows' own padding, so the words of the rows stand on the heading's edge. */

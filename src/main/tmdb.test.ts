@@ -63,7 +63,7 @@ vi.mock('./http', () => ({
         credits: {
           crew: [
             ...['Mark Fergus', 'Hawk Ostby', 'Art Marcum', 'Matt Holloway'].map((name, i) => ({ id: 100 + i, name, job: 'Screenplay' })),
-            { id: 15277, name: 'Jon Favreau', job: 'Director' }
+            { id: 15277, name: 'Jon Favreau', job: 'Director', profile_path: '/favreau.jpg' }
           ]
         },
         translations: { translations: [{ iso_639_1: 'tr', data: { title: 'Bir Film' } }] },
@@ -332,6 +332,14 @@ describe('a title page’s facts', () => {
     expect((await tmdb.full('movie', 1)).secondBackdrop).toBe('/second.jpg')
     expect((await tmdb.full('tv', 2)).secondBackdrop).toBeNull()
   })
+
+  it('takes the gallery from the same answer, without another request', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    const film = await tmdb.full('movie', 1)
+    expect(film.gallery.filter(({ kind }) => kind === 'scene').map(({ path }) => path)).toEqual(['/first.jpg', '/second.jpg', '/with-title.jpg'])
+    expect(asked.some((url) => url.pathname.endsWith('/images'))).toBe(false)
+  })
 })
 
 describe('a title page’s trailer', () => {
@@ -391,7 +399,7 @@ describe('a film page’s credit line', () => {
     tmdbLang = 'tr-TR'
     const { tmdb } = await import('./tmdb')
     const film = await tmdb.full('movie', 1)
-    expect(film.directors[0]).toEqual({ id: 15277, name: 'Jon Favreau', job: 'Director' })
+    expect(film.directors[0]).toEqual({ id: 15277, name: 'Jon Favreau', job: 'Director', profile: '/favreau.jpg' })
     expect(film.directors).toHaveLength(4)
   })
 })

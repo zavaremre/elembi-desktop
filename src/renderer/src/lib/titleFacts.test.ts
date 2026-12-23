@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { makeT } from '@shared/i18n'
 import { creditsBeside, filmCredits, fullCredits, genreText, hasMoreCredits, leftText, moneyText, runtimeText, seriesCredits, yearsText } from './titleFacts'
-import type { CrewMember, TmdbDetail } from '@shared/types'
+import type { TitleMaker, TmdbDetail } from '@shared/types'
 
 const tr = makeT('tr')
 const en = makeT('en')
 
 const detail = (over: Partial<TmdbDetail>): TmdbDetail =>
   ({ id: 1, kind: 'movie', title: 'Film', year: '2024', status: 'Released', directors: [], crew: [], creators: [], networks: [], languages: [], ...over }) as TmdbDetail
-const crew = (name: string, job: string, id = 1): CrewMember => ({ id, name, job })
+const crew = (name: string, job: string, id = 1): TitleMaker => ({ id, name, job, profile: null })
 const valuesOf = (rows: { id: string; value: string }[]): Record<string, string> => Object.fromEntries(rows.map((row) => [row.id, row.value]))
 
 describe('runtimeText', () => {

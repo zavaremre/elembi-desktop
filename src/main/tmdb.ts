@@ -22,6 +22,7 @@ import type {
 import { CATALOGUE_LANG, catalogueTitleOf, speaksCatalogueLanguage, withCatalogueTitles } from './catalogueTitles'
 import { t, uiLang } from './i18n'
 import { overviewFallback, type RawTranslation } from './overview'
+import { titleGallery } from './titleGallery'
 import { artworkLanguages, chooseLogo, type RawArtwork } from './titleLogo'
 import { tmdbPool } from './tmdbPool'
 
@@ -244,7 +245,7 @@ interface RawFull extends RawItem {
   images?: RawImages
   credits?: {
     cast?: { id: number; name: string; character?: string; profile_path?: string | null }[]
-    crew?: { id: number; name: string; job?: string }[]
+    crew?: { id: number; name: string; job?: string; profile_path?: string | null }[]
   }
   /** Series only: everyone who was ever in it, the one with the most episodes first. */
   aggregate_credits?: {
@@ -758,6 +759,7 @@ export const tmdb = {
     ])
 
     const base = toItem(r, kind, map)
+    const ownPoster = pickPoster(r.images?.posters) ?? base.poster
     const fullCast = castOf(r)
     const keywordList = r.keywords?.keywords ?? r.keywords?.results ?? []
     const altRaw = r.alternative_titles?.titles ?? r.alternative_titles?.results ?? []
@@ -782,7 +784,7 @@ export const tmdb = {
       ...base,
       /* Many films have no Turkish plot on TMDB; one from the same answer beats an empty page. */
       overview: overviewFallback(base.overview, r.translations?.translations, r.original_language),
-      poster: pickPoster(r.images?.posters) ?? base.poster,
+      poster: ownPoster,
       genres: (r.genres ?? []).map((g) => g.name),
       runtime: r.runtime ?? null,
       seasons: r.number_of_seasons ?? null,
@@ -814,10 +816,15 @@ export const tmdb = {
         .filter((c) => DIRECTOR_JOBS.includes(c.job ?? ''))
         .sort((a, b) => DIRECTOR_JOBS.indexOf(a.job ?? '') - DIRECTOR_JOBS.indexOf(b.job ?? ''))
         .slice(0, 4)
-        .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
+        .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '', profile: c.profile_path ?? null })),
       trailerKey: pickTrailer(r.videos?.results, config().TMDB_LANG.slice(0, 2)),
       /* From the same answer. One in a language has the title printed on it: the page already says the title. */
       secondBackdrop: r.images?.backdrops?.find((b) => !b.iso_639_1 && b.file_path !== r.backdrop_path)?.file_path ?? null,
+      /* The rest of the same answer's pictures: nothing more is asked of TMDB until the viewer looks at one. */
+      gallery: titleGallery(
+        { backdrop: base.backdrop, poster: ownPoster, backdrops: r.images?.backdrops ?? [], posters: r.images?.posters ?? [] },
+        config().TMDB_LANG
+      ),
       certification,
       countries: (r.production_countries ?? []).map((c) => countryName(c)).slice(0, 2),
       networks: (r.networks ?? r.production_companies ?? []).map((n) => n.name).slice(0, 3),

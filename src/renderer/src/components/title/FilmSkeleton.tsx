@@ -17,8 +17,9 @@ interface FilmSkeletonProps {
   onBack: (() => void) | null
 }
 
-/** Beside the backdrop there is always a picture: most films have a trailer, and a still stands in for it. */
-const USUAL_SIDE: readonly SideCard[] = ['trailer']
+/** Beside the backdrop there is always a picture, a trailer or a still, and under it the copies or the gallery. */
+const USUAL_SIDE: readonly SideCard[] = ['trailer', 'gallery']
+const SIDE_WITH_COPIES: readonly SideCard[] = ['trailer', 'versions']
 
 /** A film's page before TMDB has answered: the final grid, with a Play that works when the provider's copy is known. */
 export function FilmSkeleton({ entry, progress, onPlay, onBack }: FilmSkeletonProps): React.JSX.Element {
@@ -28,7 +29,7 @@ export function FilmSkeleton({ entry, progress, onPlay, onBack }: FilmSkeletonPr
   const { chosen, share } = useFilmCopy(versions, entry, progress)
   return (
     <FilmLayout
-      side={versions.length > 1 ? [...USUAL_SIDE, 'versions'] : USUAL_SIDE}
+      side={versions.length > 1 ? SIDE_WITH_COPIES : USUAL_SIDE}
       drawSide={() => null}
       stage={
         <BackdropCard

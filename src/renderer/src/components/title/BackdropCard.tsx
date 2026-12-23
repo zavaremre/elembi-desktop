@@ -32,6 +32,8 @@ interface BackdropCardProps {
   note?: ReactNode
   /** Null at the start of the trail, where there is nowhere to go back to. */
   onBack: (() => void) | null
+  /** At the picture's top right, only while it fills the card: a poster on its own stands there. */
+  corner?: ReactNode
   className?: string
 }
 
@@ -39,7 +41,7 @@ const SIZES = '(min-width: 1728px) 1150px, 67vw'
 const PLAIN_SHADE = 'linear-gradient(0deg, rgb(8 9 11 / .82) 0%, rgb(8 9 11 / .5) 60%, rgb(8 9 11 / .3) 100%)'
 
 /** The picture a title's page opens with, carrying the way back, the title's logo, its facts and its buttons. */
-export function BackdropCard({ layout, head, actions, note, onBack, className = '' }: BackdropCardProps): React.JSX.Element {
+export function BackdropCard({ layout, head, actions, note, onBack, corner, className = '' }: BackdropCardProps): React.JSX.Element {
   /* Which picture would not load rather than that one did, so the next title's gets its own try. */
   const [failedWide, setFailedWide] = useState<string | null>(null)
   const [failedPoster, setFailedPoster] = useState<string | null>(null)
@@ -65,6 +67,7 @@ export function BackdropCard({ layout, head, actions, note, onBack, className = 
       ) : null}
 
       {onBack ? <BackPill onBack={onBack} /> : null}
+      {head && wide ? corner : null}
 
       <div className="title-stage-words">
         <div className="title-stage-name">

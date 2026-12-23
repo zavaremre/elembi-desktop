@@ -24,12 +24,15 @@ const GAP = 26.67
 const PICTURE_HEIGHT = 314.67
 /** The same with a second picture and the copies in the column: three copies are all seen under them. */
 const SMALL_PICTURE_HEIGHT = 188
+/** The gallery or the director under a picture: the same on every film, so the pages line up. */
+const FIXED_CARD_HEIGHT = STAGE_HEIGHT - PICTURE_HEIGHT - GAP
 const SIDE_SPAN = 4
 
 function sideStyle(card: SideCard, side: readonly SideCard[]): CSSProperties {
   const pictures = side.filter(isPicture).length
   const pictureHeight = side.length > 2 ? SMALL_PICTURE_HEIGHT : PICTURE_HEIGHT
   if (isPicture(card)) return { flex: `1 1 ${units(pictureHeight)}`, minHeight: units(pictureHeight) }
+  if (card !== 'versions') return { flex: '0 0 auto', height: units(FIXED_CARD_HEIGHT) }
   /* The copies stand at their own height under a picture, and a longer list scrolls inside its card; alone they fill the column. */
   return { flex: pictures ? '0 1 auto' : '1 1 auto', minHeight: 0, maxHeight: units(STAGE_HEIGHT - pictures * (pictureHeight + GAP)) }
 }

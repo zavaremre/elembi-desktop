@@ -26,7 +26,7 @@ export function useModalFocus(
         return
       }
       if (e.key !== 'Tab') return
-      const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+      const buttons = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('button:not([tabindex="-1"])') ?? [])]
       if (buttons.length === 0) return
       e.preventDefault()
       e.stopImmediatePropagation()
