@@ -4,11 +4,13 @@ interface ReminderBellProps {
   /** What it reminds of, for the button's name. */
   title: string
   isSet: boolean
+  /** The size of the round buttons it stands beside in a large card. */
+  isLarge?: boolean
   onToggle: () => void
 }
 
 /** The round bell beside a match or a programme to come: glass, and filled on a light plate once it is set. */
-export function ReminderBell({ title, isSet, onToggle }: ReminderBellProps): React.JSX.Element {
+export function ReminderBell({ title, isSet, isLarge = false, onToggle }: ReminderBellProps): React.JSX.Element {
   const t = useT()
   const label = t(isSet ? 'match.reminded' : 'match.remind')
   return (
@@ -18,11 +20,11 @@ export function ReminderBell({ title, isSet, onToggle }: ReminderBellProps): Rea
       aria-label={`${label}, ${title}`}
       title={label}
       onClick={onToggle}
-      className="btn-icon is-bell"
+      className={`btn-icon ${isLarge ? 'is-large' : 'is-bell'}`}
     >
       <svg
-        width={16}
-        height={16}
+        width={isLarge ? 18 : 16}
+        height={isLarge ? 18 : 16}
         viewBox="0 0 24 24"
         fill={isSet ? 'currentColor' : 'none'}
         stroke="currentColor"

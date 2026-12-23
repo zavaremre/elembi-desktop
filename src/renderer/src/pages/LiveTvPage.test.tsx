@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { LanguageProvider } from '@/i18n'
 import { AdultGateContext } from '@/hooks/useAdultGate'
 import type { PreviewDock } from '@/hooks/usePreviewDock'
+import { SPORT_KEY } from '@/lib/liveGroups'
 import { buildProviderIndex } from '@/lib/providerIndex'
 import type { Channel, EpgEntry, VodItem } from '@shared/types'
 import { LiveTvPage } from './LiveTvPage'
@@ -54,6 +55,7 @@ const page = (props: Partial<Props>, isAdult: boolean): ReactNode => (
   <LanguageProvider lang="tr">
     <AdultGateContext value={{ confirmed: isAdult, request: ask, revoke: () => undefined }}>
       <LiveTvPage
+        initialGroup={null}
         channels={CHANNELS}
         recentChannels={[]}
         favorites={{ rows: [], has: () => false, toggle: () => undefined }}
@@ -190,6 +192,15 @@ describe('LiveTvPage', () => {
     expect(playback.tryAnyway).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
     expect(playback.tryAnyway).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens on the sport channels when the Sport page sent the viewer there', async () => {
+    const sport = channel(7000, 'Saha 1', '[TR] Spor')
+    await show({ initialGroup: SPORT_KEY, channels: [...CHANNELS, sport] })
+    const opened = screen.getByRole('listbox', { name: /^Spor,/ })
+    expect(within(opened).getAllByRole('option')).toHaveLength(1)
+    expect(within(opened).getByText('Saha 1')).toBeTruthy()
+    expect(playback.previewChannel).not.toHaveBeenCalled()
   })
 
   it('closes the preview with the page', async () => {

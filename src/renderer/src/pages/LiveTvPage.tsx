@@ -30,6 +30,8 @@ const CLOCK_MS = 30_000
 const LONG_COUNTRY = 20
 
 interface LiveTvPageProps {
+  /** The group to start with, when another page opened its channels here; else the first one. */
+  initialGroup: string | null
   channels: Channel[]
   recentChannels: RecentChannel[]
   favorites: Favorites
@@ -53,14 +55,14 @@ interface LiveTvPageProps {
  * picked channel opens the line's one stream, in the page's frame (useLivePreview).
  */
 export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
-  const { channels, recentChannels, favorites, loading, playback, dock, reminders, providerIndex, genres, onWatch, onOpenFilm } = props
+  const { initialGroup, channels, recentChannels, favorites, loading, playback, dock, reminders, providerIndex, genres, onWatch, onOpenFilm } = props
   const t = useT()
   const locale = useLocale()
   const adult = useAdultGate()
   const now = useNow(CLOCK_MS)
   const titleMeta = useTitleMeta(genres)
   const preview = useLivePreview(playback, onWatch)
-  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [openKey, setOpenKey] = useState(initialGroup)
   const [pickedId, setPickedId] = useState<number | null>(null)
 
   /* Thousands of channels: sorted into groups only when one of these changes, not on every tick of the clock. */

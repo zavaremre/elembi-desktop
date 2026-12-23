@@ -65,6 +65,8 @@ export interface HomeData {
   providerIndex: ProviderIndex
   /** True when the title can actually be played from the provider catalogue. */
   isPlayable: (item: TmdbItem) => boolean
+  /** Asks for the matches again now, as the five-minute refresh does. */
+  reloadMatches: () => void
   /** Re-reads everything; with refresh, the panel is asked again instead of the saved copies. */
   reload: (refresh: boolean) => void
 }
@@ -268,6 +270,8 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
       .catch(() => setNonce((n) => n + 1))
   }, [])
 
+  const reloadMatches = useCallback(() => setMatchTick((n) => n + 1), [])
+
   const topRatedAtProvider = useMemo(
     () => ({ movie: (topRated.data ?? []).filter(isPlayable), tv: (topRatedSeries.data ?? []).filter(isPlayable) }),
     [topRated.data, topRatedSeries.data, isPlayable]
@@ -299,6 +303,7 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
     teamBadges,
     providerIndex,
     isPlayable,
+    reloadMatches,
     reload
   }
 }

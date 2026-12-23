@@ -6,21 +6,17 @@ import {
   boardColumns,
   boardEntries,
   boardSections,
-  chipSports,
   competitionRank,
-  filterEntries,
   flattenSections,
-  nowItemIndex,
+  inBoardOrder,
   offsetsOf,
   posterState,
   visibleRange,
-  type BoardEntry,
   type BoardSection
 } from './sportBoard'
 
 const at = (hour: number, minute = 0): number => Date.UTC(2026, 11, 17, hour, minute)
 const collator = new Intl.Collator('tr')
-const everyDay = (): boolean => true
 
 const match = (home: string, start: number, more: Partial<Match> = {}): Match => ({
   channelId: 1,
@@ -52,22 +48,6 @@ describe('the Sport page board', () => {
     expect(entry?.live).toBe(false)
   })
 
-  it('keeps the replays out of the day’s games and lists them in their own view', () => {
-    const entries = boardEntries(
-      [
-        match('Göztepe', at(11)),
-        match('Tape', at(11, 30), { tag: 'replay' }),
-        match('Özet', at(14), { tag: 'highlights' }),
-        match('Arsenal', at(17))
-      ],
-      at(12)
-    )
-    const homes = (list: BoardEntry[]): string[] => list.map((entry) => entry.match.home)
-    expect(homes(filterEntries(entries, 'all', null, everyDay))).toEqual(['Göztepe', 'Arsenal'])
-    expect(homes(filterEntries(entries, 'live', null, everyDay))).toEqual(['Göztepe'])
-    expect(homes(filterEntries(entries, 'replays', null, everyDay))).toEqual(['Tape', 'Özet'])
-  })
-
   it('says when a replay’s game aired, and whether on an earlier day', () => {
     const local = (day: number, hour: number, minute = 0): number => new Date(2026, 11, day, hour, minute).getTime()
     expect(airedOf(match('Tape', local(19, 9, 46), { tag: 'replay', airedAt: local(18, 22, 45) }))).toEqual({ at: local(18, 22, 45), earlierDay: true })
@@ -76,44 +56,8 @@ describe('the Sport page board', () => {
     expect(airedOf(match('Tape', local(19, 21), { tag: 'replay', airedAt: local(19, 22) }))).toBeNull()
   })
 
-  it('filters by chip, sport and day', () => {
-    const entries = boardEntries(
-      [match('Göztepe', at(11)), match('Efes', at(20), { sport: 'basketball', league: 'BSL' }), match('Arsenal', at(17))],
-      at(12)
-    )
-    const homes = (list: BoardEntry[]): string[] => list.map((entry) => entry.match.home)
-    expect(homes(filterEntries(entries, 'all', null, everyDay))).toEqual(['Göztepe', 'Efes', 'Arsenal'])
-    expect(homes(filterEntries(entries, 'live', null, everyDay))).toEqual(['Göztepe'])
-    expect(homes(filterEntries(entries, 'all', 'basketball', everyDay))).toEqual(['Efes'])
-    expect(homes(filterEntries(entries, 'all', null, (entry) => entry.start >= at(17)))).toEqual(['Efes', 'Arsenal'])
-  })
-
   it('lays the cards five abreast from a 1800 window, four from 1440, three from 1200, two below', () => {
     expect([2560, 1920, 1800, 1799, 1440, 1439, 1280, 1200, 1152, 1100].map(boardColumns)).toEqual([5, 5, 5, 4, 4, 3, 3, 3, 2, 2])
-  })
-})
-
-describe('the sport chips', () => {
-  const order = ['football', 'basketball', 'volleyball', 'other'] as const
-  const entries = boardEntries(
-    [
-      match('Göztepe', at(11)),
-      match('Efes', at(15), { sport: 'basketball', league: 'BSL' }),
-      match('Tape', at(11, 30), { tag: 'replay' }),
-      match('Vakıfbank', at(17), { sport: 'volleyball', league: 'Sultanlar Ligi' })
-    ],
-    at(12)
-  )
-
-  it('shows only the sports the chip leads to games of, in their order', () => {
-    expect(chipSports(entries, 'all', null, order)).toEqual(['football', 'basketball', 'volleyball'])
-    expect(chipSports(entries, 'live', null, order)).toEqual(['football'])
-    expect(chipSports(entries, 'replays', null, order)).toEqual(['football'])
-  })
-
-  it('keeps the chosen sport’s chip though it has none there, so the viewer can leave it', () => {
-    expect(chipSports(entries, 'replays', 'volleyball', order)).toEqual(['football', 'volleyball'])
-    expect(chipSports([], 'all', 'basketball', order)).toEqual(['basketball'])
   })
 })
 
@@ -169,15 +113,23 @@ describe('the sections of the list', () => {
     expect(homes(boardSections(entries, local(12), collator, 4)[0])).toEqual(['Alanya', 'Fenerbahçe', 'Roma', 'Arsenal', 'Persib'])
   })
 
+  it('gives the sections’ games as one list, for a page that shows only the first of them', () => {
+    const entries = boardEntries(
+      [match('Persib', local(19), { league: 'Liga 1', leagueCountry: 'id' }), match('Late', local(22)), match('Alanya', local(19, 30)), match('Live', local(11))],
+      local(12)
+    )
+    expect(inBoardOrder(entries, local(12), collator, 2).map((entry) => entry.match.home)).toEqual(['Live', 'Alanya', 'Persib', 'Late'])
+  })
+
   it('lists the replays on air apart from those to come', () => {
     const entries = boardEntries(
       [match('Tape', local(11, 30), { tag: 'replay' }), match('Later', local(18), { tag: 'replay' })],
       local(12)
     )
-    expect(spans(boardSections(filterEntries(entries, 'replays', null, everyDay), local(12), collator, 2))).toEqual(['onAir', '18-18'])
+    expect(spans(boardSections(entries, local(12), collator, 2))).toEqual(['onAir', '18-18'])
   })
 
-  it('lays each section out as its heading and lines of cards, and jumps to what is on now', () => {
+  it('lays each section out as its heading and lines of cards', () => {
     const entries = boardEntries([match('Live', local(11)), ...['A', 'B', 'C', 'D', 'E'].map((home) => match(home, local(15)))], local(12))
     const items = flattenSections(boardSections(entries, local(12), collator, 4), 4)
     expect(items.map((item) => (item.kind === 'header' ? `[${item.section.kind}]` : item.entries.map((entry) => entry.match.home).join('+')))).toEqual([
@@ -187,10 +139,6 @@ describe('the sections of the list', () => {
       'A+B+C+D',
       'E'
     ])
-    expect(nowItemIndex(items, local(12))).toBe(0)
-    const upcoming = flattenSections(boardSections(boardEntries([match('Next', local(15))], local(12)), local(12), collator, 4), 4)
-    expect(nowItemIndex(upcoming, local(12))).toBe(0)
-    expect(nowItemIndex([], local(12))).toBe(-1)
   })
 })
 

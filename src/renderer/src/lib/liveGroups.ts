@@ -1,7 +1,7 @@
 import { groupCountry } from '@shared/titleTwins'
 import type { Channel } from '@shared/types'
 import { adultGroups } from './adult'
-import { isNoticeGroup, isRealChannel, isSportChannel } from './channels'
+import { isNoticeGroup, isRealChannel, isSportChannel, shortChannelName } from './channels'
 import { homeCountry, isForeignGroup, withoutCountryLabel } from './liveCategory'
 
 /** One entry of the Live TV page's group list. */
@@ -42,7 +42,7 @@ interface GroupSource {
 /* A provider's group name can be anything, so the keys of the page's own lists start with a character none has. */
 export const FAVOURITES_KEY = '\u0000favourites'
 export const RECENT_KEY = '\u0000recent'
-const SPORT_KEY = '\u0000sport'
+export const SPORT_KEY = '\u0000sport'
 const countryKey = (code: string): string => `\u0000country:${code}`
 
 /** The lists that repeat channels filed elsewhere. */
@@ -70,6 +70,28 @@ function homeTitles(names: readonly string[]): Map<string, string> {
   )
 }
 
+/** The names of the groups that are another country's than the provider's own. */
+function foreignGroups(channels: readonly Channel[]): Set<string> {
+  const home = homeCountry(channels)
+  return new Set([...new Set(channels.map((channel) => channel.group))].filter((name) => isForeignGroup(name, home)))
+}
+
+/**
+ * The channels of the Live TV page's sport group for a row of their logos: each once, the copy the provider lists
+ * first ("beIN SPORTS 1 HD" and "FHD" are one channel there).
+ */
+export function sportChannelRow(channels: readonly Channel[]): Channel[] {
+  const real = channels.filter((channel) => isRealChannel(channel.name))
+  const foreignNames = foreignGroups(real)
+  const byName = new Map<string, Channel>()
+  for (const channel of real) {
+    if (channel.adult || isNoticeGroup(channel.group) || foreignNames.has(channel.group) || !isSportChannel(channel)) continue
+    const name = shortChannelName(channel.name).toLocaleLowerCase('en')
+    if (!byName.has(name)) byName.set(name, channel)
+  }
+  return [...byName.values()]
+}
+
 /**
  * The provider's channels as the Live TV page lists them. The home country's sport channels stand together near the
  * top and are not listed again in their own groups; the provider's notice groups and filler entries are left out.
@@ -80,8 +102,7 @@ export function liveGroups({ channels, favouriteIds, recentIds, hideAdult, label
   const adultOnly = adultGroups(real)
   const shown = hideAdult ? real.filter((channel) => !channel.adult) : real
 
-  const home = homeCountry(real)
-  const foreignNames = new Set([...new Set(real.map((channel) => channel.group))].filter((name) => isForeignGroup(name, home)))
+  const foreignNames = foreignGroups(real)
 
   const sport: Channel[] = []
   const homeLists = new Map<string, Channel[]>()

@@ -3,15 +3,9 @@ import type { Match, Sport } from '@shared/types'
 /*
  * The Sport page's list: every game of the day on the provider's channels (decisions 2026-12-17: games the
  * provider does not carry are not shown), each once on all its channels (main sportDay.ts mergeSameGames).
- * Filtered by sport, day and the page's chips, in sections (on now, then by kick-off hour) laid out as lines of
- * cards for a windowed list.
+ * In sections (on now, then by kick-off hour) laid out as lines of cards for a windowed list; which of them a view
+ * of the page shows is sportPage.ts.
  */
-
-/**
- * The page's chips: the games themselves (live and to come), only those on now, or the day's replays
- * (decisions 2026-12-19: a game shown again is never mixed into the day's games).
- */
-export type BoardFilter = 'all' | 'live' | 'replays'
 
 type EntryBase = {
   key: string
@@ -55,36 +49,6 @@ export function boardEntries(matches: readonly Match[], now: number): BoardEntry
     }))
 }
 
-/** Whether an entry belongs to a chip's view. */
-function inFilter(entry: BoardEntry, filter: BoardFilter): boolean {
-  if (filter === 'live') return entry.live
-  if (filter === 'replays') return isRecorded(entry.match)
-  return !isRecorded(entry.match)
-}
-
-/** What the chips and the day leave of the list. */
-export function filterEntries(
-  entries: readonly BoardEntry[],
-  filter: BoardFilter,
-  sport: Sport | null,
-  onDay: (entry: BoardEntry) => boolean
-): BoardEntry[] {
-  return entries.filter(
-    (entry) =>
-      (sport === null || entry.sport === sport) &&
-      onDay(entry) &&
-      inFilter(entry, filter)
-  )
-}
-
-/**
- * The sport chips to show for a day and a chip: those the chip leads to games of, in [order]; the chosen sport stays
- * though it has none there, so the viewer can leave it.
- */
-export function chipSports(entries: readonly BoardEntry[], filter: BoardFilter, chosen: Sport | null, order: readonly Sport[]): Sport[] {
-  return order.filter((sport) => sport === chosen || entries.some((entry) => entry.sport === sport && inFilter(entry, filter)))
-}
-
 /*
  * Which competitions lead a kick-off slot of hundreds of games: Turkey's, then the European cups, then the
  * big five leagues (and the NBA), then the rest. A name alone can mislead ("FA Cup" is Thailand's too,
@@ -125,10 +89,10 @@ export function competitionRank(league: string, region: string | null): number {
 
 /**
  * The card's measures in px (P2 · Saha çizgileri), the same in every window: the field 150, the body
- * 14 + names 2 x 20 + 2 + 10 + competition 15 + 10 + button 34 + 16 = 141, the 1 px border twice; 18 between two
+ * 14 + names 2 x 20 + 2 + 10 + competition 15 + 10 + button 34 + 16 = 141, the 1 px border twice; 20 between two
  * cards and two lines; a section's heading.
  */
-export const POSTER = { field: 150, body: 141, height: 293, gap: 18, heading: 64 } as const
+export const POSTER = { field: 150, body: 141, height: 293, gap: 20, heading: 64 } as const
 
 /** The list's columns at a window width: five from 1800, four from 1440, three from 1200 (a 1280 window), two below. */
 export function boardColumns(windowWidth: number): number {
@@ -210,6 +174,11 @@ export function boardSections(entries: readonly BoardEntry[], now: number, colla
   return sections
 }
 
+/** The entries in the list's own order, for the one line of them the page starts with. */
+export function inBoardOrder(entries: readonly BoardEntry[], now: number, collator: Intl.Collator, columns: number): BoardEntry[] {
+  return boardSections(entries, now, collator, columns).flatMap((section) => section.entries)
+}
+
 /** The sections as one flat list of headings and lines of cards, for the windowed list. */
 export function flattenSections(sections: readonly BoardSection[], columns: number): BoardItem[] {
   const across = Math.max(1, Math.floor(columns))
@@ -221,13 +190,6 @@ export function flattenSections(sections: readonly BoardSection[], columns: numb
     }
     return lines
   })
-}
-
-/** The heading "now" jumps to: what is on now, else the first still to come; -1 for none. */
-export function nowItemIndex(items: readonly BoardItem[], now: number): number {
-  const current = items.findIndex((item) => item.kind === 'header' && item.section.kind !== 'time')
-  if (current >= 0) return current
-  return items.findIndex((item) => item.kind === 'header' && item.section.to >= now)
 }
 
 /** What a card says in its middle, under the score or the kick-off. */

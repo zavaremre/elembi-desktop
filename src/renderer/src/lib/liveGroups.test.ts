@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Channel } from '@shared/types'
-import { FAVOURITES_KEY, RECENT_KEY, firstChannel, liveGroups, openGroup, type GroupLabels } from './liveGroups'
+import { FAVOURITES_KEY, RECENT_KEY, firstChannel, liveGroups, openGroup, sportChannelRow, type GroupLabels } from './liveGroups'
 
 const channel = (id: number, name: string, group: string, adult = false): Channel => ({
   id,
@@ -120,5 +120,16 @@ describe('what the page opens on', () => {
     const groups = build({ channels: [] })
     expect(firstChannel(groups)).toBeNull()
     expect(openGroup(groups, null, null)).toBeNull()
+  })
+})
+
+describe('sportChannelRow', () => {
+  it("takes the home country's sport channels, not another country's, a notice or an adult one", () => {
+    expect(sportChannelRow([...CHANNELS, channel(12, 'Gece Spor', 'Gece Kuşağı', true)]).map((item) => item.id)).toEqual([2, 4])
+  })
+
+  it('shows a channel listed in several qualities once, as the copy the provider lists first', () => {
+    const copies = [channel(1, 'TR: Saha 1 FHD', '[TR] Spor'), channel(2, 'TR: Saha 1 HD', '[TR] Spor'), channel(3, 'TR: Saha 2 HD', '[TR] Spor')]
+    expect(sportChannelRow(copies).map((item) => item.id)).toEqual([1, 3])
   })
 })

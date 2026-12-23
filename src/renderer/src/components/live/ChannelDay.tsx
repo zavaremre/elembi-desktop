@@ -54,7 +54,7 @@ export function ChannelDay({ channel, entries, now, reminders }: ChannelDayProps
         <h3 className="text-16 font-semibold">{isWhole && parts[0] && parts[0].at !== now ? t('time.tomorrow') : title}</h3>
         {isExpandable ? (
           <button type="button" aria-expanded={isWhole} onClick={() => setIsWhole(!isWhole)} className="text-14 font-semibold text-tx2 transition-colors hover:text-tx">
-            {t(isWhole ? 'live.lessDay' : 'live.fullDay')}
+            {t(isWhole ? 'common.less' : 'live.fullDay')}
           </button>
         ) : null}
       </div>

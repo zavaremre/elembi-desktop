@@ -27,6 +27,7 @@ import { adultIndex, historyWithoutAdult, isAdultFavorite, isAdultProgress } fro
 import { savedKeys } from './lib/favoriteTitles'
 import { isHeroHeld } from './lib/heroPause'
 import { homeListView, isHomeList, type HomeList } from './lib/homeLists'
+import { SPORT_KEY } from './lib/liveGroups'
 import { catalogueState, problemCause, problemMode } from './lib/pageProblem'
 import { bentoCollection, bentoListView, isBentoCollection, parseBentoCollection, talkedAbout, type BentoCollection } from './lib/bentoLists'
 import { useAsync, type AsyncState } from './hooks/useAsync'
@@ -151,6 +152,8 @@ export function App(): React.JSX.Element {
     playback.setMode(isDocked ? 'preview' : 'mini')
   }
   const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
+  /** The group Live TV opens with, when another page sent the viewer to it. */
+  const [liveGroup, setLiveGroup] = useState<string | null>(null)
 
   /*
    * The home hero stands still and asks TMDB nothing while Home is out of sight (decision 2026-12-20): another
@@ -417,6 +420,7 @@ export function App(): React.JSX.Element {
   }
 
   const goSection = (next: Section): void => {
+    setLiveGroup(null)
     /* Tapping Settings again closes it rather than doing nothing. */
     if (next === 'settings' && section === 'settings' && stack.canGoBack) {
       back()
@@ -426,6 +430,12 @@ export function App(): React.JSX.Element {
        one genre) were that row's, not the page's. Back still returns to them. */
     const fresh = next === 'search' ? { filters: DEFAULT_FILTERS } : {}
     go({ section: next, person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, ...fresh })
+  }
+
+  /** Live TV with its sport channels open, from the Sport page's row of them. */
+  const openSportChannels = (): void => {
+    goSection('live')
+    setLiveGroup(SPORT_KEY)
   }
 
   /** Someone's own page: portraits, biography and what they played in. */
@@ -806,6 +816,7 @@ export function App(): React.JSX.Element {
           <PersonPage key={person.id} person={person} isPlayable={data.isPlayable} onOpenTmdb={openDetail} />
         ) : section === 'live' && !collection ? (
           <LiveTvPage
+            initialGroup={liveGroup}
             channels={data.allChannels.data ?? []}
             favorites={shownFavorites}
             recentChannels={recentHistory.channels}
@@ -898,12 +909,15 @@ export function App(): React.JSX.Element {
           <SportsPage
             matches={data.matches.data ?? []}
             channels={data.channels.data ?? []}
-            onPlayChannel={playChannel}
-            /* Only the first load shows the placeholder; the five-minute refresh updates the rows in place. */
+            /* Only the first load shows the placeholder; the five-minute refresh updates the games in place. */
             loading={data.matches.loading && !data.matches.data}
+            hasFailed={data.matches.error !== null && !data.matches.data}
             reminders={reminders}
             teamBadges={data.teamBadges}
             onPlayMatch={playMatch}
+            onPlayChannel={playChannel}
+            onSeeChannels={openSportChannels}
+            onRetry={data.reloadMatches}
           />
         ) : (
           <Home
