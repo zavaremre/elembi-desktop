@@ -218,6 +218,10 @@ interface RawFull extends RawItem {
   runtime?: number
   episode_run_time?: number[]
   number_of_seasons?: number
+  number_of_episodes?: number
+  last_air_date?: string | null
+  budget?: number
+  revenue?: number
   original_language?: string
   vote_count?: number
   homepage?: string
@@ -769,6 +773,10 @@ export const tmdb = {
         .filter((c) => CREW_JOBS.includes(c.job ?? ''))
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
       releaseDate: r.release_date || r.first_air_date || null,
+      lastAirDate: r.last_air_date || null,
+      episodeCount: r.number_of_episodes || null,
+      budget: r.budget || null,
+      revenue: r.revenue || null,
       languages: (r.spoken_languages ?? []).map((language) => languageName(language)).filter((name) => name !== ''),
       studios: (r.production_companies ?? []).map((company) => company.name).slice(0, 6),
       /*

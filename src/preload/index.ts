@@ -36,6 +36,7 @@ import type {
   TrendingPerson,
   UpdateInfo,
   VodItem,
+  WatchedMark,
   WatchHistory,
   WatchProvider
 } from '../shared/types'
@@ -163,9 +164,13 @@ const api = {
     progress: () => call<Progress[]>('store:progress'),
     /** Keys of the titles watched to the end, which progress() leaves out: a film series' "Sıradaki" needs them. */
     finished: () => call<string[]>('store:finished'),
+    finishedTitles: () => call<Progress[]>('store:finishedTitles'),
     saveProgress: (p: Omit<Progress, 'updated'>) => call<Progress[]>('store:saveProgress', p),
     forgetProgress: (key: string) => call<Progress[]>('store:forgetProgress', key),
     markWatched: (key: string) => call<Progress[]>('store:markWatched', key),
+    /** A title marked from its own page, played here before or not. */
+    markUnplayedWatched: (mark: WatchedMark) => call<Progress[]>('store:markUnplayedWatched', mark),
+    unmarkWatched: (key: string) => call<Progress[]>('store:unmarkWatched', key),
     recentChannels: () => call<RecentChannel[]>('store:recentChannels'),
     forgetRecentChannel: (id: number) => call<RecentChannel[]>('store:forgetRecentChannel', id),
     saveRecentChannel: (id: number) => call<RecentChannel[]>('store:saveRecentChannel', id),
