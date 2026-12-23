@@ -38,6 +38,7 @@ import { useHistoryList } from './hooks/useHistoryList'
 import { useHomeData } from './hooks/useHomeData'
 import { usePlayback } from './hooks/usePlayback'
 import { usePageScroll } from './hooks/usePageScroll'
+import { usePageUnderPlayer } from './hooks/usePageUnderPlayer'
 import type { PreviewDock } from './hooks/usePreviewDock'
 import { usePointerFx } from './hooks/useFx'
 import { useReminders, type Reminders } from './hooks/useReminders'
@@ -160,6 +161,7 @@ export function App(): React.JSX.Element {
     playback.setMode(isDocked ? 'preview' : 'mini')
   }
   const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
+  const underPlayer = usePageUnderPlayer(playback.target !== null && playback.mode === 'full' && !adultPlayer)
   /** The group Live TV opens with, when another page sent the viewer to it. */
   const [liveGroup, setLiveGroup] = useState<string | null>(null)
   /** The channel it opens on, sent there for its guide. */
@@ -733,7 +735,7 @@ export function App(): React.JSX.Element {
       <AdultGateContext.Provider value={adultGate}>
       <TitleGroupsContext.Provider value={data.groups}>
       <TitleRemindersContext.Provider value={titleReminders}>
-      <div id="page" ref={pageRef} className="scroll-y relative flex-1">
+      <div id="page" ref={pageRef} {...underPlayer} className="scroll-y relative flex-1">
         <AppHeader
           section={detailRef || providerSeries || providerMovie || person ? null : section}
           onSection={goSection}

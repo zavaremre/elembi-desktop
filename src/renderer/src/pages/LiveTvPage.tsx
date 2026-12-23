@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { RefObject } from 'react'
 import { useLocale, useT } from '@/i18n'
 import { AdultLockedCard } from '@/components/AdultLockedCard'
@@ -101,14 +101,6 @@ export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
   const group = openGroup(groups, openKey, selected?.id ?? null)
   const entries = useChannelDay(selected?.id ?? null, now)
 
-  const isFull = playback.target !== null && playback.mode === 'full'
-  const focused = useRef<HTMLElement | null>(null)
-  /* The page is inert under the full player; coming back, the keyboard goes on from where it was. */
-  useEffect(() => {
-    if (!isFull) return
-    return () => focused.current?.focus({ preventScroll: true })
-  }, [isFull])
-
   if (loading && channels.length === 0) return <LiveTvSkeleton />
   if (!group || (!selected && !group.isLocked)) {
     return (
@@ -133,7 +125,7 @@ export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
   const held = playback.previewFull && playback.previewFull.channelId === selected?.id ? playback.previewFull : null
 
   return (
-    <main inert={isFull} onFocus={(event) => (focused.current = event.target)} className="live-page shell">
+    <main className="live-page shell">
       <GroupList groups={groups} openKey={group.key} onOpen={setOpenKey} />
 
       <div className="live-panel">
