@@ -9,6 +9,7 @@ vi.mock('@/i18n', () => {
   const t = (key: string): string => key
   return { useT: () => t, useLang: () => 'tr' }
 })
+const { destroyHls } = vi.hoisted(() => ({ destroyHls: vi.fn() }))
 vi.mock('hls.js', () => {
   class FakeHls {
     static isSupported = (): boolean => true
@@ -19,11 +20,12 @@ vi.mock('hls.js', () => {
     loadSource(): void {}
     attachMedia(): void {}
     on(): void {}
-    destroy(): void {}
+    destroy = destroyHls
   }
   return { default: FakeHls }
 })
 
+const REMUXED_URL = 'http://panel/movie/u/p/1.mkv'
 /* A two-hour file with an AC-3 dub: Chromium cannot play it, so it goes through the local remux. */
 const REMUXED: MediaProbe = {
   duration: 7200,
@@ -52,8 +54,8 @@ function setup(resumeAt?: number, forceRemux = false) {
   Object.defineProperty(video, 'textTracks', { value: Object.assign(new EventTarget(), { length: 0 }) })
   const ref = { current: video }
   const hook = renderHook(
-    ({ force, resume }: { force: boolean; resume?: number }) => usePlayerEngine(ref, 'http://panel/movie/u/p/1.mkv', force, resume),
-    { initialProps: { force: forceRemux, resume: resumeAt } }
+    ({ force, resume, url = REMUXED_URL }: { force: boolean; resume?: number; url?: string }) => usePlayerEngine(ref, url, force, resume),
+    { initialProps: { force: forceRemux, resume: resumeAt } as { force: boolean; resume?: number; url?: string } }
   )
   return Object.assign(hook, { video })
 }
@@ -96,6 +98,19 @@ describe('usePlayerEngine with a remuxed file', () => {
     await act(async () => undefined)
     expect(media.probe).toHaveBeenCalledTimes(1)
     expect(media.startHls).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets go of the local stream before a file the element plays itself', async () => {
+    const { result, rerender, video } = setup()
+    await waitFor(() => expect(result.current.mode).toBe('remux'))
+    await waitFor(() => expect(result.current.preparing).toBe(false))
+    destroyHls.mockClear()
+    media.probe.mockResolvedValueOnce({ ...REMUXED, needsRemux: false })
+
+    rerender({ force: false, url: 'http://panel/series/u/p/2.mp4' })
+
+    await waitFor(() => expect(video.src).toBe('http://panel/series/u/p/2.mp4'))
+    expect(destroyHls).toHaveBeenCalledTimes(1)
   })
 
   it('shows no error when a newer seek replaces a session still starting', async () => {

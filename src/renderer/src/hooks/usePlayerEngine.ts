@@ -477,6 +477,9 @@ export function usePlayerEngine(
       cancelled = true
       releaseLine()
       video.removeEventListener('error', handleNativeError)
+      /* A local stream left attached answers its closed session by taking the element back from the next title. */
+      hlsRef.current?.destroy()
+      hlsRef.current = null
       void window.elembi.media.stop().catch(() => undefined)
       video.removeAttribute('src')
       video.load()
