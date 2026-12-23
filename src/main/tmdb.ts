@@ -211,6 +211,13 @@ function toWatchProviders(list: RawWatchProvider[] | undefined): WatchProvider[]
   return (list ?? []).map((p) => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path ?? null }))
 }
 
+interface RawVideo {
+  key: string
+  site: string
+  type: string
+  iso_639_1?: string
+}
+
 interface RawFull extends RawItem {
   translations?: { translations?: RawTranslation[] }
   belongs_to_collection?: { id: number; name: string } | null
@@ -240,7 +247,7 @@ interface RawFull extends RawItem {
   }
   keywords?: { keywords?: Keyword[]; results?: Keyword[] }
   alternative_titles?: { titles?: { title: string; iso_3166_1?: string }[]; results?: { title: string; iso_3166_1?: string }[] }
-  videos?: { results?: { key: string; site: string; type: string; iso_639_1?: string }[] }
+  videos?: { results?: RawVideo[] }
   similar?: { results?: RawItem[] }
   recommendations?: { results?: RawItem[] }
   external_ids?: { imdb_id?: string | null }
@@ -343,13 +350,24 @@ function applyLocalFilters(items: TmdbItem[], f: DiscoverFilters): TmdbItem[] {
 }
 
 /*
- * Posters and logos exist per language on TMDB. The interface language goes
- * first so an English interface gets English key art, with the other language
- * and the language-neutral artwork behind it rather than nothing: a title with
- * only a Turkish logo should still show one.
+ * Posters, logos and videos exist per language on TMDB. The interface language
+ * goes first so an English interface gets English key art, with the other
+ * language and the language-neutral ones behind it rather than nothing: a title
+ * with only a Turkish logo should still show one. Videos need it most: asked in
+ * Turkish alone, TMDB leaves the English trailer out, and most foreign films
+ * have no other.
  */
-function imageLanguages(): string {
+function mediaLanguages(): string {
   return [...artworkLanguages(config().TMDB_LANG), 'null'].join(',')
+}
+
+/** The YouTube trailer a page plays: in the interface's language, else in any other, else a teaser. */
+function pickTrailer(videos: readonly RawVideo[] | undefined, language: string): string | null {
+  const youtube = (videos ?? []).filter((video) => video.site === 'YouTube')
+  const trailers = youtube.filter((video) => video.type === 'Trailer')
+  const video =
+    trailers.find((trailer) => trailer.iso_639_1 === language) ?? trailers[0] ?? youtube.find((other) => other.type === 'Teaser')
+  return video?.key ?? null
 }
 
 /* ── public API ───────────────────────────────── */
@@ -681,7 +699,7 @@ export const tmdb = {
         original_language?: string
         translations?: { translations?: RawTranslation[] }
       }
-    >(`/${kind}/${id}`, { append_to_response: 'images,translations', include_image_language: imageLanguages() }, ttl)
+    >(`/${kind}/${id}`, { append_to_response: 'images,translations', include_image_language: mediaLanguages() }, ttl)
 
     const item = toItem(r, kind, map)
     return {
@@ -709,7 +727,8 @@ export const tmdb = {
         {
           append_to_response:
             'credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers,translations',
-          include_image_language: imageLanguages()
+          include_image_language: mediaLanguages(),
+          include_video_language: mediaLanguages()
         },
         ttl
       ),
@@ -728,11 +747,6 @@ export const tmdb = {
     ]
       .map((s) => s.trim())
       .filter((s, i, arr) => s.length > 1 && arr.indexOf(s) === i && s !== base.title)
-
-    const trailer =
-      r.videos?.results?.find((v) => v.site === 'YouTube' && v.type === 'Trailer' && v.iso_639_1 === 'tr') ??
-      r.videos?.results?.find((v) => v.site === 'YouTube' && v.type === 'Trailer') ??
-      r.videos?.results?.find((v) => v.site === 'YouTube' && v.type === 'Teaser')
 
     const certification =
       r.release_dates?.results
@@ -789,7 +803,7 @@ export const tmdb = {
         .sort((a, b) => DIRECTOR_JOBS.indexOf(a.job ?? '') - DIRECTOR_JOBS.indexOf(b.job ?? ''))
         .slice(0, 4)
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
-      trailerKey: trailer?.key ?? null,
+      trailerKey: pickTrailer(r.videos?.results, config().TMDB_LANG.slice(0, 2)),
       /* From the same answer. One in a language has the title printed on it: the page already says the title. */
       secondBackdrop: r.images?.backdrops?.find((b) => !b.iso_639_1 && b.file_path !== r.backdrop_path)?.file_path ?? null,
       certification,

@@ -9,6 +9,8 @@ let discoverPages = 1
 let logoLanguages: (string | null)[] = []
 /** The Spanish logos of the title that keeps its Spanish name in Turkish: null for a request TMDB refuses. */
 let spanishLogos: string[] | null = []
+/** The film's videos, in TMDB's order. */
+let videos: { key: string; site: string; type: string; iso_639_1: string }[] = []
 const asked: URL[] = []
 
 vi.mock('./i18n', () => ({ t: (key: string) => key, uiLang: () => (tmdbLang.startsWith('en') ? 'en' : 'tr') }))
@@ -54,6 +56,7 @@ vi.mock('./http', () => ({
             { iso_639_1: null, file_path: '/second.jpg' }
           ]
         },
+        videos: { results: videos },
         genres: [{ id: 28, name: 'Action' }, { id: 878, name: 'Science Fiction' }],
         keywords: { keywords: Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `k${i + 1}` })) },
         production_companies: [{ id: 420, name: 'Marvel Studios' }, { id: 5, name: 'Columbia Pictures' }],
@@ -320,6 +323,43 @@ describe('a title page’s facts', () => {
     const { tmdb } = await import('./tmdb')
     expect((await tmdb.full('movie', 1)).secondBackdrop).toBe('/second.jpg')
     expect((await tmdb.full('tv', 2)).secondBackdrop).toBeNull()
+  })
+})
+
+describe('a title page’s trailer', () => {
+  const video = (key: string, language: string, type = 'Trailer', site = 'YouTube'): (typeof videos)[number] => ({
+    key,
+    site,
+    type,
+    iso_639_1: language
+  })
+  const trailerOf = async (lang: string, list: typeof videos): Promise<string | null> => {
+    tmdbLang = lang
+    videos = list
+    vi.resetModules()
+    const { tmdb } = await import('./tmdb')
+    return (await tmdb.full('movie', 1)).trailerKey
+  }
+
+  it('is asked for in the interface’s language, the other one and none: in Turkish alone TMDB gives few films any', async () => {
+    await trailerOf('tr-TR', [])
+    await trailerOf('en-US', [])
+    /* The request that reads the page; in English a second one asks for the film's Turkish name only. */
+    const pages = asked.filter((url) => url.searchParams.get('append_to_response')?.includes('videos'))
+    expect(pages.map((url) => url.searchParams.get('include_video_language'))).toEqual(['tr,en,null', 'en,tr,null'])
+  })
+
+  it('is the interface’s own, else another language’s, else a teaser', async () => {
+    const list = [video('teaser', 'tr', 'Teaser'), video('english', 'en'), video('turkish', 'tr')]
+    expect(await trailerOf('tr-TR', list)).toBe('turkish')
+    expect(await trailerOf('en-US', list)).toBe('english')
+    expect(await trailerOf('tr-TR', list.slice(0, 2))).toBe('english')
+    expect(await trailerOf('tr-TR', list.slice(0, 1))).toBe('teaser')
+  })
+
+  it('is none without a video the app can play', async () => {
+    expect(await trailerOf('tr-TR', [])).toBeNull()
+    expect(await trailerOf('tr-TR', [video('elsewhere', 'tr', 'Trailer', 'Vimeo'), video('clip', 'tr', 'Clip')])).toBeNull()
   })
 })
 
