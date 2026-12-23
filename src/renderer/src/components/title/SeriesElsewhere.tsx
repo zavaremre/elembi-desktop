@@ -15,7 +15,7 @@ import { useFinished } from '@/hooks/useFinished'
 import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 import { useTmdbSeason } from '@/hooks/useTmdbSeason'
 import { score } from '@/lib/fmt'
-import { poster } from '@/lib/img'
+import { backdrop, poster } from '@/lib/img'
 import type { ProviderMatchState } from '@/lib/match'
 import { matchText } from '@/lib/matchText'
 import { shareText } from '@/lib/shareText'
@@ -106,6 +106,7 @@ export function SeriesElsewhere({
             number: episode.number,
             name: episodeName({ title: '' }, episode.name, detail.title),
             plot: episode.overview,
+            still: backdrop(episode.still, 'w300'),
             length: episode.runtime ? t('time.m', { m: episode.runtime }) : null,
             share: 0,
             timeLeft: null,

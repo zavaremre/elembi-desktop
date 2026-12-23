@@ -13,10 +13,11 @@ export function EpisodesPending(): React.JSX.Element {
         {t('season.loading')}
       </span>
       {NAME_WIDTHS.map((width) => (
-        <div key={width} aria-hidden="true" className="title-episode">
-          <span className="size-3 rounded-full bg-white/8 motion-safe:animate-pulse" />
-          <span className="h-3 rounded-full bg-white/8 motion-safe:animate-pulse" style={{ width: `${width}%` }} />
-          <span className="h-3 w-9 rounded-full bg-white/8 motion-safe:animate-pulse" />
+        <div key={width} aria-hidden="true" className="title-episode has-still">
+          <span className="title-episode-number size-3 rounded-full bg-white/8 motion-safe:animate-pulse" />
+          <span className="title-episode-still still bg-white/8 motion-safe:animate-pulse" />
+          <span className="title-episode-name h-3 rounded-full bg-white/8 motion-safe:animate-pulse" style={{ width: `${width}%` }} />
+          <span className="title-episode-side h-3 w-9 rounded-full bg-white/8 motion-safe:animate-pulse" />
         </div>
       ))}
     </div>

@@ -4,7 +4,7 @@ import { EpisodeLine } from './EpisodeLine'
 import { EpisodesPending } from './EpisodesPending'
 import { SeasonHead, type CopyChoice, type SeasonChoice } from './SeasonHead'
 import { useEpisodeList } from '@/hooks/useEpisodeList'
-import { hasNumberColumn, type EpisodeLineView } from '@/lib/episodeLine'
+import { hasNumberColumn, hasStillColumn, type EpisodeLineView } from '@/lib/episodeLine'
 
 interface EpisodePanelProps {
   seasons: readonly SeasonChoice[]
@@ -39,7 +39,8 @@ export function EpisodePanel({
 }: EpisodePanelProps): React.JSX.Element {
   const t = useT()
   const hasRows = !isLoading && !error && episodes.length > 0
-  const { listRef, handleKeyDown } = useEpisodeList(active, currentKey, hasRows)
+  const hasStills = hasStillColumn(episodes)
+  const { listRef, handleKeyDown } = useEpisodeList(active, currentKey, hasRows, hasStills)
   const digits = String(Math.max(0, ...episodes.map((episode) => episode.number))).length
   const hasNumber = hasNumberColumn(episodes)
   const label = seasons.find((season) => season.number === active)?.label
@@ -57,7 +58,7 @@ export function EpisodePanel({
         >
           {episodes.map((episode) => (
             <li key={episode.key}>
-              <EpisodeLine episode={episode} hasNumber={hasNumber} isCurrent={episode.key === currentKey} />
+              <EpisodeLine episode={episode} hasNumber={hasNumber} hasStill={hasStills} isCurrent={episode.key === currentKey} />
             </li>
           ))}
         </ul>

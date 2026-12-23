@@ -75,7 +75,7 @@ export function ProviderSeriesPage({
   /* Nothing until TMDB has answered: the provider's cover would flash before the backdrop, and the name before its logo. */
   const isPending = isMatching || (tmdb !== null && !detail && full.loading)
 
-  const episodes = useSeriesEpisodes({ copy, seasons, tmdb, imdbId: detail?.imdbId, progress, onPlayEpisodes })
+  const episodes = useSeriesEpisodes({ copy, seasons, tmdb, isMatching, imdbId: detail?.imdbId, progress, onPlayEpisodes })
   const related = useRelatedRows(detail, item, catalogue, progress, isPlayable, useFinished(progress))
 
   const named = splitTitleYear(item.name)

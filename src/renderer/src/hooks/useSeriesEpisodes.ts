@@ -6,6 +6,7 @@ import type { EpisodeSource } from './usePlayback'
 import type { ProviderSeason } from './useProviderSeries'
 import type { EpisodeLineView } from '@/lib/episodeLine'
 import type { EpisodeTarget } from '@/lib/episodes'
+import { backdrop } from '@/lib/img'
 import { EPISODE_WATCHED, playTarget, watchedShares } from '@/lib/playTarget'
 import { leftText } from '@/lib/titleFacts'
 import { episodeName } from '@shared/episodes'
@@ -15,8 +16,10 @@ interface SeriesEpisodesOptions {
   /** The copy whose episodes these are. */
   copy: VodItem
   seasons: readonly ProviderSeason[]
-  /** TMDB's entry for the series: the names and lengths of its episodes. */
+  /** TMDB's entry for the series: the names, lengths and pictures of its episodes. */
   tmdb: { id: number; title: string } | null
+  /** TMDB is still being asked which series this is. */
+  isMatching: boolean
   imdbId: string | null | undefined
   progress: readonly Progress[]
   onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
@@ -34,7 +37,7 @@ export interface SeriesEpisodes {
 }
 
 /** A series' panel: its rows, where the viewer is among them, and what the player is handed. */
-export function useSeriesEpisodes({ copy, seasons, tmdb, imdbId, progress, onPlayEpisodes }: SeriesEpisodesOptions): SeriesEpisodes {
+export function useSeriesEpisodes({ copy, seasons, tmdb, isMatching, imdbId, progress, onPlayEpisodes }: SeriesEpisodesOptions): SeriesEpisodes {
   const t = useT()
   const [picked, setPicked] = useState<number | null>(null)
   const watched = useSeriesProgress(progress)
@@ -44,6 +47,8 @@ export function useSeriesEpisodes({ copy, seasons, tmdb, imdbId, progress, onPla
   const current = (isPickedThere ? picked : target?.season) ?? seasons[0]?.season ?? 1
   const facts = useTmdbSeason(tmdb && seasons.length ? tmdb.id : null, current)
   const known = new Map((facts.detail?.episodes ?? []).map((episode) => [episode.number, episode]))
+  /* Nothing until TMDB has answered: the provider's picture would flash before TMDB's. */
+  const isLookingUp = isMatching || facts.isLoading
 
   const episodesOf = (season: number): ProviderSeason['episodes'] => seasons.find((one) => one.season === season)?.episodes ?? []
   /* TMDB's and the panel's names: either may lead a panel's episode title ("Simpsonlar S01E01"). */
@@ -88,6 +93,7 @@ export function useSeriesEpisodes({ copy, seasons, tmdb, imdbId, progress, onPla
       number: episode.num,
       name: episodeName(episode, fact?.name, seriesWords),
       plot: fact?.overview ?? '',
+      still: isLookingUp ? undefined : (backdrop(fact?.still, 'w300') ?? episode.still),
       length: fact?.runtime ? t('time.m', { m: fact.runtime }) : null,
       share,
       timeLeft: row && share > 0 && !isWatched ? leftText(row.position, row.duration, t) : null,

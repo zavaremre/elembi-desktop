@@ -6,6 +6,8 @@ export interface EpisodeLineView {
   name: string | null
   /** Kept out of the row as the board has it; it opens as the row's own tip. */
   plot: string
+  /** Its picture's address; null when there is none, undefined while TMDB is asked. */
+  still: string | null | undefined
   /** "49 dk", when TMDB knows it. */
   length: string | null
   /** 0 to 1. */
@@ -23,6 +25,14 @@ export interface EpisodeLineView {
  */
 export function hasNumberColumn(lines: readonly Pick<EpisodeLineView, 'name'>[]): boolean {
   return lines.filter((line) => line.name !== null).length * 2 >= lines.length
+}
+
+/**
+ * Whether a season's rows have a picture each. One whose episodes have none at all is a plain list rather than a column
+ * of empty frames; while TMDB is asked the frames keep the pictures' place.
+ */
+export function hasStillColumn(lines: readonly Pick<EpisodeLineView, 'still'>[]): boolean {
+  return lines.some((line) => line.still !== null)
 }
 
 /** What a row says, given what the number alone reads as ("26. Bölüm"). Without the column a name brings its number along. */

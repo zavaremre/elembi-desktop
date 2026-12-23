@@ -10,6 +10,7 @@ const line = (number: number, over: Partial<EpisodeLineView> = {}): EpisodeLineV
   number,
   name: `Bölüm adı ${number}`,
   plot: '',
+  still: null,
   length: '48 dk',
   share: 0,
   timeLeft: null,
@@ -66,6 +67,20 @@ describe('the episodes of a series', () => {
     open({ episodes: [line(1, { name: null }), line(2, { name: 'Pilot' })] })
     expect(row(/1\. Bölüm/).textContent).toBe('11. Bölüm48 dk')
     expect(row(/Pilot/).textContent).toBe('2Pilot48 dk')
+  })
+
+  it('shows each episode’s picture, which says nothing of its own to a screen reader', () => {
+    open({ episodes: [line(1, { still: 'https://image.test/1.jpg' }), line(2), line(3, { still: 'https://image.test/3.jpg' })] })
+    expect(row(/Bölüm adı 1/).querySelector('img')?.getAttribute('src')).toBe('https://image.test/1.jpg')
+    expect(row(/Bölüm adı 1/).querySelector('img')?.alt).toBe('')
+    /* One without a picture keeps its place, so the names stand in one line. */
+    expect(row(/Bölüm adı 2/).querySelector('img')).toBeNull()
+    expect(row(/Bölüm adı 2/).querySelector('.still')).not.toBeNull()
+  })
+
+  it('has no frames in a season without pictures', () => {
+    open()
+    expect(screen.getByRole('list', { name: '1. Sezon bölümleri' }).querySelector('.still')).toBeNull()
   })
 
   it('keeps the plot in the row’s tooltip', () => {

@@ -15,7 +15,9 @@ export function useEpisodeList(
   /** The current episode's row, when it is in this season. */
   currentKey: string | null,
   /** The rows stand. */
-  isReady: boolean
+  isReady: boolean,
+  /** The rows carry pictures, which makes them higher: the place in the list is found again when that changes. */
+  hasStills: boolean
 ): EpisodeListHandles {
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -25,7 +27,7 @@ export function useEpisodeList(
     const row = currentKey === null ? null : list.querySelector<HTMLElement>('[aria-current]')
     if (row) keepInView(list, row, 'centre')
     else list.scrollTop = 0
-  }, [season, currentKey, isReady])
+  }, [season, currentKey, isReady, hasStills])
 
   const handleKeyDown = (event: KeyboardEvent): void => {
     const rows = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
