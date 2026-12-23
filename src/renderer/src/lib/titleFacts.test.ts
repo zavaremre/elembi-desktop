@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeT } from '@shared/i18n'
-import { filmCredits, genreText, leftText, moneyText, runtimeText, seriesCredits, yearsText } from './titleFacts'
+import { creditsBeside, filmCredits, fullCredits, genreText, hasMoreCredits, leftText, moneyText, runtimeText, seriesCredits, yearsText } from './titleFacts'
 import type { CrewMember, TmdbDetail } from '@shared/types'
 
 const tr = makeT('tr')
@@ -159,5 +159,64 @@ describe('seriesCredits', () => {
 
   it('says nothing for a state it has no word for', () => {
     expect(valuesOf(seriesCredits(detail({ kind: 'tv', status: 'Pilot' }), provided, tr)).status).toBeUndefined()
+  })
+})
+
+describe('fullCredits', () => {
+  const film = detail({
+    title: 'Örnek',
+    originalTitle: 'Sample',
+    releaseDate: '2018-10-24',
+    crew: [crew('Y', 'Director'), crew('P1', 'Producer', 2), crew('P2', 'Producer', 3), crew('P3', 'Producer', 4), crew('G', 'Director of Photography', 5)],
+    countries: ['Birleşik Krallık'],
+    studios: ['Stüdyo'],
+    certification: '13+'
+  })
+
+  it('puts the original name before the card’s rows and the rest after them', () => {
+    const rows = filmCredits(film, tr)
+    const full = fullCredits(film, rows, tr)
+    expect(full.map((row) => row.id)).toEqual(['originalTitle', ...rows.map((row) => row.id), 'producer', 'camera', 'released', 'countries', 'studios', 'certification'])
+    expect(full.find((row) => row.id === 'producer')?.full).toBe('P1, P2, P3')
+    expect(valuesOf(full).released).toBe('24 Ekim 2018')
+    expect(valuesOf(fullCredits(film, rows, en)).released).toBe('24 October 2018')
+  })
+
+  it('does not say the same name twice', () => {
+    expect(valuesOf(fullCredits(detail({ title: 'Örnek', originalTitle: 'Örnek' }), [], tr))).toEqual({})
+  })
+
+  it('dates a series’ first and last episode', () => {
+    const series = detail({ kind: 'tv', title: 'Dizi', originalTitle: 'Dizi', releaseDate: '2008-01-20', lastAirDate: '2013-09-29', episodeRuntime: 47 })
+    expect(valuesOf(fullCredits(series, [], tr))).toEqual({ released: '20 Ocak 2008', lastAired: '29 Eylül 2013', episodeRuntime: '47 dk' })
+  })
+
+  it('keeps the provider’s own rows for a series TMDB does not know', () => {
+    expect(fullCredits(null, [], tr)).toEqual([])
+  })
+})
+
+describe('hasMoreCredits', () => {
+  const row = (value: string, full = value): { id: string; label: string; value: string; full: string } => ({ id: 'x', label: 'X', value, full })
+
+  it('is true for another line and for names a line left out', () => {
+    expect(hasMoreCredits([row('A')], [row('A')])).toBe(false)
+    expect(hasMoreCredits([row('A')], [row('A'), row('B')])).toBe(true)
+    expect(hasMoreCredits([row('A, B', 'A, B, C')], [row('A, B', 'A, B, C')])).toBe(true)
+  })
+})
+
+describe('creditsBeside', () => {
+  const rows = ['director', 'script', 'music', 'language', 'budget', 'revenue'].map((id) => ({ id, label: id, value: id, full: id }))
+  const idsBeside = (lines: number | null): string[] => creditsBeside(rows, lines).map((row) => row.id)
+
+  it('has a line for each of the plot’s', () => {
+    expect(idsBeside(5)).toEqual(['director', 'script', 'music', 'language', 'budget'])
+    expect(idsBeside(12)).toHaveLength(6)
+  })
+
+  it('never falls under three, and shows them all until the plot is measured', () => {
+    expect(idsBeside(1)).toEqual(['director', 'script', 'music'])
+    expect(idsBeside(null)).toHaveLength(6)
   })
 })

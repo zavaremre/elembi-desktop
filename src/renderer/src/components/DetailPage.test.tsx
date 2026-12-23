@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdultGateContext } from '@/hooks/useAdultGate'
 import type { Favorites } from '@/hooks/useFavorites'
@@ -94,8 +94,9 @@ beforeEach(() => {
   seriesInfo = vi.fn(async () => ({ seasons: [{ season: 1, episodes: [{ id: 5, num: 1, title: '', url: 'https://panel.example/5', still: null }] }] }))
   collection = vi.fn(async () => [])
   const none = async (): Promise<TmdbItem[]> => []
-  /* jsdom has none; the related rails measure themselves with it. */
+  /* jsdom has neither; the related rails measure themselves and the window with them. */
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
   vi.stubGlobal('elembi', {
     tmdb: { collection, directorFilms: none, creatorSeries: none, franchise: none, season: async () => SEASON },
     iptv: { seriesInfo },
@@ -186,8 +187,33 @@ describe('a film’s page', () => {
     await open(record('movie', { fullCast: CAST }), { match: { kind: 'found', item: FILM }, versions: [FILM], onPerson })
     expect(headings()).toEqual(expect.arrayContaining(['Konusu', 'Oyuncular']))
     expect(screen.queryByText('Oyuncu 14')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Oyuncular.*tümünü gör|Tümünü gör/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü gör: Oyuncular' }))
     expect(screen.getByText('Oyuncu 14')).toBeTruthy()
+  })
+
+  it('stands four titles beside the cast, which the rails under them leave out', async () => {
+    const similar = Array.from({ length: 6 }, (_, at) => listed(20 + at, 'movie', `Benzer ${at + 1}`, '2012'))
+    await open(record('movie', { fullCast: CAST, similar }), { match: { kind: 'found', item: FILM }, versions: [FILM] })
+    const card = screen.getByRole('region', { name: 'Bunları da beğenebilirsin' })
+    expect(within(card).getAllByRole('button', { name: /^Benzer/ })).toHaveLength(4)
+    expect(screen.getAllByRole('button', { name: /^Benzer/ })).toHaveLength(6)
+  })
+
+  it('says all of the credits in the sheet', async () => {
+    await open(record('movie', { studios: ['Örnek Yapım'] }), { match: { kind: 'found', item: FILM }, versions: [FILM] })
+    expect(screen.queryByText('Örnek Yapım')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü gör: Künye' }))
+    expect(within(screen.getByRole('dialog', { name: 'Künye' })).getByText('Örnek Yapım')).toBeTruthy()
+  })
+
+  it('has the trailer, the film to watch first and the copies beside the picture, in that order', async () => {
+    collection.mockResolvedValue([listed(9, 'movie', 'Örnek 0', '2005'), listed(10, 'movie', 'Örnek', '2010')])
+    await open(record('movie', { trailerKey: 'abc', collection: { id: 3, name: 'Örnek serisi' } }), {
+      match: { kind: 'found', item: FILM },
+      versions: [FILM, entry(2, 'vod', 'Örnek 4K (2010)')]
+    })
+    const side = [screen.getByRole('button', { name: /fragmanı/ }), screen.getByRole('button', { name: /Önce ilk filmi izle/ }), screen.getByRole('heading', { name: 'Sürüm' })]
+    side.slice(1).forEach((card, at) => expect(side[at].compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
   })
 
   it('leads to the first film of the series when the viewer has not seen it', async () => {

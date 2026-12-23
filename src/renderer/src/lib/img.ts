@@ -1,6 +1,6 @@
 const BASE = 'https://image.tmdb.org/t/p'
 
-export type PosterSize = 'w185' | 'w342' | 'w500'
+export type PosterSize = 'w185' | 'w342' | 'w500' | 'w780'
 export type StillSize = 'w300' | 'w780' | 'w1280' | 'original'
 
 export function poster(path: string | null | undefined, size: PosterSize = 'w342'): string | null {

@@ -1,16 +1,14 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { RelatedRow } from '@/components/RelatedRow'
-import { RelatedRowsPending } from '@/components/RelatedRowsPending'
 import { ActionPulses } from '@/components/title/ActionPulses'
 import { BackdropCard } from '@/components/title/BackdropCard'
 import { ContinueButton } from '@/components/title/ContinueButton'
 import { ContinuePending } from '@/components/title/ContinuePending'
 import { EpisodePanel } from '@/components/title/EpisodePanel'
-import { SeriesAbout } from '@/components/title/SeriesAbout'
-import { SeriesAboutPending } from '@/components/title/SeriesAboutPending'
 import { SeriesActions } from '@/components/title/SeriesActions'
 import { SeriesLayout } from '@/components/title/SeriesLayout'
+import { TitleCards } from '@/components/title/TitleCards'
+import { TitleCardsPending } from '@/components/title/TitleCardsPending'
 import { TITLE_LIST_RETRY, useAsync } from '@/hooks/useAsync'
 import type { Favorites } from '@/hooks/useFavorites'
 import { useFinished } from '@/hooks/useFinished'
@@ -49,8 +47,8 @@ interface ProviderSeriesPageProps {
 
 /**
  * A series the provider has (board "Dizi 3 · Vitrin"): its picture, and beside it the seasons and episodes that can be
- * played; then the plot, the cast and the "Künye", and the related rows. TMDB dresses the page; the episodes are the
- * provider's. A series filed several times (4K, dubbed) has them as copies: the picked one's episodes are read.
+ * played; then a card for each thing there is to say about it, and the related rows. TMDB dresses the page; the episodes
+ * are the provider's. A series filed several times (4K, dubbed) has them as copies: the picked one's episodes are read.
  */
 export function ProviderSeriesPage({
   item,
@@ -145,27 +143,28 @@ export function ProviderSeriesPage({
           }
         />
       }
-      about={
-        isPending ? (
-          <SeriesAboutPending />
-        ) : (
-          <SeriesAbout
-            plot={plot}
-            cast={detail?.fullCast ?? detail?.cast ?? []}
-            credits={seriesCredits(
-              detail,
-              { seasons: seasons.length, episodes: seasons.reduce((count, season) => count + season.episodes.length, 0) },
-              t
-            )}
-            onPerson={onPerson}
-          />
-        )
-      }
     >
-      {related.isLoading || (tmdb !== null && isPending) ? <RelatedRowsPending kind="tv" /> : null}
-      {related.rows.map((row) => (
-        <RelatedRow key={row.kind} row={row} facts={catalogue.facts} favorites={favorites} onOpenTmdb={onOpenTmdb} onOpenVod={onOpenVod} />
-      ))}
+      {isPending ? (
+        <TitleCardsPending kind="tv" hasRails={tmdb !== null} />
+      ) : (
+        <TitleCards
+          kind="tv"
+          plot={plot}
+          credits={seriesCredits(
+            detail,
+            { seasons: seasons.length, episodes: seasons.reduce((count, season) => count + season.episodes.length, 0) },
+            t
+          )}
+          detail={detail}
+          maker={detail?.creators[0] ?? null}
+          related={related}
+          facts={catalogue.facts}
+          favorites={favorites}
+          onOpenTmdb={onOpenTmdb}
+          onOpenVod={onOpenVod}
+          onPerson={onPerson}
+        />
+      )}
     </SeriesLayout>
   )
 }

@@ -11,7 +11,6 @@ import { useFinished } from '@/hooks/useFinished'
 import { useProviderMovie } from '@/hooks/useProviderMovie'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
 import { useWatchedMark } from '@/hooks/useWatchedMark'
-import { filmGrid } from '@/lib/filmGrid'
 import { score } from '@/lib/fmt'
 import { shareText } from '@/lib/shareText'
 import { versionRows, versionWords } from '@/lib/versions'
@@ -81,8 +80,8 @@ export function ProviderMoviePage({
 
   return (
     <FilmLayout
-      grid={filmGrid(new Set(versions.length > 1 ? ['versions'] : []))}
-      drawCard={({ card }) =>
+      side={versions.length > 1 ? ['versions'] : []}
+      drawSide={(card) =>
         card === 'versions' && copy.chosen ? <VersionList rows={versionRows(versions, versionWords(t))} picked={copy.chosen.id} onPick={copy.pick} /> : null
       }
       stage={

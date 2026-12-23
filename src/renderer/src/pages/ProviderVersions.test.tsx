@@ -34,6 +34,9 @@ const seriesInfo = vi.fn(async (id: number) => ({
 }))
 
 async function mount(page: React.JSX.Element, titles: VodItem[]): Promise<void> {
+  /* jsdom has neither; the plot's card and the rails measure themselves and the window with them. */
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
   vi.stubGlobal('elembi', {
     tmdb: { search: async () => [], season: async () => null, full: async () => null },
     iptv: { seriesInfo },

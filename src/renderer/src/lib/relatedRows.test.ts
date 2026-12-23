@@ -120,7 +120,7 @@ describe('buildRelatedRows', () => {
     const few = buildRelatedRows(input({ similar: [film(2), film(3)], fill }))
     expect(few[0].cards).toHaveLength(SIMILAR_TARGET)
     expect(few[0].cards.slice(0, 2).map((card) => card.source)).toEqual(['tmdb', 'tmdb'])
-    const many = buildRelatedRows(input({ similar: Array.from({ length: 15 }, (_, i) => film(i + 10)), fill }))
+    const many = buildRelatedRows(input({ similar: Array.from({ length: SIMILAR_TARGET + 1 }, (_, i) => film(i + 10)), fill }))
     expect(many[0].cards.every((card) => card.source === 'tmdb')).toBe(true)
     expect(buildRelatedRows(input({ fill }))[0].cards).toHaveLength(SIMILAR_TARGET)
   })

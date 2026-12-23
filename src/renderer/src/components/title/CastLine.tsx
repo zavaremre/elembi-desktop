@@ -19,7 +19,7 @@ export function CastLine({ person, onOpen }: CastLineProps): React.JSX.Element {
       aria-label={[person.name, person.character, t('card.personWorks', { name: person.name })].filter(Boolean).join(', ')}
       className="title-person flex w-full min-w-0 items-center gap-[calc(var(--u)*16)] text-left"
     >
-      <RoundPortrait profile={person.profile} size="line" />
+      <RoundPortrait profile={person.profile} />
       <span className="min-w-0 flex-1">
         <span className="title-person-name block truncate text-14 leading-5 font-semibold">{person.name}</span>
         {person.character ? <span className="block truncate text-12 leading-[18px] text-tx3">{person.character}</span> : null}

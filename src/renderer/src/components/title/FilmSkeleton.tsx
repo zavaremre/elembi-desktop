@@ -3,9 +3,10 @@ import { ActionPulses } from './ActionPulses'
 import { BackdropCard } from './BackdropCard'
 import { FilmLayout } from './FilmLayout'
 import { PlayPill } from './PlayPill'
+import { TitleCardsPending } from './TitleCardsPending'
 import { useFilmCopy } from '@/hooks/useFilmCopy'
 import { useTitleGroups } from '@/hooks/useTitleGroups'
-import { filmGrid, type FilmCard } from '@/lib/filmGrid'
+import type { SideCard } from '@/lib/filmGrid'
 import type { Progress, VodItem } from '@shared/types'
 
 interface FilmSkeletonProps {
@@ -16,8 +17,8 @@ interface FilmSkeletonProps {
   onBack: (() => void) | null
 }
 
-/** What most films have; the ones that lack something settle into their own grid when TMDB answers. */
-const USUAL: readonly FilmCard[] = ['trailer', 'plot', 'credits', 'cast', 'director']
+/** Beside the backdrop there is always a picture: most films have a trailer, and a still stands in for it. */
+const USUAL_SIDE: readonly SideCard[] = ['trailer']
 
 /** A film's page before TMDB has answered: the final grid, with a Play that works when the provider's copy is known. */
 export function FilmSkeleton({ entry, progress, onPlay, onBack }: FilmSkeletonProps): React.JSX.Element {
@@ -25,11 +26,10 @@ export function FilmSkeleton({ entry, progress, onPlay, onBack }: FilmSkeletonPr
   const groups = useTitleGroups()
   const versions = entry ? groups.copies(entry) : []
   const { chosen, share } = useFilmCopy(versions, entry, progress)
-  const grid = filmGrid(new Set(versions.length > 1 ? [...USUAL, 'versions'] : USUAL))
   return (
     <FilmLayout
-      grid={grid}
-      drawCard={() => null}
+      side={versions.length > 1 ? [...USUAL_SIDE, 'versions'] : USUAL_SIDE}
+      drawSide={() => null}
       stage={
         <BackdropCard
           layout="film"
@@ -47,6 +47,8 @@ export function FilmSkeleton({ entry, progress, onPlay, onBack }: FilmSkeletonPr
           }
         />
       }
-    />
+    >
+      <TitleCardsPending kind="movie" hasRails />
+    </FilmLayout>
   )
 }

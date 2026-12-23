@@ -1,50 +1,42 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { CardPulse } from './CardPulse'
-import { GRID_COLUMNS, type FilmCard, type FilmCell, type FilmGrid } from '@/lib/filmGrid'
+import { GRID_COLUMNS } from '@/lib/cardGrid'
+import { isPicture, type SideCard } from '@/lib/filmGrid'
 
 interface FilmLayoutProps {
-  grid: FilmGrid
+  /** The cards beside the backdrop, top to bottom (lib/filmGrid.ts). */
+  side: readonly SideCard[]
   stage: ReactNode
-  /** One of the grid's cards, told how many columns it has; null while its words are still being read. */
-  drawCard: (cell: FilmCell) => ReactNode
+  /** One of the side cards; null while it is still being read. */
+  drawSide: (card: SideCard) => ReactNode
   /** Under the picture's row: where a film the provider lacks can be watched. */
   notice?: ReactNode
-  /** The rails under the cards. */
+  /** The cards and the rails (TitleCards). */
   children?: ReactNode
 }
 
 const units = (value: number): string => `calc(var(--u) * ${value})`
 
 const STAGE_HEIGHT = 746.67
+/** --rail-gap, in units. */
+const GAP = 26.67
 /** The least a picture beside the backdrop is drawn with; it takes what the card under it leaves. */
 const PICTURE_HEIGHT = 314.67
-/** What is left of the row beside such a picture: a longer list of versions scrolls inside its card. */
-const LIST_HEIGHT = 405.33
-const WORDS_HEIGHT = 426.67
-const PEOPLE_HEIGHT = 546.67
+/** The same with a second picture and the copies in the column: three copies are all seen under them. */
+const SMALL_PICTURE_HEIGHT = 188
 const SIDE_SPAN = 4
 
-const isPicture = (card: FilmCard): boolean => card === 'trailer' || card === 'series'
-
-function sideStyle(card: FilmCard, side: readonly FilmCard[]): CSSProperties {
-  if (isPicture(card)) return { flex: `1 1 ${units(PICTURE_HEIGHT)}`, minHeight: units(PICTURE_HEIGHT) }
-  const isLast = card === side[side.length - 1]
-  /* Words stand at their own height beside a picture; without one the last card fills the column. */
-  const flex = !side.some(isPicture) && isLast ? '1 1 auto' : '0 1 auto'
-  if (card !== 'versions') return { flex }
-  return { flex, minHeight: 0, maxHeight: units(side.length > 1 ? LIST_HEIGHT : STAGE_HEIGHT) }
+function sideStyle(card: SideCard, side: readonly SideCard[]): CSSProperties {
+  const pictures = side.filter(isPicture).length
+  const pictureHeight = side.length > 2 ? SMALL_PICTURE_HEIGHT : PICTURE_HEIGHT
+  if (isPicture(card)) return { flex: `1 1 ${units(pictureHeight)}`, minHeight: units(pictureHeight) }
+  /* The copies stand at their own height under a picture, and a longer list scrolls inside its card; alone they fill the column. */
+  return { flex: pictures ? '0 1 auto' : '1 1 auto', minHeight: 0, maxHeight: units(STAGE_HEIGHT - pictures * (pictureHeight + GAP)) }
 }
 
-/** A film's page (board "Film 5 · Bento"): the picture and its side column, two rows of cards, then the rails. */
-export function FilmLayout({ grid, stage, drawCard, notice, children }: FilmLayoutProps): React.JSX.Element {
-  const hasSide = grid.side.length > 0
-
-  const rowStyle = (cells: readonly FilmCell[], isPending: boolean): CSSProperties => {
-    const isPeople = cells.every(({ card }) => card === 'cast' || card === 'director')
-    if (isPending) return { minHeight: units(isPeople ? PEOPLE_HEIGHT : WORDS_HEIGHT) }
-    /* A picture has no height of its own. */
-    return cells.some(({ card }) => isPicture(card)) ? { minHeight: units(WORDS_HEIGHT) } : {}
-  }
+/** A film's page: the picture and its side column, then the cards and the rails every title has. */
+export function FilmLayout({ side, stage, drawSide, notice, children }: FilmLayoutProps): React.JSX.Element {
+  const hasSide = side.length > 0
 
   return (
     <main className="pb-[calc(var(--u)*96)]">
@@ -55,35 +47,17 @@ export function FilmLayout({ grid, stage, drawCard, notice, children }: FilmLayo
           </div>
           {hasSide ? (
             <div className="flex min-w-0 flex-col gap-[var(--rail-gap)]" style={{ gridColumn: `span ${SIDE_SPAN}` }}>
-              {grid.side.map((card) => (
-                <div key={card} className="grid min-w-0 grid-rows-[minmax(0,1fr)]" style={sideStyle(card, grid.side)}>
-                  {drawCard({ card, span: SIDE_SPAN }) ?? <CardPulse />}
+              {side.map((card) => (
+                <div key={card} className="grid min-w-0 grid-rows-[minmax(0,1fr)]" style={sideStyle(card, side)}>
+                  {drawSide(card) ?? <CardPulse />}
                 </div>
               ))}
             </div>
           ) : null}
         </div>
-
         {notice}
-
-        {grid.rows.map((cells) => {
-          const drawn = cells.map((cell) => ({ cell, content: drawCard(cell) }))
-          return (
-            <div
-              key={cells.map(({ card }) => card).join('-')}
-              className="grid grid-cols-12 gap-[var(--rail-gap)]"
-              style={rowStyle(cells, drawn.some(({ content }) => !content))}
-            >
-              {drawn.map(({ cell, content }) => (
-                <div key={cell.card} className="grid min-w-0" style={{ gridColumn: `span ${cell.span}` }}>
-                  {content ?? <CardPulse />}
-                </div>
-              ))}
-            </div>
-          )
-        })}
       </div>
-      <div className="pt-[var(--section-gap)]">{children}</div>
+      {children}
     </main>
   )
 }

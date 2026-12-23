@@ -3,6 +3,8 @@ import { useT } from '@/i18n'
 interface SeeAllLinkProps {
   /** The section it belongs to, read out with it: a page has a dozen of these. */
   title: string
+  /** Where the rest is not a list: "Devamını oku". */
+  label?: string
   /** Set where the rest opens in the page itself, under the heading: the link then says "Show less" while it is open. */
   isExpanded?: boolean
   onClick: () => void
@@ -11,9 +13,9 @@ interface SeeAllLinkProps {
 const CHEVRON = { onward: 'm9 6 6 6-6 6', open: 'm6 15 6-6 6 6', closed: 'm6 9 6 6 6-6' }
 
 /** "See all ›" at the right of a section's heading. */
-export function SeeAllLink({ title, isExpanded, onClick }: SeeAllLinkProps): React.JSX.Element {
+export function SeeAllLink({ title, label: ownLabel, isExpanded, onClick }: SeeAllLinkProps): React.JSX.Element {
   const t = useT()
-  const label = t(isExpanded ? 'common.less' : 'common.seeAll')
+  const label = ownLabel ?? t(isExpanded ? 'common.less' : 'common.seeAll')
   const direction = isExpanded === undefined ? 'onward' : isExpanded ? 'open' : 'closed'
   return (
     <button

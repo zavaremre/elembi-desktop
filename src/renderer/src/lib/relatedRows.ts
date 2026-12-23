@@ -20,8 +20,11 @@ import type { TmdbItem, VodItem } from '@shared/types'
 export const ROW_MAX = 20
 /** The franchise row is left out with fewer titles than this. */
 export const ROW_MIN = 3
-/** The similar row is filled from the catalogue up to this many when TMDB's lists give fewer. */
-export const SIMILAR_TARGET = 12
+/**
+ * The similar row is filled from the catalogue up to this many when TMDB's lists give fewer: four of them can stand
+ * beside the cast (lib/titlePicks.ts), and the rest still fill the widest page's nine places.
+ */
+export const SIMILAR_TARGET = 16
 
 export type RelatedRowKind = 'collection' | 'person' | 'franchise' | 'similar'
 

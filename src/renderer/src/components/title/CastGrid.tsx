@@ -2,7 +2,7 @@ import { useT } from '@/i18n'
 import { SeeAllLink } from '../SeeAllLink'
 import { CastLine } from './CastLine'
 import { TitleCard } from './TitleCard'
-import { GRID_COLUMNS, castRowsBeside } from '@/lib/filmGrid'
+import { castLayout } from '@/lib/castLayout'
 import type { CastMember } from '@shared/types'
 
 interface CastGridProps {
@@ -10,28 +10,23 @@ interface CastGridProps {
   cast: readonly CastMember[]
   /** Columns of twelve the card has: more of them, more people beside each other. */
   span: number
-  /** The plot, when it stands beside the card: a short one takes a shorter card, not one with a hole in it. */
-  plotBeside?: string | null
   onPerson: (person: { id: number; name: string }) => void
   onSeeAll: () => void
-  className?: string
 }
 
-const layoutOf = (span: number, plotBeside: string | null): { columns: number; people: number } => {
-  if (span <= 6) return { columns: 2, people: 10 }
-  if (span === GRID_COLUMNS) return { columns: 5, people: 10 }
-  return { columns: 3, people: 3 * (plotBeside === null ? 4 : castRowsBeside(plotBeside)) }
-}
+/** From this many lines on, the first stands under the heading and the last at the card's foot; fewer float between them. */
+const LINES_TO_EDGES = 4
 
-/** "Oyuncular": round photos with the name and the role beside them. */
-export function CastGrid({ cast, span, plotBeside = null, onPerson, onSeeAll, className }: CastGridProps): React.JSX.Element {
+/** "Oyuncular": round photos with the name and the role beside them, spread over the card's height. */
+export function CastGrid({ cast, span, onPerson, onSeeAll }: CastGridProps): React.JSX.Element {
   const t = useT()
-  const { columns, people } = layoutOf(span, plotBeside)
+  const { columns, people } = castLayout(span, cast.length)
   const title = t('detail.castTitle')
+  const spread = Math.ceil(people / columns) < LINES_TO_EDGES ? 'content-evenly' : 'content-between'
   return (
-    <TitleCard title={title} className={className} action={cast.length > people ? <SeeAllLink title={title} onClick={onSeeAll} /> : undefined}>
+    <TitleCard title={title} action={cast.length > people ? <SeeAllLink title={title} onClick={onSeeAll} /> : undefined}>
       <ul
-        className="mt-[calc(var(--u)*24)] grid gap-x-[calc(var(--u)*21.33)] gap-y-[calc(var(--u)*26.67)]"
+        className={`mt-[calc(var(--u)*24)] grid flex-1 gap-x-[calc(var(--u)*21.33)] gap-y-[calc(var(--u)*16)] ${spread}`}
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
         {cast.slice(0, people).map((person) => (

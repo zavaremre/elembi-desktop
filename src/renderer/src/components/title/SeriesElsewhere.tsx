@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { RelatedRow } from '../RelatedRow'
-import { RelatedRowsPending } from '../RelatedRowsPending'
 import { WatchOptionsPanel } from '../WatchOptionsPanel'
 import { BackdropCard } from './BackdropCard'
 import { ContinueButton } from './ContinueButton'
 import { EpisodePanel } from './EpisodePanel'
-import { SeriesAbout } from './SeriesAbout'
 import { SeriesActions } from './SeriesActions'
 import { SeriesLayout } from './SeriesLayout'
+import { TitleCards } from './TitleCards'
 import type { Favorites } from '@/hooks/useFavorites'
 import { useAdultGate } from '@/hooks/useAdultGate'
 import { useFinished } from '@/hooks/useFinished'
@@ -134,19 +132,20 @@ export function SeriesElsewhere({
           <WatchOptionsPanel watch={detail.watch} onManualSearch={() => onManualSearch(detail.title)} />
         ) : null
       }
-      about={
-        <SeriesAbout
-          plot={detail.overview}
-          cast={detail.fullCast ?? detail.cast ?? []}
-          credits={seriesCredits(detail, { seasons: 0, episodes: 0 }, t)}
-          onPerson={onPerson}
-        />
-      }
     >
-      {related.isLoading ? <RelatedRowsPending kind="tv" /> : null}
-      {related.rows.map((row) => (
-        <RelatedRow key={row.kind} row={row} facts={catalogue.facts} favorites={favorites} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
-      ))}
+      <TitleCards
+        kind="tv"
+        plot={detail.overview}
+        credits={seriesCredits(detail, { seasons: 0, episodes: 0 }, t)}
+        detail={detail}
+        maker={detail.creators[0] ?? null}
+        related={related}
+        facts={catalogue.facts}
+        favorites={favorites}
+        onOpenTmdb={onOpenItem}
+        onOpenVod={onOpenVod}
+        onPerson={onPerson}
+      />
     </SeriesLayout>
   )
 }

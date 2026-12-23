@@ -1,28 +1,22 @@
 import { useState, type ReactNode } from 'react'
 import { useT } from '@/i18n'
-import { RelatedRow } from '../RelatedRow'
-import { RelatedRowsPending } from '../RelatedRowsPending'
 import { TrailerModal } from '../TrailerModal'
 import { WatchOptionsPanel } from '../WatchOptionsPanel'
 import { BackdropCard } from './BackdropCard'
-import { CastGrid } from './CastGrid'
-import { CastSheet } from './CastSheet'
-import { CreditsList } from './CreditsList'
-import { DirectorFilms } from './DirectorFilms'
 import { FilmActions } from './FilmActions'
 import { FilmLayout } from './FilmLayout'
 import { MatchStatus } from './MatchStatus'
-import { PlotCard } from './PlotCard'
 import { SeriesFilmCard } from './SeriesFilmCard'
-import { TitleCard } from './TitleCard'
+import { StillCard } from './StillCard'
+import { TitleCards } from './TitleCards'
 import { TrailerCard } from './TrailerCard'
 import { VersionList } from './VersionList'
 import type { Favorites } from '@/hooks/useFavorites'
 import { useFilmCopy } from '@/hooks/useFilmCopy'
 import { useFinished } from '@/hooks/useFinished'
-import { useRelatedRows, type RelatedCatalogue, type RelatedRowView } from '@/hooks/useRelatedRows'
+import { useRelatedRows, type RelatedCatalogue } from '@/hooks/useRelatedRows'
 import { useWatchedMark } from '@/hooks/useWatchedMark'
-import { filmGrid, gridHas, type FilmCard, type FilmCell } from '@/lib/filmGrid'
+import { sideColumn, type SideCard } from '@/lib/filmGrid'
 import { score } from '@/lib/fmt'
 import { backdrop, poster } from '@/lib/img'
 import type { ProviderMatchState } from '@/lib/match'
@@ -50,10 +44,7 @@ interface FilmDetailProps {
   onBack: (() => void) | null
 }
 
-/** The director's films stand in a card only when they fill it; fewer are a rail with the other related rows. */
-const DIRECTOR_CARD_MIN = 4
-
-/** A film TMDB knows (board "Film 5 · Bento"): the picture, then a card for each thing there is to say about it. */
+/** A film TMDB knows (board "Film 5 · Bento"): the picture and its side column, then the cards every title has. */
 export function FilmDetail({
   detail,
   match,
@@ -72,7 +63,6 @@ export function FilmDetail({
 }: FilmDetailProps): React.JSX.Element {
   const t = useT()
   const [isTrailerOpen, setTrailerOpen] = useState(false)
-  const [isCastOpen, setCastOpen] = useState(false)
   const [marks, setMarks] = useState(0)
 
   const found = match.kind === 'found' ? match.item : null
@@ -92,86 +82,36 @@ export function FilmDetail({
     }
   })
 
-  /* An answer from a main process older than this window (npm run dev) has the ten of the cast only. */
-  const cast = detail.fullCast ?? detail.cast ?? []
-  const credits = filmCredits(detail, t)
-  const director = detail.directors.find((person) => person.job === 'Director')
-  const directorRow = related.rows.find((row) => row.kind === 'person')
-  const isListed = (card: FilmCard): boolean => {
+  const still = detail.secondBackdrop ? backdrop(detail.secondBackdrop, 'w780') : poster(detail.poster, 'w780')
+  const has: Record<SideCard, boolean> = {
+    trailer: Boolean(detail.trailerKey),
+    still: still !== null,
+    /* Which of the series' films to show is known with TMDB's lists; until then its place is kept. */
+    series: related.isLoading ? detail.collection !== null : related.seriesFilm !== null,
+    versions: versions.length > 1 && copy.chosen !== null
+  }
+  const side = sideColumn(new Set((['trailer', 'still', 'series', 'versions'] as const).filter((card) => has[card])))
+
+  const drawSide = (card: SideCard): ReactNode => {
     switch (card) {
       case 'trailer':
-        return Boolean(detail.trailerKey)
+        return <TrailerCard title={detail.title} image={backdrop(detail.secondBackdrop ?? detail.backdrop, 'w780') ?? art} onOpen={() => setTrailerOpen(true)} />
+      case 'still':
+        return still ? <StillCard image={still} /> : null
+      case 'series':
+        return related.seriesFilm ? <SeriesFilmCard film={related.seriesFilm} onOpen={onOpenItem} /> : null
       case 'versions':
-        return versions.length > 1 && copy.chosen !== null
-      case 'plot':
-        return Boolean(detail.overview)
-      case 'credits':
-        return credits.length > 0
-      case 'series':
-        return related.seriesFilm !== null
-      case 'cast':
-        return cast.length > 0
-      case 'director':
-        /* Until TMDB's lists are in, a film with a director keeps the place. */
-        return related.isLoading ? Boolean(director) : (directorRow?.cards.length ?? 0) >= DIRECTOR_CARD_MIN
-    }
-  }
-  const cards: readonly FilmCard[] = ['trailer', 'versions', 'plot', 'credits', 'series', 'cast', 'director']
-  const grid = filmGrid(new Set(cards.filter(isListed)))
-
-  const plotBesideCast = grid.rows.some((row) => row.some(({ card }) => card === 'plot') && row.some(({ card }) => card === 'cast')) ? detail.overview : null
-
-  const drawCard = ({ card, span }: FilmCell): ReactNode => {
-    if (card === 'trailer') {
-      return <TrailerCard title={detail.title} image={backdrop(detail.secondBackdrop ?? detail.backdrop, 'w780') ?? art} onOpen={() => setTrailerOpen(true)} />
-    }
-    if (card === 'versions') {
-      if (!copy.chosen) return null
-      return <VersionList rows={versionRows(versions, versionWords(t))} picked={copy.chosen.id} onPick={copy.pick} />
-    }
-    /* The rest come together with TMDB's lists: which of them there are decides where each stands. */
-    if (related.isLoading) return null
-    switch (card) {
-      case 'plot':
-        return <PlotCard plot={detail.overview} />
-      case 'credits':
-        return (
-          <TitleCard title={t('detail.about')}>
-            <CreditsList rows={credits} />
-          </TitleCard>
-        )
-      case 'series':
-        return related.seriesFilm ? <SeriesFilmCard film={related.seriesFilm} isWide={grid.side.includes('series')} onOpen={onOpenItem} /> : null
-      case 'cast':
-        return <CastGrid cast={cast} span={span} plotBeside={plotBesideCast} onPerson={onPerson} onSeeAll={() => setCastOpen(true)} />
-      case 'director':
-        return directorRow ? (
-          <DirectorFilms
-            row={directorRow}
-            span={span}
-            facts={catalogue.facts}
-            favorites={favorites}
-            onOpenTmdb={onOpenItem}
-            onOpenVod={onOpenVod}
-            onSeeAll={director ? () => onPerson({ id: director.id, name: director.name }) : null}
-          />
-        ) : null
+        return copy.chosen ? <VersionList rows={versionRows(versions, versionWords(t))} picked={copy.chosen.id} onPick={copy.pick} /> : null
     }
   }
 
   const heart = { kind: 'tmdb-movie', id: detail.id, entry: found } as const
-  /* What a card already shows is not shown again under it: the director's films, a series' only other film. */
-  const isInCard = (row: RelatedRowView): boolean => {
-    if (row.kind === 'person') return gridHas(grid, 'director')
-    return row.kind === 'collection' && related.seriesFilm !== null && row.cards.length === 1
-  }
-  const rails = related.rows.filter((row) => !isInCard(row))
 
   return (
     <>
       <FilmLayout
-        grid={grid}
-        drawCard={drawCard}
+        side={side}
+        drawSide={drawSide}
         stage={
           <BackdropCard
             layout="film"
@@ -207,13 +147,21 @@ export function FilmDetail({
           ) : null
         }
       >
-        {related.isLoading ? <RelatedRowsPending kind="movie" /> : null}
-        {rails.map((row) => (
-          <RelatedRow key={row.kind} row={row} facts={catalogue.facts} favorites={favorites} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
-        ))}
+        <TitleCards
+          kind="movie"
+          plot={detail.overview}
+          credits={filmCredits(detail, t)}
+          detail={detail}
+          maker={detail.directors.find((person) => person.job === 'Director') ?? null}
+          related={related}
+          facts={catalogue.facts}
+          favorites={favorites}
+          onOpenTmdb={onOpenItem}
+          onOpenVod={onOpenVod}
+          onPerson={onPerson}
+        />
       </FilmLayout>
 
-      <CastSheet open={isCastOpen} cast={cast} onClose={() => setCastOpen(false)} onPerson={onPerson} />
       {isTrailerOpen && detail.trailerKey ? (
         <TrailerModal youtubeKey={detail.trailerKey} title={detail.title} onClose={() => setTrailerOpen(false)} />
       ) : null}

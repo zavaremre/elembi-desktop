@@ -1,6 +1,7 @@
 import type { Key, Translate } from '@/i18n'
 import type { NamedRef, TmdbDetail } from '@shared/types'
 import { languageName } from './languageName'
+import { formatPersonDate } from './person'
 
 /**
  * What a film's or series' page says about a title in figures and names: the line under its logo and its "Künye".
@@ -143,4 +144,44 @@ export function seriesCredits(detail: TmdbDetail | null, provided: { seasons: nu
     names('channel', t('title.credit.channel'), detail.networks ?? []),
     fact('language', t('title.credit.language'), languageText(detail, t))
   ].filter(isRow)
+}
+
+/**
+ * Everything the page can say in its "Künye": the card's rows, after the name the title was made under and before
+ * what the card has no room for. All of it is in the answer the page already has.
+ */
+export function fullCredits(detail: TmdbDetail | null, rows: readonly CreditRow[], t: Translate): CreditRow[] {
+  if (!detail) return [...rows]
+  const isSeries = detail.kind === 'tv'
+  const released = formatPersonDate(detail.releaseDate, t('locale'))
+  return [
+    fact('originalTitle', t('title.credit.originalTitle'), detail.originalTitle === detail.title ? null : detail.originalTitle),
+    ...rows,
+    names('novel', t('title.credit.novel'), crewNames(detail, 'Novel')),
+    names('story', t('title.credit.story'), crewNames(detail, 'Story')),
+    names('producer', t('title.credit.producer'), crewNames(detail, 'Producer')),
+    names('camera', t('title.credit.camera'), crewNames(detail, 'Director of Photography')),
+    fact('released', t(isSeries ? 'title.credit.firstAired' : 'title.credit.released'), released),
+    fact('lastAired', t('title.credit.lastAired'), isSeries ? formatPersonDate(detail.lastAirDate, t('locale')) : null),
+    fact('episodeRuntime', t('title.credit.episodeRuntime'), isSeries ? runtimeText(detail.episodeRuntime, t) : null),
+    names('countries', t('title.credit.countries'), detail.countries ?? []),
+    names('studios', t('title.credit.studios'), detail.studios ?? []),
+    fact('certification', t('title.credit.certification'), detail.certification)
+  ].filter(isRow)
+}
+
+/** Fewer lines than this look like a card that failed to load. */
+const LEAST_CREDITS = 3
+
+/**
+ * The credits beside a plot: a line for each of the plot's own (null: not measured), so that a plot of two lines does
+ * not stand in a card made for six. The lines left out are in the sheet.
+ */
+export function creditsBeside(rows: readonly CreditRow[], plotLines: number | null): readonly CreditRow[] {
+  return plotLines === null ? rows : rows.slice(0, Math.max(LEAST_CREDITS, plotLines))
+}
+
+/** Whether the whole list says more than the card's rows do: another line, or names a line left out. */
+export function hasMoreCredits(rows: readonly CreditRow[], full: readonly CreditRow[]): boolean {
+  return full.length > rows.length || rows.some((row) => row.value !== row.full)
 }
