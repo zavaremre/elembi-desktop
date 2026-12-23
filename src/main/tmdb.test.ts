@@ -80,7 +80,14 @@ vi.mock('./http', () => ({
         networks: [{ id: 49, name: 'HBO' }],
         /* In TMDB's own order, which is not the interface's. */
         images: { logos: logoLanguages.map((language) => ({ iso_639_1: language, file_path: `/${language ?? 'none'}.png` })) },
-        created_by: [{ id: 66633, name: 'Vince Gilligan' }]
+        created_by: [{ id: 66633, name: 'Vince Gilligan' }],
+        credits: { cast: [{ id: 17419, name: 'Bryan Cranston', character: 'Walter White', profile_path: '/bc.jpg' }] },
+        aggregate_credits: {
+          cast: [
+            { id: 17419, name: 'Bryan Cranston', profile_path: '/bc.jpg', roles: [{ character: 'Walter White' }] },
+            { id: 4808, name: 'Giancarlo Esposito', profile_path: null, roles: [{ character: '' }, { character: 'Gustavo Fring' }] }
+          ]
+        }
       }
     }
     if (url.pathname.endsWith('/tv/71446')) {
@@ -89,7 +96,8 @@ vi.mock('./http', () => ({
         name: lang.startsWith('tr') ? 'La casa de papel' : 'Money Heist',
         original_name: 'La casa de papel',
         original_language: 'es',
-        images: { logos: [{ iso_639_1: 'en', file_path: '/money-heist.png' }] }
+        images: { logos: [{ iso_639_1: 'en', file_path: '/money-heist.png' }] },
+        credits: { cast: [{ id: 1, name: 'Álvaro Morte', character: 'El Profesor' }] }
       }
     }
     if (url.pathname.endsWith('/tv/71446/images')) {
@@ -385,5 +393,36 @@ describe('a film page’s credit line', () => {
     const film = await tmdb.full('movie', 1)
     expect(film.directors[0]).toEqual({ id: 15277, name: 'Jon Favreau', job: 'Director' })
     expect(film.directors).toHaveLength(4)
+  })
+})
+
+describe('a title page’s cast', () => {
+  it('is everyone a series ever had, not only the regulars of its last season', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    const series = await tmdb.full('tv', 2)
+    expect(series.fullCast).toEqual([
+      { id: 17419, name: 'Bryan Cranston', character: 'Walter White', profile: '/bc.jpg' },
+      { id: 4808, name: 'Giancarlo Esposito', character: 'Gustavo Fring', profile: null }
+    ])
+    expect(series.cast).toEqual(series.fullCast)
+  })
+
+  it('is the regulars where TMDB has not summed the seasons up', async () => {
+    const { tmdb } = await import('./tmdb')
+    expect((await tmdb.full('tv', 71446)).fullCast.map(({ name }) => name)).toEqual(['Álvaro Morte'])
+  })
+
+  it('asks for the sum with a series only, in the page’s one request', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    await tmdb.full('movie', 1)
+    await tmdb.full('tv', 2)
+    const appended = (path: string): string[] =>
+      asked.filter((url) => url.pathname.endsWith(path)).map((url) => url.searchParams.get('append_to_response') ?? '')
+    expect(appended('/movie/1')).toHaveLength(1)
+    expect(appended('/movie/1')[0]).not.toContain('aggregate_credits')
+    expect(appended('/tv/2')).toHaveLength(1)
+    expect(appended('/tv/2')[0].split(',')).toContain('aggregate_credits')
   })
 })

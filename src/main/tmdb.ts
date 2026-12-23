@@ -1,6 +1,7 @@
 import { config } from './config'
 import { getJson } from './http'
 import type {
+  CastMember,
   DiscoverFilters,
   DiscoverResult,
   FranchiseQuery,
@@ -245,6 +246,10 @@ interface RawFull extends RawItem {
     cast?: { id: number; name: string; character?: string; profile_path?: string | null }[]
     crew?: { id: number; name: string; job?: string }[]
   }
+  /** Series only: everyone who was ever in it, the one with the most episodes first. */
+  aggregate_credits?: {
+    cast?: { id: number; name: string; roles?: { character?: string }[]; profile_path?: string | null }[]
+  }
   keywords?: { keywords?: Keyword[]; results?: Keyword[] }
   alternative_titles?: { titles?: { title: string; iso_3166_1?: string }[]; results?: { title: string; iso_3166_1?: string }[] }
   videos?: { results?: RawVideo[] }
@@ -268,6 +273,8 @@ interface RawFull extends RawItem {
   content_ratings?: { results?: { iso_3166_1: string; rating: string }[] }
 }
 
+/** How many of the cast the page itself is given. */
+const CAST_MAX = 18
 /** How many of the cast the details sheet lists. */
 const FULL_CAST_MAX = 60
 /**
@@ -283,6 +290,20 @@ const FRANCHISE_IDS_MAX = 8
 const DIRECTOR_JOBS = ['Director', 'Creator', 'Screenplay', 'Writer']
 /** The crew the details sheet names, in the order the phones' facts list them (TitleFacts.tsx). */
 const CREW_JOBS = ['Creator', 'Director', 'Screenplay', 'Writer', 'Novel', 'Story', 'Producer', 'Original Music Composer', 'Director of Photography']
+
+/**
+ * A title's cast as the page lists it. TMDB's `credits` of a series name only the regulars of its last season, eight for
+ * Breaking Bad and without Gus Fring; the sum over its seasons has them all.
+ */
+function castOf(r: RawFull): CastMember[] {
+  const everyone = (r.aggregate_credits?.cast ?? []).map((member) => ({ ...member, character: member.roles?.find((role) => role.character)?.character }))
+  return (everyone.length ? everyone : (r.credits?.cast ?? [])).slice(0, FULL_CAST_MAX).map((member) => ({
+    id: member.id,
+    name: member.name,
+    character: member.character ?? '',
+    profile: member.profile_path ?? null
+  }))
+}
 
 /** A production country in the interface's language: TMDB names countries in English whatever the language asked. */
 function countryName(country: { iso_3166_1?: string; name: string }): string {
@@ -726,7 +747,7 @@ export const tmdb = {
         `/${kind}/${id}`,
         {
           append_to_response:
-            'credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers,translations',
+            `${kind === 'tv' ? 'aggregate_credits,' : ''}credits,keywords,videos,images,alternative_titles,similar,recommendations,external_ids,release_dates,content_ratings,watch/providers,translations`,
           include_image_language: mediaLanguages(),
           include_video_language: mediaLanguages()
         },
@@ -737,6 +758,7 @@ export const tmdb = {
     ])
 
     const base = toItem(r, kind, map)
+    const fullCast = castOf(r)
     const keywordList = r.keywords?.keywords ?? r.keywords?.results ?? []
     const altRaw = r.alternative_titles?.titles ?? r.alternative_titles?.results ?? []
     const alternativeTitles = [
@@ -771,19 +793,9 @@ export const tmdb = {
       originalLanguage: r.original_language ?? '',
       alternativeTitles,
       keywords: keywordList.slice(0, 18),
-      cast: (r.credits?.cast ?? []).slice(0, 18).map((c) => ({
-        id: c.id,
-        name: c.name,
-        character: c.character ?? '',
-        profile: c.profile_path ?? null
-      })),
+      cast: fullCast.slice(0, CAST_MAX),
       /* The details sheet's full list: the same answer, nothing more asked of TMDB. */
-      fullCast: (r.credits?.cast ?? []).slice(0, FULL_CAST_MAX).map((c) => ({
-        id: c.id,
-        name: c.name,
-        character: c.character ?? '',
-        profile: c.profile_path ?? null
-      })),
+      fullCast,
       crew: (r.credits?.crew ?? [])
         .filter((c) => CREW_JOBS.includes(c.job ?? ''))
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
