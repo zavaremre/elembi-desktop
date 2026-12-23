@@ -9,17 +9,22 @@ vi.mock('@/i18n', () => {
   const t = (key: string): string => key
   return { useT: () => t, useLang: () => 'tr' }
 })
-const { destroyHls } = vi.hoisted(() => ({ destroyHls: vi.fn() }))
+const { destroyHls, hlsEvents } = vi.hoisted(() => ({
+  destroyHls: vi.fn(),
+  hlsEvents: new Map<string, (event: string, data: unknown) => void>()
+}))
 vi.mock('hls.js', () => {
   class FakeHls {
     static isSupported = (): boolean => true
-    static Events = { SUBTITLE_TRACKS_UPDATED: 's', ERROR: 'e', MANIFEST_PARSED: 'm', LEVEL_SWITCHED: 'l' }
+    static Events = { SUBTITLE_TRACKS_UPDATED: 's', ERROR: 'e', MANIFEST_PARSED: 'm', LEVEL_SWITCHED: 'l', INIT_PTS_FOUND: 'i' }
     static ErrorTypes = { NETWORK_ERROR: 'n', MEDIA_ERROR: 'd' }
     levels = []
     currentLevel = -1
     loadSource(): void {}
     attachMedia(): void {}
-    on(): void {}
+    on(event: string, handler: (event: string, data: unknown) => void): void {
+      hlsEvents.set(event, handler)
+    }
     destroy = destroyHls
   }
   return { default: FakeHls }
@@ -69,6 +74,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  hlsEvents.clear()
   vi.clearAllMocks()
   vi.restoreAllMocks()
 })
@@ -89,6 +95,24 @@ describe('usePlayerEngine with a remuxed file', () => {
     setup(7150)
     await waitFor(() => expect(media.startHls).toHaveBeenCalled())
     expect(media.startHls).toHaveBeenLastCalledWith(expect.any(String), 0, 0, null)
+  })
+
+  it('counts from the key frame the picture starts at, not from the place asked for', async () => {
+    const { result } = setup(1830)
+    await waitFor(() => expect(result.current.timeline?.offset).toBe(1830))
+    act(() => hlsEvents.get('i')?.('i', { id: 'main', initPTS: 596.5 * 90_000, timescale: 90_000 }))
+    expect(result.current.timeline?.offset).toBeCloseTo(1826.5)
+    /* Another playlist's timestamps say nothing about the picture. */
+    act(() => hlsEvents.get('i')?.('i', { id: 'audio', initPTS: 0, timescale: 90_000 }))
+    expect(result.current.timeline?.offset).toBeCloseTo(1826.5)
+  })
+
+  it('never counts from before the start', async () => {
+    const { result } = setup()
+    await waitFor(() => expect(result.current.timeline?.offset).toBe(0))
+    await waitFor(() => expect(hlsEvents.has('i')).toBe(true))
+    act(() => hlsEvents.get('i')?.('i', { id: 'main', initPTS: 599.92 * 90_000, timescale: 90_000 }))
+    expect(result.current.timeline?.offset).toBe(0)
   })
 
   it('does not restart the title when the audio delay taps the element', async () => {

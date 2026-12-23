@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isCancelledError } from '@shared/cancelled'
+import { LOCAL_CLOCK_START_S } from '@shared/localClock'
 import { useLang, useT } from '@/i18n'
 import { audioTrackLabel } from '@/lib/audioTrack'
 import Hls from 'hls.js'
@@ -34,7 +35,7 @@ export interface EngineStats {
 
 /**
  * A remux pipe is not seekable, so position is tracked here and a new pipe is
- * started at the requested offset.
+ * started at the requested place. The offset is where its picture really begins.
  */
 export interface Timeline {
   offset: number
@@ -231,6 +232,10 @@ export function usePlayerEngine(
         hlsRef.current = hls
         hls.loadSource(playlist)
         hls.attachMedia(video)
+        /* The picture starts at the key frame before the place asked for; the first timestamp says where that is. */
+        hls.on(Hls.Events.INIT_PTS_FOUND, (_e, data) => {
+          if (data.id === 'main') setOffset(Math.max(0, start + data.initPTS / data.timescale - LOCAL_CLOCK_START_S))
+        })
         hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
           if (hls.subtitleTracks.length > 0 && hls.subtitleTrack < 0) hls.subtitleTrack = 0
         })

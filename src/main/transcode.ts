@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
+import { LOCAL_CLOCK_START_S } from '../shared/localClock'
 import type { AudioTrackInfo, MediaProbe, SubtitleTrackInfo } from '../shared/types'
 import { t } from './i18n'
 import { streamInputArgs } from './userAgent'
@@ -254,17 +255,20 @@ let retiring: HlsSession | null = null
  *
  * This is the whole point: ffmpeg normalises each output against its own first
  * packet, and those differ, so a sidecar file needed its own correction and the
- * correction kept being wrong. Measured on The Odyssey seeking to 1800s — in one
- * stream the video lands at 1.442 and the cue at 1.173, a difference of -0.269,
- * matching the absolute times exactly. The player aligns subtitles the same way
- * it aligns audio, and no arithmetic of ours is involved. It is also why mpv and
- * VLC never had this problem: they keep one clock. -copyts was the wrong answer
- * and a trap besides — it is global, so it silently moved video and audio too.
+ * correction kept being wrong. In one output the player aligns subtitles the
+ * same way it aligns audio, and no arithmetic of ours is involved. It is also
+ * why mpv and VLC never had this problem: they keep one clock. -copyts was the
+ * wrong answer and a trap besides — it is global, so it silently moved video and
+ * audio too.
+ *
+ * One clock needs -muxdelay 0. The MPEG-TS muxer otherwise stamps the picture
+ * 1.4s late to leave a decoder time to fill, the WebVTT muxer knows nothing of
+ * it, and every line was drawn 1.4s before its words.
  *
  * ffmpeg's webvtt muxer takes one stream per group, so one language is carried
  * at a time and switching restarts the session, as changing audio track does.
  */
-function hlsArgs(
+export function hlsArgs(
   src: string,
   audioOrder: number,
   start: number,
@@ -292,6 +296,8 @@ function hlsArgs(
     '-ac', '2',
     ...(subtitle ? ['-c:s', 'webvtt'] : []),
     '-af', 'aresample=async=1:min_hard_comp=0.100',
+    '-muxdelay', '0',
+    '-output_ts_offset', String(LOCAL_CLOCK_START_S),
     '-f', 'hls',
     '-hls_time', String(SEGMENT_SECONDS),
     '-hls_list_size', '0',
