@@ -763,6 +763,7 @@ export function App(): React.JSX.Element {
             watchHistory={watchHistory}
             onRefresh={refresh}
             onEditProvider={() => setSetupOpen(true)}
+            onNewGuide={data.reloadGuide}
           />
         ) : adultPage ? (
           <main className="shell min-h-[60vh]" aria-hidden="true" />

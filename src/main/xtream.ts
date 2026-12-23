@@ -8,11 +8,12 @@ import { eventChannelMatches, withEventMatches } from './eventChannels'
 import { checkGuideMatches, matchFixtures, readGuideTexts } from './matchFixtures'
 import { markReruns, mergeSameGames, withCompetitions } from './sportDay'
 import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import type { GuideStatus } from '../shared/guideStatus'
 import { isAdultCategory, isAdultChannelName, isAdultFlag } from '../shared/adultContent'
 import { withAdultMarks } from './adultMarks'
 import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
-import { guide, resetGuide } from './xmltv'
+import { guide, guideStatus, refreshGuide, resetGuide, settledGuideStatus } from './xmltv'
 import { holdAccount } from './instanceLock'
 import { cachedSeriesInfo, forgetSeriesInfo, saveSeriesInfo } from './seriesInfoCache'
 import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
@@ -435,6 +436,13 @@ function loginFirst(): Promise<void> {
   return done
 }
 
+/** Until when the line's state leaves the panel alone: 0 for not at all, null until new details are entered. */
+function linePausedUntil(): number | null {
+  const health = lineHealth()
+  if (health.state === 'ok') return 0
+  return health.state === 'badCredentials' ? null : health.until
+}
+
 export const xtream = {
   configured(): boolean {
     const c = config()
@@ -678,6 +686,16 @@ export const xtream = {
         episodes: episodes.map(({ ext, ...episode }) => ({ ...episode, url: seriesUrl(episode.id, ext) }))
       }))
     }
+  },
+
+  /** The kept guide as Settings tells it, or [settled], once a download under way has ended: never a request. */
+  async guideStatus(settled: boolean): Promise<GuideStatus> {
+    return settled ? settledGuideStatus(linePausedUntil) : guideStatus(linePausedUntil)
+  },
+
+  /** Settings' own refresh of the guide: at most one download each GUIDE_GAP_MS, none while the line is held. */
+  async refreshGuide(): Promise<GuideStatus> {
+    return this.configured() ? refreshGuide(linePausedUntil, loginFirst) : guideStatus(linePausedUntil)
   },
 
   resetGuideCache(): void {

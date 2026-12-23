@@ -900,5 +900,16 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'search.historyCleared': 'Search history cleared',
   'search.removeRecent': 'Remove search',
   'browse.topTen': "This week's top 10",
-  'browse.topTenNote': 'Most popular on TMDB'
+  'browse.topTenNote': 'Most popular on TMDB',
+  'set.guide.label': 'TV guide',
+  'set.guide.note': 'From your provider, renewed every three hours.',
+  'set.guide.refresh': 'Refresh the TV guide',
+  'set.guide.refreshing': 'Refreshing…',
+  'set.guide.none': 'Not downloaded',
+  'set.guide.stale': 'Out of date',
+  'set.guide.staleNote': 'The last programme in the saved guide has ended.',
+  'set.guide.fresh': 'Just downloaded. Can be refreshed after {time}.',
+  'set.guide.failed': 'The last try failed. Can be tried again after {time}.',
+  'set.guide.paused': 'Your provider is not answering right now. Can be tried again after {time}.',
+  'set.guide.held': 'Can be refreshed once your provider details are updated.'
 }

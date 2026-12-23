@@ -906,5 +906,16 @@ export const tr = {
   'search.historyCleared': 'Arama geçmişi temizlendi',
   'search.removeRecent': 'Aramayı sil',
   'browse.topTen': 'Bu hafta ilk 10',
-  'browse.topTenNote': 'TMDB’de en popüler'
+  'browse.topTenNote': 'TMDB’de en popüler',
+  'set.guide.label': 'Yayın akışı',
+  'set.guide.note': 'Sağlayıcından alınır, üç saatte bir yenilenir.',
+  'set.guide.refresh': 'Yayın akışını yenile',
+  'set.guide.refreshing': 'Yenileniyor…',
+  'set.guide.none': 'Alınmadı',
+  'set.guide.stale': 'Güncel değil',
+  'set.guide.staleNote': 'Kayıtlı yayın akışındaki son program bitti.',
+  'set.guide.fresh': 'Yeni alındı. {time} sonrasında yenilenebilir.',
+  'set.guide.failed': 'Son deneme başarısız oldu. {time} sonrasında yeniden denenebilir.',
+  'set.guide.paused': 'Sağlayıcı şu an yanıt vermiyor. {time} sonrasında yeniden denenebilir.',
+  'set.guide.held': 'Sağlayıcı bilgilerin güncellenince yenilenebilir.'
 } as const

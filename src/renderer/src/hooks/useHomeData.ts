@@ -67,6 +67,8 @@ export interface HomeData {
   isPlayable: (item: TmdbItem) => boolean
   /** Asks for the matches again now, as the five-minute refresh does. */
   reloadMatches: () => void
+  /** After a newer guide came: what is on the featured channels and the matches, from the kept guide. */
+  reloadGuide: () => void
   /** Re-reads everything; with refresh, the panel is asked again instead of the saved copies. */
   reload: (refresh: boolean) => void
 }
@@ -239,6 +241,7 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
   const featured = channels.data ? pickFeatured(channels.data, LIVE_RAIL_COUNT) : []
 
   const [guide, setGuide] = useState<Map<number, NowNext>>(new Map())
+  const [guideTick, setGuideTick] = useState(0)
 
   useEffect(() => {
     if (featured.length === 0) return
@@ -260,7 +263,7 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [featured.map((c) => c.id).join(','), nonce])
+  }, [featured.map((c) => c.id).join(','), nonce, guideTick])
 
   const reload = useCallback((refresh: boolean) => {
     if (!refresh) return setNonce((n) => n + 1)
@@ -271,6 +274,10 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
   }, [])
 
   const reloadMatches = useCallback(() => setMatchTick((n) => n + 1), [])
+  const reloadGuide = useCallback(() => {
+    setGuideTick((n) => n + 1)
+    reloadMatches()
+  }, [reloadMatches])
 
   const topRatedAtProvider = useMemo(
     () => ({ movie: (topRated.data ?? []).filter(isPlayable), tv: (topRatedSeries.data ?? []).filter(isPlayable) }),
@@ -304,6 +311,7 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
     providerIndex,
     isPlayable,
     reloadMatches,
+    reloadGuide,
     reload
   }
 }

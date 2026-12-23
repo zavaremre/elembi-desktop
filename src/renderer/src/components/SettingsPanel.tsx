@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAsync } from '@/hooks/useAsync'
 import { useAdultGate } from '@/hooks/useAdultGate'
+import { useGuideStatus } from '@/hooks/useGuideStatus'
+import { useNow } from '@/hooks/useNow'
 import { LANGUAGES, useLang, useT, type Key, type Lang, type Translate } from '@/i18n'
 import type { WatchHistoryControls } from '@/hooks/useWatchHistory'
 import { ClearHistoryButton } from './ClearHistoryButton'
@@ -9,12 +11,15 @@ import { Switch } from './Switch'
 import { useToast } from './toast/ToastContext'
 import type { AppConfig, ProviderStatus, UpdateInfo } from '@shared/types'
 import type { LineAccount } from '@shared/lineUsage'
+import { guideLine } from '@/lib/guideLine'
 import { lineSummary } from '@/lib/lineSummary'
 
 interface SettingsPanelProps {
   onRefresh: () => void
   /** Opens the setup screen again, for a changed or second provider. */
   onEditProvider: () => void
+  /** A newer programme guide came: what the pages read from the old one is read again. */
+  onNewGuide: () => void
   onLanguage: (lang: Lang) => void
   /** Switches the daily release check, and with it the only call to GitHub. */
   onUpdateCheck: (on: boolean) => void
@@ -151,9 +156,9 @@ function Group({ children }: { children: React.ReactNode }): React.JSX.Element {
 const BUTTON =
   'flex h-[max(34px,calc(var(--u)*46))] shrink-0 items-center rounded-full bg-white/12 px-[calc(var(--u)*22)] text-14 font-semibold transition-colors hover:bg-white hover:text-ink disabled:opacity-50'
 
-function Button({ onClick, children, disabled }: { onClick?: () => void; children: React.ReactNode; disabled?: boolean }): React.JSX.Element {
+function Button({ onClick, children, disabled, label }: { onClick?: () => void; children: React.ReactNode; disabled?: boolean; label?: string }): React.JSX.Element {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={BUTTON}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} className={BUTTON}>
       {children}
     </button>
   )
@@ -164,13 +169,17 @@ function daysUntil(at: number): number {
   return Math.floor((at - Date.now()) / 86_400_000)
 }
 
+/** How often the guide row looks at the clock, to offer the refresh once its wait is over. */
+const GUIDE_CLOCK_MS = 30_000
+
 function ProviderPane({
   t,
   status,
   account,
   config,
   onRefresh,
-  onEditProvider
+  onEditProvider,
+  onNewGuide
 }: {
   t: Translate
   status: ProviderStatus | null
@@ -179,8 +188,12 @@ function ProviderPane({
   config: AppConfig | null
   onRefresh: () => void
   onEditProvider: () => void
+  onNewGuide: () => void
 }): React.JSX.Element {
   const ok = Boolean(status?.ok)
+  const guide = useGuideStatus(onNewGuide)
+  const now = useNow(GUIDE_CLOCK_MS)
+  const guideRow = guide.status ? guideLine(guide.status, now, t) : null
   const nf = new Intl.NumberFormat(t('locale'))
   const left = status?.user?.expiresAt != null ? daysUntil(status.user.expiresAt) : null
 
@@ -225,6 +238,14 @@ function ProviderPane({
         </Row>
         <Row label={t('line.usage.label')} note={t('set.provider.connNote')}>
           <Value>{lineSummary(account, t, t('locale')) ?? '—'}</Value>
+        </Row>
+        <Row label={t('set.guide.label')} note={guideRow?.note ?? t('set.guide.note')}>
+          <span role="status">
+            <Value tone={guideRow?.isCurrent ? 'ok' : undefined}>{guideRow?.value ?? ''}</Value>
+          </span>
+          <Button onClick={guide.refresh} disabled={!guideRow?.canRefresh} label={t('set.guide.refresh')}>
+            {t('set.adv.refresh')}
+          </Button>
         </Row>
         <Row label={t('set.liveChannels')}><Value>{nf.format(status?.counts?.live ?? 0)}</Value></Row>
         <Row label={t('set.vodCount')}><Value>{nf.format(status?.counts?.vod ?? 0)}</Value></Row>
@@ -505,6 +526,7 @@ function AboutPane({ t, config }: { t: Translate; config: AppConfig | null }): R
 export function SettingsPanel({
   onRefresh,
   onEditProvider,
+  onNewGuide,
   onLanguage,
   onUpdateCheck,
   watchHistory
@@ -585,7 +607,7 @@ export function SettingsPanel({
             {status.loading && pane === 'provider' ? (
               <p className="text-14 font-medium text-tx3">{t('set.connecting')}</p>
             ) : pane === 'provider' ? (
-              <ProviderPane t={t} status={status.data} account={account.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} />
+              <ProviderPane t={t} status={status.data} account={account.data} config={config.data} onRefresh={onRefresh} onEditProvider={onEditProvider} onNewGuide={onNewGuide} />
             ) : pane === 'language' ? (
               <LanguagePane t={t} lang={lang} config={config.data} onLanguage={onLanguage} />
             ) : pane === 'history' ? (

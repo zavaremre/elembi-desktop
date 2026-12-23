@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { config, savedAccount } from './config'
 import { decodeXmlText, parseXmltvTime } from './fixtures'
 import type { EpgEntry } from '../shared/types'
+import { canAskGuide, GUIDE_GAP_MS, guideAskableAt, type GuideStatus } from '../shared/guideStatus'
 import { withProvider } from './ratelimit'
 import { describeStatus, ProviderError, statusDetail, statusKind } from './httperror'
 import { panelFetch, readPanelBody } from './panelFetch'
@@ -13,8 +14,6 @@ const TITLE_RE = /<title[^>]*>([\s\S]*?)<\/title>/
 const DESC_RE = /<desc[^>]*>([\s\S]*?)<\/desc>/
 const TTL_MS = 3 * 3600_000
 const FETCH_TIMEOUT_MS = 90_000
-/* After a failed download the panel is left alone this long: every page asks for the guide, and each ask was a new 2 MB request. */
-const RETRY_AFTER_MS = 30 * 60_000
 
 type Guide = Map<string, EpgEntry[]>
 
@@ -28,7 +27,7 @@ interface Cached {
 let memory: Cached | null = null
 /* The download under way and whose guide it is: one started before a change of subscription is not the new one's. */
 let loading: { account: string; guide: Promise<Guide> } | null = null
-/** The last failed download, so the panel is not asked again before RETRY_AFTER_MS. */
+/* The last failed download: the panel is not asked again before GUIDE_GAP_MS. Every page asks for the guide, and each ask was a new 2 MB request. */
 let failure: { at: number; error: Error } | null = null
 
 const diskPath = (): string => join(app.getPath('userData'), 'xmltv-cache.json')
@@ -105,28 +104,34 @@ async function download(): Promise<Guide> {
   return parse(body)
 }
 
+/** The saved subscription's guide as kept in memory or on disk, whatever its age; the disk was read before a download began. */
+function keptGuide(): Cached | null {
+  if (memory && memory.account !== savedAccount()) resetGuide()
+  if (!memory && loading?.account !== savedAccount()) memory = readDisk()
+  return memory
+}
+
 /**
  * This panel returns empty get_short_epg responses, so the guide comes from
  * xmltv.php: ~2 MB, parsed once and then cached in memory and on disk.
  * `before` runs ahead of a download only, never ahead of a guide already kept (xtream.ts passes the run's first login).
  */
 export async function guide(before?: () => Promise<void>): Promise<Guide> {
-  if (memory && memory.account !== savedAccount()) resetGuide()
-  if (memory && Date.now() - memory.at < TTL_MS) return memory.guide
+  const kept = keptGuide()
+  if (kept && Date.now() - kept.at < TTL_MS) return kept.guide
   if (loading?.account === savedAccount()) return loading.guide
 
-  if (!memory) {
-    const disk = readDisk()
-    if (disk) memory = disk
-    if (disk && Date.now() - disk.at < TTL_MS) return disk.guide
-  }
-
   /* A recent failure: the old guide if there is one, else the same error, without asking the panel again. */
-  if (failure && Date.now() - failure.at < RETRY_AFTER_MS) {
-    if (memory) return memory.guide
+  if (failure && Date.now() - failure.at < GUIDE_GAP_MS) {
+    if (kept) return kept.guide
     throw failure.error
   }
 
+  return startDownload(before)
+}
+
+/** One download for everyone who asks while it runs; a failure answers with the guide kept before, if there is one. */
+function startDownload(before?: () => Promise<void>): Promise<Guide> {
   const account = savedAccount()
   const fetching = (before ? before().then(download) : download())
     .then((fresh) => {
@@ -155,4 +160,47 @@ export async function guide(before?: () => Promise<void>): Promise<Guide> {
 export function resetGuide(): void {
   memory = null
   failure = null
+}
+
+/** When the kept guide's last programme ends; its lists are in time order. */
+function endOf(guide: Guide): number | null {
+  let end: number | null = null
+  for (const list of guide.values()) {
+    const last = list.at(-1)
+    if (last && (end === null || last.stop > end)) end = last.stop
+  }
+  return end
+}
+
+/**
+ * The kept guide as Settings tells it. [linePausedUntil] is the line's own pause (0 for none, null while the panel may
+ * not be asked at all).
+ */
+export function guideStatus(linePausedUntil: () => number | null): GuideStatus {
+  const kept = keptGuide()
+  const dates = { fetchedAt: kept?.at ?? null, failedAt: failure?.at ?? null }
+  return {
+    ...dates,
+    endsAt: kept ? endOf(kept.guide) : null,
+    askableAt: guideAskableAt(dates, linePausedUntil()),
+    isDownloading: loading?.account === savedAccount()
+  }
+}
+
+/** The same once a download under way has ended, however it ends. */
+export async function settledGuideStatus(linePausedUntil: () => number | null): Promise<GuideStatus> {
+  if (loading?.account === savedAccount()) await loading.guide.catch(() => undefined)
+  return guideStatus(linePausedUntil)
+}
+
+/**
+ * The viewer's own refresh: a download however young the guide is, but never within GUIDE_GAP_MS of the last one or
+ * while the line is held, and never a second one beside a download under way.
+ */
+export async function refreshGuide(linePausedUntil: () => number | null, before?: () => Promise<void>): Promise<GuideStatus> {
+  const status = await settledGuideStatus(linePausedUntil)
+  if (!canAskGuide(status.askableAt, Date.now())) return status
+  /* Looked at now, not in [status]: a press handled just before this one may have started it. */
+  if (loading?.account !== savedAccount()) startDownload(before).catch(() => undefined)
+  return settledGuideStatus(linePausedUntil)
 }

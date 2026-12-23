@@ -44,6 +44,7 @@ import type {
   WatchHistory,
   WatchProvider
 } from '../shared/types'
+import type { GuideStatus } from '../shared/guideStatus'
 import type { LineAccount, LineUsage, LineUsageMoment } from '../shared/lineUsage'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 
@@ -107,6 +108,10 @@ const api = {
     /** The XMLTV guide only: never a request to the panel, so it can follow the pointer. */
     guide: (id: number, limit?: number) => call<EpgEntry[]>('iptv:guide', id, limit),
     matches: () => call<Match[]>('iptv:matches'),
+    /** The kept guide's age and state, or [settled], once a download under way has ended: never a request. */
+    guideStatus: (settled?: boolean) => call<GuideStatus>('iptv:guideStatus', settled),
+    /** Downloads the guide again, at most once each GUIDE_GAP_MS and never while the line is held; the state after it. */
+    refreshGuide: () => call<GuideStatus>('iptv:refreshGuide'),
     vod: () => call<VodItem[]>('iptv:vod'),
     series: () => call<VodItem[]>('iptv:series'),
     seriesInfo: (id: number) => call<{ seasons: { season: number; episodes: { id: number; num: number; title: string; url: string; still: string | null }[] }[] }>('iptv:seriesInfo', id),
