@@ -9,22 +9,31 @@ vi.mock('@/i18n', () => {
   const t = (key: string): string => key
   return { useT: () => t, useLang: () => 'tr' }
 })
-const { destroyHls, hlsEvents } = vi.hoisted(() => ({
+const { destroyHls, hlsEvents, hlsSubtitles } = vi.hoisted(() => ({
   destroyHls: vi.fn(),
+  hlsSubtitles: { tracks: [] as { details?: object }[], chosen: vi.fn() },
   hlsEvents: new Map<string, (event: string, data: unknown) => void>()
 }))
 vi.mock('hls.js', () => {
   class FakeHls {
     static isSupported = (): boolean => true
-    static Events = { SUBTITLE_TRACKS_UPDATED: 's', ERROR: 'e', MANIFEST_PARSED: 'm', LEVEL_SWITCHED: 'l', INIT_PTS_FOUND: 'i' }
+    static Events = { SUBTITLE_TRACKS_UPDATED: 's', ERROR: 'e', MANIFEST_PARSED: 'm', LEVEL_SWITCHED: 'l', LEVEL_LOADED: 'p', INIT_PTS_FOUND: 'i' }
     static ErrorTypes = { NETWORK_ERROR: 'n', MEDIA_ERROR: 'd' }
     levels = []
     currentLevel = -1
+    subtitleTracks = hlsSubtitles.tracks
+    get subtitleTrack(): number {
+      return this.subtitleTracks.length - 1
+    }
+    set subtitleTrack(order: number) {
+      hlsSubtitles.chosen(order, this.subtitleTracks[order].details)
+    }
     loadSource(): void {}
     attachMedia(): void {}
     on(event: string, handler: (event: string, data: unknown) => void): void {
       hlsEvents.set(event, handler)
     }
+    once = this.on
     destroy = destroyHls
   }
   return { default: FakeHls }
@@ -75,6 +84,7 @@ beforeEach(() => {
 
 afterEach(() => {
   hlsEvents.clear()
+  hlsSubtitles.tracks = []
   vi.clearAllMocks()
   vi.restoreAllMocks()
 })
@@ -113,6 +123,23 @@ describe('usePlayerEngine with a remuxed file', () => {
     await waitFor(() => expect(hlsEvents.has('i')).toBe(true))
     act(() => hlsEvents.get('i')?.('i', { id: 'main', initPTS: 599.92 * 90_000, timescale: 90_000 }))
     expect(result.current.timeline?.offset).toBe(0)
+  })
+
+  it('asks again for a subtitle playlist that came in before the picture had one', async () => {
+    hlsSubtitles.tracks = [{ details: {} }]
+    setup()
+    await waitFor(() => expect(hlsEvents.has('p')).toBe(true))
+    act(() => hlsEvents.get('p')?.('p', {}))
+    /* With its details gone hls.js loads it now; with them it would wait for the next reading. */
+    expect(hlsSubtitles.chosen.mock.calls).toEqual([[0, undefined]])
+  })
+
+  it('leaves a subtitle playlist still on its way alone', async () => {
+    hlsSubtitles.tracks = [{}]
+    setup()
+    await waitFor(() => expect(hlsEvents.has('p')).toBe(true))
+    act(() => hlsEvents.get('p')?.('p', {}))
+    expect(hlsSubtitles.chosen).not.toHaveBeenCalled()
   })
 
   it('does not restart the title when the audio delay taps the element', async () => {

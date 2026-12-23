@@ -239,6 +239,18 @@ export function usePlayerEngine(
         hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
           if (hls.subtitleTracks.length > 0 && hls.subtitleTrack < 0) hls.subtitleTrack = 0
         })
+        /*
+         * hls.js drops a subtitle playlist that comes in before the picture's and reads it again only a segment
+         * later, so now and then a language just switched to stayed silent for seven seconds. One that is still on
+         * its way needs nothing: it will find the picture's playlist there.
+         */
+        hls.once(Hls.Events.LEVEL_LOADED, () => {
+          const order = hls.subtitleTrack
+          const track = hls.subtitleTracks[order]
+          if (!track?.details) return
+          track.details = undefined
+          hls.subtitleTrack = order
+        })
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (!data.fatal) return
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad()
