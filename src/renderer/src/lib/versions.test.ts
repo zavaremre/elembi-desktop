@@ -1,5 +1,6 @@
+import { makeT } from '@shared/i18n'
 import { describe, expect, it } from 'vitest'
-import { copyLeftOff, versionCards, watchedShare } from './versions'
+import { copyLeftOff, versionQuality, versionRows, versionWords, watchedShare } from './versions'
 import type { Progress, VodItem } from '@shared/types'
 
 const copy = (id: number, group: string, containerExt?: string, name = 'Örnek (2021)'): VodItem => ({
@@ -26,24 +27,63 @@ const watched = (id: number, position: number, updated: number): Progress => ({
   updated
 })
 
-describe('versionCards', () => {
-  it('names a copy after its category, with its file type under it', () => {
-    expect(versionCards([copy(1, 'Paket A', 'mkv'), copy(2, 'Paket B')], 'Sürüm')).toEqual([
-      { id: 1, label: 'Paket A', sub: 'MKV' },
-      { id: 2, label: 'Paket B', sub: '' }
+const WORDS = versionWords(makeT('tr'))
+
+describe('versionQuality', () => {
+  it('goes by the copy’s name, then by its category', () => {
+    expect(versionQuality({ name: 'Örnek 4K (2021)', group: 'HD Filmler' })).toBe('4K')
+    expect(versionQuality({ name: 'Örnek (2021)', group: 'UHD Filmler' })).toBe('4K')
+    expect(versionQuality({ name: 'Örnek 1080p', group: '' })).toBe('1080p')
+    expect(versionQuality({ name: 'Örnek', group: 'TR | Full HD' })).toBe('1080p')
+    expect(versionQuality({ name: 'Örnek', group: 'Aksiyon' })).toBeNull()
+  })
+  it('does not find one inside a word or a year', () => {
+    expect(versionQuality({ name: 'Bahdat (1720)', group: 'Shahdag' })).toBeNull()
+  })
+})
+
+describe('versionRows', () => {
+  it('names a copy by its picture and sound', () => {
+    const versions = [
+      { ...copy(1, 'Dublaj', 'mkv', 'Örnek 4K'), audio: 'dub' as const },
+      { ...copy(2, 'Altyazılı', 'mkv', 'Örnek 1080p'), audio: 'sub' as const },
+      copy(3, 'Aksiyon')
+    ]
+    expect(versionRows(versions, WORDS)).toEqual([
+      { id: 1, quality: '4K', label: 'Türkçe dublaj' },
+      { id: 2, quality: '1080p', label: 'Türkçe altyazı' },
+      { id: 3, quality: null, label: 'Standart' }
     ])
   })
 
-  it('goes by the file type without a category, and says so only once', () => {
-    expect(versionCards([copy(1, ' ', 'mp4'), copy(2, '')], 'Sürüm')).toEqual([
-      { id: 1, label: 'MP4', sub: '' },
-      { id: 2, label: 'Sürüm', sub: '' }
+  it('says the picture alone when the sound is not known', () => {
+    expect(versionRows([copy(1, '', 'mkv', 'Örnek 4K'), copy(2, '')], WORDS)).toEqual([
+      { id: 1, quality: '4K', label: '' },
+      { id: 2, quality: null, label: 'Standart' }
     ])
   })
 
-  it('adds the copies’ own names where one category holds two of them', () => {
-    const versions = [copy(1, 'Paket A', 'mkv', 'Örnek (2021)'), copy(2, 'Paket A', 'mkv', 'Örnek 4K (2021)'), copy(3, 'Paket B', 'mkv')]
-    expect(versionCards(versions, 'Sürüm').map((card) => card.sub)).toEqual(['Örnek (2021) · MKV', 'Örnek 4K (2021) · MKV', 'MKV'])
+  it('reads another language from the category, without showing the category', () => {
+    const labels = (versions: VodItem[]): string[] => versionRows(versions, WORDS).map((row) => row.label)
+    expect(labels([copy(1, 'KINO DEUTSCH'), copy(2, 'Aksiyon')])).toEqual(['Almanca', 'Standart'])
+    expect(labels([copy(1, 'FR | Cinema'), copy(2, 'TR | Aksiyon')])).toEqual(['Fransızca', 'Standart'])
+  })
+
+  it('never names a copy by its category', () => {
+    const labels = (versions: VodItem[]): string[] => versionRows(versions, WORDS).map((row) => row.label)
+    expect(labels([copy(1, 'Paket A'), copy(2, 'Paket B')])).toEqual(['Kopya 1', 'Kopya 2'])
+    expect(labels([{ ...copy(1, 'Paket A'), audio: 'dub' }, { ...copy(2, 'Paket B'), audio: 'dub' }, copy(3, 'Paket C')])).toEqual([
+      'Türkçe dublaj · Kopya 1',
+      'Türkçe dublaj · Kopya 2',
+      'Standart'
+    ])
+  })
+
+  it('goes on to the copies’ own names, their file type and at last a number', () => {
+    const labels = (versions: VodItem[]): string[] => versionRows(versions, WORDS).map((row) => row.label)
+    expect(labels([copy(1, 'Paket A', 'mkv', 'Örnek'), copy(2, 'Paket A', 'mkv', 'Örnek Uzun')])).toEqual(['Örnek', 'Örnek Uzun'])
+    expect(labels([copy(1, 'Paket A', 'mkv'), copy(2, 'Paket A', 'mp4')])).toEqual(['MKV', 'MP4'])
+    expect(labels([copy(1, 'Paket A', 'mkv'), copy(2, 'Paket A', 'mkv')])).toEqual(['Kopya 1', 'Kopya 2'])
   })
 })
 

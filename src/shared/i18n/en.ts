@@ -423,7 +423,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'detail.cast': '{n} {n|person|people}',
   'detail.similarFilms': 'Similar films',
   'detail.similarSeries': 'Similar series',
-  'detail.directorFilms': 'More from the director',
+  'detail.directorFilms': 'Films by {name}',
   'detail.creatorSeries': 'More from the creator',
   'detail.studioFilms': 'More from {name}',
   'detail.networkSeries': 'More from {name}',

@@ -37,7 +37,6 @@ const input = (patch: Partial<RelatedInput>): RelatedInput => ({
   collection: { items: [], nextId: null },
   person: [],
   franchise: [],
-  category: [],
   similar: [],
   fill: [],
   isPlayable: () => true,
@@ -50,18 +49,18 @@ const ids = (rows: RelatedRow[]): Record<string, (number | string)[]> =>
   Object.fromEntries(rows.map((row) => [row.kind, row.cards.map((card) => (card.source === 'tmdb' ? card.item.id : `vod${card.item.id}`))]))
 
 describe('buildRelatedRows', () => {
-  it('builds the rows in order: series, person, franchise, category, similar', () => {
+  it('builds the rows in order: series, person, franchise, similar', () => {
     const rows = buildRelatedRows(
       input({
         collection: { items: [film(2)], nextId: 2 },
         person: [film(3)],
         franchise: [film(4), film(5), film(6)],
-        category: [vod(70, 'Coco (2017)'), vod(71, 'Moana (2016)'), vod(72, 'Frozen (2013)')],
-        similar: [film(8)]
+        similar: [film(8)],
+        fill: [vod(70, 'Coco (2017)')]
       })
     )
-    expect(rows.map((row) => row.kind)).toEqual(['collection', 'person', 'franchise', 'category', 'similar'])
-    expect(ids(rows)).toEqual({ collection: [2], person: [3], franchise: [4, 5, 6], category: ['vod70', 'vod71', 'vod72'], similar: [8] })
+    expect(rows.map((row) => row.kind)).toEqual(['collection', 'person', 'franchise', 'similar'])
+    expect(ids(rows)).toEqual({ collection: [2], person: [3], franchise: [4, 5, 6], similar: [8, 'vod70'] })
   })
 
   it('shows each title in the first row it fits only, and never the page’s own', () => {
@@ -76,22 +75,21 @@ describe('buildRelatedRows', () => {
     expect(ids(rows)).toEqual({ collection: [2], person: [3], franchise: [4, 5, 6], similar: [7] })
   })
 
-  it('joins a TMDB title to its provider card: a category entry already shown as a TMDB title is not repeated', () => {
+  it('joins a TMDB title to its provider card: a provider entry already shown as a TMDB title is not repeated', () => {
     const rows = buildRelatedRows(
       input({
         person: [film(3)],
-        category: [vod(30, 'Film 3 (2010)'), vod(31, 'Coco (2017)'), vod(32, 'Moana (2016)'), vod(33, 'Frozen (2013)')],
-        similar: [film(40, 'Coco', '2017')]
+        similar: [film(40, 'Coco', '2017')],
+        fill: [vod(30, 'Film 3 (2010)'), vod(31, 'Coco (2017)'), vod(32, 'Moana (2016)')]
       })
     )
-    expect(ids(rows)).toEqual({ person: [3], category: ['vod31', 'vod32', 'vod33'] })
+    expect(ids(rows)).toEqual({ person: [3], similar: [40, 'vod32'] })
   })
 
-  it('leaves out a franchise or category row of fewer than three, and gives its titles to the rows after it', () => {
+  it('leaves out a franchise row of fewer than three, and gives its titles to the row after it', () => {
     const rows = buildRelatedRows(
       input({
         franchise: [film(4), film(5)],
-        category: [vod(70, 'Coco (2017)'), vod(71, 'Moana (2016)')],
         similar: [film(4)],
         fill: [vod(70, 'Coco (2017)')]
       })

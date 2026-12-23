@@ -1,10 +1,10 @@
+import { TitleCard } from './title/TitleCard'
 import { poster } from '@/lib/img'
 import { useT, type Key } from '@/i18n'
 import type { WatchOptions, WatchProvider } from '@shared/types'
 
 interface WatchOptionsPanelProps {
   watch: WatchOptions
-  title: string
   onManualSearch: () => void
 }
 
@@ -28,20 +28,16 @@ function Provider({ provider }: { provider: WatchProvider }): React.JSX.Element 
 }
 
 /** Shown when the provider catalogue has no copy: where the title can be watched legally. */
-export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptionsPanelProps): React.JSX.Element {
+export function WatchOptionsPanel({ watch, onManualSearch }: WatchOptionsPanelProps): React.JSX.Element {
   const t = useT()
   const groups = GROUPS.filter((group) => watch[group.key].length > 0)
 
   return (
-    <div className="mt-4 rounded-[14px] border border-line bg-surf/55 p-4">
-      <div className="text-14 font-semibold text-tx3">{t('watch.where')}</div>
-
+    <TitleCard title={t('watch.where')}>
       {groups.length === 0 ? (
-        <p className="mt-2 text-14 text-tx2">
-          {t('watch.none', { region: 'TR' })}
-        </p>
+        <p className="mt-[calc(var(--u)*16)] text-14 text-tx2">{t('watch.none', { region: 'TR' })}</p>
       ) : (
-        <div className="mt-2.5 flex flex-col gap-2.5">
+        <div className="mt-[calc(var(--u)*20)] flex flex-col gap-2.5">
           {groups.map((group) => (
             <div key={group.key} className="flex flex-wrap items-center gap-2">
               <span className="w-[96px] shrink-0 text-14 font-medium text-tx3">{t(group.label)}</span>
@@ -53,7 +49,7 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
         </div>
       )}
 
-      <div className="mt-3.5 flex flex-wrap items-center gap-2">
+      <div className="mt-[calc(var(--u)*24)] flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onManualSearch}
@@ -75,8 +71,7 @@ export function WatchOptionsPanel({ watch, title, onManualSearch }: WatchOptions
             {t('watch.tmdbAll')}
           </a>
         ) : null}
-        <span className="text-14 font-medium text-tx3">{title}</span>
       </div>
-    </div>
+    </TitleCard>
   )
 }
