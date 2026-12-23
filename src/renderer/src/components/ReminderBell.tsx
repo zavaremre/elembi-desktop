@@ -6,17 +6,22 @@ interface ReminderBellProps {
   isSet: boolean
   /** The size of the round buttons it stands beside in a large card. */
   isLarge?: boolean
+  /** When it goes off, said in place of "Kurulu": a film's or series' time is the viewer's own choice. */
+  when?: string
+  /** Pressing it asks for a time rather than switching it. */
+  opensDialog?: boolean
   onToggle: () => void
 }
 
 /** The round bell beside a match or a programme to come: glass, and filled on a light plate once it is set. */
-export function ReminderBell({ title, isSet, isLarge = false, onToggle }: ReminderBellProps): React.JSX.Element {
+export function ReminderBell({ title, isSet, isLarge = false, when, opensDialog = false, onToggle }: ReminderBellProps): React.JSX.Element {
   const t = useT()
-  const label = t(isSet ? 'match.reminded' : 'match.remind')
+  const label = isSet && when ? t('reminder.title.setAt', { when }) : t(isSet ? 'match.reminded' : 'match.remind')
   return (
     <button
       type="button"
       aria-pressed={isSet}
+      aria-haspopup={opensDialog ? 'dialog' : undefined}
       aria-label={`${label}, ${title}`}
       title={label}
       onClick={onToggle}

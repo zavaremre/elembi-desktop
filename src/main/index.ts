@@ -15,7 +15,7 @@ import { holdAccount, onSecondCopy } from './instanceLock'
 import { resolveProviderLink } from './resolve'
 import { isProviderUrl } from './ratelimit'
 import { PANEL_USER_AGENT } from './userAgent'
-import { isReminder } from '../shared/reminders'
+import { isAnyReminder } from '../shared/reminders'
 import { isSearchHistoryEntry } from '../shared/searchHistory'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
@@ -374,7 +374,7 @@ function registerIpc(): void {
   on('store:changeReminders', (change: unknown) => {
     const { remove, add } = (change ?? {}) as { remove?: unknown; add?: unknown }
     if (!Array.isArray(remove) || !remove.every((key) => typeof key === 'string')) throw new Error('Invalid reminder keys')
-    if (!Array.isArray(add) || !add.every(isReminder)) throw new Error('Invalid reminders')
+    if (!Array.isArray(add) || !add.every(isAnyReminder)) throw new Error('Invalid reminders')
     return store.changeReminders({ remove, add })
   })
   on('store:searches', () => store.searches())

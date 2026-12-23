@@ -18,6 +18,8 @@ import { useBackOnline, useOnline } from './hooks/useOnline'
 import { UpdateToast } from './components/UpdateToast'
 import { useUpdate } from './hooks/useUpdate'
 import { ReminderToast } from './components/ReminderToast'
+import { TitleReminderDialog } from './components/TitleReminderDialog'
+import { TitleReminderToast } from './components/TitleReminderToast'
 import { SearchPalette } from './components/SearchPalette'
 import { SettingsPanel } from './components/SettingsPanel'
 import { AdultConsentModal } from './components/AdultConsentModal'
@@ -42,6 +44,7 @@ import { useReminders, type Reminders } from './hooks/useReminders'
 import { useRecentSearches } from './hooks/useRecentSearches'
 import { useWatchHistory } from './hooks/useWatchHistory'
 import { TitleGroupsContext } from './hooks/useTitleGroups'
+import { TitleRemindersContext } from './hooks/useTitleReminders'
 import { useTmdbDetail } from './hooks/useTmdbDetail'
 import type { RelatedCatalogue } from './hooks/useRelatedRows'
 import type { RecentActions } from './components/RecentCards'
@@ -50,7 +53,9 @@ import { isReleased, type ProviderMatchState } from './lib/match'
 import { categorySizes, countShelfTitles, platformShelves } from './lib/platforms'
 import { recentEntries } from './lib/recent'
 import { remindAtOf } from './lib/reminders'
+import { isTitleReminder } from '@shared/reminders'
 import { onePerTitle, tmdbKey } from './lib/titleGroups'
+import { titleReminderActions, type AskedTitle } from './lib/titleReminderActions'
 import { Home, type SeeAllTarget } from './pages/Home'
 import { ListPage, type ListView } from './pages/ListPage'
 import { LiveTvPage } from './pages/LiveTvPage'
@@ -63,7 +68,7 @@ import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
 import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
-import type { Channel, DiscoverFilters, Favorite, Genre, Match, Progress, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, DiscoverFilters, Favorite, Genre, Match, Progress, Reminder, TitleReminder, TmdbItem, VodItem } from '@shared/types'
 
 /* Keys, not text: this table is built once, outside any language. The bento's and the home rows' lists carry their own words. */
 const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection | HomeList>, Key> = {
@@ -137,6 +142,8 @@ export function App(): React.JSX.Element {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
   const [setupOpen, setSetupOpen] = useState(false)
+  /* The film or series whose reminder is being set. */
+  const [askedTitle, setAskedTitle] = useState<AskedTitle | null>(null)
   /* Opened from the refused-password notice: the password alone, nothing else re-entered. */
   const [passwordOnly, setPasswordOnly] = useState(false)
 
@@ -168,7 +175,7 @@ export function App(): React.JSX.Element {
   const heroPaused = isHeroHeld({
     windowHidden: !windowVisible,
     player: playback.target ? playback.mode : null,
-    dialogOpen: paletteOpen || adultAsk !== null || adultPage || adultPlayer || playback.lineFull !== null
+    dialogOpen: paletteOpen || askedTitle !== null || adultAsk !== null || adultPage || adultPlayer || playback.lineFull !== null
   })
   const onHome = section === 'home' && !detailRef && !providerSeries && !providerMovie && !person && !collection
   const data = useHomeData(adultConfirmed, onHome && !heroPaused)
@@ -297,8 +304,17 @@ export function App(): React.JSX.Element {
       })
     }
   }
+  const titleReminders = titleReminderActions({
+    asked: askedTitle,
+    onAsk: setAskedTitle,
+    reminders: storedReminders,
+    groups: data.groups,
+    toast,
+    t
+  })
   const dueReminder = storedReminders.due
-  const dueChannel = dueReminder ? data.allChannels.data?.find((channel) => channel.id === dueReminder.channelId) : undefined
+  const dueTitle = dueReminder && isTitleReminder(dueReminder) ? dueReminder : null
+  const dueProgramme = dueReminder && !isTitleReminder(dueReminder) ? dueReminder : null
 
   /*
    * A favourite row carries only what draws a card, so opening one goes back
@@ -399,6 +415,13 @@ export function App(): React.JSX.Element {
     if (item.adult) adultGate.request(open)
     else open()
   }
+
+  /** What a reminder is about, while the subscription still has it. */
+  const titleOf = ({ kind, id }: TitleReminder): VodItem | undefined =>
+    (kind === 'series' ? data.allSeries.data : data.allVod.data)?.find((item) => item.id === id)
+  const channelOf = ({ channelId }: Reminder): Channel | undefined => data.allChannels.data?.find((channel) => channel.id === channelId)
+  const dueItem = dueTitle ? titleOf(dueTitle) : undefined
+  const dueChannel = dueProgramme ? channelOf(dueProgramme) : undefined
 
   /* Every way into the player asks first for an adult entry; "Hayır" leaves the viewer where they were. */
   const playChannel = (channel: Channel): void => {
@@ -684,6 +707,7 @@ export function App(): React.JSX.Element {
     <LanguageProvider lang={lang}>
       <AdultGateContext.Provider value={adultGate}>
       <TitleGroupsContext.Provider value={data.groups}>
+      <TitleRemindersContext.Provider value={titleReminders}>
       <div id="page" ref={pageRef} className="scroll-y relative flex-1">
         <AppHeader
           section={detailRef || providerSeries || providerMovie || person ? null : section}
@@ -731,7 +755,7 @@ export function App(): React.JSX.Element {
             onPlayChannel={playChannel}
             isAvailable={favoriteAvailable}
           />
-        ) : section === 'settings' ? (
+        ) : section === 'settings' && !providerSeries && !providerMovie && !person ? (
           <SettingsPanel
             onLanguage={(next) => {
               /*
@@ -993,13 +1017,29 @@ export function App(): React.JSX.Element {
             to sit over a video. */}
         {update && !playback.target ? <UpdateToast update={update} onDismiss={dismissUpdate} onInstall={installUpdate} /> : null}
 
-        {dueReminder ? (
+        {dueProgramme ? (
           <ReminderToast
-            reminder={dueReminder}
+            reminder={dueProgramme}
             onPlay={
               dueChannel
                 ? () => {
                     playChannel(dueChannel)
+                    storedReminders.dismiss()
+                  }
+                : undefined
+            }
+            onDismiss={storedReminders.dismiss}
+          />
+        ) : null}
+        {dueTitle ? (
+          <TitleReminderToast
+            reminder={dueTitle}
+            onOpen={
+              dueItem
+                ? () => {
+                    /* Its page would open behind the full player. */
+                    if (playback.target && playback.mode === 'full') playback.setMode('mini')
+                    openVod(dueItem)
                     storedReminders.dismiss()
                   }
                 : undefined
@@ -1040,6 +1080,16 @@ export function App(): React.JSX.Element {
         </div>
       ) : null}
 
+      {askedTitle ? (
+        <TitleReminderDialog
+          title={askedTitle.target.title}
+          keptAt={askedTitle.kept?.at ?? null}
+          onSave={titleReminders.save}
+          onRemove={() => askedTitle.kept && titleReminders.remove(askedTitle.kept)}
+          onCancel={() => setAskedTitle(null)}
+        />
+      ) : null}
+
       {adultAsk || adultPage || adultPlayer ? (
         <AdultConsentModal onConfirm={() => answerAdult(true)} onDecline={() => answerAdult(false)} />
       ) : null}
@@ -1052,6 +1102,7 @@ export function App(): React.JSX.Element {
           onDismiss={playback.dismissLineFull}
         />
       ) : null}
+      </TitleRemindersContext.Provider>
       </TitleGroupsContext.Provider>
       </AdultGateContext.Provider>
     </LanguageProvider>

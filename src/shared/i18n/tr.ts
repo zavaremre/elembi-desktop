@@ -917,5 +917,16 @@ export const tr = {
   'set.guide.fresh': 'Yeni alındı. {time} sonrasında yenilenebilir.',
   'set.guide.failed': 'Son deneme başarısız oldu. {time} sonrasında yeniden denenebilir.',
   'set.guide.paused': 'Sağlayıcı şu an yanıt vermiyor. {time} sonrasında yeniden denenebilir.',
-  'set.guide.held': 'Sağlayıcı bilgilerin güncellenince yenilenebilir.'
+  'set.guide.held': 'Sağlayıcı bilgilerin güncellenince yenilenebilir.',
+  'reminder.title.heading': 'Ne zaman hatırlatalım?',
+  'reminder.title.day': 'Tarih',
+  'reminder.title.hour': 'Saat',
+  'reminder.title.note': 'Elembi açıkken hatırlatılır. Kapalıysa bir sonraki açılışta görürsün.',
+  'reminder.title.save': 'Hatırlatıcı kur',
+  'reminder.title.update': 'Güncelle',
+  'reminder.title.remove': 'Kaldır',
+  'reminder.title.setAt': 'Hatırlatıcı: {when}',
+  'reminder.title.setFor': '{when}. Elembi açıkken hatırlatılır.',
+  'reminder.title.updated': 'Hatırlatıcı güncellendi',
+  'reminder.title.now': 'İzleme vakti geldi.'
 } as const

@@ -2,7 +2,8 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Favorite, Reminder } from '../shared/types'
+import { reminderKey } from '../shared/reminders'
+import type { Favorite, Reminder, TitleReminder } from '../shared/types'
 
 const userData = mkdtempSync(join(tmpdir(), 'elembi-store-'))
 let account = 'http://one.example:8080|demo'
@@ -95,6 +96,8 @@ describe('the reminders', () => {
     stop: start + HOUR,
     remindAt: start - HOUR / 4
   })
+  const film: TitleReminder = { kind: 'vod', id: 12, title: 'Kayıp Orman', image: null, at: NOON + 1.5 * HOUR }
+  const keys = (): string[] => store.reminders().map(reminderKey)
 
   beforeEach(() => {
     account = 'http://one.example:8080|demo'
@@ -110,12 +113,28 @@ describe('the reminders', () => {
     store.changeReminders({ remove: [], add: [row(5, NOON + 2 * HOUR), row(4, NOON + HOUR)] })
     vi.resetModules()
     const { store: afterRestart } = await import('./store')
-    expect(afterRestart.reminders().map((entry) => entry.channelId)).toEqual([4, 5])
+    expect(afterRestart.reminders()).toEqual([row(4, NOON + HOUR), row(5, NOON + 2 * HOUR)])
+  })
+
+  it('take a film among those already kept, once whatever its hour', async () => {
+    store.changeReminders({ remove: [], add: [film] })
+    store.changeReminders({ remove: [], add: [{ ...film, at: NOON + 3 * HOUR }] })
+    store.changeReminders({ remove: [], add: [film] })
+    vi.resetModules()
+    const { store: afterRestart } = await import('./store')
+    expect(afterRestart.reminders()).toEqual([row(4, NOON + HOUR), film, row(5, NOON + 2 * HOUR)])
   })
 
   it('leave when their programme is over', () => {
     vi.setSystemTime(NOON + 2 * HOUR)
-    expect(store.reminders().map((entry) => entry.channelId)).toEqual([5])
+    expect(keys()).toEqual(['title:vod:12', `5:${NOON + 2 * HOUR}`])
+  })
+
+  it('keep a film whose hour came while the app was closed, until it is taken off', () => {
+    vi.setSystemTime(NOON + 72 * HOUR)
+    expect(keys()).toEqual(['title:vod:12'])
+    store.changeReminders({ remove: ['title:vod:12'], add: [] })
+    expect(keys()).toEqual([])
   })
 
   it('belong to their own subscription, whose ids name other channels elsewhere', () => {
@@ -127,7 +146,7 @@ describe('the reminders', () => {
     isHistoryKept = false
     store.changeReminders({ remove: [], add: [row(6, NOON + HOUR)] })
     store.clearHistory()
-    expect(store.reminders().map((entry) => entry.channelId)).toContain(6)
+    expect(keys()).toContain(`6:${NOON + HOUR}`)
   })
 })
 

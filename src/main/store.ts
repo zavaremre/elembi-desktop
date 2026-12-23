@@ -3,14 +3,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keepsWatchHistory, savedAccount } from './config'
 import { isFinished } from '../shared/watched'
-import { changedReminders, isReminder, isReminderPast } from '../shared/reminders'
+import { changedReminders, isAnyReminder, remindersToCome } from '../shared/reminders'
 import { changedSearches, isSearchHistoryEntry } from '../shared/searchHistory'
 import type {
+  AnyReminder,
   Favorite,
   FavoritesChange,
   Progress,
   RecentChannel,
-  Reminder,
   RemindersChange,
   SearchHistoryChange,
   SearchHistoryEntry,
@@ -37,8 +37,8 @@ interface Shape {
   subtitleSync: Record<string, SubtitleSync>
   /** The last channels played and whose they are: another subscription's ids name other channels. */
   recentChannels?: { account: string; rows: RecentChannel[] }
-  /** Matches and programmes to be reminded of, kept with their subscription for the same reason. */
-  reminders?: { account: string; rows: Reminder[] }
+  /** Matches, programmes, films and series to be reminded of, kept with their subscription for the same reason. */
+  reminders?: { account: string; rows: AnyReminder[] }
   /** The last searches, kept with their subscription as on the phones: they are looked for in its catalogue. */
   searches?: { account: string; rows: SearchHistoryEntry[] }
 }
@@ -243,14 +243,13 @@ export const store = {
     return this.favorites()
   },
   /** The saved subscription's reminders, the soonest first; one whose programme is over is not among them. */
-  reminders(): Reminder[] {
+  reminders(): AnyReminder[] {
     const saved = read().reminders
     if (saved?.account !== savedAccount() || !Array.isArray(saved.rows)) return []
-    const now = Date.now()
-    return saved.rows.filter((row) => isReminder(row) && !isReminderPast(row, now)).sort((a, b) => a.start - b.start)
+    return remindersToCome(saved.rows.filter(isAnyReminder), Date.now())
   },
   /* Not watch history: a reminder is something the viewer asked for, so it is kept with the history switched off. */
-  changeReminders(change: RemindersChange): Reminder[] {
+  changeReminders(change: RemindersChange): AnyReminder[] {
     const s = read()
     s.reminders = { account: savedAccount(), rows: changedReminders(this.reminders(), change, Date.now()) }
     write()

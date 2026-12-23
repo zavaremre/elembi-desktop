@@ -2080,4 +2080,29 @@
   .recent-search-remove:hover {
     color: var(--color-tx);
   }
+
+  /* A film's or series' reminder (TitleReminderDialog): the title pages' lists, in a dialog that has no panel's height. */
+  .reminder-pickers {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .reminder-picker {
+    position: relative;
+    min-width: 0;
+    font-size: var(--text-16);
+    font-weight: 600;
+  }
+  .reminder-picker .title-picker {
+    width: 100%;
+    background: rgb(255 255 255 / 0.1);
+  }
+  .reminder-picker .title-picker:hover,
+  .reminder-picker .title-picker[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.18);
+  }
+  .reminder-picker .title-options {
+    max-height: 256px;
+  }
 }

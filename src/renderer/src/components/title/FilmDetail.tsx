@@ -195,6 +195,7 @@ export function FilmDetail({
                   onToggle: () => favorites.toggle({ ...heart, title: detail.title, image: art })
                 }}
                 watched={watched}
+                reminder={found ? { item: found, title: detail.title, image: art } : null}
                 share={shareText(detail.title, detail.year, detail.overview)}
               />
             }

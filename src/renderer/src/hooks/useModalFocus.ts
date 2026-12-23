@@ -17,6 +17,8 @@ export function useModalFocus(
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     first.current?.focus()
     const handleKey = (e: KeyboardEvent): void => {
+      /* A list open inside the dialog closes itself on both keys (usePickerMenu). */
+      if (e.target instanceof Element && dialog.current?.contains(e.target) && e.target.closest('[role="listbox"]')) return
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopImmediatePropagation()

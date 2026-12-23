@@ -274,10 +274,22 @@ export interface Reminder {
   dismissed?: boolean
 }
 
+/** A film or series the viewer asked to be reminded of, at the time they picked (shared/reminders.ts). */
+export interface TitleReminder {
+  /** The provider's entry the page was opened on, by the id it has there. */
+  kind: 'vod' | 'series'
+  id: number
+  title: string
+  image: string | null
+  at: number
+}
+
+export type AnyReminder = Reminder | TitleReminder
+
 /** Reminders taken out by key, and rows put in (one kept under the same key is replaced). */
 export interface RemindersChange {
   remove: string[]
-  add: Reminder[]
+  add: AnyReminder[]
 }
 
 /** Something typed in search, and when: offered again while the field is empty (shared/searchHistory.ts). */

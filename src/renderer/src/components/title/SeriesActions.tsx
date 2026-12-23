@@ -3,17 +3,20 @@ import { useT } from '@/i18n'
 import { FavoriteButton } from '../FavoriteButton'
 import { ShareButton } from '../ShareButton'
 import { TrailerModal } from '../TrailerModal'
+import { TitleReminderBell, type TitleReminderBellProps } from './TitleReminderBell'
 
 interface SeriesActionsProps {
   title: string
   /** The trailer's YouTube key, when TMDB has one. */
   trailerKey: string | null | undefined
   heart: { isSaved: boolean; onToggle: () => void }
+  /** What a reminder of it says; a series the provider does not have has none. */
+  reminder?: TitleReminderBellProps
   share: string
 }
 
-/** On a series' picture: the trailer, the heart and sharing. Playing starts from the panel beside it. */
-export function SeriesActions({ title, trailerKey, heart, share }: SeriesActionsProps): React.JSX.Element {
+/** On a series' picture: the trailer, the heart, a reminder and sharing. Playing starts from the panel beside it. */
+export function SeriesActions({ title, trailerKey, heart, reminder, share }: SeriesActionsProps): React.JSX.Element {
   const t = useT()
   const [isTrailerOpen, setTrailerOpen] = useState(false)
   return (
@@ -28,6 +31,7 @@ export function SeriesActions({ title, trailerKey, heart, share }: SeriesActions
         </button>
       ) : null}
       <FavoriteButton variant="bar" active={heart.isSaved} onToggle={heart.onToggle} />
+      {reminder ? <TitleReminderBell {...reminder} /> : null}
       <ShareButton text={share} />
       {isTrailerOpen && trailerKey ? <TrailerModal youtubeKey={trailerKey} title={title} onClose={() => setTrailerOpen(false)} /> : null}
     </>

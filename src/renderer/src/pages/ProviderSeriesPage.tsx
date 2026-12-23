@@ -111,7 +111,7 @@ export function ProviderSeriesPage({
           }
           actions={
             isPending ? (
-              <ActionPulses count={3} />
+              <ActionPulses count={4} />
             ) : (
               <SeriesActions
                 title={title}
@@ -121,6 +121,7 @@ export function ProviderSeriesPage({
                   onToggle: () =>
                     favorites.toggle({ ...heart, title: known ? known.title : item.name, image: poster(tmdb?.poster, 'w500') ?? item.cover })
                 }}
+                reminder={{ item, title, image: poster(tmdb?.poster, 'w500') ?? item.cover }}
                 share={shareText(title, year, plot)}
               />
             )

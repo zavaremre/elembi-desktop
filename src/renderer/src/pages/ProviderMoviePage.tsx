@@ -107,6 +107,7 @@ export function ProviderMoviePage({
                 onToggle: () => favorites.toggle({ kind: 'vod', id: item.id, title: item.name, image: item.cover })
               }}
               watched={watched}
+              reminder={{ item, title, image: item.cover }}
               share={shareText(title, year ? String(year) : null, null)}
             />
           }

@@ -1,5 +1,7 @@
-import { REMIND_BEFORE_MS, isReminderPast } from '@shared/reminders'
-import type { Channel, EpgEntry, Match, Reminder } from '@shared/types'
+import { REMIND_BEFORE_MS, isReminderPast, isTitleReminder } from '@shared/reminders'
+import type { Translate } from '@/i18n'
+import { clock, matchDay } from './fmt'
+import type { AnyReminder, Channel, EpgEntry, Match, Reminder } from '@shared/types'
 
 /** What a bell is about: a match or a programme, before it is known when the reminder goes off. */
 export type ReminderTarget = Omit<Reminder, 'remindAt' | 'dismissed'>
@@ -28,7 +30,16 @@ export function remindAtOf(start: number, now: number): number {
   return start - now > REMIND_BEFORE_MS ? start - REMIND_BEFORE_MS : start
 }
 
+/** The day and hour of a reminder, as its bell, its question and the list of them say it: "Yarın, 21:00". */
+export const reminderWhen = (at: number, t: Translate): string => `${matchDay(at, t)}, ${clock(at)}`
+
+/** Its time has come: a quarter of an hour before a programme, or the time picked for a title. */
+const isTimeUp = (row: AnyReminder, now: number): boolean => (isTitleReminder(row) ? row.at : row.remindAt) <= now
+
+/** Still ahead of the viewer: neither over nor already seen. A title's reminder leaves the store once it was seen. */
+export const isWaiting = (row: AnyReminder, now: number): boolean => !isReminderPast(row, now) && (isTitleReminder(row) || !row.dismissed)
+
 /** The reminder to show now: its time has come, its programme is not over and the viewer has not sent it away. */
-export function dueReminder(reminders: Reminder[], now: number): Reminder | null {
-  return reminders.find((row) => !row.dismissed && row.remindAt <= now && !isReminderPast(row, now)) ?? null
+export function dueReminder(reminders: readonly AnyReminder[], now: number): AnyReminder | null {
+  return reminders.find((row) => isWaiting(row, now) && isTimeUp(row, now)) ?? null
 }

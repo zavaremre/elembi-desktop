@@ -42,7 +42,7 @@ export function FilmSkeleton({ entry, progress, onPlay, onBack }: FilmSkeletonPr
               ) : (
                 <span aria-hidden="true" className="h-[max(38px,calc(var(--u)*60))] w-[calc(var(--u)*138)] rounded-full bg-white/8 motion-safe:animate-pulse" />
               )}
-              <ActionPulses count={3} />
+              <ActionPulses count={4} />
             </>
           }
         />

@@ -11,7 +11,7 @@ export function SeriesSkeleton({ onBack }: { onBack: (() => void) | null }): Rea
   const t = useT()
   return (
     <SeriesLayout
-      stage={<BackdropCard layout="series" head={null} onBack={onBack} actions={<ActionPulses count={3} />} />}
+      stage={<BackdropCard layout="series" head={null} onBack={onBack} actions={<ActionPulses count={4} />} />}
       panel={
         <EpisodePanel seasons={[]} active={0} onSeason={() => undefined} episodes={[]} isLoading empty={t('season.noList')} footer={<ContinuePending />} />
       }

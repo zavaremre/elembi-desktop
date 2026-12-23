@@ -911,5 +911,16 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'set.guide.fresh': 'Just downloaded. Can be refreshed after {time}.',
   'set.guide.failed': 'The last try failed. Can be tried again after {time}.',
   'set.guide.paused': 'Your provider is not answering right now. Can be tried again after {time}.',
-  'set.guide.held': 'Can be refreshed once your provider details are updated.'
+  'set.guide.held': 'Can be refreshed once your provider details are updated.',
+  'reminder.title.heading': 'When should we remind you?',
+  'reminder.title.day': 'Date',
+  'reminder.title.hour': 'Time',
+  'reminder.title.note': 'You will be told while Elembi is open, or the next time you open it.',
+  'reminder.title.save': 'Set reminder',
+  'reminder.title.update': 'Update',
+  'reminder.title.remove': 'Remove',
+  'reminder.title.setAt': 'Reminder: {when}',
+  'reminder.title.setFor': '{when}. You will be told while Elembi is open.',
+  'reminder.title.updated': 'Reminder updated',
+  'reminder.title.now': 'It is time to watch.'
 }
