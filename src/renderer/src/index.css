@@ -1451,3 +1451,538 @@
   }
 }
 /* ── end of Live TV and Sport ─────────────────────────────────────────────────────────────────────────────── */
+
+/* ═══ TITLE PAGES: film ("Film 5 · Bento") and series ("Dizi 3 · Vitrin") ═══ */
+@layer components {
+  .title-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: calc(var(--u) * 32);
+    border-radius: calc(var(--u) * 32);
+    background: var(--color-surf);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  /* The picture the page opens with. It grows with its words, so a long name in type is never cut off by the card. */
+  .title-stage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: calc(var(--u) * 112) calc(var(--u) * 48) calc(var(--u) * 48);
+    overflow: hidden;
+    border-radius: var(--radius-hero);
+    background: var(--color-surf);
+  }
+  .title-stage::after {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    content: '';
+    pointer-events: none;
+  }
+  .title-stage-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(0deg, rgb(8 9 11 / 0.94) 0%, rgb(8 9 11 / 0.74) 30%, rgb(8 9 11 / 0) 66%);
+  }
+  .title-stage.is-series .title-stage-shade {
+    background: linear-gradient(0deg, rgb(8 9 11 / 0.92) 0%, rgb(8 9 11 / 0.7) 26%, rgb(8 9 11 / 0.18) 50%, rgb(8 9 11 / 0) 62%);
+  }
+  .title-stage-poster {
+    position: absolute;
+    top: calc(var(--u) * 48);
+    right: calc(var(--u) * 48);
+    z-index: 1;
+    height: 58%;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius-poster);
+  }
+  .title-stage-words {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 29.33);
+    min-width: 0;
+  }
+  .title-stage-name {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 24);
+    min-width: 0;
+  }
+  .title-stage-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--u) * 13.33);
+  }
+  .title-stage-actions .btn-primary {
+    padding: 0 calc(var(--u) * 32);
+  }
+  /* The series' card says its name at the left of its foot and carries its buttons at the right. */
+  .title-stage.is-series .title-stage-words {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    column-gap: calc(var(--u) * 48);
+  }
+  .title-stage.is-series .title-stage-name {
+    flex: 1 1 0;
+    gap: calc(var(--u) * 21.33);
+    min-width: min(100%, 260px);
+  }
+  .title-stage-logo {
+    display: block;
+    width: auto;
+    max-width: min(100%, calc(var(--u) * 480));
+    height: auto;
+    max-height: calc(var(--u) * 213.33);
+    object-fit: contain;
+    object-position: 0 100%;
+  }
+  .title-stage.is-series .title-stage-logo {
+    max-width: min(100%, calc(var(--u) * 320));
+    max-height: calc(var(--u) * 186.67);
+  }
+  .title-stage-type {
+    display: -webkit-box;
+    max-width: calc(var(--u) * 900);
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    font-size: calc(var(--u) * 58.67);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .title-back {
+    position: absolute;
+    top: calc(var(--u) * 32);
+    left: calc(var(--u) * 32);
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: max(34px, calc(var(--u) * 48));
+    padding: 0 calc(var(--u) * 20) 0 calc(var(--u) * 14);
+    border-radius: 999px;
+    background: rgb(8 9 11 / 0.72);
+    font-size: var(--text-14);
+    font-weight: 600;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .title-back:hover {
+    background: #fff;
+    color: var(--color-ink);
+  }
+  .title-back svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* A card that is a picture to press: the trailer, the film to watch first. */
+  .title-picture {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(var(--u) * 32);
+    background: var(--color-surf);
+  }
+  .title-picture::after {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    content: '';
+    transition: box-shadow 0.15s ease;
+    pointer-events: none;
+  }
+  .title-picture:hover::after {
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.5);
+  }
+  .title-picture > span {
+    z-index: 2;
+  }
+  .title-picture-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgb(8 9 11 / 0.9) 0%, rgb(8 9 11 / 0) 60%);
+  }
+  .title-picture-shade.is-poster {
+    background: linear-gradient(0deg, rgb(8 9 11 / 0.96) 12%, rgb(8 9 11 / 0.6) 44%, rgb(8 9 11 / 0) 72%);
+  }
+  .title-disc {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: calc(var(--u) * 58.67);
+    height: calc(var(--u) * 58.67);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--color-ink);
+  }
+  .title-disc svg {
+    width: calc(var(--u) * 18.67);
+    height: calc(var(--u) * 18.67);
+  }
+
+  /* Wider than the card's words by the rows' own padding, so the words of the rows stand on the heading's edge. */
+  .title-versions {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: calc(var(--u) * 16) calc(var(--u) * -18.67) calc(var(--u) * -8);
+  }
+  .title-version {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 16);
+    width: 100%;
+    min-height: max(40px, calc(var(--u) * 64));
+    padding: 0 calc(var(--u) * 18.67);
+    border-radius: calc(var(--u) * 18.67);
+    font-size: var(--text-14);
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  .title-version-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-tx2);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .title-version:hover {
+    background: rgb(255 255 255 / 0.07);
+  }
+  .title-version[aria-pressed='true'] {
+    background: var(--color-tx);
+    color: var(--color-ink);
+  }
+  .title-version[aria-pressed='true'] .title-version-label {
+    color: #3c3e42;
+  }
+
+  .title-plot {
+    color: #d6d7da;
+    font-size: var(--text-18);
+    line-height: 1.667;
+    text-wrap: pretty;
+  }
+
+  .title-credits {
+    line-height: 1.43;
+  }
+  .title-credits > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--u) * 21.33);
+    padding: calc(var(--u) * 12) 0;
+  }
+  .title-credits.is-roomy > div {
+    padding: calc(var(--u) * 17.33) 0;
+  }
+  .title-credits > div + div {
+    border-top: 1px solid var(--color-line);
+  }
+  .title-credits dt {
+    flex: none;
+    color: var(--color-tx3);
+    font-weight: 500;
+  }
+  .title-credits dd {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .title-portrait > img {
+    object-position: 50% 20%;
+    transition:
+      opacity 0.45s ease,
+      transform 0.3s var(--ease-out2);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .title-person:hover .title-portrait > img {
+      transform: scale(1.06);
+    }
+  }
+  .title-person:hover .title-person-name {
+    text-decoration: underline;
+    text-decoration-color: rgb(255 255 255 / 0.4);
+    text-underline-offset: 3px;
+  }
+  .title-person {
+    border-radius: calc(var(--u) * 16);
+  }
+  .title-faces {
+    display: flex;
+    margin-top: calc(var(--u) * 24);
+  }
+  /* The circle is the column; the words may run a little past it on both sides, as names are longer than faces. */
+  .title-face {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: calc(var(--u) * 133.33);
+    text-align: center;
+  }
+  .title-face-words {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+    max-width: max(108px, calc(100% + var(--u) * 32));
+    margin-top: calc(var(--u) * 16);
+  }
+  /* At the row's two ends they grow inwards only, and so stay inside the page's container. */
+  .title-faces > :first-child .title-face-words {
+    align-self: flex-start;
+  }
+  .title-faces > :last-child .title-face-words {
+    align-self: flex-end;
+  }
+
+  /* The series' first row: the picture, and beside it the seasons and episodes. */
+  .title-vitrin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max(340px, calc(var(--u) * 533.33));
+    gap: var(--rail-gap);
+    height: calc(var(--u) * 800);
+  }
+  .title-about {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max(340px, calc(var(--u) * 533.33));
+    gap: calc(var(--u) * 80);
+    margin-top: calc(var(--u) * 64);
+  }
+  .title-about.is-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* On its own the "Künye" keeps its width: its values would stand a whole page away from their labels. */
+  .title-about.is-single > .title-about-credits {
+    max-width: max(340px, calc(var(--u) * 533.33));
+  }
+  .title-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: calc(var(--u) * 26.67);
+    border-radius: var(--radius-hero);
+    background: var(--color-surf);
+  }
+  .title-panel-head {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: calc(var(--u) * 10.67);
+    min-height: max(40px, calc(var(--u) * 64));
+  }
+  .title-picker {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: max(40px, calc(var(--u) * 64));
+    padding: 0 calc(var(--u) * 16);
+    border-radius: calc(var(--u) * 21.33);
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  .title-picker > svg {
+    flex: none;
+    width: calc(var(--u) * 24);
+    height: calc(var(--u) * 24);
+    margin-left: auto;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .title-picker > svg {
+      transition: transform 0.2s var(--ease-out2);
+    }
+  }
+  .title-picker[aria-expanded='true'] > svg {
+    transform: rotate(180deg);
+  }
+  .title-picker.is-copy > svg {
+    width: calc(var(--u) * 20);
+    height: calc(var(--u) * 20);
+    margin-left: calc(var(--u) * 8);
+  }
+  .title-picker.is-copy {
+    flex: none;
+    max-width: 46%;
+    min-height: max(34px, calc(var(--u) * 48));
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+    font-size: var(--text-14);
+    font-weight: 600;
+  }
+  .title-picker:hover,
+  .title-picker[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .title-picker.is-copy:hover,
+  .title-picker.is-copy[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.18);
+  }
+  .title-options {
+    position: absolute;
+    top: calc(100% + var(--u) * 8);
+    right: 0;
+    left: 0;
+    z-index: 10;
+    max-height: calc(var(--u) * 460);
+    padding: calc(var(--u) * 8);
+    border-radius: calc(var(--u) * 26.67);
+    background: var(--color-surf2);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 18px 48px rgb(0 0 0 / 0.55);
+  }
+  .title-options:focus-visible {
+    outline: none;
+  }
+  .title-option {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 16);
+    min-height: max(40px, calc(var(--u) * 58.67));
+    padding: 0 calc(var(--u) * 18.67);
+    border-radius: calc(var(--u) * 18.67);
+    font-size: var(--text-14);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .title-option.is-active {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  .title-episodes {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: calc(var(--u) * 2.67);
+    min-height: 0;
+    /* The bar stands in the panel's own padding, so the rows are as wide as the head and the button. */
+    margin: calc(var(--u) * 10.67) -12px 0 0;
+    scrollbar-gutter: stable;
+  }
+  .title-episode {
+    display: grid;
+    flex: none;
+    /* As wide as the season's longest number, so the names of 99 and 100 start on one line. */
+    grid-template-columns: max(24px, calc(var(--title-digits, 2) * 1ch)) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: calc(var(--u) * 16);
+    width: 100%;
+    min-height: max(44px, calc(var(--u) * 77.33));
+    padding: 0 calc(var(--u) * 18.67) 0 calc(var(--u) * 16);
+    border-radius: calc(var(--u) * 21.33);
+    font-size: var(--text-14);
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 0.15s ease;
+    /* Some seasons run to a thousand episodes: the rows out of sight are not laid out. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto max(44px, calc(var(--u) * 77.33));
+  }
+  .title-episode.is-unnumbered {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  button.title-episode:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+  /* Seen already, or not at the provider and only read. */
+  .title-episode.is-seen,
+  div.title-episode {
+    color: var(--color-tx2);
+  }
+  .title-episode.is-current,
+  button.title-episode.is-current:hover {
+    min-height: calc(var(--u) * 96);
+    background: rgb(255 255 255 / 0.1);
+    color: var(--color-tx);
+  }
+  .title-episode-side {
+    color: var(--color-tx3);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* On the lighter ground of the current row the grey needs more light to keep its contrast. */
+  .title-episode.is-current .title-episode-side {
+    color: var(--color-tx2);
+  }
+  /* These stand inside a card or a list that would cut a ring drawn outside them. */
+  .title-version:focus-visible,
+  .title-episode:focus-visible,
+  .title-picture:focus-visible {
+    outline-offset: -3px;
+  }
+  /*
+   * The white ring is lost on the chosen copy's white and on a bright sky: dark on the one, edged with dark on the
+   * other. The picture's own edge lies over the outline, so it draws the whole ring.
+   */
+  .title-version[aria-pressed='true']:focus-visible {
+    outline-color: var(--color-ink);
+    outline-offset: -6px;
+  }
+  .title-picture:focus-visible::after {
+    box-shadow:
+      inset 0 0 0 3px #fff,
+      inset 0 0 0 5px rgb(8 9 11 / 0.8);
+  }
+  .title-continue {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 12);
+    width: 100%;
+    min-height: max(42px, calc(var(--u) * 69.33));
+    margin-top: calc(var(--u) * 16);
+    padding: 0 calc(var(--u) * 24);
+    border-radius: 999px;
+    font-size: var(--text-16);
+    font-weight: 700;
+    text-align: center;
+  }
+  button.title-continue {
+    background: #fff;
+    color: var(--color-ink);
+    transition: box-shadow 0.15s ease;
+  }
+  button.title-continue:hover {
+    box-shadow: 0 0 0 calc(var(--u) * 4) rgb(255 255 255 / 0.3);
+  }
+  .title-continue svg {
+    flex: none;
+    width: calc(var(--u) * 20);
+    height: calc(var(--u) * 20);
+  }
+}

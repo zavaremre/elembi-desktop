@@ -2,13 +2,13 @@ import type { VodItem } from '@shared/types'
 import { onePerTitle, type TitleGroups } from './titleGroups'
 
 /**
- * A title page's category row ("Disney+ Filmleri kategorisinden"): other titles from the provider category the
- * title is filed in, read from the catalogue already loaded (no TMDB request, nothing asked of the panel). Pure,
- * so the phones (packages/core) and Android TV (Kotlin) can port it line for line.
+ * What tops up a title page's similar row last: other titles from the provider category the title is filed in, read
+ * from the catalogue already loaded (no TMDB request, nothing asked of the panel). The category itself is never
+ * named on the page. Pure, so the phones (packages/core) and Android TV (Kotlin) can port it line for line.
  *
- * Only a category that says something about the title makes a row. Providers also file titles by format
+ * Only a category that says something about the title counts. Providers also file titles by format
  * ("4K UHD"), language ("Türkçe Dublaj", "Altyazılı Filmler", "Yerli Filmler"), date ("Yeni Eklenenler",
- * "2024 Filmleri") or nothing at all ("Tüm Filmler"); those are lists of everything and make none.
+ * "2024 Filmleri") or nothing at all ("Tüm Filmler"); those are lists of everything and give nothing.
  */
 
 /*
@@ -51,7 +51,7 @@ const NOISE = new Set([
   'üçleme', 'ucleme', 'üçlemeler', 'uclemeler', 've', 'and', 'ile', 'the'
 ])
 
-/** Whether a provider category says something about its titles (see NOISE): only such a category makes a row. */
+/** Whether a provider category says something about its titles (see NOISE): only such a category's titles are taken. */
 export function isMeaningfulCategory(name: string): boolean {
   const words = categoryLabel(name)
     .toLocaleLowerCase('tr')
@@ -65,13 +65,13 @@ export function isMeaningfulCategory(name: string): boolean {
   )
 }
 
-/** The category the row is read from: the first meaningful one among the title's copies' categories, or null. */
+/** The category the titles are read from: the first meaningful one among the title's copies' categories, or null. */
 export function pickCategory(groups: readonly string[]): string | null {
   return groups.find((group) => group.trim() !== '' && isMeaningfulCategory(group)) ?? null
 }
 
 /**
- * The category's titles for the row, best rated first (the provider's rating, which panels copy from TMDB; then the
+ * The category's titles, best rated first (the provider's rating, which panels copy from TMDB; then the
  * newest), one card per title (a film's 4K and dubbed copies are one), of the same kind as the page.
  */
 export function categoryTitles(pool: readonly VodItem[], category: string, kind: VodItem['kind'], groups: TitleGroups): VodItem[] {

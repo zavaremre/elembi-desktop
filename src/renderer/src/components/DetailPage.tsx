@@ -1,261 +1,118 @@
-import { useState } from 'react'
 import { useT } from '@/i18n'
-import type { Favorites } from '@/hooks/useFavorites'
-import { FavoriteButton } from './FavoriteButton'
-import { TitleStage, VersionCards } from './TitleStage'
 import { NoticeCard } from './NoticeCard'
-import { PersonCard } from './PersonCard'
-import { RelatedRow } from './RelatedRow'
-import { RelatedRowsPending } from './RelatedRowsPending'
-import { SeasonEpisodes } from './SeasonEpisodes'
-import { Row } from './Row'
-import { TitleDetails } from './TitleDetails'
-import { TrailerModal } from './TrailerModal'
-import { WatchOptionsPanel } from './WatchOptionsPanel'
-import type { FavoriteTitle } from '@/lib/favoriteTitles'
-import { dur, score } from '@/lib/fmt'
-import { backdrop, poster } from '@/lib/img'
+import { FilmDetail } from './title/FilmDetail'
+import { FilmSkeleton } from './title/FilmSkeleton'
+import { SeriesElsewhere } from './title/SeriesElsewhere'
+import { SeriesSkeleton } from './title/SeriesSkeleton'
+import { useAdultGate } from '@/hooks/useAdultGate'
+import type { Favorites } from '@/hooks/useFavorites'
 import type { EpisodeSource } from '@/hooks/usePlayback'
+import type { RelatedCatalogue } from '@/hooks/useRelatedRows'
+import type { DetailRef, TmdbDetailState } from '@/hooks/useTmdbDetail'
 import type { EpisodeTarget } from '@/lib/episodes'
 import type { ProviderMatchState } from '@/lib/match'
-import { copyLeftOff, isUnfinished, versionCards, watchedShare } from '@/lib/versions'
-import type { Keyword, Progress, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
-import { useRelatedRows, type RelatedCatalogue, type RelatedRowView } from '@/hooks/useRelatedRows'
+import { ProviderSeriesPage } from '@/pages/ProviderSeriesPage'
+import type { Progress, TmdbItem, VodItem } from '@shared/types'
 
 interface DetailPageProps {
-  detail: TmdbDetail | null
-  loading: boolean
-  error: string | null
-  /** Asks TMDB again after the page failed to load. */
-  onRetry?: () => void
+  /** The title the page is opened for; TMDB's answer may still be the one before it. */
+  title: DetailRef
+  detail: TmdbDetailState
   match: ProviderMatchState
-  favorites: Favorites
-  onPlay: (match: VodItem) => void
-  onOpenItem: (item: TmdbItem) => void
-  /** A provider entry in a related row (category, catalogue fill): opens the provider's page. */
-  onOpenVod: (item: VodItem) => void
-  onKeyword: (keyword: Keyword) => void
-  onPerson: (person: { id: number; name: string }) => void
-  onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
+  /** The provider's copies of the title (4K, dubbed, subtitled), as the TV's "Versions". */
+  versions: VodItem[]
   progress: Progress[]
+  favorites: Favorites
   /** Only titles the provider carries are offered as related watching. */
   isPlayable: (item: TmdbItem) => boolean
   /** The catalogue the related rows are matched against and filled from. */
   catalogue: RelatedCatalogue
+  onPlay: (film: VodItem) => void
+  onPlayEpisodes: (episodes: EpisodeTarget[], index: number, source: EpisodeSource) => void
+  onOpenItem: (item: TmdbItem) => void
+  /** A provider entry in a related row (catalogue fill): opens the provider's page. */
+  onOpenVod: (item: VodItem) => void
+  onPerson: (person: { id: number; name: string }) => void
   onManualSearch: (title: string) => void
-  /** The provider's copies of the title (4K, dubbed, subtitled), as the TV's "Versions". */
-  versions: VodItem[]
+  /** A film was marked watched or unmarked. */
+  onHistoryChange: () => void
+  onBack: (() => void) | null
 }
 
-/**
- * A title's page as the TV draws it (apps/tv-android detail/FilmScreen.kt and SeriesScreen.kt): TMDB's
- * backdrop behind the page, the facts line, the title's logo, the score and genres, the plot, the
- * provider's versions of a film, Play, Trailer and the heart, and a film's poster at the right; a series
- * has no poster and its episodes follow as a row. Then the related rows the provider has titles for
- * (useRelatedRows): the film series, the cast, the director's films or the creator's series, the studio,
- * the provider category and the similar titles.
- */
+/** The page of a title TMDB knows: a film's, or a series' with the provider's episodes when it has them. */
 export function DetailPage({
-  detail,
-  loading,
-  error,
-  onRetry,
+  title,
+  detail: answer,
   match,
-  favorites,
-  onPlay,
-  onOpenItem,
-  onOpenVod,
-  onKeyword,
-  onPerson,
-  onPlayEpisodes,
+  versions,
   progress,
+  favorites,
   isPlayable,
   catalogue,
+  onPlay,
+  onPlayEpisodes,
+  onOpenItem,
+  onOpenVod,
+  onPerson,
   onManualSearch,
-  versions
+  onHistoryChange,
+  onBack
 }: DetailPageProps): React.JSX.Element {
   const t = useT()
-  const [trailerOpen, setTrailerOpen] = useState(false)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [picked, setPicked] = useState<number | null>(null)
-  const found = match.kind === 'found' ? match.item : null
-  /*
-   * The related rows, kept to what the provider actually has: listing a sequel that cannot be opened is worse
-   * than not mentioning it.
-   *
-   * Called before the loading branch below, not after: a hook that runs on only
-   * some renders changes the hook count between them, which React treats as a
-   * fatal error — and the page simply did not open.
-   */
-  const related = useRelatedRows(detail, found, catalogue, progress, isPlayable)
+  const { confirmed } = useAdultGate()
+  /* While the next title loads the last one's record is still here (useAsync), and it is not this page's. */
+  const detail = !answer.loading && answer.data?.kind === title.kind && answer.data.id === title.id ? answer.data : null
 
-  if (loading || !detail) {
+  if (answer.error && !detail) {
     return (
-      <main className="shell px-[var(--pad)] py-10">
-        {error ? (
-          <div className="py-[8vh]">
-            <NoticeCard
-              layout="stacked"
-              icon="alert"
-              title={t('detail.errorTitle')}
-              message={error}
-              actions={onRetry ? [{ label: t('common.retry'), onClick: onRetry }] : []}
-            />
-          </div>
-        ) : (
-          <p className="text-14 font-medium text-tx3">{t('search.loading')}</p>
-        )}
+      <main className="shell px-[var(--pad)] py-[calc(10vh+var(--u)*40)]">
+        <NoticeCard
+          layout="stacked"
+          icon="alert"
+          title={t('detail.errorTitle')}
+          message={answer.error}
+          actions={[{ label: t('common.retry'), onClick: answer.retry }, ...(onBack ? [{ label: t('shell.back'), onClick: onBack }] : [])]}
+        />
       </main>
     )
   }
 
-  const tv = detail.kind === 'tv'
-  const runtime = tv ? dur(detail.episodeRuntime, t) : dur(detail.runtime, t)
-  /* The copy Play opens: the one left half way, else this page's own, until another is picked (FilmScreen.kt). */
-  const chosen = versions.find((version) => version.id === picked) ?? copyLeftOff(versions, progress) ?? found
-  const share = watchedShare(chosen, progress)
-  const resuming = !tv && isUnfinished(share)
-  const heart: FavoriteTitle = { kind: tv ? 'tmdb-tv' : 'tmdb-movie', id: detail.id, entry: found }
-  const credit = !tv && detail.directors.length ? detail.directors.filter((d) => d.job === 'Director') : []
-  const relatedRow = (row: RelatedRowView): React.JSX.Element => (
-    <RelatedRow key={row.kind} row={row} facts={catalogue.facts} onOpenTmdb={onOpenItem} onOpenVod={onOpenVod} />
-  )
+  if (!detail) {
+    return title.kind === 'tv' ? (
+      <SeriesSkeleton onBack={onBack} />
+    ) : (
+      <FilmSkeleton entry={title.entry ?? null} progress={progress} onPlay={onPlay} onBack={onBack} />
+    )
+  }
 
-  return (
-    <main className="pb-[calc(var(--u)*96)]">
-      <TitleStage
-        /* TMDB's backdrop behind the page, the poster only when TMDB has none (TitleHead.kt settle). */
-        stageSrc={backdrop(detail.backdrop, 'w1280') ?? poster(detail.poster, 'w500')}
-        posterSrc={poster(detail.poster, 'w500')}
-        logo={detail.logo}
-        title={detail.title}
-        kicker={[
-          tv ? t('hero.kind.tv') : t('hero.kind.movie'),
-          tv && detail.seasons ? t('season.seasons', { n: detail.seasons }) : null,
-          detail.year,
-          runtime
-        ]}
-        rating={detail.rating > 0 ? score(detail.rating, t) : null}
-        genres={detail.genres}
-        plot={detail.overview}
-        extra={
-          <>
-            {credit.length ? (
-              <span className="text-14 font-medium text-white/55">
-                {t('detail.director')} <span className="text-tx">{credit.map((d) => d.name).join(', ')}</span>
-              </span>
-            ) : null}
-            {chosen && versions.length > 1 ? (
-              <VersionCards
-                heading={t('detail.versions')}
-                picked={chosen.id}
-                onPick={setPicked}
-                versions={versionCards(versions, t('detail.version'))}
-              />
-            ) : null}
-          </>
-        }
-        actions={
-          <>
-            {match.kind === 'searching' ? (
-              <span className="flex h-[max(38px,calc(var(--u)*64))] items-center text-14 font-medium text-white/55">{t('detail.searching')}</span>
-            ) : chosen ? (
-              <button type="button" onClick={() => onPlay(chosen)} className="btn-primary">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M7 4.5v15l12-7.5z" />
-                </svg>
-                {resuming ? t('common.resume') : t('common.play')}
-              </button>
-            ) : match.kind === 'unreleased' ? (
-              <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-gold/14 px-[calc(var(--u)*24)] text-14 font-semibold text-gold">
-                {t('detail.notAired')}
-                {match.status ? ` · ${match.status}` : ''}
-              </span>
-            ) : (
-              <span className="flex h-[max(38px,calc(var(--u)*60))] items-center rounded-full bg-white/10 px-[calc(var(--u)*24)] text-14 font-medium text-white/70">
-                {t('detail.noMatch')}
-              </span>
-            )}
-
-            {detail.trailerKey ? (
-              <button type="button" onClick={() => setTrailerOpen(true)} className="btn-glass">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <rect x="3" y="5" width="18" height="14" rx="3" />
-                  <path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" />
-                </svg>
-                {t('detail.trailer')}
-              </button>
-            ) : null}
-
-            {/* The phones' "Devamını gör": the particulars and the whole cast, from the TMDB answer already here. */}
-            <button type="button" onClick={() => setDetailsOpen(true)} aria-haspopup="dialog" className="btn-glass">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 11v5M12 8h.01" />
-              </svg>
-              {t('detail.seeDetails')}
-            </button>
-
-            <FavoriteButton
-              variant="bar"
-              active={favorites.has(heart)}
-              onToggle={() => favorites.toggle({ ...heart, title: detail.title, image: poster(detail.poster, 'w500') })}
-            />
-            {resuming ? (
-              <span className="block h-[max(3px,calc(var(--u)*4))] w-[calc(var(--u)*120)] overflow-hidden rounded-full bg-white/15">
-                <i className="block h-full bg-live" style={{ width: `${Math.round(share * 100)}%` }} />
-              </span>
-            ) : null}
-          </>
-        }
-        footer={
-          match.kind === 'missing' || match.kind === 'unreleased' ? (
-            <WatchOptionsPanel watch={detail.watch} title={detail.title} onManualSearch={() => onManualSearch(detail.title)} />
-          ) : null
-        }
+  const shared = { progress, favorites, isPlayable, catalogue, onOpenVod, onPerson, onBack }
+  if (detail.kind === 'movie') {
+    return (
+      <FilmDetail
+        key={detail.id}
+        {...shared}
+        detail={detail}
+        match={match}
+        versions={versions}
+        onPlay={onPlay}
+        onOpenItem={onOpenItem}
+        onManualSearch={onManualSearch}
+        onHistoryChange={onHistoryChange}
       />
-
-      {tv && detail.seasonsList.length > 0 ? (
-        <SeasonEpisodes
-          tvId={detail.id}
-          showTitle={detail.title}
-          seasons={detail.seasonsList}
-          providerSeriesId={chosen?.kind === 'series' ? chosen.id : null}
-          imdbId={detail.imdbId}
-          progress={progress}
-          onPlayEpisodes={onPlayEpisodes}
-        />
-      ) : null}
-
-      {/* What the TV's title page adds under the head (TitleExtras.kt): the film series first, the cast,
-          then the other related rows the provider has titles for, in useRelatedRows' order. */}
-      <div className="pt-[calc(var(--u)*48)]">
-        {related.rows.filter((row) => row.kind === 'collection').map(relatedRow)}
-
-        {detail.cast.length > 0 ? (
-          <Row title={t('detail.castTitle')} note={t('detail.cast', { n: detail.cast.length })}>
-            {detail.cast.map((person) => (
-              <PersonCard
-                key={person.id}
-                id={person.id}
-                name={person.name}
-                profile={person.profile}
-                note={person.character}
-                onOpen={() => onPerson({ id: person.id, name: person.name })}
-              />
-            ))}
-          </Row>
-        ) : null}
-
-        {related.isLoading ? <RelatedRowsPending kind={detail.kind} /> : null}
-        {related.rows.filter((row) => row.kind !== 'collection').map(relatedRow)}
-      </div>
-
-      <TitleDetails open={detailsOpen} detail={detail} onClose={() => setDetailsOpen(false)} onPerson={onPerson} />
-
-      {trailerOpen && detail.trailerKey ? (
-        <TrailerModal youtubeKey={detail.trailerKey} title={detail.title} onClose={() => setTrailerOpen(false)} />
-      ) : null}
-    </main>
-  )
+    )
+  }
+  /* An over-18 series' episodes are not asked for before the viewer has said yes. */
+  if (match.kind === 'found' && (confirmed || !match.item.adult)) {
+    return (
+      <ProviderSeriesPage
+        key={detail.id}
+        {...shared}
+        item={match.item}
+        known={detail}
+        onPlayEpisodes={onPlayEpisodes}
+        onOpenTmdb={onOpenItem}
+      />
+    )
+  }
+  return <SeriesElsewhere key={detail.id} {...shared} detail={detail} match={match} onOpenItem={onOpenItem} onManualSearch={onManualSearch} />
 }

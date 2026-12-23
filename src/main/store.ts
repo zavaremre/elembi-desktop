@@ -12,6 +12,7 @@ import type {
   Reminder,
   RemindersChange,
   SubtitleSync,
+  WatchedMark,
   WatchHistory
 } from '../shared/types'
 
@@ -19,6 +20,8 @@ import type {
 interface ProgressRow extends Progress {
   /** The viewer said they had seen it ("İzledim"), rather than playing it to the end. Older files do not say. */
   markedByHand?: boolean
+  /** Where a title marked by hand had been left, so that taking the mark back gives the viewer their place again. */
+  positionBefore?: number
 }
 
 interface Shape {
@@ -53,7 +56,7 @@ const isHandMarked = (row: ProgressRow): boolean => isFinished(row) && (row.mark
 const newestFirst = (a: Progress, b: Progress): number => b.updated - a.updated
 
 /** A row as the interface gets it: how it came to be finished stays in here. */
-const toProgress = ({ markedByHand: _markedByHand, ...row }: ProgressRow): Progress => row
+const toProgress = ({ markedByHand: _markedByHand, positionBefore: _positionBefore, ...row }: ProgressRow): Progress => row
 
 /** The saved subscription's channels, newest first; a file from another build or line holds none. */
 function savedChannels(): RecentChannel[] {
@@ -119,6 +122,14 @@ export const store = {
       .progress.filter(isCounted)
       .map((row) => row.key)
   },
+  /**
+   * The same titles with when they were watched, for a series' page: its episodes seen to the end have a check, and
+   * Play goes on from the last one. progress() alone would show such an episode as never opened.
+   */
+  finishedTitles(): Progress[] {
+    const isCounted = keepsWatchHistory() ? isFinished : isHandMarked
+    return read().progress.filter(isCounted).sort(newestFirst).map(toProgress)
+  },
   /** Everything watched, for its own page: exactly what clearHistory() removes. */
   history(): WatchHistory {
     if (!keepsWatchHistory()) return { titles: [], channels: [] }
@@ -155,16 +166,35 @@ export const store = {
     write()
     return this.progress()
   },
-  /** Counts a title as seen to the end: it leaves the row and episode lists mark it watched. */
-  markWatched(key: string): Progress[] {
+  /**
+   * Counts a title as seen to the end: it leaves the row and episode lists mark it watched. A title never played here
+   * has no row to mark, so its page says what it is (`unplayed`); its stream address is not needed and not kept.
+   */
+  markWatched(key: string, unplayed?: WatchedMark): Progress[] {
     const s = read()
     const row = s.progress.find((x) => x.key === key)
     if (row && row.duration > 0) {
+      if (!isFinished(row)) row.positionBefore = row.position
       row.position = row.duration
       row.markedByHand = true
       row.updated = Date.now()
       write()
+    } else if (unplayed && unplayed.duration > 0) {
+      const mark: ProgressRow = { ...unplayed, key, url: '', position: unplayed.duration, updated: Date.now(), markedByHand: true }
+      s.progress = [mark, ...s.progress.filter((x) => x.key !== key)].slice(0, PROGRESS_LIMIT)
+      write()
     }
+    return this.progress()
+  },
+  /** Takes "watched" back: a title left half way before the mark is half way again, any other is forgotten. */
+  unmarkWatched(key: string): Progress[] {
+    const s = read()
+    const row = s.progress.find((x) => x.key === key)
+    if (!row?.positionBefore) return this.forgetProgress(key)
+    row.position = row.positionBefore
+    row.markedByHand = false
+    delete row.positionBefore
+    write()
     return this.progress()
   },
   subtitleSync(key: string): SubtitleSync {

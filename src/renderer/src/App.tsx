@@ -62,7 +62,7 @@ import { PersonPage } from './pages/PersonPage'
 import { SearchPage } from './pages/SearchPage'
 import { FindPage } from './pages/FindPage'
 import { SportsPage } from './pages/SportsPage'
-import type { Channel, DiscoverFilters, Favorite, Genre, Keyword, Match, Progress, TmdbItem, VodItem } from '@shared/types'
+import type { Channel, DiscoverFilters, Favorite, Genre, Match, Progress, TmdbItem, VodItem } from '@shared/types'
 
 /* Keys, not text: this table is built once, outside any language. The bento's and the home rows' lists carry their own words. */
 const COLLECTION_TITLES: Record<Exclude<CollectionId, BentoCollection | HomeList>, Key> = {
@@ -154,6 +154,8 @@ export function App(): React.JSX.Element {
   const adultPlayer = !adultConfirmed && Boolean(playback.target?.adult)
   /** The group Live TV opens with, when another page sent the viewer to it. */
   const [liveGroup, setLiveGroup] = useState<string | null>(null)
+  /* A film's or a series' page carries its own way back, on its picture. */
+  const onTitlePage = Boolean(detailRef || ((providerSeries || providerMovie) && !adultPage))
 
   /*
    * The home hero stands still and asks TMDB nothing while Home is out of sight (decision 2026-12-20): another
@@ -464,16 +466,6 @@ export function App(): React.JSX.Element {
       filters: { ...DEFAULT_FILTERS, kind: genre.kind, genreIds: [genre.id] }
     })
 
-  const openKeyword = (keyword: Keyword): void =>
-    go({
-      section: 'search',
-      person: null,
-      collection: null,
-      detailRef: null,
-      providerSeries: null, providerMovie: null, providerScope: null,
-      filters: { ...DEFAULT_FILTERS, kind: detailRef?.kind ?? 'movie', keywordIds: [keyword.id] }
-    })
-
   /** Row headings route to the page that holds the full list. */
   const seeAll = (target: SeeAllTarget): void => {
     /* The lists the app already holds open over Home, which Back returns to where it was. */
@@ -696,10 +688,7 @@ export function App(): React.JSX.Element {
           onSection={goSection}
           onSearch={() => goSection('find')}
           /* Discover too: only "See all" and the genres lead there, and the menu has no entry for it. */
-          canGoBack={
-            stack.canGoBack &&
-            Boolean(detailRef || providerSeries || providerMovie || person || collection || providerScope || section === 'search')
-          }
+          canGoBack={stack.canGoBack && !onTitlePage && Boolean(adultPage || person || collection || providerScope || section === 'search')}
           onBack={back}
         />
 
@@ -710,39 +699,25 @@ export function App(): React.JSX.Element {
           />
         ) : detailRef ? (
           <DetailPage
-            favorites={favorites}
-            detail={detail.data}
-            loading={detail.loading}
-            error={detail.error}
-            onRetry={detail.retry}
+            title={detailRef}
+            detail={detail}
             match={providerMatchState}
-            onPlay={(match) => {
-              /*
-               * This page is already the detail page, so its play control plays.
-               * A series is the exception: what it opens is the episode list, and
-               * that replaces this view rather than stacking on top of it.
-               */
-              if (match.kind === 'series') {
-                const open = (): void => stack.swap({ detailRef: null, providerSeries: match, providerMovie: null })
-                if (match.adult) adultGate.request(open)
-                else open()
-                return
-              }
-              playVod(match)
-            }}
-            onOpenItem={openDetail}
-            onOpenVod={openVod}
-            onKeyword={openKeyword}
-            onPerson={openPerson}
-            onPlayEpisodes={playback.playEpisodeList}
+            versions={providerMatchState.kind === 'found' ? data.groups.copies(providerMatchState.item) : []}
             progress={playback.progress}
+            favorites={favorites}
             isPlayable={data.isPlayable}
             catalogue={relatedCatalogue}
-            versions={providerMatchState.kind === 'found' ? data.groups.copies(providerMatchState.item) : []}
+            onPlay={playVod}
+            onPlayEpisodes={playback.playEpisodeList}
+            onOpenItem={openDetail}
+            onOpenVod={openVod}
+            onPerson={openPerson}
             onManualSearch={(title) => {
               setPaletteQuery(title)
               setPaletteOpen(true)
             }}
+            onHistoryChange={playback.reloadHistory}
+            onBack={stack.canGoBack ? back : null}
           />
         ) : section === 'favorites' && !providerSeries && !providerMovie && !person ? (
           /* Opening a provider favourite fills providerMovie but leaves the
@@ -801,6 +776,7 @@ export function App(): React.JSX.Element {
             onPerson={openPerson}
             isPlayable={data.isPlayable}
             catalogue={relatedCatalogue}
+            onBack={stack.canGoBack ? back : null}
           />
         ) : providerMovie ? (
           <ProviderMoviePage
@@ -811,6 +787,8 @@ export function App(): React.JSX.Element {
             catalogue={data.vod.data ?? []}
             onPlay={playVod}
             onResolved={handoverToTmdb}
+            onHistoryChange={playback.reloadHistory}
+            onBack={stack.canGoBack ? back : null}
           />
         ) : person ? (
           <PersonPage key={person.id} person={person} isPlayable={data.isPlayable} onOpenTmdb={openDetail} />

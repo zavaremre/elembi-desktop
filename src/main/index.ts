@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { config, keepsWatchHistory, patchConfig } from './config'
 import { clearCache } from './http'
 import { store } from './store'
+import { isWatchedMark } from '../shared/watched'
 import { tmdb } from './tmdb'
 import { openLocalSubtitle } from './subtitles'
 import { keptBadges, teamBadges } from './teams'
@@ -332,6 +333,7 @@ function registerIpc(): void {
   /* local state */
   on('store:progress', () => store.progress())
   on('store:finished', () => store.finished())
+  on('store:finishedTitles', () => store.finishedTitles())
   on('store:saveProgress', (p: Parameters<typeof store.saveProgress>[0]) => store.saveProgress(p))
   on('store:forgetProgress', (key: unknown) => {
     if (typeof key !== 'string') throw new Error('Invalid progress key')
@@ -340,6 +342,14 @@ function registerIpc(): void {
   on('store:markWatched', (key: unknown) => {
     if (typeof key !== 'string') throw new Error('Invalid progress key')
     return store.markWatched(key)
+  })
+  on('store:markUnplayedWatched', (mark: unknown) => {
+    if (!isWatchedMark(mark)) throw new Error('Invalid watched mark')
+    return store.markWatched(mark.key, mark)
+  })
+  on('store:unmarkWatched', (key: unknown) => {
+    if (typeof key !== 'string') throw new Error('Invalid progress key')
+    return store.unmarkWatched(key)
   })
   on('store:recentChannels', () => store.recentChannels())
   on('store:forgetRecentChannel', (id: unknown) => {

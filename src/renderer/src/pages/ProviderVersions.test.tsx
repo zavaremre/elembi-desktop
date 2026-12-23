@@ -37,7 +37,7 @@ async function mount(page: React.JSX.Element, titles: VodItem[]): Promise<void> 
   vi.stubGlobal('elembi', {
     tmdb: { search: async () => [], season: async () => null, full: async () => null },
     iptv: { seriesInfo },
-    store: { finished: async () => [] }
+    store: { finished: async () => [], finishedTitles: async () => [] }
   })
   await act(
     async () =>
@@ -49,8 +49,8 @@ async function mount(page: React.JSX.Element, titles: VodItem[]): Promise<void> 
   )
 }
 
-const version = (group: string): HTMLElement => screen.getByRole('button', { name: group })
-const isPicked = (group: string): boolean => version(group).getAttribute('aria-pressed') === 'true'
+const version = (name: string): HTMLElement => screen.getByRole('button', { name })
+const isPicked = (name: string): boolean => version(name).getAttribute('aria-pressed') === 'true'
 
 afterEach(() => {
   cleanup()
@@ -60,16 +60,19 @@ afterEach(() => {
 
 describe('a film’s copies on its page', () => {
   const moviePage = (progress: Progress[], onPlay: (film: VodItem) => void): React.JSX.Element => (
-    <ProviderMoviePage item={FILMS[0]} progress={progress} onPlay={onPlay} favorites={favorites} catalogue={FILMS} onResolved={vi.fn()} />
+    <ProviderMoviePage item={FILMS[0]} progress={progress} onPlay={onPlay} favorites={favorites} catalogue={FILMS} onResolved={vi.fn()} onHistoryChange={vi.fn()} onBack={null} />
   )
 
   it('offers its copies, not another film of the same name, and plays the picked one', async () => {
     const onPlay = vi.fn()
     await mount(moviePage([], onPlay), FILMS)
-    expect(isPicked('Paket A')).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Paket C' })).toBeNull()
-    fireEvent.click(version('Paket B'))
-    fireEvent.click(screen.getByRole('button', { name: 'Oynat' }))
+    expect(isPicked('Standart')).toBe(true)
+    /* The film of 1984 is in no row: the two of 2021 are all there are. */
+    expect(screen.getAllByRole('button', { pressed: false }).filter((button) => button.className.includes('title-version'))).toEqual([version('4K')])
+    expect(screen.queryByText(/Paket/)).toBeNull()
+    fireEvent.click(version('4K'))
+    expect(isPicked('4K')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'İzle' }))
     expect(onPlay).toHaveBeenCalledWith(FILMS[1])
   })
 
@@ -77,7 +80,7 @@ describe('a film’s copies on its page', () => {
     const onPlay = vi.fn()
     const left: Progress = { key: 'vod:2', kind: 'vod', id: 2, url: '', title: '', position: 40, duration: 100, updated: 1 }
     await mount(moviePage([left], onPlay), FILMS)
-    expect(isPicked('Paket B')).toBe(true)
+    expect(isPicked('4K')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Devam et' }))
     expect(onPlay).toHaveBeenCalledWith(FILMS[1])
   })
@@ -97,13 +100,16 @@ describe('a series’ copies on its page', () => {
         onPerson={vi.fn()}
         isPlayable={() => false}
         catalogue={{ index: buildProviderIndex(SERIES), pool: SERIES, groups: buildTitleGroups(SERIES, new Map()), facts: new Map() }}
+        onBack={null}
       />,
       SERIES
     )
     expect(seriesInfo.mock.calls).toEqual([[1]])
-    await act(async () => void fireEvent.click(version('Paket B')))
+    fireEvent.click(screen.getByRole('button', { name: 'Sürüm: Standart' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Standart', '4K'])
+    await act(async () => void fireEvent.click(screen.getByRole('option', { name: '4K' })))
     expect(seriesInfo.mock.calls).toEqual([[1], [2]])
-    fireEvent.click(screen.getByRole('button', { name: 'İlk bölümü oynat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'İlk bölümü izle' }))
     expect(onPlayEpisodes.mock.calls[0][0]).toEqual([expect.objectContaining({ episodeId: 20, url: 'https://panel.example/2' })])
   })
 })

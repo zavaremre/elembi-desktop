@@ -62,7 +62,7 @@ export function PersonPage({ person, isPlayable, onOpenTmdb }: PersonPageProps):
 
   return (
     <main className="relative pb-24">
-      {/* The person's head as a card in the portrait's colours, as a title's is (TitleStage). */}
+      {/* The person's head as a card in the portrait's colours. */}
       <section className="relative mx-[var(--pad)] rounded-[var(--radius-hero)] bg-surf">
         <BlurredGround src={data?.photos[0] ? poster(data.photos[0], 'w185') : null} shade={SHADE} />
         <div className="relative flex flex-col gap-8 p-[max(26px,calc(var(--u)*48))] md:flex-row md:items-start">

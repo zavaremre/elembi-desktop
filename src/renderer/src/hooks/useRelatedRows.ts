@@ -3,10 +3,9 @@ import { useLang, useT } from '@/i18n'
 import { useCollection } from './useCollection'
 import { useCreatorSeries } from './useCreatorSeries'
 import { useDirectorFilms } from './useDirectorFilms'
-import { useFinished } from './useFinished'
 import { useFranchise } from './useFranchise'
-import { categoryLabel, categoryTitles, pickCategory } from '@/lib/categoryRow'
-import { collectionPartNames, collectionRow, collectionTitle, type WatchState } from '@/lib/collectionRow'
+import { categoryTitles, pickCategory } from '@/lib/categoryRow'
+import { collectionPartNames, collectionRow, collectionTitle, earlierFilm, type EarlierFilm, type WatchState } from '@/lib/collectionRow'
 import { franchiseSource } from '@/lib/franchise'
 import { buildRelatedRows, type RelatedCard, type RelatedRowKind } from '@/lib/relatedRows'
 import { catalogueFill, rankSimilar } from '@/lib/similarRank'
@@ -29,12 +28,13 @@ export interface RelatedCatalogue {
 export interface RelatedRowView {
   kind: RelatedRowKind
   title: string
-  meta: string
   cards: RelatedCard[]
 }
 
 export interface RelatedRows {
   rows: RelatedRowView[]
+  /** A film of the series to watch before the page's ("Önce ilk filmi izle"). */
+  earlier: EarlierFilm | null
   /** TMDB's lists are being read for the first time: the page keeps the rows' place meanwhile. */
   isLoading: boolean
 }
@@ -44,7 +44,7 @@ export interface RelatedRows {
  * language. Called before any loading branch: `detail` is null until TMDB answers, and nothing is asked then.
  * TMDB requests: the film series (a film in one), the director's films or the creator's series, and the studio's,
  * universe's or channel's titles (when it has a brand, lib/franchise.ts); the similar titles come with the detail
- * and the category and the catalogue fill cost nothing. The rows come together once every list has answered, as on
+ * and the provider's titles that top them up cost nothing. The rows come together once every list has answered, as on
  * the phones: a title stands in the first row it fits, so a list that came late would move cards between rows. A
  * list TMDB refused is left out and asked again quietly (TITLE_LIST_RETRY); its row joins the others then.
  */
@@ -54,7 +54,9 @@ export function useRelatedRows(
   own: VodItem | null,
   catalogue: RelatedCatalogue,
   progress: readonly Progress[],
-  isPlayable: (item: TmdbItem) => boolean
+  isPlayable: (item: TmdbItem) => boolean,
+  /** Titles watched to the end (useFinished), read by the page: it marks its own film there. */
+  finished: ReadonlySet<string>
 ): RelatedRows {
   const t = useT()
   const lang = useLang()
@@ -78,23 +80,21 @@ export function useRelatedRows(
   const directorFilms = useDirectorFilms(director?.id ?? null)
   const creatorSeries = useCreatorSeries(creator?.id ?? null)
   const franchise = useFranchise(kind, source)
-  const finished = useFinished(progress)
 
   /* The catalogue runs to ~11k entries: grouped, filtered and ranked once per catalogue and title, not per render. */
   const { pool, groups } = catalogue
-  const category = useMemo(() => {
-    if (!own) return null
-    const name = pickCategory(groups.copies(own).map((copy) => copy.group))
-    return name ? { name, titles: categoryTitles(pool, name, own.kind, groups) } : null
+  const sameCategory = useMemo(() => {
+    const name = own && pickCategory(groups.copies(own).map((copy) => copy.group))
+    return own && name ? categoryTitles(pool, name, own.kind, groups) : []
   }, [own, pool, groups])
-  const fill = useMemo(
-    () => (detail ? catalogueFill(catalogue.pool, catalogue.facts, { kind: detail.kind, genreIds: detail.genreIds ?? [] }) : []),
-    [detail, catalogue.pool, catalogue.facts]
+  const sameGenre = useMemo(
+    () => (detail ? catalogueFill(pool, catalogue.facts, { kind: detail.kind, genreIds: detail.genreIds ?? [] }) : []),
+    [detail, pool, catalogue.facts]
   )
 
-  if (!detail) return { rows: [], isLoading: false }
+  if (!detail) return { rows: [], earlier: null, isLoading: false }
   /* An answer kept from the page before is not this page's: useAsync holds it while the next one loads. */
-  if ([collection, directorFilms, creatorSeries, franchise].some((list) => list.loading)) return { rows: [], isLoading: true }
+  if ([collection, directorFilms, creatorSeries, franchise].some((list) => list.loading)) return { rows: [], earlier: null, isLoading: true }
 
   const seriesFilms = collection.data ?? []
   /* A series' film is also looked for by its number after the first film's name ("Felekten Bir Gece 2"). */
@@ -133,39 +133,43 @@ export function useRelatedRows(
     return states.includes('finished') ? 'finished' : states.includes('started') ? 'started' : 'none'
   }
 
+  /* The provider can file the page's title twice under names only TMDB joins: the other entry is no similar title. */
+  const namesake = catalogue.index.find(
+    [detail.title, detail.originalTitle, detail.catalogueTitle],
+    detail.year ? Number(detail.year) : null,
+    film ? 'vod' : 'series'
+  )
+  const namesakeKey = namesake && groups.keyOf(namesake)
+
   const rows = buildRelatedRows({
     current: detail,
     ownKey: own && groups.keyOf(own),
     collection: collectionRow(seriesFilms, detail.id, playable, watchState),
     person: (film ? directorFilms : creatorSeries).data ?? [],
     franchise: franchise.data ?? [],
-    category: category?.titles ?? [],
     similar: rankSimilar({ id: detail.id, kind: detail.kind, year: detail.year, genreIds }, detail.recommendations, detail.similar),
-    fill,
+    fill: [...sameGenre, ...sameCategory].filter((item) => groups.keyOf(item) !== namesakeKey),
     isPlayable: playable,
     keyOf: groups.keyOf,
     providerKeyOf
   })
 
   const views = rows.map((row): RelatedRowView => {
-    const inProvider = t('detail.inProvider', { n: row.cards.length })
     switch (row.kind) {
       case 'collection':
-        return { ...row, title: collectionTitle(detail.collection?.name ?? '', lang), meta: inProvider }
+        return { ...row, title: collectionTitle(detail.collection?.name ?? '', lang) }
       case 'person':
         return film
-          ? { ...row, title: t('detail.directorFilms'), meta: director?.name ?? inProvider }
-          : { ...row, title: t('detail.creatorSeries'), meta: creator?.name ?? inProvider }
+          ? { ...row, title: t('detail.directorFilms', { name: director?.name ?? '' }) }
+          : { ...row, title: t('detail.creatorSeries') }
       case 'franchise': {
         const name = source?.name ?? ''
         const title = source?.kind === 'universe' ? name : source?.kind === 'network' ? t('detail.networkSeries', { name }) : t('detail.studioFilms', { name })
-        return { ...row, title, meta: inProvider }
+        return { ...row, title }
       }
-      case 'category':
-        return { ...row, title: t('detail.fromCategory', { name: categoryLabel(category?.name ?? '') }), meta: inProvider }
       case 'similar':
-        return { ...row, title: t(film ? 'detail.similarFilms' : 'detail.similarSeries'), meta: inProvider }
+        return { ...row, title: t(film ? 'detail.similarFilms' : 'detail.similarSeries') }
     }
   })
-  return { rows: views, isLoading: false }
+  return { rows: views, earlier: film ? earlierFilm(seriesFilms, detail.id, playable, watchState) : null, isLoading: false }
 }

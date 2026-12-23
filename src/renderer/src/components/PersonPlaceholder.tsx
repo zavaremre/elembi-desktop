@@ -1,17 +1,22 @@
 import { useId } from 'react'
 
+interface PersonPlaceholderProps {
+  /** The part of the drawing shown; the whole portrait unless a round photo needs the head closer. */
+  viewBox?: string
+}
+
 /**
  * Someone without a photo: a head and shoulders on Gece Siyahı, cropped by the card as a portrait is. The
  * card's name says who it is, so screen readers skip it. The phones and TVs draw the same picture
  * (elembi-mobile apps/native/src/components/discover/PersonPlaceholder.tsx). Fills its parent.
  */
-export function PersonPlaceholder(): React.JSX.Element {
+export function PersonPlaceholder({ viewBox = '0 0 96 144' }: PersonPlaceholderProps): React.JSX.Element {
   const id = useId()
   const ground = `${id}ground`
   const figure = `${id}figure`
 
   return (
-    <svg viewBox="0 0 96 144" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="absolute inset-0 z-1 size-full">
+    <svg viewBox={viewBox} preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="absolute inset-0 z-1 size-full">
       <defs>
         <linearGradient id={ground} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="144">
           <stop offset="0" stopColor="var(--color-portrait-from)" />

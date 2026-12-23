@@ -7,22 +7,23 @@ import type { TmdbItem, VodItem } from '@shared/types'
  *   1. collection  the film series ("Örümcek Adam Serisi"), next film first ("Sıradaki")   films
  *   2. person      the director's other films / the creator's other series                  films / series
  *   3. franchise   the universe, studio or channel ("Marvel Sinematik Evreni", "HBO dizileri")
- *   4. category    the provider category the title is filed in ("Disney+ Filmleri kategorisinden")
- *   5. similar     TMDB's recommended and similar titles ranked again, filled from the catalogue by genre
+ *   4. similar     TMDB's recommended and similar titles ranked again, filled from the catalogue by genre and then
+ *                  from the provider category the title is filed in. The category had a row of its own until
+ *                  2026-12-23; the owner does not want the provider's categories named on a title's page.
  *
- * An empty row is left out, and the franchise and category rows need ROW_MIN titles: two posters under a studio's
- * name say nothing. A row left out gives its titles back to the rows after it. Pure, so the phones
+ * An empty row is left out, and the franchise row needs ROW_MIN titles: two posters under a studio's name say
+ * nothing. A row left out gives its titles back to the rows after it. Pure, so the phones
  * (packages/core) and Android TV (Kotlin) can port it line for line.
  */
 
 /** A row's titles at most. */
 export const ROW_MAX = 20
-/** The franchise and category rows are left out with fewer titles than this. */
+/** The franchise row is left out with fewer titles than this. */
 export const ROW_MIN = 3
 /** The similar row is filled from the catalogue up to this many when TMDB's lists give fewer. */
 export const SIMILAR_TARGET = 12
 
-export type RelatedRowKind = 'collection' | 'person' | 'franchise' | 'category' | 'similar'
+export type RelatedRowKind = 'collection' | 'person' | 'franchise' | 'similar'
 
 /** A card: a TMDB title (opens its TMDB page) or a provider entry (opens the provider's page). */
 export type RelatedCard =
@@ -45,11 +46,9 @@ export interface RelatedInput {
   person: readonly TmdbItem[]
   /** The universe's, studio's or channel's titles, as TMDB lists them. */
   franchise: readonly TmdbItem[]
-  /** The category's titles (categoryTitles). */
-  category: readonly VodItem[]
   /** TMDB's lists ranked (rankSimilar). */
   similar: readonly TmdbItem[]
-  /** The catalogue's titles to fill the similar row with (catalogueFill). */
+  /** The provider's titles to fill the similar row with: by genre (catalogueFill), then its category's (categoryTitles). */
   fill: readonly VodItem[]
   /** Whether the provider has a TMDB title. */
   isPlayable: (item: TmdbItem) => boolean
@@ -62,9 +61,9 @@ export interface RelatedInput {
 interface Spec {
   kind: RelatedRowKind
   tmdb: readonly TmdbItem[]
+  /** The provider's own titles, which only top the row up to `fillTo`. */
   provider: readonly VodItem[]
   min: number
-  /** The provider's titles only top the row up to this many (the similar row's fill). */
   fillTo?: number
   nextId?: number | null
 }
@@ -76,7 +75,6 @@ export function buildRelatedRows(input: RelatedInput): RelatedRow[] {
     { kind: 'collection', tmdb: input.collection.items, provider: [], min: 1, nextId: input.collection.nextId },
     { kind: 'person', tmdb: input.person, provider: [], min: 1 },
     { kind: 'franchise', tmdb: input.franchise, provider: [], min: ROW_MIN },
-    { kind: 'category', tmdb: [], provider: input.category, min: ROW_MIN },
     { kind: 'similar', tmdb: input.similar, provider: input.fill, min: 1, fillTo: SIMILAR_TARGET }
   ]
   const rows: RelatedRow[] = []

@@ -206,6 +206,9 @@ export interface Progress {
   adult?: boolean
 }
 
+/** What a title marked watched by hand is remembered by when it was never played here. */
+export type WatchedMark = Pick<Progress, 'key' | 'kind' | 'id' | 'title' | 'image' | 'duration' | 'adult'>
+
 export type CastProtocol = 'chromecast' | 'dlna'
 
 /** A TV on the local network that can be sent what is playing. */
@@ -437,10 +440,19 @@ export interface TmdbDetail extends TmdbItem {
   crew: CrewMember[]
   /** "2014-11-05", a series' first air date. */
   releaseDate: string | null
+  /** A series' last air date, for "2008 – 2013"; null for a film. */
+  lastAirDate: string | null
+  /** Episodes of the whole series; null for a film or when TMDB does not say. */
+  episodeCount: number | null
+  /** A film's cost and takings in US dollars; null when TMDB does not know them (it says 0). */
+  budget: number | null
+  revenue: number | null
   /** Spoken languages, named in the interface's language. */
   languages: string[]
   studios: string[]
   trailerKey: string | null
+  /** Another picture of the title without words on it, for the trailer beside its backdrop; null when TMDB has one only. */
+  secondBackdrop: string | null
   certification: string | null
   countries: string[]
   networks: string[]

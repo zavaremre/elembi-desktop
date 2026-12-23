@@ -1,0 +1,267 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AdultGateContext } from '@/hooks/useAdultGate'
+import type { Favorites } from '@/hooks/useFavorites'
+import { LanguageProvider } from '@/i18n'
+import { buildProviderIndex } from '@/lib/providerIndex'
+import { EACH_ITS_OWN } from '@/lib/titleGroups'
+import type { MediaKind, SeasonDetail, TmdbDetail, TmdbItem, VodItem } from '@shared/types'
+import { DetailPage } from './DetailPage'
+
+const entry = (id: number, kind: VodItem['kind'], name: string): VodItem => ({
+  id,
+  kind,
+  name,
+  cover: null,
+  rating: null,
+  group: 'Paket A',
+  country: null,
+  audio: null,
+  added: 0
+})
+
+const listed = (id: number, kind: MediaKind, title: string, year: string): TmdbItem => ({
+  id,
+  kind,
+  title,
+  overview: '',
+  poster: `/${id}.jpg`,
+  backdrop: null,
+  year,
+  rating: 7,
+  genres: []
+})
+
+const record = (kind: MediaKind, over: Partial<TmdbDetail> = {}): TmdbDetail => ({
+  ...listed(10, kind, 'Örnek', '2010'),
+  overview: 'Örnek bir konu.',
+  tagline: '',
+  status: kind === 'movie' ? 'Released' : 'Ended',
+  originalTitle: 'Sample',
+  originalLanguage: 'en',
+  alternativeTitles: [],
+  keywords: [],
+  cast: [],
+  fullCast: [],
+  directors: [],
+  crew: [],
+  releaseDate: '2010-05-01',
+  lastAirDate: null,
+  episodeCount: null,
+  budget: null,
+  revenue: null,
+  languages: [],
+  studios: [],
+  trailerKey: null,
+  secondBackdrop: null,
+  certification: null,
+  countries: [],
+  networks: [],
+  voteCount: 0,
+  episodeRuntime: null,
+  seasonsList: [],
+  similar: [],
+  recommendations: [],
+  imdbId: null,
+  watch: { link: null, flatrate: [], free: [], rent: [], buy: [] },
+  collection: null,
+  genreIds: [],
+  keywordIds: [],
+  companies: [],
+  tvNetworks: [],
+  creators: [],
+  ...over
+})
+
+const CAST = Array.from({ length: 14 }, (_, at) => ({ id: at + 1, name: `Oyuncu ${at + 1}`, character: '', profile: null }))
+const SEASON: SeasonDetail = {
+  number: 1,
+  name: '',
+  overview: '',
+  poster: null,
+  air: null,
+  episodes: [{ number: 1, name: 'İlk', overview: '', still: null, air: null, runtime: 41, rating: 0 }]
+}
+
+const favorites: Favorites = { rows: [], has: () => false, toggle: vi.fn() }
+const FILM = entry(1, 'vod', 'Örnek (2010)')
+
+let seriesInfo = vi.fn()
+let collection = vi.fn()
+
+beforeEach(() => {
+  seriesInfo = vi.fn(async () => ({ seasons: [{ season: 1, episodes: [{ id: 5, num: 1, title: '', url: 'https://panel.example/5', still: null }] }] }))
+  collection = vi.fn(async () => [])
+  const none = async (): Promise<TmdbItem[]> => []
+  /* jsdom has none; the related rails measure themselves with it. */
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
+  vi.stubGlobal('elembi', {
+    tmdb: { collection, directorFilms: none, creatorSeries: none, franchise: none, season: async () => SEASON },
+    iptv: { seriesInfo },
+    store: { finished: async () => [], finishedTitles: async () => [] }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+type Props = React.ComponentProps<typeof DetailPage>
+
+async function open(detail: TmdbDetail | null, over: Partial<Props> = {}, adult: { confirmed: boolean; request?: () => void } = { confirmed: false }): Promise<void> {
+  const page = (
+    <LanguageProvider lang="tr">
+      <AdultGateContext.Provider value={{ confirmed: adult.confirmed, request: adult.request ?? vi.fn(), revoke: vi.fn() }}>
+        <DetailPage
+          title={{ kind: detail?.kind ?? 'movie', id: 10 }}
+          detail={{ data: detail, error: null, loading: false, retry: vi.fn() }}
+          match={{ kind: 'missing' }}
+          versions={[]}
+          progress={[]}
+          favorites={favorites}
+          isPlayable={() => true}
+          catalogue={{ index: buildProviderIndex([]), pool: [], groups: EACH_ITS_OWN, facts: new Map() }}
+          onPlay={vi.fn()}
+          onPlayEpisodes={vi.fn()}
+          onOpenItem={vi.fn()}
+          onOpenVod={vi.fn()}
+          onPerson={vi.fn()}
+          onManualSearch={vi.fn()}
+          onHistoryChange={vi.fn()}
+          onBack={null}
+          {...over}
+        />
+      </AdultGateContext.Provider>
+    </LanguageProvider>
+  )
+  await act(async () => void render(page))
+}
+
+const headings = (): (string | null)[] => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+
+describe('a title’s page before it can be drawn', () => {
+  it('says TMDB could not be read, with a way to try again and a way back', async () => {
+    const retry = vi.fn()
+    const onBack = vi.fn()
+    await open(null, { detail: { data: null, error: 'Bağlantı yok', loading: false, retry }, onBack })
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Geri' }))
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('plays the provider’s copy it was opened with while TMDB answers', async () => {
+    const onPlay = vi.fn()
+    await open(null, { title: { kind: 'movie', id: 10, entry: FILM }, detail: { data: null, error: null, loading: true, retry: vi.fn() }, onPlay })
+    fireEvent.click(screen.getByRole('button', { name: 'İzle' }))
+    expect(onPlay).toHaveBeenCalledWith(FILM)
+  })
+
+  it('does not show the title before it while the next one loads', async () => {
+    await open(record('movie'), { title: { kind: 'movie', id: 11 }, detail: { data: record('movie'), error: null, loading: true, retry: vi.fn() } })
+    expect(screen.queryByText('Örnek')).toBeNull()
+  })
+
+  it('does not show a film’s record on a series’ page of the same number', async () => {
+    await open(record('movie'), { title: { kind: 'tv', id: 10 } })
+    expect(screen.queryByText('Örnek')).toBeNull()
+  })
+})
+
+describe('a film’s page', () => {
+  it('has no card for what the film lacks', async () => {
+    await open(record('movie', { overview: '' }), { match: { kind: 'found', item: FILM }, versions: [FILM] })
+    expect(screen.getByRole('button', { name: 'İzle' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /fragmanı/ })).toBeNull()
+    expect(screen.queryByText('Sürüm')).toBeNull()
+    expect(screen.queryByText('Konusu')).toBeNull()
+    expect(screen.queryByText('Oyuncular')).toBeNull()
+    expect(screen.queryByText(/ilk filmi izle/)).toBeNull()
+  })
+
+  it('shows the cast in a card and all of it in the sheet', async () => {
+    const onPerson = vi.fn()
+    await open(record('movie', { fullCast: CAST }), { match: { kind: 'found', item: FILM }, versions: [FILM], onPerson })
+    expect(headings()).toEqual(expect.arrayContaining(['Konusu', 'Oyuncular']))
+    expect(screen.queryByText('Oyuncu 14')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Oyuncular.*tümünü gör|Tümünü gör/i }))
+    expect(screen.getByText('Oyuncu 14')).toBeTruthy()
+  })
+
+  it('leads to the first film of the series when the viewer has not seen it', async () => {
+    const onOpenItem = vi.fn()
+    const first = listed(9, 'movie', 'Örnek 0', '2005')
+    collection.mockResolvedValue([first, listed(10, 'movie', 'Örnek', '2010')])
+    await open(record('movie', { collection: { id: 3, name: 'Örnek serisi' } }), { match: { kind: 'found', item: FILM }, versions: [FILM], onOpenItem })
+    fireEvent.click(screen.getByRole('button', { name: /Önce ilk filmi izle/ }))
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }))
+    /* The card shows the series' only other film: a row of that one poster would say it twice. */
+    expect(headings()).not.toContain('Örnek Serisi')
+  })
+
+  it('keeps the series’ row when it holds more than the film to watch first', async () => {
+    collection.mockResolvedValue([listed(9, 'movie', 'Örnek 0', '2005'), listed(10, 'movie', 'Örnek', '2010'), listed(12, 'movie', 'Örnek 2', '2015')])
+    await open(record('movie', { collection: { id: 3, name: 'Örnek serisi' } }), { match: { kind: 'found', item: FILM }, versions: [FILM] })
+    expect(headings()).toContain('Örnek Serisi')
+  })
+
+  it('says the provider has none, where to watch it, and offers the search', async () => {
+    const onManualSearch = vi.fn()
+    await open(record('movie'), { onManualSearch })
+    expect(screen.getByText('Sağlayıcı listesinde eşleşme bulunamadı')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'İzle' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'İzledim' })).toBeNull()
+    expect(headings()).toContain('Nerede izlenir')
+    fireEvent.click(screen.getByRole('button', { name: /ara/i }))
+    expect(onManualSearch).toHaveBeenCalledWith('Örnek')
+  })
+})
+
+describe('a series’ page', () => {
+  const series = record('tv', { seasonsList: [{ number: 1, name: '', episodes: 1, air: null, poster: null, overview: '' }] })
+  const SHOW = entry(7, 'series', 'Örnek (2010)')
+
+  it('plays the provider’s episodes, asked for once', async () => {
+    const onPlayEpisodes = vi.fn()
+    await open(series, { match: { kind: 'found', item: SHOW }, onPlayEpisodes })
+    expect(seriesInfo.mock.calls).toEqual([[7]])
+    fireEvent.click(screen.getByRole('button', { name: 'İlk bölümü izle' }))
+    expect(onPlayEpisodes.mock.calls[0]?.[0]).toEqual([expect.objectContaining({ episodeId: 5, season: 1, episode: 1 })])
+  })
+
+  it('opens the trailer over the whole page, not inside the picture its button stands on', async () => {
+    await open({ ...series, trailerKey: 'abc' }, { match: { kind: 'found', item: SHOW } })
+    const pill = screen.getByRole('button', { name: 'Fragman' })
+    pill.focus()
+    fireEvent.click(pill)
+    const dialog = screen.getByRole('dialog', { name: 'Örnek fragmanı' })
+    expect(dialog.closest('.title-stage')).toBeNull()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(pill)
+  })
+
+  it('only lists TMDB’s episodes when the provider has none, and asks the panel nothing', async () => {
+    await open(series)
+    expect(screen.getByText('İlk')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /İlk/ })).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Sağlayıcı listesinde eşleşme bulunamadı')
+    expect(headings()).toContain('Nerede izlenir')
+    expect(seriesInfo).not.toHaveBeenCalled()
+  })
+
+  it('waits for the over-18 answer before it asks for an adult series’ episodes', async () => {
+    const request = vi.fn()
+    const adult = { ...SHOW, adult: true }
+    await open(series, { match: { kind: 'found', item: adult } }, { confirmed: false, request })
+    expect(seriesInfo).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'İzle' }))
+    expect(request).toHaveBeenCalledTimes(1)
+    cleanup()
+    await open(series, { match: { kind: 'found', item: adult } }, { confirmed: true })
+    expect(seriesInfo).toHaveBeenCalledTimes(1)
+  })
+})

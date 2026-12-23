@@ -44,6 +44,16 @@ vi.mock('./http', () => ({
         id: 1,
         title: lang.startsWith('tr') ? 'Bir Film' : 'A Film',
         original_title: 'A Film',
+        budget: 190_000_000,
+        revenue: 0,
+        backdrop_path: '/first.jpg',
+        images: {
+          backdrops: [
+            { iso_639_1: 'en', file_path: '/with-title.jpg' },
+            { iso_639_1: null, file_path: '/first.jpg' },
+            { iso_639_1: null, file_path: '/second.jpg' }
+          ]
+        },
         genres: [{ id: 28, name: 'Action' }, { id: 878, name: 'Science Fiction' }],
         keywords: { keywords: Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `k${i + 1}` })) },
         production_companies: [{ id: 420, name: 'Marvel Studios' }, { id: 5, name: 'Columbia Pictures' }],
@@ -62,6 +72,8 @@ vi.mock('./http', () => ({
       return {
         id: 2,
         name: 'A Series',
+        last_air_date: '2013-09-29',
+        number_of_episodes: 62,
         networks: [{ id: 49, name: 'HBO' }],
         /* In TMDB's own order, which is not the interface's. */
         images: { logos: logoLanguages.map((language) => ({ iso_639_1: language, file_path: `/${language ?? 'none'}.png` })) },
@@ -291,6 +303,23 @@ describe('a title page’s studio, universe and creator rows', () => {
     expect(series.tvNetworks).toEqual([{ id: 49, name: 'HBO' }])
     expect(series.creators).toEqual([{ id: 66633, name: 'Vince Gilligan' }])
     expect(series.companies).toEqual([])
+  })
+})
+
+describe('a title page’s facts', () => {
+  it('takes a film’s money and a series’ years and episodes from the answer already read, null where TMDB says 0', async () => {
+    tmdbLang = 'tr-TR'
+    const { tmdb } = await import('./tmdb')
+    const film = await tmdb.full('movie', 1)
+    expect([film.budget, film.revenue, film.lastAirDate, film.episodeCount]).toEqual([190_000_000, null, null, null])
+    const series = await tmdb.full('tv', 2)
+    expect([series.budget, series.lastAirDate, series.episodeCount]).toEqual([null, '2013-09-29', 62])
+  })
+
+  it('takes a second picture without words on it, never the page’s own again', async () => {
+    const { tmdb } = await import('./tmdb')
+    expect((await tmdb.full('movie', 1)).secondBackdrop).toBe('/second.jpg')
+    expect((await tmdb.full('tv', 2)).secondBackdrop).toBeNull()
   })
 })
 

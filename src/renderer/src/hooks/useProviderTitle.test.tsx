@@ -52,7 +52,7 @@ describe('a provider title whose TMDB number is known', () => {
   it('dresses a series by that number, never by its name', async () => {
     const { search, detail } = stub()
     const { result } = mount(() => useProviderSeries(SERIES), SERIES, known(43))
-    await waitFor(() => expect(result.current.data?.tmdb?.title).toBe('Sample Work'))
+    await waitFor(() => expect(result.current.tmdb?.title).toBe('Sample Work'))
     expect(detail).toHaveBeenCalledExactlyOnceWith('tv', 43)
     expect(search).not.toHaveBeenCalled()
   })
@@ -62,8 +62,45 @@ describe('a number learnt while the page is open', () => {
   it('does not ask the provider for the episodes again', async () => {
     const { seriesInfo } = stub()
     const { result, learn } = mount(() => useProviderSeries(SERIES), SERIES, null)
-    await waitFor(() => expect(result.current.data).not.toBeNull())
+    await waitFor(() => expect(result.current).toMatchObject({ isLoading: false, isMatching: false }))
     await learn(known(43))
     expect(seriesInfo).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a series whose episodes could not be read', () => {
+  it('keeps its TMDB art, and asks the provider again only when told to', async () => {
+    const { seriesInfo } = stub()
+    seriesInfo.mockRejectedValueOnce(new Error('Sunucu yanıt vermiyor'))
+    const { result } = mount(() => useProviderSeries(SERIES), SERIES, known(43))
+    await waitFor(() => expect(result.current.error).toBe('Sunucu yanıt vermiyor'))
+    expect(result.current.tmdb?.title).toBe('Sample Work')
+    expect(result.current.isLoading).toBe(false)
+    expect(seriesInfo).toHaveBeenCalledTimes(1)
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current).toMatchObject({ isLoading: false, error: null }))
+    expect(seriesInfo).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a series opened from its TMDB page', () => {
+  it('is not looked up again', async () => {
+    const { search, detail } = stub()
+    const { result } = mount(() => useProviderSeries(SERIES, SERIES, { ...english(43), kind: 'tv' }), SERIES, null)
+    await waitFor(() => expect(result.current).toMatchObject({ isLoading: false, isMatching: false }))
+    expect(result.current.tmdb?.id).toBe(43)
+    expect(search).not.toHaveBeenCalled()
+    expect(detail).not.toHaveBeenCalled()
+  })
+})
+
+describe('an adult series', () => {
+  it('is never sent to TMDB', async () => {
+    const { search, detail } = stub()
+    const { result } = mount(() => useProviderSeries({ ...SERIES, adult: true }), SERIES, known(43))
+    await waitFor(() => expect(result.current).toMatchObject({ isLoading: false, isMatching: false }))
+    expect(result.current.tmdb).toBeNull()
+    expect(search).not.toHaveBeenCalled()
+    expect(detail).not.toHaveBeenCalled()
   })
 })

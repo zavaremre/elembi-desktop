@@ -198,6 +198,7 @@ function logoOf(kind: MediaKind, item: TmdbItem, raw: { original_language?: stri
 interface RawImages {
   logos?: RawArtwork[]
   posters?: RawArtwork[]
+  backdrops?: RawArtwork[]
 }
 
 interface RawWatchProvider {
@@ -218,6 +219,10 @@ interface RawFull extends RawItem {
   runtime?: number
   episode_run_time?: number[]
   number_of_seasons?: number
+  number_of_episodes?: number
+  last_air_date?: string | null
+  budget?: number
+  revenue?: number
   original_language?: string
   vote_count?: number
   homepage?: string
@@ -769,6 +774,10 @@ export const tmdb = {
         .filter((c) => CREW_JOBS.includes(c.job ?? ''))
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
       releaseDate: r.release_date || r.first_air_date || null,
+      lastAirDate: r.last_air_date || null,
+      episodeCount: r.number_of_episodes || null,
+      budget: r.budget || null,
+      revenue: r.revenue || null,
       languages: (r.spoken_languages ?? []).map((language) => languageName(language)).filter((name) => name !== ''),
       studios: (r.production_companies ?? []).map((company) => company.name).slice(0, 6),
       /*
@@ -781,6 +790,8 @@ export const tmdb = {
         .slice(0, 4)
         .map((c) => ({ id: c.id, name: c.name, job: c.job ?? '' })),
       trailerKey: trailer?.key ?? null,
+      /* From the same answer. One in a language has the title printed on it: the page already says the title. */
+      secondBackdrop: r.images?.backdrops?.find((b) => !b.iso_639_1 && b.file_path !== r.backdrop_path)?.file_path ?? null,
       certification,
       countries: (r.production_countries ?? []).map((c) => countryName(c)).slice(0, 2),
       networks: (r.networks ?? r.production_companies ?? []).map((n) => n.name).slice(0, 3),

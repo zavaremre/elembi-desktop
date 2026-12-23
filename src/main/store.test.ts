@@ -48,6 +48,14 @@ describe('the titles watched to the end', () => {
     expect(store.progress().map((entry) => entry.key)).toEqual(['vod:1'])
   })
 
+  it('gives the same titles with their times, the last one first, for a series’ episodes', () => {
+    store.saveProgress({ ...row('series:9', 98), kind: 'series' })
+    const titles = store.finishedTitles()
+    expect(titles.map((entry) => entry.key).sort()).toEqual(store.finished().sort())
+    expect(titles[0].updated).toBeGreaterThanOrEqual(titles[titles.length - 1].updated)
+    expect(titles[0]).not.toHaveProperty('markedByHand')
+  })
+
   it('counts a title marked watched', () => {
     store.saveProgress(row('vod:4', 10))
     store.markWatched('vod:4')
@@ -195,6 +203,27 @@ describe('the watch history', () => {
     store.saveProgress(row('vod:twice', 100))
     store.clearHistory()
     expect(store.finished()).toEqual([])
+  })
+
+  it('marks a film watched that was never played here, and forgets it when the mark is taken back', () => {
+    const mark = { key: 'vod:new', kind: 'vod' as const, id: 9, title: 'Yeni', image: null, duration: 5400 }
+    store.markWatched('vod:new')
+    expect(store.finished()).toEqual([])
+    expect(store.markWatched('vod:new', mark)).toEqual([])
+    expect(store.finished()).toEqual(['vod:new'])
+    expect(titles()).toEqual([])
+    store.unmarkWatched('vod:new')
+    expect(store.finished()).toEqual([])
+  })
+
+  it('gives a half-watched title its place back when the mark is taken back', () => {
+    const mark = { key: 'vod:half', kind: 'vod' as const, id: 1, title: 'x', image: null, duration: 100 }
+    store.saveProgress(row('vod:half', 40))
+    expect(store.markWatched('vod:half', mark)).toEqual([])
+    store.markWatched('vod:half', mark)
+    expect(store.unmarkWatched('vod:half').map((entry) => [entry.key, entry.position])).toEqual([['vod:half', 40]])
+    expect(store.finished()).toEqual([])
+    expect(store.progress()[0]).not.toHaveProperty('positionBefore')
   })
 
   it('writes nothing while it is switched off, and shows nothing kept earlier', () => {
