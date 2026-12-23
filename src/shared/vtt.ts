@@ -7,13 +7,13 @@
 const CUE_TIMES = /^((?:\d{2}:)?\d{2}:\d{2}\.\d{3})\s*-->\s*((?:\d{2}:)?\d{2}:\d{2}\.\d{3})(.*)$/
 
 function stamp(total: number): string {
-  const clamped = Math.max(0, total)
-  const h = Math.floor(clamped / 3600)
-  const m = Math.floor((clamped % 3600) / 60)
-  const s = Math.floor(clamped % 60)
-  const ms = Math.round((clamped % 1) * 1000)
+  /* Rounded before it is split: a rounded-up 999.6 would otherwise be written as four digits, which no reader takes. */
+  const clamped = Math.max(0, Math.round(total * 1000))
+  const h = Math.floor(clamped / 3_600_000)
+  const m = Math.floor((clamped % 3_600_000) / 60_000)
+  const s = Math.floor((clamped % 60_000) / 1000)
   const pad = (n: number, width = 2): string => String(n).padStart(width, '0')
-  return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(ms, 3)}`
+  return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(clamped % 1000, 3)}`
 }
 
 export function parseStamp(value: string): number {
