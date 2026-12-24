@@ -94,6 +94,9 @@ export interface NowNext {
   progress: number
 }
 
+/** A source the sports feed asks to be named with where its listings are shown. */
+export type FeedCredit = { name: string; url: string }
+
 /** Sport channels mark tape-delayed and highlight programmes; a fixture carries that state. */
 export type FixtureTag = 'live' | 'scheduled' | 'replay' | 'highlights'
 

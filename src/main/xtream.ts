@@ -1,7 +1,7 @@
 import { preferBroadcasts, withReplayTiers } from './broadcastOrder'
 import { config, patchConfig, savedAccount } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
-import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
+import { feedReadAt, feedReadAts, fixtureReadAt, joinCredits, parseFeedCredits, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
 import { MATCH_WINDOW_BACK_MS, readGuide } from './guideMatches'
 import { trustedGuides, withChannelCopies } from './channelGuides'
 import { eventChannelMatches, withEventMatches } from './eventChannels'
@@ -24,7 +24,7 @@ import { clearCache, getJson } from './http'
 import { guide, guideStatus, refreshGuide, resetGuide, settledGuideStatus } from './xmltv'
 import { holdAccount } from './instanceLock'
 import { cachedSeriesInfo, forgetSeriesInfo, saveSeriesInfo } from './seriesInfoCache'
-import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
+import type { Channel, EpgEntry, FeedCredit, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
 import { heldBackError, isSavedAccount, lineHealth, lineHealthOf, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
 import { isLoginCut, LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
@@ -236,9 +236,9 @@ async function loadSeries(): Promise<VodItem[]> {
 const FEED_TTL_MS = 3 * 60_000
 const FEED_TIMEOUT_MS = 8_000
 
-/** A round's answer: the days' fixtures and the channels' own listings (officialSchedule.ts). */
-type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[] }
-const NO_FEED: FeedDay = { fixtures: [], schedule: [] }
+/** A round's answer: the days' fixtures, the channels' own listings (officialSchedule.ts) and the sources to name for them. */
+type FeedDay = { fixtures: FeedFixture[]; schedule: ScheduleEntry[]; credits: FeedCredit[] }
+const NO_FEED: FeedDay = { fixtures: [], schedule: [], credits: [] }
 
 /** The last round in which every day answered; one the same object while nothing new came, so its reading is kept. */
 let lastFeed: { key: string; feed: FeedDay } | null = null
@@ -265,14 +265,16 @@ async function feedFixtures(): Promise<FeedDay> {
       }
     }
     const schedule = joinSchedules(days.map((day) => parseFeedSchedule(day)))
-    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()] }
+    const credits = joinCredits(days.map((day) => parseFeedCredits(day)))
+    const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()], credits }
     const key = [
       // A game at hand also by when it was read: the same word read again ("not begun") is news.
       ...feed.fixtures.map(
         (f) =>
           `${f.id}:${f.state}:${f.clock ?? ''}:${f.score?.home ?? ''}-${f.score?.away ?? ''}:${f.state !== 'post' && f.readAt !== undefined && f.readAt >= f.start ? f.readAt : ''}`
       ),
-      ...schedule.keys()
+      ...schedule.keys(),
+      ...credits.map((credit) => `${credit.name} ${credit.url}`)
     ].join('|')
     if (lastFeed?.key !== key) lastFeed = { key, feed }
   } catch (error) {
@@ -663,6 +665,11 @@ export const xtream = {
       working = null
     })
     return (await working).slice(0, max)
+  },
+
+  /** The sources the last read listings ask to be named with; kept as long as those listings are. */
+  matchCredits(): FeedCredit[] {
+    return lastFeed?.feed.credits ?? []
   },
 
   async vod(): Promise<VodItem[]> {

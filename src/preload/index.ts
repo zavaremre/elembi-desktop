@@ -10,6 +10,7 @@ import type {
   EpgEntry,
   Favorite,
   FavoritesChange,
+  FeedCredit,
   FranchiseQuery,
   Genre,
   LineHealth,
@@ -106,6 +107,8 @@ const api = {
     /** The XMLTV guide only: never a request to the panel, so it can follow the pointer. */
     guide: (id: number, limit?: number) => call<EpgEntry[]>('iptv:guide', id, limit),
     matches: () => call<Match[]>('iptv:matches'),
+    /** The sources to name for the listings the matches were last read from: never a request. */
+    matchCredits: () => call<FeedCredit[]>('iptv:matchCredits'),
     /** The kept guide's age and state, or [settled], once a download under way has ended: never a request. */
     guideStatus: (settled?: boolean) => call<GuideStatus>('iptv:guideStatus', settled),
     /** Downloads the guide again, at most once each GUIDE_GAP_MS and never while the line is held; the state after it. */

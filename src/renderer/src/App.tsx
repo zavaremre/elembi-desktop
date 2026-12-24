@@ -983,6 +983,7 @@ export function App(): React.JSX.Element {
             hasFailed={data.matches.error !== null && !data.matches.data}
             reminders={reminders}
             teamBadges={data.teamBadges}
+            credits={data.matchCredits.data ?? []}
             onPlayMatch={playMatch}
             onPlayChannel={playChannel}
             onSeeChannels={openSportChannels}

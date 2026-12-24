@@ -1,4 +1,4 @@
-import type { MatchClock, Sport } from '../shared/types'
+import type { FeedCredit, MatchClock, Sport } from '../shared/types'
 
 /**
  * The day's real fixtures: which matches exist, when they start and whether
@@ -72,9 +72,12 @@ const DAY_MS = 24 * 3600_000
 /** The Turkish day a time falls on, as the feed names it: "2026-12-24". */
 export const turkishDay = (at: number): string => new Date(at + TURKEY_OFFSET_MS).toISOString().slice(0, 10)
 
-/** Every sport's fixtures of the Turkish day of the given time. */
+/**
+ * Every sport's fixtures of the Turkish day of the given time. It says that this app names the sources that ask for
+ * it (parseFeedCredits): without that, the Worker leaves their listings out.
+ */
 export function sportsFeedUrl(at: number): string {
-  return `${SPORTS_FEED_URL}/fixtures?date=${turkishDay(at)}`
+  return `${SPORTS_FEED_URL}/fixtures?date=${turkishDay(at)}&credits=1`
 }
 
 /**
@@ -127,6 +130,29 @@ export function parseFeedFixtures(body: unknown): FeedFixture[] {
     })
   }
   return fixtures
+}
+
+const CREDITS_MAX = 5
+const CREDIT_NAME_MAX = 40
+
+/** The sources a day's answer asks to be named with, each once; one without a short name and an https page is ignored. */
+export function parseFeedCredits(body: unknown): FeedCredit[] {
+  if (!isObject(body)) return []
+  const credits = new Map<string, FeedCredit>()
+  for (const item of array(body.credits)) {
+    if (!isObject(item)) continue
+    const name = text(item.name)?.trim()
+    const url = httpsUrl(item.url)
+    if (!name || name.length > CREDIT_NAME_MAX || /\p{C}/u.test(name) || !url || credits.has(name)) continue
+    credits.set(name, { name, url })
+  }
+  return [...credits.values()].slice(0, CREDITS_MAX)
+}
+
+/** The days' sources in one line, each once. */
+export function joinCredits(days: readonly FeedCredit[][]): FeedCredit[] {
+  const byName = new Map(days.flat().map((credit) => [credit.name, credit]))
+  return [...byName.values()].slice(0, CREDITS_MAX)
 }
 
 const countryCode = (value: unknown): string | null => {

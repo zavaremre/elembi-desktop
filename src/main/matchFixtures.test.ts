@@ -628,11 +628,11 @@ describe('the desktop guide', () => {
 
 describe('the sports feed', () => {
   it('asks for the day in Turkish time', () => {
-    expect(sportsFeedUrl(Date.UTC(2026, 11, 10, 22, 30))).toMatch(/fixtures\?date=2026-12-11$/)
+    expect(sportsFeedUrl(Date.UTC(2026, 11, 10, 22, 30))).toMatch(/fixtures\?date=2026-12-11&credits=1$/)
   })
 
   it("reads yesterday's, today's and tomorrow's lists", () => {
-    expect(sportsFeedUrls(Date.UTC(2026, 11, 10, 22, 30)).map((url) => url.slice(-10))).toEqual([
+    expect(sportsFeedUrls(Date.UTC(2026, 11, 10, 22, 30)).map((url) => new URL(url).searchParams.get('date'))).toEqual([
       '2026-12-10',
       '2026-12-11',
       '2026-12-12'

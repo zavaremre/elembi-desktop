@@ -57,6 +57,7 @@ function stubBridge(popular: TmdbItem[]): { detail: ReturnType<typeof vi.fn>; se
     iptv: {
       channels: none,
       matches: none,
+      matchCredits: none,
       vod: async () => CATALOGUE,
       series: none,
       status: async () => ({ ok: true }),

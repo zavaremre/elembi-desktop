@@ -250,6 +250,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
   'sport.row.next': 'Coming up',
   'sport.moreChannels': '+{n} {n|channel|channels}',
   'sport.filter.label': 'Filter matches',
+  'sport.source': 'Source:',
   'sport.replays.none': 'The guide has no replays.',
   'sport.replays.aired': 'Aired live {time}',
   'sport.replays.airedYesterday': 'Aired live yesterday {time}',

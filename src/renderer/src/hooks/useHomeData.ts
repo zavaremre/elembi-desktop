@@ -11,6 +11,7 @@ import type { TitleGroups } from '@/lib/titleGroups'
 import { withoutAdult } from '@/lib/adult'
 import type {
   Channel,
+  FeedCredit,
   Genre,
   Match,
   NowNext,
@@ -37,6 +38,8 @@ export interface HomeData {
   movies: AsyncState<TmdbItem[]>
   series: AsyncState<TmdbItem[]>
   matches: AsyncState<Match[]>
+  /** The sources the matches' listings ask to be named with. */
+  matchCredits: AsyncState<FeedCredit[]>
   /** What mixed places may show: without adult entries until the viewer says they are over 18. */
   channels: AsyncState<Channel[]>
   vod: AsyncState<VodItem[]>
@@ -136,6 +139,8 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
     }
   }, [])
   const matches = useAsync(() => window.elembi.iptv.matches(), [nonce, matchTick])
+  /* Read after the matches, whose listings they are for; without them the page only lacks its line. */
+  const matchCredits = useAsync(() => window.elembi.iptv.matchCredits(), [matches.data])
   const allVod = useAsync(() => window.elembi.iptv.vod(), [nonce])
   const allSeries = useAsync(() => window.elembi.iptv.series(), [nonce])
   /* Filtered once per list and answer, so every row below reads the same arrays. */
@@ -293,6 +298,7 @@ export function useHomeData(adultConfirmed: boolean, heroActive: boolean): HomeD
     movies: { ...movies, data: playableMovies },
     series: { ...series, data: playableSeries },
     matches,
+    matchCredits,
     channels,
     vod,
     providerSeries,

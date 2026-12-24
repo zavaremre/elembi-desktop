@@ -12,6 +12,7 @@ import { MatchLine, type MatchCards } from '@/components/sports/MatchLine'
 import { MatchList } from '@/components/sports/MatchList'
 import { NextMatches } from '@/components/sports/NextMatches'
 import { SPORT_ART } from '@/components/sports/sportArt'
+import { SportCredits } from '@/components/sports/SportCredits'
 import { SportSection } from '@/components/sports/SportSection'
 import { SportSkeleton } from '@/components/sports/SportSkeleton'
 import { SPORT_LABEL } from '@/hooks/useCompetitionLabel'
@@ -22,7 +23,7 @@ import { useViewportWidth } from '@/hooks/useViewportWidth'
 import { sportChannelRow } from '@/lib/liveGroups'
 import { boardColumns, inBoardOrder, type BoardEntry } from '@/lib/sportBoard'
 import { isAllEvening, type SportView } from '@/lib/sportPage'
-import type { Channel, Match, Sport } from '@shared/types'
+import type { Channel, FeedCredit, Match, Sport } from '@shared/types'
 
 /** How often the page moves on: a game goes live at kick-off and leaves at the final whistle. */
 const CLOCK_MS = 30_000
@@ -39,6 +40,8 @@ interface SportsPageProps {
   hasFailed: boolean
   reminders: Reminders
   teamBadges: Map<string, string>
+  /** The sources the listings ask to be named with. */
+  credits: FeedCredit[]
   onPlayMatch: (match: Match) => void
   onPlayChannel: (channel: Channel) => void
   /** Opens Live TV on its sport channels. */
@@ -52,7 +55,7 @@ interface SportsPageProps {
  * main process reads: opening the page or going through it asks the panel for nothing.
  */
 export function SportsPage(props: SportsPageProps): React.JSX.Element {
-  const { matches, channels, loading, hasFailed, reminders, teamBadges, onPlayMatch, onPlayChannel, onSeeChannels, onRetry } = props
+  const { matches, channels, loading, hasFailed, reminders, teamBadges, credits, onPlayMatch, onPlayChannel, onSeeChannels, onRetry } = props
   const t = useT()
   const locale = useLocale()
   const now = useNow(CLOCK_MS)
@@ -135,6 +138,7 @@ export function SportsPage(props: SportsPageProps): React.JSX.Element {
           )}
         </div>
         {channelRow}
+        <SportCredits credits={credits} />
       </main>
     )
   }
@@ -262,6 +266,7 @@ export function SportsPage(props: SportsPageProps): React.JSX.Element {
       </div>
 
       {board.view === 'today' ? today : list}
+      <SportCredits credits={credits} />
       <ChannelsMenu open={menu} onPlay={handlePlay} onClose={() => setMenu(null)} />
     </main>
   )

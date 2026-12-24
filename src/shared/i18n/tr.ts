@@ -253,6 +253,7 @@ export const tr = {
   'sport.row.next': 'Sıradaki maçlar',
   'sport.moreChannels': '+{n} kanal',
   'sport.filter.label': 'Maçları süz',
+  'sport.source': 'Kaynak:',
   'sport.replays.none': 'Rehberde tekrar yayın yok.',
   'sport.replays.aired': 'Canlısı {time}',
   'sport.replays.airedYesterday': 'Canlısı dün {time}',

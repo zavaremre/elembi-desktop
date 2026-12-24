@@ -263,6 +263,7 @@ function registerIpc(): void {
   on('iptv:epg', (id: number, limit?: number) => xtream.epg(id, limit))
   on('iptv:guide', (id: number, limit?: number) => xtream.epg(id, limit, false))
   on('iptv:matches', () => xtream.matches())
+  on('iptv:matchCredits', () => xtream.matchCredits())
   on('iptv:guideStatus', (settled: unknown) => xtream.guideStatus(settled === true))
   on('iptv:refreshGuide', () => xtream.refreshGuide())
   /* The lists the pages ask for anyway also go to the genre filler, which asks TMDB and never the panel. */

@@ -70,6 +70,7 @@ const show = (matches: Match[], props: Partial<Props> = {}, lang: 'tr' | 'en' = 
           hasFailed={false}
           reminders={{ has: () => false, toggle }}
           teamBadges={new Map()}
+          credits={[]}
           {...calls}
           {...props}
         />
@@ -276,5 +277,31 @@ describe('SportsPage', () => {
     expect(within(feature()).getByText('67 min')).toBeTruthy()
     expect(within(feature()).getByRole('button', { name: 'Watch on Saha 1' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Tonight' })).toBeTruthy()
+  })
+
+  describe('the line of its sources', () => {
+    const CREDITS = [
+      { name: 'Kaynak Bir', url: 'https://bir.example' },
+      { name: 'Kaynak İki', url: 'https://iki.example' }
+    ]
+    const line = (name: string): HTMLElement | null => screen.getByRole('link', { name }).closest('p')
+
+    it('names them at the page’s end, each a link to its page', () => {
+      show([LIVE, replay('Bant', at(20, 15))], { credits: CREDITS })
+      expect(line('Kaynak Bir')?.textContent).toBe('Kaynak: Kaynak Bir, Kaynak İki')
+      expect(screen.getByRole('link', { name: 'Kaynak İki' }).getAttribute('href')).toBe('https://iki.example')
+      expect(screen.getAllByRole('list').every((list) => list.compareDocumentPosition(line('Kaynak Bir') as Node) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+      cleanup()
+      show([LIVE], { credits: CREDITS.slice(0, 1) }, 'en')
+      expect(line('Kaynak Bir')?.textContent).toBe('Source: Kaynak Bir')
+    })
+
+    it('is there with no game to show, and gone without a source', () => {
+      show([], { credits: CREDITS })
+      expect(line('Kaynak Bir')).toBeTruthy()
+      cleanup()
+      show([LIVE])
+      expect(screen.queryByText(/Kaynak:/)).toBeNull()
+    })
   })
 })
