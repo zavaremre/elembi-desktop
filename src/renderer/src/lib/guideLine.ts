@@ -11,7 +11,7 @@ export interface GuideLine {
   canRefresh: boolean
 }
 
-const whenOf = (at: number, t: Translate): string => `${matchDay(at, t)} ${clock(at)}`
+const whenOf = (at: number, now: number, t: Translate): string => `${matchDay(at, t, now)} ${clock(at)}`
 
 /** Settings' "Yayın akışı" row. A refresh that would send nothing is not offered; the note says from when it is. */
 export function guideLine(status: GuideStatus, now: number, t: Translate): GuideLine {
@@ -20,7 +20,7 @@ export function guideLine(status: GuideStatus, now: number, t: Translate): Guide
   const canRefresh = canAskGuide(askableAt, now)
   const isCurrent = fetchedAt !== null && endsAt !== null && endsAt > now
   let value = t('set.guide.none')
-  if (isCurrent) value = whenOf(fetchedAt, t)
+  if (isCurrent) value = whenOf(fetchedAt, now, t)
   else if (fetchedAt !== null) value = t('set.guide.stale')
 
   return { value, note: noteOf(status, now, isCurrent, t), isCurrent, canRefresh }

@@ -40,8 +40,8 @@ function startOfDay(ms: number): number {
  * elapsed: a match at 01:00 is tomorrow's even though it is three hours away,
  * and the guide this reads covers from four hours back to thirty ahead.
  */
-export function matchDay(ms: number, t: Translate): string {
-  const days = Math.round((startOfDay(ms) - startOfDay(Date.now())) / 86_400_000)
+export function matchDay(ms: number, t: Translate, now = Date.now()): string {
+  const days = Math.round((startOfDay(ms) - startOfDay(now)) / 86_400_000)
   if (days === 0) return t('time.today')
   if (days === 1) return t('time.tomorrow')
   if (days === -1) return t('time.yesterday')
