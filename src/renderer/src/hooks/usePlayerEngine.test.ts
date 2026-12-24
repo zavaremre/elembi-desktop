@@ -176,6 +176,148 @@ describe('usePlayerEngine with a remuxed file', () => {
   })
 })
 
+describe('usePlayerEngine when a new place cannot be opened', () => {
+  /* Two dubs and a subtitle, so what the viewer chose can be told from the defaults. */
+  const DUBBED: MediaProbe = {
+    ...REMUXED,
+    subtitles: [{ order: 0, language: 'eng', title: null, codec: 'subrip', text: true }],
+    audio: [
+      { order: 0, language: 'tur', title: null, codec: 'ac3', channels: 6, playable: false },
+      { order: 1, language: 'eng', title: null, codec: 'ac3', channels: 6, playable: false }
+    ]
+  }
+
+  /** A title playing from its start, with ten minutes of it ready in the element. */
+  async function playing() {
+    media.probe.mockResolvedValue(DUBBED)
+    const hook = setup()
+    await waitFor(() => expect(hook.result.current.timeline).not.toBeNull())
+    await waitFor(() => expect(hook.result.current.preparing).toBe(false))
+    Object.defineProperty(hook.video, 'seekable', { value: { length: 1, start: () => 0, end: () => 600 } })
+    media.startHls.mockClear()
+    return hook
+  }
+
+  afterEach(() => {
+    media.probe.mockImplementation(async () => REMUXED)
+  })
+
+  it('tries again at the place asked for, with the same audio and subtitle', async () => {
+    const { result } = await playing()
+    act(() => result.current.setAudioTrack(1))
+    await waitFor(() => expect(result.current.audioTrack).toBe(1))
+    act(() => result.current.setEmbeddedTrack(0))
+    await waitFor(() => expect(result.current.preparing).toBe(false))
+
+    media.startHls.mockRejectedValueOnce(new Error('line busy'))
+    act(() => result.current.timeline?.seek(3000))
+    await waitFor(() => expect(result.current.error).toBe('line busy'))
+
+    media.startHls.mockClear()
+    act(() => result.current.retry())
+    await waitFor(() => expect(media.startHls).toHaveBeenCalled())
+    expect(media.startHls.mock.calls).toEqual([[REMUXED_URL, 1, 3000, DUBBED.subtitles[0]]])
+    await waitFor(() => expect(result.current.timeline?.offset).toBe(3000))
+    expect(result.current.error).toBeNull()
+    expect(result.current.audioTrack).toBe(1)
+    expect(result.current.embeddedTrack).toBe(0)
+  })
+
+  it('tries a refused audio switch again with that audio', async () => {
+    const { result, video } = await playing()
+    video.currentTime = 95
+    media.startHls.mockRejectedValueOnce(new Error('line busy'))
+    act(() => result.current.setAudioTrack(1))
+    await waitFor(() => expect(result.current.error).toBe('line busy'))
+    media.startHls.mockClear()
+    act(() => result.current.retry())
+    await waitFor(() => expect(media.startHls).toHaveBeenCalled())
+    expect(media.startHls).toHaveBeenLastCalledWith(REMUXED_URL, 1, 95, null)
+  })
+
+  it('tries again where the picture stopped when no place was asked for', async () => {
+    const { result, video } = await playing()
+    video.currentTime = 95
+    act(() => hlsEvents.get('e')?.('e', { fatal: true, type: 'other' }))
+    expect(result.current.error).toBe('err.localFailed')
+    act(() => result.current.retry())
+    await waitFor(() => expect(media.startHls).toHaveBeenCalled())
+    expect(media.startHls).toHaveBeenLastCalledWith(REMUXED_URL, 0, 95, null)
+  })
+
+  it('takes the failure away once a newer place opens', async () => {
+    const { result } = await playing()
+    media.startHls.mockRejectedValueOnce(new Error('line busy'))
+    iptv.lineUsage.mockResolvedValueOnce({ verdict: 'full', others: 1, max: 1 } as never)
+    act(() => result.current.timeline?.seek(3000))
+    await waitFor(() => expect(result.current.lineFull).not.toBeNull())
+    act(() => result.current.timeline?.seek(3600))
+    await waitFor(() => expect(result.current.error).toBeNull())
+    expect(result.current.lineFull).toBeNull()
+  })
+
+  it('does not take a place from one title to the next', async () => {
+    const { result, rerender } = await playing()
+    media.startHls.mockRejectedValueOnce(new Error('line busy'))
+    act(() => result.current.timeline?.seek(3000))
+    await waitFor(() => expect(result.current.error).toBe('line busy'))
+    media.startHls.mockClear()
+    rerender({ force: false, url: 'http://panel/movie/u/p/2.mkv' })
+    await waitFor(() => expect(media.startHls).toHaveBeenCalled())
+    expect(media.startHls).toHaveBeenLastCalledWith('http://panel/movie/u/p/2.mkv', 0, 0, null)
+  })
+})
+
+describe('usePlayerEngine while a new place is on its way', () => {
+  /** A title whose next session has been asked for and not come yet. */
+  async function goingTo(seconds: number) {
+    const hook = setup()
+    await waitFor(() => expect(hook.result.current.timeline).not.toBeNull())
+    await waitFor(() => expect(hook.result.current.preparing).toBe(false))
+    Object.defineProperty(hook.video, 'seekable', { value: { length: 1, start: () => 0, end: () => 600 } })
+    media.startHls.mockImplementationOnce(() => new Promise(() => undefined))
+    act(() => hook.result.current.timeline?.seek(seconds))
+    media.startHls.mockClear()
+    return hook
+  }
+
+  it('says where the picture is going, then where it is', async () => {
+    const { result, video } = await goingTo(3000)
+    video.currentTime = 40
+    expect(result.current.timeline?.position()).toBe(3000)
+    act(() => result.current.timeline?.seek(3010))
+    await waitFor(() => expect(result.current.preparing).toBe(false))
+    video.currentTime = 5
+    expect(result.current.timeline?.position()).toBe(3015)
+  })
+
+  it('switches the audio at that place', async () => {
+    const { result } = await goingTo(3000)
+    act(() => result.current.setAudioTrack(1))
+    expect(media.startHls).toHaveBeenLastCalledWith(REMUXED_URL, 1, 3000, null)
+    act(() => result.current.setEmbeddedTrack(null))
+    await waitFor(() => expect(result.current.preparing).toBe(false))
+  })
+
+  it('goes back with a new session, not inside the window about to go', async () => {
+    const { result, video } = await goingTo(3000)
+    act(() => result.current.timeline?.seek(120))
+    expect(video.currentTime).toBe(0)
+    expect(media.startHls).toHaveBeenLastCalledWith(REMUXED_URL, 0, 120, null)
+    await waitFor(() => expect(result.current.preparing).toBe(false))
+  })
+
+  it('jumps inside the window again once the picture is there', async () => {
+    const { result, video } = await goingTo(3000)
+    act(() => result.current.timeline?.seek(3000))
+    await waitFor(() => expect(result.current.timeline?.offset).toBe(3000))
+    media.startHls.mockClear()
+    act(() => result.current.timeline?.seek(3100))
+    expect(video.currentTime).toBe(100)
+    expect(media.startHls).not.toHaveBeenCalled()
+  })
+})
+
 describe('usePlayerEngine on a full line', () => {
   it('says the line is taken when the stream is refused and the kept answer agrees', async () => {
     media.probe.mockRejectedValueOnce(new Error('Server returned 602'))

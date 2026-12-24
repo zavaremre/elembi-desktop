@@ -3,13 +3,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePlayerControls } from './usePlayerControls'
+import type { Timeline } from './usePlayerEngine'
 
 const play = vi.fn(() => Promise.resolve())
 const pause = vi.fn()
 
-function Harness(): React.JSX.Element {
+function Harness({ timeline = null }: { timeline?: Timeline | null }): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null)
-  usePlayerControls(videoRef, { isLive: false, enabled: true, timeline: null, menuOpen: false, onExit: vi.fn() })
+  usePlayerControls(videoRef, { isLive: false, enabled: true, timeline, menuOpen: false, onExit: vi.fn() })
   return (
     <>
       <video ref={videoRef} />
@@ -56,5 +57,17 @@ describe('usePlayerControls shortcuts', () => {
     render(<Harness />)
     fireEvent.keyDown(screen.getByLabelText('search'), { key: ' ' })
     expect(toggles()).toBe(0)
+  })
+
+  it('counts every arrow press while a remuxed title is still going to the last place', () => {
+    let place = 1000
+    const seek = vi.fn((seconds: number) => {
+      place = seconds
+    })
+    render(<Harness timeline={{ offset: 900, duration: 7200, position: () => place, seek }} />)
+    for (let press = 0; press < 3; press++) fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    const step = seek.mock.calls[0][0] - 1000
+    expect(step).toBeGreaterThan(0)
+    expect(seek.mock.calls.map(([seconds]) => seconds)).toEqual([1000 + step, 1000 + 2 * step, 1000 + 3 * step])
   })
 })

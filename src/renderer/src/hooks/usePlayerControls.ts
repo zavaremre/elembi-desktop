@@ -113,7 +113,7 @@ export function usePlayerControls(
     (delta: number): void => {
       const video = videoRef.current
       if (!video) return
-      if (timeline) seek(timeline.offset + video.currentTime + delta)
+      if (timeline) seek(timeline.position() + delta)
       else video.currentTime += delta
       wake()
     },

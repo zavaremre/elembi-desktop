@@ -1,9 +1,15 @@
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
+const { spawn, line } = vi.hoisted(() => ({
+  spawn: vi.fn(),
+  line: { free: Promise.resolve() }
+}))
+vi.mock('node:child_process', () => ({ spawn }))
 vi.mock('../transcode', () => ({ FFMPEG: 'ffmpeg', stopHls: vi.fn() }))
+vi.mock('../streamConnection', () => ({ closeStream: vi.fn(), connectionFree: () => line.free }))
 
-const { addressFacing, castArgs, needsVideoEncode, packetGap } = await import('./stream')
+const { addressFacing, castArgs, needsVideoEncode, packetGap, startCastStream, stopCastStream } = await import('./stream')
 
 const base = { src: 'http://panel.example/movie/u/p/1.mkv', start: 0, audioOrder: 1, live: false, encodeVideo: false, client: '192.168.1.40', host: '192.168.1.10' }
 
@@ -72,5 +78,17 @@ describe('a TV joining the transport stream', () => {
     expect(packetGap(0)).toBe(0)
     expect(packetGap(188 * 3)).toBe(0)
     expect(packetGap(188 * 3 + 100)).toBe(88)
+  })
+})
+
+describe('a cast stopped while it waits for the line', () => {
+  it('opens no stream', async () => {
+    let letGo = (): void => undefined
+    line.free = new Promise((resolve) => (letGo = resolve))
+    const start = startCastStream({ ...base, format: 'hls' })
+    stopCastStream()
+    letGo()
+    await expect(start).rejects.toThrow('cancelled')
+    expect(spawn).not.toHaveBeenCalled()
   })
 })

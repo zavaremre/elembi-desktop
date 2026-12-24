@@ -379,6 +379,7 @@ export const tr = {
 
   /* ── playback errors ───────────────────────────────────────────── */
   'err.streamFailed': 'Akış açılamadı. Sağlayıcı bu yayını vermiyor olabilir',
+  'err.streamBusy': 'Sağlayıcı yayını şu an vermiyor. Birkaç saniye sonra yeniden deneyin',
   'err.localFailed': 'Yerel akış açılamadı',
   'err.localStart': 'Yerel akış başlatılamadı',
   'err.playback': 'Oynatma başlatılamadı',
@@ -594,8 +595,6 @@ export const tr = {
 
   'ffmpeg.timeout': '{command} zaman aşımına uğradı',
   'ffmpeg.exited': '{command} {code} ile çıktı',
-  'ffmpeg.crashed': 'ffmpeg beklenmedik şekilde kapandı',
-  'ffmpeg.noPlaylist': 'HLS oturumu zamanında başlamadı',
 
   'subs.pickTitle': 'Altyazı dosyası seç',
   'menu.copy': 'Kopyala',

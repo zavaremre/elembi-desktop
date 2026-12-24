@@ -40,6 +40,8 @@ export interface EngineStats {
 export interface Timeline {
   offset: number
   duration: number
+  /** Where the picture is, or where it is going while a new session is on its way. */
+  position: () => number
   seek: (seconds: number) => void
 }
 
@@ -94,6 +96,14 @@ async function fullLine(): Promise<LineFull | null> {
   return { others: usage.others, max: usage.max }
 }
 
+/** A place in a remuxed title with the tracks it is played with. */
+type Place = {
+  url: string
+  audioOrder: number
+  start: number
+  subtitle: SubtitleTrackInfo | null
+}
+
 const STATS_INTERVAL_MS = 1000
 /** Past this share of the running time a title counts as watched, as in the main process's progress list. */
 const FINISHED_RATIO = 0.96
@@ -130,6 +140,9 @@ export function usePlayerEngine(
   resumeRef.current = resumeAt
   /* Each openLocal call takes a number; an older call that fails after a newer one started says nothing. */
   const openCall = useRef(0)
+  /* What was asked for and has not come yet: a seek that failed is tried again where it was going. */
+  const askedPlace = useRef<Place | null>(null)
+  const retryPlace = useRef<Place | null>(null)
   const [mode, setMode] = useState<PlaybackMode>('native')
   const [levels, setLevels] = useState<QualityLevel[]>([])
   const [currentLevel, setCurrentLevel] = useState(-1)
@@ -164,9 +177,14 @@ export function usePlayerEngine(
       setPreparing(true)
       const call = ++openCall.current
       const superseded = (): boolean => call !== openCall.current
+      const place: Place = { url: sourceRef.current, audioOrder, start, subtitle: chosenSub.current }
+      askedPlace.current = place
       try {
-        const playlist = await window.elembi.media.startHls(sourceRef.current, audioOrder, start, chosenSub.current)
+        const playlist = await window.elembi.media.startHls(place.url, audioOrder, start, place.subtitle)
         if (superseded()) return
+        askedPlace.current = null
+        setError(null)
+        setLineFull(null)
         hlsRef.current?.destroy()
         video.pause()
         video.removeAttribute('src')
@@ -248,6 +266,9 @@ export function usePlayerEngine(
     setCurrentLevel(-1)
     setStats({ level: t('quality.auto'), bitrate: 0, dropped: 0, buffer: 0 })
     openCall.current++
+    const place = retryPlace.current?.url === url ? retryPlace.current : null
+    retryPlace.current = null
+    askedPlace.current = place
 
     if (suspended) {
       setPreparing(false)
@@ -411,7 +432,8 @@ export function usePlayerEngine(
       setEmbedded(usable)
       const wanted = lang === 'tr' ? 'tur' : 'eng'
       const audioLang = info?.audio[0]?.language ?? null
-      const preferred = audioLang === wanted ? null : (usable.find((track) => track.language === wanted) ?? null)
+      const byLanguage = audioLang === wanted ? null : (usable.find((track) => track.language === wanted) ?? null)
+      const preferred = place ? place.subtitle : byLanguage
       chosenSub.current = preferred
       setEmbeddedTrackState(preferred?.order ?? null)
 
@@ -429,7 +451,8 @@ export function usePlayerEngine(
       setAudioTracks(info.audio.map((track, index) => ({ id: track.order, label: audioTrackLabel(track, index, t) })))
       /* Same bounds as the controls use for native files: past ten seconds, short of the end. */
       const resume = resumeRef.current ?? 0
-      await openLocal(0, resume > 10 && resume < info.duration * FINISHED_RATIO ? resume : 0)
+      const start = resume > 10 && resume < info.duration * FINISHED_RATIO ? resume : 0
+      await openLocal(place?.audioOrder ?? 0, place?.start ?? start)
     }
 
     void start()
@@ -475,17 +498,25 @@ export function usePlayerEngine(
     setCurrentLevel(index)
   }, [])
 
+  /*
+   * A new session takes a second or more, and longer when the panel first refuses it. What is pressed meanwhile
+   * counts from the place that is coming; the old picture's place would throw the first request away.
+   */
+  const position = useCallback(
+    (): number => askedPlace.current?.start ?? offset + (videoRef.current?.currentTime ?? 0),
+    [offset, videoRef]
+  )
+
   const setAudioTrack = useCallback(
     (id: number): void => {
       if (mode === 'remux') {
-        const video = videoRef.current
-        void openLocal(id, offset + (video?.currentTime ?? 0))
+        void openLocal(id, position())
         return
       }
       if (hlsRef.current) hlsRef.current.audioTrack = id
       setAudioTrackState(id)
     },
-    [mode, offset, openLocal, videoRef]
+    [mode, position, openLocal]
   )
 
   const setSubtitleTrack = useCallback((id: number): void => {
@@ -503,11 +534,13 @@ export function usePlayerEngine(
       const video = videoRef.current
       const target = Math.max(0, seconds)
       const local = target - offset
-      if (video && local >= 0 && video.seekable.length > 0 && local <= video.seekable.end(video.seekable.length - 1)) {
+      const asked = askedPlace.current
+      /* With a new session on its way the old window is about to go, so a jump inside it would be undone. */
+      if (!asked && video && local >= 0 && video.seekable.length > 0 && local <= video.seekable.end(video.seekable.length - 1)) {
         video.currentTime = local
         return
       }
-      void openLocal(audioTrack, target)
+      void openLocal(asked?.audioOrder ?? audioTrack, target)
     },
     [audioTrack, offset, openLocal, videoRef]
   )
@@ -522,13 +555,19 @@ export function usePlayerEngine(
       chosenSub.current = next
       setEmbeddedTrackState(next?.order ?? null)
       clearCues()
-      const at = offset + (videoRef.current?.currentTime ?? 0)
-      void openLocal(audioTrack, at)
+      void openLocal(askedPlace.current?.audioOrder ?? audioTrack, position())
     },
-    [embedded, audioTrack, offset, openLocal, videoRef, clearCues]
+    [embedded, audioTrack, position, openLocal, clearCues]
   )
 
-  const timeline: Timeline | null = mode === 'remux' ? { offset, duration, seek } : null
+  const retry = (): void => {
+    const start = mode === 'remux' ? position() : 0
+    const reached = start > 0 ? { url, audioOrder: audioTrack, start, subtitle: chosenSub.current } : null
+    retryPlace.current = askedPlace.current ?? reached
+    setAttempt((n) => n + 1)
+  }
+
+  const timeline: Timeline | null = mode === 'remux' ? { offset, duration, position, seek } : null
 
   return {
     mode,
@@ -551,7 +590,7 @@ export function usePlayerEngine(
     setEmbeddedTrack,
     embeddedCues,
     audioLanguage: audioInfo.find((track) => track.order === audioTrack)?.language ?? null,
-    retry: () => setAttempt((n) => n + 1),
+    retry,
     lineFull
   }
 }

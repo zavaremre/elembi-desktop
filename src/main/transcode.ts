@@ -7,6 +7,8 @@ import { randomBytes } from 'node:crypto'
 import { LOCAL_CLOCK_START_S } from '../shared/localClock'
 import type { AudioTrackInfo, MediaProbe, SubtitleTrackInfo } from '../shared/types'
 import { t } from './i18n'
+import { closeStream, connectionFree, pause, REOPEN_PAUSE_MS } from './streamConnection'
+import { isMomentary, streamFailure, streamFailureText, technicalDetail, type StreamFailure } from './streamFailure'
 import { streamInputArgs } from './userAgent'
 import { languageKey } from '../shared/i18n/languages'
 
@@ -125,6 +127,7 @@ interface RawStream {
 
 /** Reads the real track list, which the provider API only half reports. */
 export async function probe(url: string): Promise<MediaProbe> {
+  await connectionFree()
   const text = await run(
     FFPROBE,
     ['-v', 'error', ...streamInputArgs(url), '-print_format', 'json', '-show_format', '-show_streams', url],
@@ -227,18 +230,30 @@ async function ensureServer(): Promise<number> {
 /* ── on-demand HLS session ────────────────────── */
 
 const SEGMENT_SECONDS = 6
+/** For one place asked for, every try at it included. */
 const PLAYLIST_WAIT_MS = 25_000
 const PLAYLIST_POLL_MS = 120
+/**
+ * A stream reopened at another place is now and then refused for a moment: the panel still counts the connection just
+ * closed, or its server stumbles. Asked again after these pauses, and no more than that.
+ */
+const RETRY_PAUSES_MS = [1500, 3000]
+/** ffmpeg goes on writing warnings for as long as a film runs. */
+const KEPT_OUTPUT = 4000
 
 interface HlsSession {
   id: string
   dir: string
   child: ChildProcess
-  src: string
-  audioOrder: number
-  start: number
   /** The one embedded track carried inside this session's stream. */
   subtitle: SubtitleTrackInfo | null
+  /** The player was given its playlist. */
+  isServing: boolean
+  isOver: boolean
+  /** ffmpeg itself could not be started. */
+  hasNotRun: boolean
+  /** The end of what ffmpeg wrote: the reason, when it fails. */
+  output: string
 }
 
 let session: HlsSession | null = null
@@ -249,6 +264,8 @@ let session: HlsSession | null = null
  * deleting these straight away was what cut the sound for exactly that long.
  */
 let retiring: HlsSession | null = null
+/** Goes up with every start and stop: a start that is no longer the newest gives way. */
+let turns = 0
 
 /**
  * The subtitle travels inside the HLS output rather than beside it.
@@ -277,7 +294,8 @@ export function hlsArgs(
 ): string[] {
   return [
     '-nostdin',
-    '-v', 'error',
+    /* At "error" a refused stream is only "5XX"; the number the server gave is a warning. */
+    '-v', 'warning',
     /*
      * Without this the audio is trimmed to the requested position while the video
      * falls back to the preceding keyframe. Measured: audio arrived 6.187s after
@@ -311,7 +329,7 @@ export function hlsArgs(
   ]
 }
 
-function discard(dead: HlsSession | null): void {
+function discard(dead: Pick<HlsSession, 'dir'> | null): void {
   if (!dead) return
   try {
     rmSync(dead.dir, { recursive: true, force: true })
@@ -320,25 +338,78 @@ function discard(dead: HlsSession | null): void {
   }
 }
 
-/** Ends the running session's ffmpeg but leaves its files for the moment. */
-function retire(): HlsSession | null {
-  if (!session) return null
-  session.child.kill('SIGKILL')
-  const dead = session
+/**
+ * Ends the running session's ffmpeg. The files the player is reading stay for the moment; those of a session that was
+ * replaced before it could serve go at once, so the older ones the player still has are not lost to it.
+ */
+function retire(): void {
+  if (!session) return
+  closeStream(session.child)
+  if (session.isServing) {
+    discard(retiring)
+    retiring = session
+  } else discard(session)
   session = null
-  return dead
 }
 
 export function stopHls(): void {
-  discard(retire())
+  turns++
+  retire()
   discard(retiring)
   retiring = null
+}
+
+/** Null when ffmpeg cannot even be tried: no room for its files, or no process to be had. */
+function openSession(
+  src: string,
+  audioOrder: number,
+  start: number,
+  subtitle: SubtitleTrackInfo | null
+): HlsSession | null {
+  const id = randomBytes(8).toString('hex')
+  const dir = join(tmpdir(), `elembi-hls-${id}`)
+  try {
+    mkdirSync(dir, { recursive: true })
+    const child = spawn(FFMPEG, hlsArgs(src, audioOrder, start, dir, subtitle), { stdio: ['ignore', 'ignore', 'pipe'] })
+    const opened: HlsSession = { id, dir, child, subtitle, isServing: false, isOver: false, hasNotRun: false, output: '' }
+    child.on('error', () => {
+      opened.hasNotRun = child.pid === undefined
+    })
+    /* Not 'exit': the reason may still be on its way through the pipe then. */
+    child.on('close', () => {
+      opened.isOver = true
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      opened.output = (opened.output + chunk.toString()).slice(-KEPT_OUTPUT)
+    })
+    return opened
+  } catch (error) {
+    console.warn('[stream] ffmpeg could not be started:', technicalDetail(String(error), src))
+    discard({ dir })
+    return null
+  }
+}
+
+/** Waits for the session's first segment. Null once it is there, the reason when it never comes. */
+async function untilReady(opened: HlsSession, checkTurn: () => void, deadline: number): Promise<StreamFailure | null> {
+  const playlist = join(opened.dir, 'vmain.m3u8')
+  while (Date.now() < deadline) {
+    checkTurn()
+    if (existsSync(playlist) && readFileSync(playlist, 'utf8').includes('#EXTINF')) return null
+    if (opened.hasNotRun) return 'notRun'
+    if (opened.isOver) return streamFailure(opened.output)
+    await pause(PLAYLIST_POLL_MS)
+  }
+  return 'timeout'
 }
 
 /**
  * Writes a growing HLS playlist to a temp directory. Unlike a single pipe this
  * gives the player real segment durations, so seeking inside what has already
  * been produced is instant and exact instead of restarting ffmpeg.
+ *
+ * The stream before it has to be off the line first. The short wait also gathers
+ * quick seeks: only the last place asked for opens a stream.
  */
 export async function startHls(
   src: string,
@@ -346,36 +417,40 @@ export async function startHls(
   start: number,
   subtitle: SubtitleTrackInfo | null = null
 ): Promise<string> {
-  /* Anything left from an earlier switch has served its purpose by now. */
-  discard(retiring)
-  retiring = retire()
+  const turn = ++turns
+  const checkTurn = (): void => {
+    if (turn !== turns) throw new Error('AbortError: session replaced')
+  }
+  const isReopening = session !== null || retiring !== null
+  retire()
+  await Promise.all([connectionFree(), isReopening ? pause(REOPEN_PAUSE_MS) : undefined])
+  checkTurn()
 
-  const id = randomBytes(8).toString('hex')
-  const dir = join(tmpdir(), `elembi-hls-${id}`)
-  mkdirSync(dir, { recursive: true })
-
-  const child = spawn(FFMPEG, hlsArgs(src, audioOrder, start, dir, subtitle), { stdio: ['ignore', 'ignore', 'pipe'] })
-  let stderr = ''
-  child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
-  session = { id, dir, child, src, audioOrder, start, subtitle }
-
-  const playlist = join(dir, 'vmain.m3u8')
   const deadline = Date.now() + PLAYLIST_WAIT_MS
-  while (Date.now() < deadline) {
-    if (session?.id !== id) throw new Error('Oturum iptal edildi')
-    if (existsSync(playlist) && readFileSync(playlist, 'utf8').includes('#EXTINF')) {
+  for (let retries = 0; ; retries++) {
+    const opened = openSession(src, audioOrder, start, subtitle)
+    if (!opened) throw new Error(streamFailureText('notRun'))
+    session = opened
+    const failure = await untilReady(opened, checkTurn, deadline)
+    if (!failure) {
       const port = await ensureServer()
+      checkTurn()
+      opened.isServing = true
       /* This session can serve itself now, so the previous files can go. */
       discard(retiring)
       retiring = null
-      return `http://127.0.0.1:${port}/hls/${id}/master.m3u8`
+      return `http://127.0.0.1:${port}/hls/${opened.id}/master.m3u8`
     }
-    if (child.exitCode !== null) {
-      throw new Error(stderr.trim().split('\n').pop() ?? t('ffmpeg.crashed'))
+
+    console.warn(`[stream] not opened (${failure}):`, technicalDetail(opened.output, src))
+    retire()
+    const wait = RETRY_PAUSES_MS[retries]
+    if (!isMomentary(failure) || wait === undefined || Date.now() + wait >= deadline) {
+      throw new Error(streamFailureText(failure))
     }
-    await new Promise((resolve) => setTimeout(resolve, PLAYLIST_POLL_MS))
+    await pause(wait)
+    checkTurn()
   }
-  throw new Error(t('ffmpeg.noPlaylist'))
 }
 
 

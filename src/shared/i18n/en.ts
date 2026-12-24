@@ -376,6 +376,7 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   /* ── playback errors ───────────────────────────────────────────── */
   'err.streamFailed': 'The stream would not open. The provider may not be serving it',
+  'err.streamBusy': 'The provider is not serving the stream right now. Try again in a few seconds',
   'err.localFailed': 'The local stream would not open',
   'err.localStart': 'The local stream would not start',
   'err.playback': 'Playback would not start',
@@ -590,8 +591,6 @@ export const en: Partial<Record<keyof typeof tr, string>> = {
 
   'ffmpeg.timeout': '{command} timed out',
   'ffmpeg.exited': '{command} exited with {code}',
-  'ffmpeg.crashed': 'ffmpeg shut down unexpectedly',
-  'ffmpeg.noPlaylist': 'The HLS session did not start in time',
 
   'subs.pickTitle': 'Choose a subtitle file',
   'menu.copy': 'Copy',

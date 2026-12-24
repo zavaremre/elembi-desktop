@@ -4,6 +4,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync } from 'n
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { closeStream, connectionFree } from '../streamConnection'
 import { FFMPEG, stopHls } from '../transcode'
 import { streamInputArgs } from '../userAgent'
 import { DLNA_FEATURES, TS_MIME } from './upnp'
@@ -144,12 +145,15 @@ export function castArgs(options: CastStreamOptions, encoder: string | null, dir
 const bare = (address: string | undefined): string => (address ?? '').replace(/^::ffff:/, '')
 
 let running: { child: ChildProcess; server: Server; dir: string } | null = null
+/** Goes up with every stop: a start that was still waiting then gives way. */
+let stops = 0
 
 export function stopCastStream(): void {
+  stops++
   if (!running) return
   const { child, server, dir } = running
   running = null
-  child.kill('SIGKILL')
+  closeStream(child)
   server.closeAllConnections()
   server.close()
   try {
@@ -162,10 +166,13 @@ export function stopCastStream(): void {
 /** Starts ffmpeg and the server the TV reads from. Replaces any earlier cast stream and the player's own. */
 export async function startCastStream(options: CastStreamOptions): Promise<CastStream> {
   stopCastStream()
-  /* One connection to the panel: the player's repackaging stops before this one opens the stream. */
+  const turn = stops
+  /* One connection to the panel: the player's repackaging is off the line before this one opens the stream. */
   stopHls()
+  await connectionFree()
 
   const encoder = options.encodeVideo && options.format === 'hls' ? await h264Encoder() : null
+  if (turn !== stops) throw new Error('cancelled')
   const token = randomBytes(12).toString('hex')
   const dir = join(tmpdir(), `elembi-cast-${token}`)
   mkdirSync(dir, { recursive: true })
