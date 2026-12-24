@@ -54,6 +54,11 @@ describe('liveGroups', () => {
     ])
   })
 
+  it('opens the sport group on beIN SPORTS, wherever the provider lists it', () => {
+    const { home } = build({ channels: [...CHANNELS, channel(12, 'beIN SPORTS 2 HD', '[TR] Spor'), channel(13, 'beIN SPORTS 1 HD', '[TR] Spor')] })
+    expect(listed(home)[0]).toEqual(['Spor', [13, 12, 2, 4]])
+  })
+
   it('gathers other countries under their name, sport included, and leaves a foreign group without a country its own', () => {
     expect(listed(build().foreign)).toEqual([
       ['Almanya', [5, 6]],
@@ -131,5 +136,10 @@ describe('sportChannelRow', () => {
   it('shows a channel listed in several qualities once, as the copy the provider lists first', () => {
     const copies = [channel(1, 'TR: Saha 1 FHD', '[TR] Spor'), channel(2, 'TR: Saha 1 HD', '[TR] Spor'), channel(3, 'TR: Saha 2 HD', '[TR] Spor')]
     expect(sportChannelRow(copies).map((item) => item.id)).toEqual([1, 3])
+  })
+
+  it('starts with beIN SPORTS in the order of its numbers', () => {
+    const bein = [channel(12, 'beIN SPORTS 3 HD', '[TR] Spor'), channel(13, 'beIN SPORTS 1 FHD', '[TR] Spor'), channel(14, 'beIN SPORTS 1 HD', '[TR] Spor')]
+    expect(sportChannelRow([...CHANNELS, ...bein]).map((item) => item.id)).toEqual([13, 12, 2, 4])
   })
 })

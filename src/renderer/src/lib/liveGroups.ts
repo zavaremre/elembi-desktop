@@ -1,7 +1,7 @@
 import { groupCountry } from '@shared/titleTwins'
 import type { Channel } from '@shared/types'
 import { adultGroups } from './adult'
-import { isNoticeGroup, isRealChannel, isSportChannel, shortChannelName } from './channels'
+import { beinSportsFirst, isNoticeGroup, isRealChannel, isSportChannel, shortChannelName } from './channels'
 import { homeCountry, isForeignGroup, withoutCountryLabel } from './liveCategory'
 
 /** One entry of the Live TV page's group list. */
@@ -77,8 +77,8 @@ function foreignGroups(channels: readonly Channel[]): Set<string> {
 }
 
 /**
- * The channels of the Live TV page's sport group for a row of their logos: each once, the copy the provider lists
- * first ("beIN SPORTS 1 HD" and "FHD" are one channel there).
+ * The channels of the Live TV page's sport group for a row of their logos, in the same order: each once, the copy the
+ * provider lists first ("beIN SPORTS 1 HD" and "FHD" are one channel there).
  */
 export function sportChannelRow(channels: readonly Channel[]): Channel[] {
   const real = channels.filter((channel) => isRealChannel(channel.name))
@@ -89,12 +89,13 @@ export function sportChannelRow(channels: readonly Channel[]): Channel[] {
     const name = shortChannelName(channel.name).toLocaleLowerCase('en')
     if (!byName.has(name)) byName.set(name, channel)
   }
-  return [...byName.values()]
+  return beinSportsFirst([...byName.values()])
 }
 
 /**
  * The provider's channels as the Live TV page lists them. The home country's sport channels stand together near the
- * top and are not listed again in their own groups; the provider's notice groups and filler entries are left out.
+ * top, beIN SPORTS first, and are not listed again in their own groups; the provider's notice groups and filler
+ * entries are left out.
  * Until the over-18 answer no adult channel is in any list; a group of nothing else keeps its entry, locked.
  */
 export function liveGroups({ channels, favouriteIds, recentIds, hideAdult, labels }: GroupSource): LiveGroups {
@@ -137,7 +138,7 @@ export function liveGroups({ channels, favouriteIds, recentIds, hideAdult, label
     home: [
       ...own(FAVOURITES_KEY, labels.favourites, favourites),
       ...own(RECENT_KEY, labels.recent, recent),
-      ...own(SPORT_KEY, labels.sport, sport),
+      ...own(SPORT_KEY, labels.sport, beinSportsFirst(sport)),
       ...[...homeLists].map(([name, list]) => ({ key: name, title: titles.get(name) || labels.unnamed, channels: list, isLocked: isLocked(name) }))
     ],
     foreign: [...foreignLists].map(([key, list]) => {

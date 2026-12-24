@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 
 interface ChannelLogoProps {
   name: string
@@ -8,8 +7,6 @@ interface ChannelLogoProps {
   size: number
   /** The parent is already the logo's own safe area inside a larger plate, so the picture fills it. */
   isFramed?: boolean
-  /** Drawn in place of the initials, where the plate stands alone and has to say which channel it is. */
-  fallback?: ReactNode
 }
 
 /**
@@ -23,11 +20,10 @@ interface ChannelLogoProps {
  * read oversized while a padded one read tiny. The plate must be positioned
  * (.plate is).
  */
-export function ChannelLogo({ name, logo, size, isFramed = false, fallback }: ChannelLogoProps): React.JSX.Element {
+export function ChannelLogo({ name, logo, size, isFramed = false }: ChannelLogoProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
 
   if (!logo || failed) {
-    if (fallback) return <>{fallback}</>
     const initials = name
       .split(/\s+/)
       .filter(Boolean)

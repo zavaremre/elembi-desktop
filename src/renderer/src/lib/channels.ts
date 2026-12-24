@@ -10,8 +10,11 @@ export function isRealChannel(name: string): boolean {
   return !NOT_A_CHANNEL.test(name)
 }
 
-/** The TV's sport test (apps/tv-android sport/SportsBoard.kt SPORT_CHANNEL): named, or filed under, sport. */
-const SPORT_CHANNEL = /spor|sport|bein|futbol/i
+/**
+ * The TV's sport test (apps/tv-android sport/SportsBoard.kt SPORT_CHANNEL): named, or filed under, sport. A bare
+ * "beIN" is its sport channel ("beIN 3", "beIN HABER"); beIN MOVIES, SERIES and GURME stay in their own groups.
+ */
+const SPORT_CHANNEL = /spor|sport|futbol|bein(?= ?(?:$|\d|max|haber|f?hd))/i
 
 export function isSportChannel(channel: { name: string; group: string }): boolean {
   return SPORT_CHANNEL.test(channel.group) || SPORT_CHANNEL.test(channel.name)
@@ -63,4 +66,31 @@ export function shortChannelName(name: string): string {
   while (words.length > 1 && SENT_AS.test(words.at(-1) ?? '')) words.pop()
   while (words.length > 1 && SENT_AS.test(words[0] ?? '')) words.shift()
   return words.length ? words.join(' ') : name.trim()
+}
+
+const BEIN_SPORTS = /^bein ?sports?(?!\p{L})/iu
+/** "beIN SPORTS 3", "BEIN SPORT 1HD", "beIN SPORTS MAX 2", and "beIN SPORTS", which is the first one. */
+const BEIN_NUMBERED = /^bein ?sports?(?: ?(max))?(?: ?(\d+)(?:f?hd|uhd|sd|4k)?)?$/i
+/** MAX 1 and 2 follow the numbered ones; the news channel and other extras follow those; other channels come last. */
+const AFTER_NUMBERED = 100
+const AFTER_MAX = 200
+const NOT_BEIN_SPORTS = 300
+
+function beinSportsPlace(name: string): number {
+  const short = shortChannelName(name)
+  if (!BEIN_SPORTS.test(short)) return NOT_BEIN_SPORTS
+  const numbered = BEIN_NUMBERED.exec(short)
+  if (!numbered) return AFTER_MAX
+  return Number(numbered[2] ?? 1) + (numbered[1] ? AFTER_NUMBERED : 0)
+}
+
+/**
+ * Sport channels as the app lists them: beIN SPORTS first, by its number, then the others in the provider's own
+ * order. The broadcaster's film, series and food channels are none of it.
+ */
+export function beinSportsFirst<T extends { name: string }>(channels: readonly T[]): T[] {
+  return channels
+    .map((channel) => ({ channel, place: beinSportsPlace(channel.name) }))
+    .sort((a, b) => a.place - b.place)
+    .map(({ channel }) => channel)
 }

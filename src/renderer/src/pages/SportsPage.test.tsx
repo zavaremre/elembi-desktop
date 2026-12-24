@@ -228,6 +228,13 @@ describe('SportsPage', () => {
     expect(calls.onSeeChannels).toHaveBeenCalled()
   })
 
+  it('names every channel under its logo, as channels of one broadcaster share theirs', () => {
+    show([LIVE])
+    for (const name of ['Saha 1', 'Saha 2']) {
+      expect(within(screen.getByRole('button', { name })).getByText(name)).toBeTruthy()
+    }
+  })
+
   it('says the guide has no games, with the channels still there', () => {
     show([])
     expect(screen.getByText('Rehberde maç yok')).toBeTruthy()
