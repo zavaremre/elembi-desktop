@@ -55,6 +55,15 @@ describe('channelKey', () => {
     expect(channelKey('S SPORT+')).not.toBe(channelKey('S SPORT'))
     expect(channelKey('SMART SPOR')).toBe(channelKey('TR: SPOR SMART HD'))
   })
+
+  it('keeps a first channel’s 1 in the exact key, and changes nothing else of the name', () => {
+    const exact = (name: string): string => channelKey(name, null, true)
+    expect(exact('Tivibu Spor 1')).not.toBe(exact('Tivibu Spor'))
+    expect(exact('TR: TIVIBU SPOR 1 FHD')).toBe(exact('Tivibu Spor 1'))
+    expect(exact('BEIN SPORTS 1 FULL')).not.toBe(exact('TR | beIN Sports'))
+    for (const name of ['Tivibu Spor', 'beIN SPORTS 2', 'S SPORT+', 'TV8,5', 'STAR TV', 'UK: Sky Sports Main Event'])
+      expect(exact(name)).toBe(channelKey(name))
+  })
 })
 
 describe('broadcasterOf', () => {
@@ -133,6 +142,33 @@ describe('the official listings', () => {
     ]
     const official = officialGuide([entry('beIN SPORTS 1', 'Göztepe - Kocaelispor', at(17))], panel)
     expect(official.channels.map((named) => named.id)).toEqual([3, 4])
+  })
+
+  /** The titles each panel channel takes from the listings, by its id. */
+  const titlesOn = (schedule: ScheduleEntry[], panel: PanelChannel[]): Record<number, string[]> => {
+    const official = officialGuide(schedule, panel)
+    return Object.fromEntries(
+      official.channels.map((named) => [named.id, (official.programmes.get(named.epgId ?? '') ?? []).map((programme) => programme.title)])
+    )
+  }
+
+  it('keeps a channel and its numbered first channel apart where the schedule lists both', () => {
+    // 2026-12-24: "Tivibu Spor" and "Tivibu Spor 1" are two channels, and each carried the other's listings.
+    const schedule = [entry('Tivibu Spor', 'Sturm Graz - WSG Tirol', at(12)), entry('Tivibu Spor 1', 'Altach - Salzburg', at(12))]
+    const panel = [channel(1, 'TIVIBU SPOR HD'), channel(2, 'Tivibu Spor 1'), channel(3, 'TR: TIVIBU SPOR 1 FHD'), channel(4, 'Tivibu Spor 2')]
+    expect(titlesOn(schedule, panel)).toEqual({ 1: ['Sturm Graz - WSG Tirol'], 2: ['Altach - Salzburg'], 3: ['Altach - Salzburg'] })
+    expect(officialGuide(schedule, panel).apart).toEqual(new Set([channelKey('Tivibu Spor')]))
+  })
+
+  it('still knows a first channel by its bare name where the schedule lists one of the two', () => {
+    const first = [entry('beIN SPORTS 1', 'Göztepe - Kocaelispor', at(17)), entry('beIN SPORTS 2', 'Brest - Troyes', at(17))]
+    const panel = [channel(1, 'BEIN SPORTS'), channel(2, 'TR: beIN SPORTS 1 ᴴᴰ'), channel(3, 'BEIN SPORTS 2 FHD')]
+    expect(titlesOn(first, panel)).toEqual({ 1: ['Göztepe - Kocaelispor'], 2: ['Göztepe - Kocaelispor'], 3: ['Brest - Troyes'] })
+    expect(officialGuide(first, panel).apart).toEqual(new Set())
+    // The other way round: a list that calls the first channel by its bare name.
+    expect(titlesOn([entry('beIN SPORTS', 'Göztepe - Kocaelispor', at(17))], [channel(1, 'BEIN SPORTS 1 FULL')])).toEqual({
+      1: ['Göztepe - Kocaelispor']
+    })
   })
 })
 

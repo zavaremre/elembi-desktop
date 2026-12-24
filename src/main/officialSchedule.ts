@@ -218,12 +218,13 @@ export function channelCountry(name: string): string | null {
  * A channel's name reduced to what tells it apart, so a broadcaster's and a panel's spelling meet: "TR:
  * beIN SPORTS 1 ᴴᴰ", "BEIN SPORT 1 FHD", "BEIN SPORTS 1HD" and "beIN SPORTS 1" are all "beinspor"; "TV 8.5"
  * and "TV8,5" both "tv85"; "STAR TV" and "STAR" one; "S SPORT+" is "S Sport Plus", not S Sport. A first
- * channel's 1 goes, as panels call beIN SPORTS 1 "beIN SPORTS" too. Another country's channel keeps its
- * country in front ("UK: Sky Sports Main Event" is "uk:skyspormainevent", "ᵁᴷ Sky Sports Main Event HD"
- * too), so a Turkish listing never lands on the Arabic beIN; [country] says it for a name that has lost its
- * tag (the catalogue keeps "AR: beIN SPORTS 1" as "beIN SPORTS 1" with its country beside it).
+ * channel's 1 goes, as panels call beIN SPORTS 1 "beIN SPORTS" too; with [exact] it stays, for a schedule
+ * that lists both ("Tivibu Spor" and "Tivibu Spor 1" are two channels, officialGuide). Another country's
+ * channel keeps its country in front ("UK: Sky Sports Main Event" is "uk:skyspormainevent", "ᵁᴷ Sky Sports
+ * Main Event HD" too), so a Turkish listing never lands on the Arabic beIN; [country] says it for a name that
+ * has lost its tag (the catalogue keeps "AR: beIN SPORTS 1" as "beIN SPORTS 1" with its country beside it).
  */
-export function channelKey(name: string, country?: string | null): string {
+export function channelKey(name: string, country?: string | null, exact = false): string {
   let text = name.replace(SMALL_RUN, (run) => ` ${[...run].map((c) => SMALL_LETTERS[c] ?? '').join('')} `)
   const tagged = channelCountry(text)
   const lead = LEADING_TAG.exec(text)
@@ -234,14 +235,13 @@ export function channelKey(name: string, country?: string | null): string {
   const folded = foldName(text.replace(/\([^)]*\)/g, ' ').replace(/\+/g, ' plus '))
     // A quality word written onto the number: "1HD", "2FHD".
     .replace(/(\d)(hd|fhd|uhd|sd|4k)(?![\p{L}\p{N}])/gu, '$1 $2')
-  const key = folded
+  const spelled = folded
     .split(' ')
     .filter((word) => word && !NOT_THE_CHANNEL.has(word))
     .join('')
     .replace(/sports?/g, 'spor')
-    .replace(/spor1$/, 'spor')
-    // "STAR TV" is "STAR", "BJK TV" "BJK"; not "ATV".
-    .replace(/^(.{2,})tv$/, '$1')
+  // "STAR TV" is "STAR", "BJK TV" "BJK"; not "ATV".
+  const key = (exact ? spelled : spelled.replace(/spor1$/, 'spor')).replace(/^(.{2,})tv$/, '$1')
   const channel = SAME_CHANNEL.reduce((name, [said, kept]) => name.replace(said, kept), key)
   return own ? `${own}:${channel}` : channel
 }
@@ -307,6 +307,11 @@ export type OfficialGuide<C extends PanelChannel = PanelChannel> = {
   programmes: Map<string, EpgEntry[]>
   /** The listed games and the replays listed with both their sides, each once. */
   games: ListedGame<C>[]
+  /**
+   * The channel keys under which the schedule lists two channels, a name and its numbered first channel
+   * ("Tivibu Spor", "Tivibu Spor 1"): neither takes the other's listings, nor is its copy (withChannelCopies).
+   */
+  apart: Set<string>
 }
 
 /**
@@ -315,13 +320,19 @@ export type OfficialGuide<C extends PanelChannel = PanelChannel> = {
  * panel's guide is silent, or where the channel has no guide id at all.
  */
 export function officialGuide<C extends PanelChannel>(schedule: readonly ScheduleEntry[], channels: readonly C[]): OfficialGuide<C> {
-  const byKey = new Map<string, ScheduleEntry[]>()
+  // The listings by their channel's key, and under it by the exact one (a first channel's 1 kept).
+  const byKey = new Map<string, Map<string, ScheduleEntry[]>>()
   for (const entry of schedule) {
     const key = channelKey(entry.channel, entry.country)
-    const list = byKey.get(key)
+    const names = byKey.get(key) ?? new Map<string, ScheduleEntry[]>()
+    byKey.set(key, names)
+    const exact = channelKey(entry.channel, entry.country, true)
+    const list = names.get(exact)
     if (list) list.push(entry)
-    else byKey.set(key, [entry])
+    else names.set(exact, [entry])
   }
+  // Two exact keys under one key: the schedule itself tells a name and its numbered first channel apart.
+  const apart = new Set([...byKey].filter(([, names]) => names.size > 1).map(([key]) => key))
   const named: C[] = []
   const programmes = new Map<string, EpgEntry[]>()
   const games = new Map<ScheduleEntry, ListedGame<C>>()
@@ -329,7 +340,13 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
     // Every channel the provider has, Turkish or not, in one list: its country keeps it apart from
     // another country's channel of the same name.
     if (!mayCarry(channel)) continue
-    const entries = byKey.get(channelKey(channel.name, channel.country))
+    const key = channelKey(channel.name, channel.country)
+    // A first channel's 1 goes only where nothing says otherwise: one name in the schedule is this channel's,
+    // with the 1 or without ("BEIN SPORTS" takes "beIN SPORTS 1"). Two are two channels the schedule itself
+    // tells apart ("Tivibu Spor", "Tivibu Spor 1"), and each takes the listings under its own name only.
+    const entries = apart.has(key)
+      ? byKey.get(key)?.get(channelKey(channel.name, channel.country, true))
+      : byKey.get(key)?.values().next().value
     if (!entries) continue
     const epgId = `${OFFICIAL}${channel.id}`
     const own = { ...channel, epgId }
@@ -353,7 +370,7 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
     }
   }
   for (const game of games.values()) game.channels.sort((a, b) => qualityRank(a.name) - qualityRank(b.name))
-  return { channels: named, programmes, games: [...games.values()] }
+  return { channels: named, programmes, games: [...games.values()], apart }
 }
 
 /**

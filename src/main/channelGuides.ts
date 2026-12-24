@@ -50,20 +50,27 @@ export function trustedGuides<C extends GuideChannel>(
 
 /**
  * Each match with the provider's other copies of its channel among the alternatives ("BEIN SPORTS 1 SD",
- * "beIN SPORTS 1 HD"): a copy without a guide, or with another channel's, still shows the same game.
+ * "beIN SPORTS 1 HD"): a copy without a guide, or with another channel's, still shows the same game. A name
+ * and its numbered first channel are one channel's copies, except under the keys in [apart], where the
+ * broadcasters' schedule lists them as two ("Tivibu Spor", "Tivibu Spor 1"; officialGuide).
  */
 export function withChannelCopies<C extends GuideChannel>(
   matches: readonly Match[],
-  channels: readonly C[]
+  channels: readonly C[],
+  apart: ReadonlySet<string> = new Set()
 ): Match[] {
+  const copyKey = (channel: C): string => {
+    const key = channelKey(channel.name, channel.country)
+    return apart.has(key) ? channelKey(channel.name, channel.country, true) : key
+  }
   const byKey = new Map<string, C[]>()
   for (const channel of channels) {
-    const key = channelKey(channel.name, channel.country)
+    const key = copyKey(channel)
     const list = byKey.get(key)
     if (list) list.push(channel)
     else byKey.set(key, [channel])
   }
-  const keyOf = new Map(channels.map((channel) => [channel.id, channelKey(channel.name, channel.country)]))
+  const keyOf = new Map(channels.map((channel) => [channel.id, copyKey(channel)]))
   return matches.map((match) => {
     const has = new Set([match.channelId, ...(match.alternatives ?? []).map((other) => other.channelId)])
     const copies = [match.channelId, ...(match.alternatives ?? []).map((other) => other.channelId)]

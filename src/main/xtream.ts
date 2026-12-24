@@ -330,7 +330,8 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
                   found.map((entry) => entry.match),
                   events
                 ),
-                channels
+                channels,
+                official.apart
               )
             ),
             channels
@@ -352,7 +353,13 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
     preferBroadcasts(
       mergeSameGames(
         withCompetitions(
-          markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)),
+          markReruns(
+            withChannelCopies(
+              withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events),
+              channels,
+              official.apart
+            )
+          ),
           channels,
           fixtures
         )

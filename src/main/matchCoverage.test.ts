@@ -7,6 +7,7 @@ import type { FeedFixture } from './fixtureFeed'
 import { parseFixture } from './fixtures'
 import { readGuide } from './guideMatches'
 import { checkGuideMatches, matchFixtures } from './matchFixtures'
+import { channelKey } from './officialSchedule'
 import { nearIndex, nearWord, pairedWords, withAliases } from './teamAliases'
 import { teamWords } from './teamNames'
 
@@ -124,6 +125,23 @@ describe('guide ids and channel copies', () => {
     const match = { channelId: 7, channelName: 'BEIN SPORTS 1', alternatives: [] } as unknown as Match
     const copies = [channel(7, 'BEIN SPORTS 1', 'b1'), channel(8, 'BEIN SPORTS 1 SD', null), channel(9, 'BEIN SPORTS 1 FULL', null), channel(10, 'BEIN SPORTS 2', null)]
     expect(withChannelCopies([match], copies)[0]?.alternatives?.map((o) => o.channelId)).toEqual([8, 9])
+  })
+
+  it('takes a name and its numbered first channel for copies, unless the schedule lists them as two', () => {
+    const on = (channelId: number, channelName: string) => ({ channelId, channelName, alternatives: [] }) as unknown as Match
+    const matches = [on(1, 'Tivibu Spor'), on(2, 'Tivibu Spor 1'), on(5, 'BEIN SPORTS')]
+    const panel = [
+      channel(1, 'Tivibu Spor', null),
+      channel(2, 'Tivibu Spor 1', null),
+      channel(3, 'TIVIBU SPOR 1 FHD', null),
+      channel(4, 'TIVIBU SPOR HD', null),
+      channel(5, 'BEIN SPORTS', null),
+      channel(6, 'BEIN SPORTS 1 FULL', null)
+    ]
+    const copies = (apart?: Set<string>) => withChannelCopies(matches, panel, apart).map((m) => m.alternatives?.map((o) => o.channelId))
+    expect(copies()).toEqual([[2, 3, 4], [1, 3, 4], [6]])
+    // officialGuide's `apart`: the schedule lists "Tivibu Spor" and "Tivibu Spor 1", and only "beIN SPORTS 1".
+    expect(copies(new Set([channelKey('Tivibu Spor')]))).toEqual([[4], [3], [6]])
   })
 })
 
