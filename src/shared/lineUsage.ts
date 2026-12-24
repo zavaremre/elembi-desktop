@@ -6,6 +6,8 @@
  * Same rules as the phones and TVs (elembi-mobile packages/core). The panel counts a viewer's own stream too,
  * and keeps counting a closed one for a while, so a snapshot taken while our stream was open, or shortly after
  * it closed, has ours taken off; and a play started shortly after the viewer stopped one here is never held up.
+ * Once a stream has shown its picture here, an answer from before it no longer holds up a play either: the panel
+ * let this device in after giving it, so only a newer answer can say the line is full.
  */
 
 /** An account answer older than this says nothing about who is watching now (the line check's own interval). */
@@ -98,6 +100,11 @@ function justPlayed(streams: readonly OwnStream[], now: number): boolean {
   return streams.some((stream) => stream.closedAt === null || now - stream.closedAt <= OWN_STREAM_GRACE_MS)
 }
 
+/** True when a stream of ours showed its picture after the panel gave this answer. */
+function letInSince(streams: readonly OwnStream[], at: number): boolean {
+  return streams.some((stream) => stream.openedAt >= at)
+}
+
 /**
  * 'full' when other devices hold every connection the line allows, 'free' when one is left, 'unknown' when
  * the answer is missing, too old, or carries no usable limit. An answer older than ten minutes still counts
@@ -120,5 +127,6 @@ export function lineUsageVerdict(
   const others = ours ? Math.max(0, account.activeCons - 1) : account.activeCons
   /* Our own connection is being handed over (zapping, the next episode, play again): the panel may still count it, so nothing is held back. */
   if (moment === 'beforePlay' && justPlayed(ownStreams, now)) return { verdict: 'unknown', others, max }
+  if (moment === 'beforePlay' && letInSince(ownStreams, account.fetchedAt)) return { verdict: 'unknown', others, max }
   return { verdict: others >= max ? 'full' : 'free', others, max }
 }

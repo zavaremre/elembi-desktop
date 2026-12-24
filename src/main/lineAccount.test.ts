@@ -37,6 +37,15 @@ describe('lineAccount', () => {
     expect(lineUsage('beforePlay', NOW)).toEqual({ verdict: 'full', others: 1, max: 1 })
   })
 
+  it('stops asking once a stream has played, until the panel answers again', () => {
+    noteAccountAnswer(FULL, false, NOW - 5 * 60_000)
+    noteOwnStream(true, NOW - 4 * 60_000)
+    noteOwnStream(false, NOW - 2 * 60_000)
+    expect(lineUsage('beforePlay', NOW).verdict).toBe('unknown')
+    noteAccountAnswer({ ...FULL }, false, NOW)
+    expect(lineUsage('beforePlay', NOW).verdict).toBe('full')
+  })
+
   it('opening a stream closes the one before it', () => {
     noteOwnStream(true, NOW - 100_000)
     noteOwnStream(true, NOW - 90_000)

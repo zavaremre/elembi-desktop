@@ -114,7 +114,20 @@ describe('lineUsageVerdict', () => {
   it('counts a stream that opened after the snapshot as not ours to take off', () => {
     const snapshot = account({ fetchedAt: NOW - 200_000 })
     const after = [{ openedAt: NOW - 100_000, closedAt: NOW - 90_000 }]
-    expect(lineUsageVerdict(snapshot, after, NOW, 'beforePlay').verdict).toBe('full')
+    expect(lineUsageVerdict(snapshot, after, NOW, 'afterFailure')).toEqual({ verdict: 'full', others: 1, max: 1 })
+  })
+
+  it('does not ask again once a stream has played here since the answer', () => {
+    const snapshot = account({ fetchedAt: NOW - 200_000 })
+    const played = [{ openedAt: NOW - 190_000, closedAt: NOW - 90_000 }]
+    expect(lineUsageVerdict(snapshot, [], NOW, 'beforePlay').verdict).toBe('full')
+    expect(lineUsageVerdict(snapshot, played, NOW, 'beforePlay').verdict).toBe('unknown')
+  })
+
+  it('asks again when a newer answer says other devices hold the line', () => {
+    const played = [{ openedAt: NOW - 190_000, closedAt: NOW - 90_000 }]
+    const newer = account({ fetchedAt: NOW - 10_000 })
+    expect(lineUsageVerdict(newer, played, NOW, 'beforePlay')).toEqual({ verdict: 'full', others: 1, max: 1 })
   })
 
   it('never takes off below zero', () => {
@@ -122,7 +135,7 @@ describe('lineUsageVerdict', () => {
   })
 
   it('never holds up a play started within 30 s after the viewer stopped one here', () => {
-    const snapshot = account({ fetchedAt: NOW - 60_000, activeCons: 2, maxConnections: 1 })
+    const snapshot = account({ fetchedAt: NOW - 40_000, activeCons: 2, maxConnections: 1 })
     const stopped = [{ openedAt: NOW - 50_000, closedAt: NOW - OWN_STREAM_GRACE_MS }]
     expect(lineUsageVerdict(snapshot, stopped, NOW, 'beforePlay').verdict).toBe('unknown')
     const longAgo = [{ openedAt: NOW - 50_000, closedAt: NOW - OWN_STREAM_GRACE_MS - 1 }]
