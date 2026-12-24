@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { BrowseTitle } from '@/components/BrowseTitle'
 import { GenreChips } from '@/components/GenreChips'
-import { useT, type Key } from '@/i18n'
+import { useLang, useT, type Key } from '@/i18n'
 import { PosterCard } from '@/components/PosterCard'
 import { ProviderFilterSheet } from '@/components/ProviderFilterSheet'
 import { TitleBento } from '@/components/TitleBento'
@@ -23,6 +23,7 @@ import type { BentoList } from '@/lib/bentoLists'
 import { entryKey } from '@/lib/tmdbAtProvider'
 import { poster } from '@/lib/img'
 import { wordmarkFor } from '@/lib/wordmark'
+import { tellsOrigins } from '@shared/origin'
 import type { Genre, Progress, TmdbItem, VodItem } from '@shared/types'
 
 interface ProviderBrowserProps {
@@ -64,10 +65,12 @@ const PAGE_TEXT = {
 
 const GENRE_NOTES: Record<LookupNote['state'], Key> = { active: 'browse.genresPreparing', paused: 'browse.genresPaused' }
 const BUDGET_NOTES: Record<LookupNote['state'], Key> = { active: 'browse.budgetsPreparing', paused: 'browse.budgetsPaused' }
+const ORIGIN_NOTES: Record<LookupNote['state'], Key> = { active: 'browse.originsPreparing', paused: 'browse.originsPaused' }
 
-/** The provider's films, series or one platform's titles, by TMDB's genres, the years, the country and a search. */
+/** The provider's films, series or one platform's titles, by TMDB's genres, the origin, the years, the country and a search. */
 export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod, categories, bento }: ProviderBrowserProps): React.JSX.Element {
   const t = useT()
+  const lang = useLang()
   const [sheetOpen, setSheetOpen] = useState(false)
   const gridTop = useRef<HTMLDivElement>(null)
   const adult = useAdultGate()
@@ -83,6 +86,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
     groups,
     genres,
     hideAdult: !adult.confirmed,
+    hasOrigins: state !== 'off' && tellsOrigins(lang),
     locale: t('locale')
   })
   /* The adult titles are opened only after the over-18 question; "Hayır" leaves the choice as it was. */
@@ -104,7 +108,8 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
   const genreNote = noteText(lookupNote(state, filter.genresKnown), GENRE_NOTES)
   const isByBudget = filter.sort?.field === 'budget'
   const budgetNote = isByBudget ? noteText(lookupNote(state, filter.budgetsKnown), BUDGET_NOTES) : null
-  const note = budgetNote ?? genreNote
+  const originNote = noteText(lookupNote(state, filter.originsKnown), ORIGIN_NOTES)
+  const note = budgetNote ?? (filter.origin ? originNote : null) ?? genreNote
   /*
    * A typed title is also looked up on TMDB, by every name it knows the title
    * by, within what the page and its filters allow: "room" finds the panel's
@@ -239,6 +244,7 @@ export function ProviderBrowser({ title, kind, items, genres, loading, onPlayVod
         sorts={kind === 'vod' && state !== 'off' ? FILM_SORTS : SORTS}
         sortNote={budgetNote}
         genreNote={genreNote}
+        originNote={originNote}
         onSort={handleSort}
         onCategory={handleCategory}
         onClose={() => setSheetOpen(false)}

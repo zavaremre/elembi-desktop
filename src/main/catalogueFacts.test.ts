@@ -14,7 +14,7 @@ let rows: Map<string, FactsRow>
 let looked: string[]
 let budgetsAsked: number[]
 let pushed: CatalogueFactsUpdate[]
-let service: { isDown: boolean; isEnabled: boolean }
+let service: { isDown: boolean; isEnabled: boolean; areOriginsTold: boolean }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
@@ -23,7 +23,7 @@ beforeEach(() => {
   looked = []
   budgetsAsked = []
   pushed = []
-  service = { isDown: false, isEnabled: true }
+  service = { isDown: false, isEnabled: true, areOriginsTold: true }
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -58,6 +58,7 @@ function start(): ReturnType<typeof createCatalogueFacts> {
         year: tmdbId === null ? null : 1999,
         popularity: tmdbId ?? 0,
         posters: {},
+        ...(tmdbId === null ? {} : { originalLanguage: 'tr' }),
         at: Date.now()
       }
       store.put(factsKey(request), row)
@@ -69,6 +70,7 @@ function start(): ReturnType<typeof createCatalogueFacts> {
       return tmdbId * 1000
     },
     isEnabled: () => service.isEnabled,
+    areOriginsTold: () => service.areOriginsTold,
     push: (update) => pushed.push(update)
   })
 }
@@ -163,11 +165,11 @@ describe('createCatalogueFacts', () => {
     facts.offer('vod', [item(1, 'Film 1'), item(2, 'Unknown (2004)')])
     const before = await facts.snapshot()
     expect(before).toMatchObject({ isFull: true, state: 'active' })
-    expect(before.facts['vod-2']).toEqual({ tmdbId: null, genres: null, year: 2004, budget: null })
+    expect(before.facts['vod-2']).toEqual({ tmdbId: null, genres: null, year: 2004, budget: null, originalLanguage: null })
     await pass(9000)
     const { facts: after } = await facts.snapshot()
-    expect(after['vod-1']).toEqual({ tmdbId: 1, genres: [18], year: 1999, budget: null })
-    expect(after['vod-2']).toEqual({ tmdbId: null, genres: [], year: 2004, budget: 0 })
+    expect(after['vod-1']).toEqual({ tmdbId: 1, genres: [18], year: 1999, budget: null, originalLanguage: 'tr' })
+    expect(after['vod-2']).toEqual({ tmdbId: null, genres: [], year: 2004, budget: 0, originalLanguage: '' })
   })
 
   it('sends the page only what changed, together', async () => {
@@ -204,6 +206,39 @@ describe('createCatalogueFacts', () => {
     facts.offer('vod', [item(6, 'Film 5')])
     await pass(12_000)
     expect(budgetsAsked).toEqual([8, 3, 5])
+  })
+
+  describe('titles kept before the language they were made in was', () => {
+    const old = (id: number): FactsRow => ({ tmdbId: id, genres: [18], year: 1999, popularity: id, posters: {}, at: Date.now() })
+    const list = [item(1, 'Unknown one'), item(2, 'Film 2'), item(3, 'Film 3'), item(4, 'Film 4')]
+    beforeEach(() => {
+      rows.set(factsKey({ name: 'Unknown one', kind: 'vod' }), { ...old(1), tmdbId: null })
+      rows.set(factsKey({ name: 'Film 3', kind: 'vod' }), old(3))
+      rows.set(factsKey({ name: 'Film 4', kind: 'vod' }), old(4))
+    })
+
+    it('have it asked for once, after the titles nothing is known of', async () => {
+      const facts = start()
+      facts.offer('vod', list)
+      expect((await facts.snapshot()).facts['vod-4'].originalLanguage).toBeNull()
+      await pass(20_000)
+      expect(looked).toEqual(['Film 2', 'Film 4', 'Film 3'])
+      expect((await facts.snapshot()).facts['vod-4'].originalLanguage).toBe('tr')
+
+      looked = []
+      const next = start()
+      next.offer('vod', list)
+      await pass(20_000)
+      expect(looked).toEqual([])
+    })
+
+    it('are left as they are where no page tells domestic from foreign', async () => {
+      service.areOriginsTold = false
+      const facts = start()
+      facts.offer('vod', list)
+      await pass(20_000)
+      expect(looked).toEqual(['Film 2'])
+    })
   })
 
   it('asks nothing without a TMDB key, and says so', async () => {

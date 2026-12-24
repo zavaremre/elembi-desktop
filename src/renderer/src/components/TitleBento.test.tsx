@@ -154,7 +154,7 @@ describe('TitleBento', () => {
     const search = vi.fn(async (): Promise<TmdbItem[]> => [])
     const detail = vi.fn(async (_kind: string, id: number) => film(id, 'The Newest Film'))
     vi.stubGlobal('elembi', { ...window.elembi, tmdb: { search, detail } })
-    const facts = new Map([[catalogueKey(ITEMS[2]), { tmdbId: 77, genres: [], year: null, budget: null }]])
+    const facts = new Map([[catalogueKey(ITEMS[2]), { tmdbId: 77, genres: [], year: null, budget: null, originalLanguage: null }]])
     render(
       <LanguageProvider lang="en">
         <TitleGroupsContext.Provider value={buildTitleGroups(ITEMS, facts)}>

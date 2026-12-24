@@ -23,6 +23,7 @@ const film = (id: number, title: string, more: Record<string, unknown> = {}): Re
   original_title: title,
   poster_path: `/${id}.jpg`,
   release_date: '2010-05-01',
+  original_language: 'en',
   genre_ids: [18],
   popularity: 3,
   ...more
@@ -36,7 +37,8 @@ describe('findTitle', () => {
       genres: [18],
       year: 2010,
       popularity: 3,
-      poster: '/7.jpg'
+      poster: '/7.jpg',
+      originalLanguage: 'en'
     })
     expect(asked).toHaveLength(1)
     expect(asked[0].params?.include_adult).toBe('false')
@@ -49,7 +51,7 @@ describe('findTitle', () => {
       }
     })
     const found = await findTitle({ name: 'Silver Harbour', kind: 'series' }, 'tr-TR', ask)
-    expect(found).toMatchObject({ tmdbId: 9, genres: [10759], year: 2015, poster: null })
+    expect(found).toMatchObject({ tmdbId: 9, genres: [10759], year: 2015, poster: null, originalLanguage: '' })
   })
 
   it('refuses a namesake of another year, and a near miss', async () => {
@@ -125,7 +127,14 @@ describe('titleByNumber', () => {
   it('reads a known title in the language asked for, in one request', async () => {
     const page = { ...film(7, 'Silver Harbour'), genre_ids: undefined, genres: [{ id: 18, name: 'Drama' }, { id: 35, name: 'Comedy' }] }
     const { ask, asked } = tmdb({ '/movie/7': page })
-    expect(await titleByNumber(7, 'vod', 'en-US', ask)).toEqual({ tmdbId: 7, genres: [18, 35], year: 2010, popularity: 3, poster: '/7.jpg' })
+    expect(await titleByNumber(7, 'vod', 'en-US', ask)).toEqual({
+      tmdbId: 7,
+      genres: [18, 35],
+      year: 2010,
+      popularity: 3,
+      poster: '/7.jpg',
+      originalLanguage: 'en'
+    })
     expect(asked).toEqual([{ path: '/movie/7', params: { language: 'en-US' } }])
   })
 

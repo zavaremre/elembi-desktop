@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { tellsOrigins } from '../shared/origin'
 import type { ArtworkRequest, CatalogueFactsUpdate, TitleFacts, VodItem } from '../shared/types'
 import { createCatalogueFacts, type CatalogueFacts } from './catalogueFacts'
 import { config } from './config'
@@ -48,6 +49,7 @@ function open(): Artwork {
           throw error
         }),
     isEnabled,
+    areOriginsTold: () => tellsOrigins(config().TMDB_LANG),
     push: (update) => {
       for (const listener of listeners) listener(update)
     }

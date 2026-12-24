@@ -7,6 +7,8 @@ import {
   genreFacets,
   genreNames,
   genreProgress,
+  originCounts,
+  originProgress,
   sortTitles,
   titleGenres,
   titleMeta,
@@ -50,7 +52,7 @@ const title = (id: number, patch: Partial<VodItem> = {}): VodItem => ({
 })
 
 const facts = (entries: Record<string, Partial<CatalogueFact>>): FactsByTitle =>
-  new Map(Object.entries(entries).map(([key, fact]) => [key, { tmdbId: null, genres: null, year: null, budget: null, ...fact }]))
+  new Map(Object.entries(entries).map(([key, fact]) => [key, { tmdbId: null, genres: null, year: null, budget: null, originalLanguage: null, ...fact }]))
 
 const ids = (titles: VodItem[]): number[] => titles.map((item) => item.id)
 
@@ -118,6 +120,25 @@ describe('titleYear', () => {
   })
   it('reads an adult title’s from its name, as TMDB is never asked about one', () => {
     expect(titleYear(title(1, { name: 'Örnek (2011)', adult: true }), facts({}), 2026)).toBe(2011)
+  })
+})
+
+describe('originCounts', () => {
+  it('goes by the language a title was made in, and leaves out what has none or is not looked up', () => {
+    const titles = [title(1), title(2), title(3), title(4), title(5)]
+    const known = facts({
+      'vod-1': { originalLanguage: 'tr' },
+      'vod-2': { originalLanguage: 'en' },
+      'vod-3': { originalLanguage: 'fr' },
+      'vod-4': { originalLanguage: '' },
+      'vod-5': {}
+    })
+    expect(originCounts(titles, known, EACH_ITS_OWN)).toEqual({ domestic: 1, foreign: 2 })
+  })
+  it('counts a film’s copies once, and says 0 where there is none', () => {
+    const copies = [title(1, { name: 'Örnek (2021)' }), title(2, { name: 'Örnek 4K (2021)' })]
+    const known = facts({ 'vod-1': { tmdbId: 5, originalLanguage: 'tr' }, 'vod-2': { tmdbId: 5, originalLanguage: 'tr' } })
+    expect(originCounts(copies, known, buildTitleGroups(copies, known))).toEqual({ domestic: 1, foreign: 0 })
   })
 })
 
@@ -202,6 +223,10 @@ describe('progress', () => {
   const known = facts({ 'vod-1': { genres: [DRAMA], budget: 0 }, 'vod-2': { genres: [] }, 'vod-3': {} })
   it('counts a title TMDB does not know as done, and an adult one not at all', () => {
     expect(genreProgress(titles, known)).toEqual({ known: 2, total: 3 })
+  })
+  it('counts a title whose language TMDB does not give as looked up', () => {
+    const languages = facts({ 'vod-1': { originalLanguage: 'tr' }, 'vod-2': { originalLanguage: '' }, 'vod-3': {} })
+    expect(originProgress(titles, languages)).toEqual({ known: 2, total: 3 })
   })
   it('counts a film without a figure as asked for', () => {
     expect(budgetProgress(titles, known)).toEqual({ known: 1, total: 3 })

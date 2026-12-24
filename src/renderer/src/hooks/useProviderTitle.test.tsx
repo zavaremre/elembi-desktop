@@ -14,7 +14,7 @@ const title = (kind: VodItem['kind']): VodItem => ({ id: 5, kind, name: 'Örnek 
 const FILM = title('vod')
 const SERIES = title('series')
 
-const known = (tmdbId: number): CatalogueFact => ({ tmdbId, genres: [], year: null, budget: null })
+const known = (tmdbId: number): CatalogueFact => ({ tmdbId, genres: [], year: null, budget: null, originalLanguage: null })
 const english = (id: number): TmdbItem => ({ id, kind: 'movie', title: 'Sample Work', overview: '', poster: null, backdrop: null, year: '2024', rating: 7, genres: [] })
 
 function stub(): { search: ReturnType<typeof vi.fn>; detail: ReturnType<typeof vi.fn>; seriesInfo: ReturnType<typeof vi.fn> } {

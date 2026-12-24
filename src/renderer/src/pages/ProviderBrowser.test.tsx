@@ -25,7 +25,13 @@ const film = (id: number, patch: Partial<VodItem> = {}): VodItem => ({
   added: id,
   ...patch
 })
-const fact = (genres: number[] | null, year: number | null = null): CatalogueFact => ({ tmdbId: null, genres, year, budget: null })
+const fact = (genres: number[] | null, year: number | null = null, originalLanguage: string | null = ''): CatalogueFact => ({
+  tmdbId: null,
+  genres,
+  year,
+  budget: null,
+  originalLanguage
+})
 
 const FILMS = [
   film(1, { name: 'Uzak Kıyı', rating: 8.1 }),
@@ -48,10 +54,11 @@ interface MountOptions {
   isOver18?: boolean
   items?: VodItem[]
   page?: { kind: 'vod' | 'series' | 'both'; categories?: string[] }
+  lang?: 'tr' | 'en'
 }
 
 /** The page on a store of its own: the facts are held for the app's life, and a test must not see another's. */
-async function mount({ update = {}, isOver18 = false, items = FILMS, page = { kind: 'vod' } }: MountOptions = {}): Promise<{
+async function mount({ update = {}, isOver18 = false, items = FILMS, page = { kind: 'vod' }, lang = 'tr' }: MountOptions = {}): Promise<{
   asked: ReturnType<typeof vi.fn>
 }> {
   vi.stubGlobal('elembi', {
@@ -85,7 +92,7 @@ async function mount({ update = {}, isOver18 = false, items = FILMS, page = { ki
   await act(
     async () =>
       void render(
-        <LanguageProvider lang="tr">
+        <LanguageProvider lang={lang}>
           <AdultGate>
             <Titles>
               <ProviderBrowser title="Filmler" items={items} genres={GENRES} loading={false} onPlayVod={vi.fn()} {...page} />
@@ -305,6 +312,73 @@ describe('ProviderBrowser', () => {
       cleanup()
       await mount({ update: { state: 'off' } })
       expect(within(openSheet()).queryByRole('button', { name: 'Bütçe' })).toBeNull()
+    })
+  })
+
+  describe('domestic and foreign', () => {
+    /* The provider files the first two under the same country: that says whose catalogue they are in, not where they were made. */
+    const MADE = [
+      film(1, { name: 'Uzak Kıyı', country: 'Türkiye' }),
+      film(2, { name: 'Zirve', country: 'Türkiye' }),
+      film(3, { name: 'Bilinmeyen' }),
+      film(4, { name: 'Gece Örneği', adult: true })
+    ]
+    const languages = { 'vod-1': fact([DRAMA], 1994, 'tr'), 'vod-2': fact([COMEDY, DRAMA], 2008, 'en'), 'vod-3': fact([]) }
+    const origins = (sheet: HTMLElement): HTMLElement => within(sheet).getByRole('group', { name: /^Yapım/ })
+    const choose = (sheet: HTMLElement, name: RegExp): void => void fireEvent.click(within(origins(sheet)).getByRole('radio', { name }))
+    const offered = (sheet: HTMLElement): (string | null)[] =>
+      within(origins(sheet))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent ?? null)
+
+    it('lists the titles made in Turkish, and the others, whatever country the provider files them under', async () => {
+      await mount({ items: MADE, update: { facts: languages } })
+      const sheet = openSheet()
+      expect(offered(sheet)).toEqual(['Tümü', 'Yerli1', 'Yabancı1'])
+      choose(sheet, /Yerli/)
+      expect(posters()).toEqual(['Uzak Kıyı'])
+      expect(hasDot()).toBe(true)
+      expect(chips()).toEqual(['Tümü, 1 film', 'Dram, 1 film', 'Yetişkin (18+), 1 film'])
+      choose(sheet, /Yabancı/)
+      expect(posters()).toEqual(['Zirve'])
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Sıfırla' }))
+      expect(posters()).toEqual(['Uzak Kıyı', 'Zirve', 'Bilinmeyen'])
+      expect(hasDot()).toBe(false)
+    })
+
+    it('counts what the other choices leave', async () => {
+      await mount({ items: MADE, update: { facts: languages } })
+      fireEvent.click(chip('Komedi, 1 film'))
+      choose(openSheet(), /Yerli/)
+      expect(posters()).toEqual([])
+      expect(chips()).toEqual(['Tümü, 1 film', 'Dram, 1 film', 'Komedi, 0 film', 'Yetişkin (18+), 1 film'])
+    })
+
+    it('says how far the lookup is, on the page too once one of them is chosen', async () => {
+      await mount({ items: MADE, update: { facts: { ...languages, 'vod-2': fact([COMEDY], 2008, null) } } })
+      const notes = (): number => screen.queryAllByText('Yerli yapımlar ayrılıyor · %66').length
+      const sheet = openSheet()
+      expect(notes()).toBe(1)
+      choose(sheet, /Yerli/)
+      expect(notes()).toBe(2)
+    })
+
+    it('leaves the adult titles whole, as nobody is asked where they were made', async () => {
+      await mount({ items: MADE, update: { facts: languages }, isOver18: true })
+      const sheet = openSheet()
+      choose(sheet, /Yerli/)
+      fireEvent.click(chip('Yetişkin (18+), 1 film'))
+      expect(posters()).toEqual(['Gece Örneği'])
+      expect(within(sheet).queryByRole('group', { name: 'Yapım' })).toBeNull()
+    })
+
+    it('is not offered in English, nor where TMDB is not asked', async () => {
+      await mount({ items: MADE, update: { facts: languages }, lang: 'en' })
+      fireEvent.click(screen.getByRole('button', { name: 'Sort and filter' }))
+      expect(screen.queryByRole('group', { name: 'Origin' })).toBeNull()
+      cleanup()
+      await mount({ items: MADE, update: { facts: languages, state: 'off' } })
+      expect(within(openSheet()).queryByRole('group', { name: 'Yapım' })).toBeNull()
     })
   })
 

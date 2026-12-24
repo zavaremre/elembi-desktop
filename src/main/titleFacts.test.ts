@@ -14,6 +14,8 @@ let lang = 'tr-TR'
 let isEnabled = true
 let failure: Error | null = null
 let asked: (Record<string, string> | undefined)[] = []
+/** The language TMDB says a title was made in. */
+let language: string | undefined
 /** The titles TMDB has taken down. */
 let removed: string[] = []
 /** The place each lookup was given, and what it was raised to. */
@@ -26,6 +28,7 @@ beforeEach(() => {
   isEnabled = true
   failure = null
   asked = []
+  language = 'en'
   removed = []
   places = []
   rows = new Map()
@@ -61,10 +64,10 @@ const service = () =>
       const query = params?.query
       if (!query) {
         if (removed.includes(path)) throw new AnswerError('gone', 404)
-        return { id: Number(path.split('/').at(-1)), poster_path, genres: [{ id: 10759 }, { id: 18 }] } as T
+        return { id: Number(path.split('/').at(-1)), poster_path, original_language: language, genres: [{ id: 10759 }, { id: 18 }] } as T
       }
       const id = params.language === 'en-US' ? 6 : 5
-      return { results: query === 'unknown' ? [] : [{ id, name: query, poster_path, genre_ids: [10759, 18] }] } as T
+      return { results: query === 'unknown' ? [] : [{ id, name: query, poster_path, original_language: language, genre_ids: [10759, 18] }] } as T
     }
   })
 
@@ -103,6 +106,16 @@ describe('createTitleFacts', () => {
     const answer = await service().titleFacts([request('Silver Harbour', 'series')])
     expect(answer['series-1'].genres).toEqual([28, 12, 18])
     expect(rows.get(factsKey(request('Silver Harbour', 'series')))?.genres).toEqual([10759, 18])
+  })
+
+  it('keeps the language a title was made in, and says when TMDB gives none', async () => {
+    const facts = service()
+    language = 'tr'
+    await facts.posters([request('Silver Harbour')])
+    language = undefined
+    await facts.posters([request('Quiet Harbour')])
+    expect(rows.get(factsKey(request('Silver Harbour')))?.originalLanguage).toBe('tr')
+    expect(rows.get(factsKey(request('Quiet Harbour')))?.originalLanguage).toBe('')
   })
 
   it('keeps a poster for each language, and the budget with them', async () => {

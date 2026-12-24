@@ -27,9 +27,9 @@ const title = (id: number, patch: Partial<VodItem> = {}): VodItem => ({
 })
 
 const FACTS: Record<string, CatalogueFact> = {
-  'vod-1': { tmdbId: 1, genres: [TV_MOVIE, DRAMA], year: 1994, budget: null },
-  'series-1': { tmdbId: 1, genres: [TV_KIDS], year: null, budget: null },
-  'vod-2': { tmdbId: null, genres: null, year: 2003, budget: null }
+  'vod-1': { tmdbId: 1, genres: [TV_MOVIE, DRAMA], year: 1994, budget: null, originalLanguage: null },
+  'series-1': { tmdbId: 1, genres: [TV_KIDS], year: null, budget: null, originalLanguage: null },
+  'vod-2': { tmdbId: null, genres: null, year: 2003, budget: null, originalLanguage: null }
 }
 
 /** The hook on a facts store of its own: the app's is held for as long as it runs. */

@@ -7,8 +7,11 @@ import {
   genreFacets,
   genreNames,
   genreProgress,
+  originCounts,
+  originProgress,
   sortTitles,
   titleGenres,
+  titleOrigin,
   titleYear,
   type BrowseKind,
   type Category,
@@ -19,11 +22,14 @@ import {
 import type { FactsByTitle } from '@/lib/catalogueFacts'
 import { countTitles, onePerTitle, type TitleGroups } from '@/lib/titleGroups'
 import { ALL_YEARS, isInYears, isNarrowed, yearBounds, type YearBounds, type YearRange } from '@/lib/yearRange'
+import type { Origin } from '@shared/origin'
 import type { Genre, VodItem } from '@shared/types'
 
 export interface ProviderFilter {
   countries: Facet<string>[]
   genres: Facet<number>[]
+  /** How many titles are domestic and foreign; null where the page does not tell them apart. */
+  origins: Record<Origin, number> | null
   /** Genre names by TMDB id, as the page files its titles. */
   names: ReadonlyMap<number, string>
   /** How many adult titles the choices leave; 0 hides their choice, which asks the over-18 question. */
@@ -32,12 +38,13 @@ export interface ProviderFilter {
   allCount: number
   country: string | null
   category: Category | null
+  origin: Origin | null
   years: YearRange
   /** The oldest and newest year on the page; null when there is nothing to narrow. */
   bounds: YearBounds | null
   query: string
   sort: SortChoice
-  /** A country, a genre, a run of years or an order is chosen. */
+  /** A country, a genre, an origin, a run of years or an order is chosen. */
   isFiltered: boolean
   /** One card per title, as far as the page is drawn. */
   visible: VodItem[]
@@ -53,8 +60,10 @@ export interface ProviderFilter {
   shownCount: number
   genresKnown: LookupProgress
   budgetsKnown: LookupProgress
+  originsKnown: LookupProgress
   setCountry: (value: string | null) => void
   setCategory: (value: Category | null) => void
+  setOrigin: (value: Origin | null) => void
   setYears: (value: YearRange) => void
   setQuery: (value: string) => void
   setSort: (value: SortChoice) => void
@@ -75,6 +84,8 @@ interface ProviderFilterOptions {
   genres: readonly Genre[]
   /** Until the viewer says they are over 18: adult titles are in no list, and only their own choice leads to them. */
   hideAdult: boolean
+  /** Domestic and foreign titles are told apart (shared/origin). */
+  hasOrigins: boolean
   locale: string
 }
 
@@ -83,13 +94,14 @@ const PAGE_SIZE = 120
 const NO_FACTS: FactsByTitle = new Map()
 
 /**
- * What a Films, Series or platform page lists: TMDB's genres, the provider's countries, a run of years, an order and
- * a typed search over the provider's titles, with a render cap, because the list runs to thousands of titles. The
- * choices are gone through copy by copy, so that a film is found by the country of any of them.
+ * What a Films, Series or platform page lists: TMDB's genres, domestic or foreign titles, the provider's countries, a
+ * run of years, an order and a typed search over the provider's titles, with a render cap, because the list runs to
+ * thousands of titles. The choices are gone through copy by copy, so that a film is found by the country of any of them.
  */
-export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups, genres, hideAdult, locale }: ProviderFilterOptions): ProviderFilter {
+export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups, genres, hideAdult, hasOrigins, locale }: ProviderFilterOptions): ProviderFilter {
   const [country, setCountry] = useState<string | null>(null)
   const [category, setCategory] = useState<Category | null>(null)
+  const [origin, setOrigin] = useState<Origin | null>(null)
   const [years, setYears] = useState<YearRange>(ALL_YEARS)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortChoice>(null)
@@ -117,6 +129,9 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
   const shown = useMemo(() => (hideAdult ? ordered.filter((item) => !item.adult) : ordered), [ordered, hideAdult])
   /* "Onayı kaldır" while the adult titles are listed takes them away with it. */
   const openCategory = category === ADULT && hideAdult ? null : category
+  /* An adult title has no origin, as TMDB is never asked about one: their list is not told apart. */
+  const isByOrigin = hasOrigins && openCategory !== ADULT
+  const openOrigin = isByOrigin ? origin : null
 
   const bounds = useMemo(() => yearBounds(shown.map((item) => titleYear(item, facts, thisYear))), [shown, facts, thisYear])
 
@@ -125,6 +140,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
     const isInCountry = (item: VodItem): boolean => country === null || item.country === country
     const isInRange = (item: VodItem): boolean =>
       !isNarrowed(chosenYears) || isInYears(titleYear(item, facts, thisYear), chosenYears)
+    const isOfOrigin = (item: VodItem): boolean => openOrigin === null || titleOrigin(item, facts) === openOrigin
     const inYears = shown.filter(isInRange)
     const adultInYears = adults.filter(isInRange)
     const ofCategory = (titles: VodItem[], adultTitles: VodItem[]): VodItem[] => {
@@ -132,16 +148,18 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
       if (openCategory === ADULT) return adultTitles
       return titles.filter((item) => titleGenres(item, facts, kind).includes(openCategory))
     }
-    const inBoth = inYears.filter(isInCountry)
-    const adultInBoth = adultInYears.filter(isInCountry)
+    const inCountry = inYears.filter(isInCountry)
+    const ofAll = inCountry.filter(isOfOrigin)
+    const adultInCountry = adultInYears.filter(isInCountry)
     return {
-      countries: countryFacets(ofCategory(inYears, adultInYears), groups, { chosen: country, collator }),
-      genres: genreFacets(inBoth, facts, groups, { kind, names, chosen: openCategory, collator }),
-      adultCount: countTitles(adultInBoth, groups),
-      allCount: countTitles(inBoth, groups),
-      pool: ofCategory(inBoth, adultInBoth)
+      countries: countryFacets(ofCategory(inYears.filter(isOfOrigin), adultInYears), groups, { chosen: country, collator }),
+      origins: isByOrigin ? originCounts(ofCategory(inCountry, adultInCountry), facts, groups) : null,
+      genres: genreFacets(ofAll, facts, groups, { kind, names, chosen: openCategory, collator }),
+      adultCount: countTitles(adultInCountry, groups),
+      allCount: countTitles(ofAll, groups),
+      pool: ofCategory(ofAll, adultInCountry)
     }
-  }, [shown, adults, facts, groups, kind, names, country, openCategory, chosenYears, thisYear, collator])
+  }, [shown, adults, facts, groups, kind, names, country, openCategory, isByOrigin, openOrigin, chosenYears, thisYear, collator])
 
   const { pool } = choices
   const matched = useMemo(() => {
@@ -153,6 +171,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
 
   const genresKnown = useMemo(() => genreProgress(shown, facts), [shown, facts])
   const budgetsKnown = useMemo(() => budgetProgress(shown, facts), [shown, facts])
+  const originsKnown = useMemo(() => originProgress(shown, facts), [shown, facts])
 
   /* A new choice starts at the top of its own list. */
   const change =
@@ -167,11 +186,12 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
     names,
     country,
     category: openCategory,
+    origin: openOrigin,
     years,
     bounds,
     query,
     sort,
-    isFiltered: country !== null || openCategory !== null || isNarrowed(years) || sort !== null,
+    isFiltered: country !== null || openCategory !== null || openOrigin !== null || isNarrowed(years) || sort !== null,
     visible: titles.slice(0, limit),
     total: titles.length,
     matched,
@@ -179,8 +199,10 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
     shownCount,
     genresKnown,
     budgetsKnown,
+    originsKnown,
     setCountry: change(setCountry),
     setCategory: change(setCategory),
+    setOrigin: change(setOrigin),
     setYears: change(setYears),
     setQuery: change(setQuery),
     setSort: change(setSort),
@@ -188,6 +210,7 @@ export function useProviderFilter(items: VodItem[], { kind, scope, facts, groups
     reset: () => {
       setCountry(null)
       setCategory(null)
+      setOrigin(null)
       setYears(ALL_YEARS)
       setQuery('')
       setSort(null)

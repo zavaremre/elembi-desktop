@@ -36,11 +36,11 @@ export const isFilmKey = (key: string): boolean => key.startsWith('vod|')
 
 function toRow(found: FoundTitle | null, previous: FactsRow | undefined, lang: string, at: number): FactsRow {
   if (!found) return { tmdbId: null, genres: [], year: null, popularity: 0, posters: {}, at }
-  const { tmdbId, genres, year, popularity, poster } = found
+  const { tmdbId, genres, year, popularity, poster, originalLanguage } = found
   /* The other language's poster and the budget still hold while it is the same title. */
   const same = previous?.tmdbId === tmdbId ? previous : undefined
   const budget = same?.budget === undefined ? {} : { budget: same.budget }
-  return { tmdbId, genres, year, popularity, posters: { ...same?.posters, [lang]: poster }, ...budget, at }
+  return { tmdbId, genres, year, popularity, posters: { ...same?.posters, [lang]: poster }, ...budget, originalLanguage, at }
 }
 
 /** A question TMDB will never take must not stop the filler at the same title for ever. */

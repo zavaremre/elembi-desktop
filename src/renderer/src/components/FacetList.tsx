@@ -14,7 +14,8 @@ interface FacetListProps<Value extends string | number> {
   last?: Facet<Value> | null
   /** The chosen one; null is "All". */
   value: Value | null
-  moreKey: Extract<Key, 'filter.moreCountries' | 'filter.moreGenres'>
+  /** What the button for the rest says; a list that never folds has none. */
+  moreKey?: Extract<Key, 'filter.moreCountries' | 'filter.moreGenres'>
   onSelect: (value: Value | null) => void
 }
 
@@ -68,7 +69,7 @@ export function FacetList<Value extends string | number>({
             </label>
           )
         })}
-        {hidden > 0 || isExpanded ? (
+        {moreKey && (hidden > 0 || isExpanded) ? (
           <button
             type="button"
             onClick={() => setIsExpanded((open) => !open)}

@@ -5,14 +5,16 @@ import { YearRangeSlider } from './YearRangeSlider'
 import type { ProviderFilter } from '@/hooks/useProviderFilter'
 import { useT } from '@/i18n'
 import { ADULT, type Category, type SortChoice, type SortField } from '@/lib/browseFilter'
+import type { Origin } from '@shared/origin'
 
 interface ProviderFilterSheetProps {
   open: boolean
   filter: ProviderFilter
   sorts: readonly SortField[]
-  /** How far the lookups behind the chosen order and the genres have come; null once there is nothing to say. */
+  /** How far the lookups behind the chosen order, the genres and the origins have come; null once there is nothing to say. */
   sortNote: string | null
   genreNote: string | null
+  originNote: string | null
   onSort: (value: SortChoice) => void
   /** The adult choice asks the over-18 question first, so the page answers for both. */
   onCategory: (value: Category | null) => void
@@ -21,8 +23,8 @@ interface ProviderFilterSheetProps {
 
 /**
  * The provider pages' order and filters in the TV's side sheet (board "04b · Filtre"): a glass panel from the right
- * edge over a dimmed page, with the order and its direction, the years, TMDB's genres and the provider's countries
- * each with its count, "Göster" and "Sıfırla".
+ * edge over a dimmed page, with the order and its direction, the years, domestic or foreign, TMDB's genres and the
+ * provider's countries each with its count, "Göster" and "Sıfırla".
  */
 export function ProviderFilterSheet({
   open,
@@ -30,6 +32,7 @@ export function ProviderFilterSheet({
   sorts,
   sortNote,
   genreNote,
+  originNote,
   onSort,
   onCategory,
   onClose
@@ -56,6 +59,18 @@ export function ProviderFilterSheet({
     >
       <SortPicker fields={sorts} value={filter.sort} note={sortNote} onChange={onSort} />
       {filter.bounds ? <YearRangeSlider bounds={filter.bounds} value={filter.years} onChange={filter.setYears} /> : null}
+      {filter.origins ? (
+        <FacetList<Origin>
+          label={t('filter.origin')}
+          note={originNote}
+          facets={[
+            { value: 'domestic', label: t('filter.origin.domestic'), count: filter.origins.domestic },
+            { value: 'foreign', label: t('filter.origin.foreign'), count: filter.origins.foreign }
+          ]}
+          value={filter.origin}
+          onSelect={filter.setOrigin}
+        />
+      ) : null}
       {filter.genres.length > 0 || hasAdult ? (
         <FacetList<Category>
           label={t('filter.genres')}

@@ -12,6 +12,8 @@ export interface FactsRow {
   posters: Record<string, string | null>
   /** Dollars; 0 when TMDB has no figure. Absent until it was asked for. */
   budget?: number
+  /** The language it was made in ("tr"); empty when TMDB does not say. Absent in a row kept by 0.15.2 or older. */
+  originalLanguage?: string
   /** When it was asked. */
   at: number
 }

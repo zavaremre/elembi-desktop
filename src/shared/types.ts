@@ -690,6 +690,8 @@ export interface CatalogueFact {
   year: number | null
   /** Dollars; 0 when there is no figure, null while it was not asked. */
   budget: number | null
+  /** The language it was made in, as TMDB writes it ("tr"); empty when TMDB does not say. Null while it is not looked up. */
+  originalLanguage: string | null
 }
 
 /** `off` without a TMDB key; `paused` while a failed lookup rests before the next try. */

@@ -69,7 +69,7 @@ describe('ListPage', () => {
       art: {
         posters: async () => ({}),
         onChanged: () => () => undefined,
-        catalogue: async () => ({ isFull: true, facts: { 'series-7': { tmdbId: 7, genres: [18], year: 2019, budget: null } }, state: 'active' })
+        catalogue: async () => ({ isFull: true, facts: { 'series-7': { tmdbId: 7, genres: [18], year: 2019, budget: null, originalLanguage: null } }, state: 'active' })
       },
       iptv: { guide: async () => [] }
     })

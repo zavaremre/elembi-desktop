@@ -50,6 +50,7 @@ export function createCatalogueFacts({
   look,
   askBudget,
   isEnabled,
+  areOriginsTold,
   push,
   now = Date.now
 }: {
@@ -58,6 +59,8 @@ export function createCatalogueFacts({
   look: (request: LookupRequest) => Promise<FactsRow>
   askBudget: (tmdbId: number) => Promise<number>
   isEnabled: () => boolean
+  /** Whether the pages tell domestic titles from foreign ones, and so need the language each was made in. */
+  areOriginsTold: () => boolean
   push: (update: CatalogueFactsUpdate) => void
   now?: () => number
 }): CatalogueFacts {
@@ -75,14 +78,23 @@ export function createCatalogueFacts({
   const isMissing = (row: FactsRow | undefined): boolean =>
     !row || (row.tmdbId === null && now() - row.at > MISS_AGAIN_MS)
 
-  const nextTitles = (count: number): Entry[] => {
-    if (!isEnabled()) return []
+  /** Kept before the language was: asked for once more, by its number, which is one request. */
+  const lacksLanguage = (row: FactsRow | undefined): boolean =>
+    Boolean(row) && row?.tmdbId !== null && row?.originalLanguage === undefined
+
+  const pick = (count: number, isWanted: (row: FactsRow | undefined) => boolean): Entry[] => {
     const picked = new Map<string, Entry>()
     for (const entry of entries) {
       if (picked.size === count) break
-      if (!picked.has(entry.key) && isMissing(store.get(entry.key))) picked.set(entry.key, entry)
+      if (!picked.has(entry.key) && isWanted(store.get(entry.key))) picked.set(entry.key, entry)
     }
     return [...picked.values()]
+  }
+
+  const nextTitles = (count: number): Entry[] => {
+    if (!isEnabled()) return []
+    const missing = pick(count, isMissing)
+    return missing.length > 0 || !areOriginsTold() ? missing : pick(count, lacksLanguage)
   }
 
   /** The most popular films first: they are what a list by budget opens with. */
@@ -114,12 +126,13 @@ export function createCatalogueFacts({
 
   const toFact = ({ kind, key, year }: Entry): CatalogueFact => {
     const row = store.get(key)
-    if (!row) return { tmdbId: null, genres: null, year, budget: null }
+    if (!row) return { tmdbId: null, genres: null, year, budget: null, originalLanguage: null }
     return {
       tmdbId: row.tmdbId,
       genres: row.genres,
       year: row.year ?? year,
-      budget: kind === 'series' || row.tmdbId === null ? 0 : (row.budget ?? null)
+      budget: kind === 'series' || row.tmdbId === null ? 0 : (row.budget ?? null),
+      originalLanguage: row.tmdbId === null ? '' : (row.originalLanguage ?? null)
     }
   }
 

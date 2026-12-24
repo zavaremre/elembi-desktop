@@ -16,7 +16,7 @@ const entry = (id: number, name: string, over: Partial<VodItem> = {}): VodItem =
 })
 
 const factsOf = (entries: Record<string, Pick<CatalogueFact, 'tmdbId' | 'year'>>): Map<string, CatalogueFact> =>
-  new Map(Object.entries(entries).map(([key, fact]) => [key, { genres: [], budget: null, ...fact }]))
+  new Map(Object.entries(entries).map(([key, fact]) => [key, { genres: [], budget: null, originalLanguage: null, ...fact }]))
 
 /** The groups as lists of ids, whatever the pool's order. */
 function titlesOf(pool: VodItem[], facts: Map<string, CatalogueFact> = new Map()): number[][] {

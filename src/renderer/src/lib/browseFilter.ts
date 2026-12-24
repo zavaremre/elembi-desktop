@@ -1,6 +1,7 @@
 import { knownBudget } from '@shared/budget'
 import { catalogueKey } from '@shared/catalogueKey'
 import { movieGenreIds } from '@shared/genres'
+import { originOf, type Origin } from '@shared/origin'
 import { splitTitleYear } from '@shared/title'
 import type { CatalogueFact, Genre, VodItem } from '@shared/types'
 import type { FactsByTitle } from './catalogueFacts'
@@ -132,6 +133,19 @@ export function countryFacets(
     .sort((a, b) => b.count - a.count || collator.compare(a.label, b.label))
 }
 
+/** Where a title comes from; null while it is not known, and for an adult title, which TMDB is never asked about. */
+export const titleOrigin = (item: VodItem, facts: FactsByTitle): Origin | null =>
+  originOf(facts.get(catalogueKey(item))?.originalLanguage)
+
+/** Domestic and foreign among the titles, both also when nothing is in one of them: the page says what each is called. */
+export function originCounts(items: readonly VodItem[], facts: FactsByTitle, groups: TitleGroups): Record<Origin, number> {
+  const counts = titlesPer(items, groups, (item) => {
+    const origin = titleOrigin(item, facts)
+    return origin ? [origin] : []
+  })
+  return { domestic: counts.get('domestic') ?? 0, foreign: counts.get('foreign') ?? 0 }
+}
+
 /** By a number, titles without one last whichever way the order runs; the newest first among equals. */
 function byNumber(titles: readonly VodItem[], direction: SortDirection, numberOf: (title: VodItem) => number | null): VodItem[] {
   const sign = direction === 'asc' ? 1 : -1
@@ -182,6 +196,11 @@ export function genreProgress(titles: readonly VodItem[], facts: FactsByTitle): 
 /** How many of the films have had their budget asked for. */
 export function budgetProgress(titles: readonly VodItem[], facts: FactsByTitle): LookupProgress {
   return progressOf(titles, facts, (fact) => fact.budget !== null)
+}
+
+/** How many of the titles have had the language they were made in looked up. */
+export function originProgress(titles: readonly VodItem[], facts: FactsByTitle): LookupProgress {
+  return progressOf(titles, facts, (fact) => fact.originalLanguage !== null)
 }
 
 function progressOf(titles: readonly VodItem[], facts: FactsByTitle, isDone: (fact: CatalogueFact) => boolean): LookupProgress {

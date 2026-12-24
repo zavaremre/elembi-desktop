@@ -7,7 +7,7 @@ import type { Favorite, FavoritesChange, VodItem } from '@shared/types'
 
 const film = (id: number, name: string): VodItem => ({ id, kind: 'vod', name, cover: null, rating: null, group: 'A', country: null, audio: null, added: id })
 const FILMS = [film(1, 'Harbour (2019)'), film(2, 'Harbour 4K (2019)')]
-const groups = buildTitleGroups(FILMS, new Map([1, 2].map((id) => [`vod-${id}`, { tmdbId: 90, year: 2019, genres: [], budget: null }])))
+const groups = buildTitleGroups(FILMS, new Map([1, 2].map((id) => [`vod-${id}`, { tmdbId: 90, year: 2019, genres: [], budget: null, originalLanguage: null }])))
 
 /* Two hearts for one film, as saved by the version that had one per place. */
 const OLD_ROWS: Favorite[] = [

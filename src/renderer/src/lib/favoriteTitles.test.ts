@@ -22,7 +22,7 @@ const LIGHTHOUSE = entry(4, 'Deniz Feneri (2020)')
 const HARBOUR_SERIES = entry(1, 'Harbour (2019)', 'series')
 const POOL = [HARBOUR, HARBOUR_4K, OTHER_HARBOUR, LIGHTHOUSE, HARBOUR_SERIES]
 
-const factOf = (tmdbId: number, year: number): CatalogueFact => ({ tmdbId, year, genres: [], budget: null })
+const factOf = (tmdbId: number, year: number): CatalogueFact => ({ tmdbId, year, genres: [], budget: null, originalLanguage: null })
 const unlinked = buildTitleGroups(POOL, new Map())
 /* TMDB knows both harbours, and the series; the lighthouse it does not find under the provider's name. */
 const linked = buildTitleGroups(

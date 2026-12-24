@@ -14,6 +14,8 @@ export interface FoundTitle {
   year: number | null
   popularity: number
   poster: string | null
+  /** The language it was made in ("tr"); empty when TMDB does not say. */
+  originalLanguage: string
 }
 
 const YEAR_TOLERANCE = 1
@@ -29,6 +31,7 @@ interface RawResult {
   name?: string
   original_title?: string
   original_name?: string
+  original_language?: string
   release_date?: string
   first_air_date?: string
   genre_ids?: number[]
@@ -55,7 +58,8 @@ const toFound = (result: RawResult, poster = result.poster_path): FoundTitle => 
   genres: result.genre_ids ?? [],
   year: yearOf(result),
   popularity: result.popularity ?? 0,
-  poster: poster ?? null
+  poster: poster ?? null,
+  originalLanguage: result.original_language ?? ''
 })
 
 /** The names a lookup tries, the whole one first (as elembi-mobile packages/core tmdb.ts, lookupNames). */
