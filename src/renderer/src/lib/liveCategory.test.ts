@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { homeCountry, isForeignGroup, liveCategory, withoutCountryLabel } from './liveCategory'
+import { countryOfGroup, homeCountry, isForeignGroup, liveCategory, withoutCountryLabel } from './liveCategory'
 
 describe('liveCategory', () => {
   it('reads what a group shows before where it is from', () => {
@@ -38,6 +38,21 @@ describe('the home and foreign split', () => {
   it('leaves a German line its own groups', () => {
     expect(isForeignGroup('DE | SPORTS', 'de')).toBe(false)
     expect(isForeignGroup('[TR] Ulusal', 'de')).toBe(true)
+  })
+})
+
+describe('a label the main process took off the name', () => {
+  it('counts like one in the name, and only when it names a country', () => {
+    expect(countryOfGroup({ group: 'Spor', groupCountry: 'TR' })).toBe('tr')
+    expect(countryOfGroup({ group: 'EX-YU SPORT', groupCountry: 'YU' })).toBe('yu')
+    expect(countryOfGroup({ group: 'Yabancı', groupCountry: 'INT' })).toBeNull()
+    expect(countryOfGroup({ group: 'Spor' })).toBeNull()
+  })
+
+  it('tells home from abroad', () => {
+    const groups = [{ group: 'Bilgi' }, { group: 'Ulusal', groupCountry: 'TR' }, { group: 'General', groupCountry: 'DE' }]
+    expect(homeCountry(groups)).toBe('tr')
+    expect(groups.map((group) => isForeignGroup(group.group, 'tr', countryOfGroup(group)))).toEqual([false, false, true])
   })
 })
 

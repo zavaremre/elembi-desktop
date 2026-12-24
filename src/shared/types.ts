@@ -69,6 +69,8 @@ export interface Channel {
   name: string
   logo: string | null
   group: string
+  /** The country its group is labelled with ("[TR] Spor" → "TR"): the group's name comes without the label. */
+  groupCountry?: string
   epgId: string | null
   country: string | null
   url: string

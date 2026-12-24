@@ -1,8 +1,7 @@
-import { groupCountry } from '@shared/titleTwins'
 import type { Channel } from '@shared/types'
 import { adultGroups } from './adult'
 import { beinSportsFirst, isNoticeGroup, isRealChannel, isSportChannel, shortChannelName } from './channels'
-import { homeCountry, isForeignGroup, withoutCountryLabel } from './liveCategory'
+import { countryOfGroup, homeCountry, isForeignGroup, withoutCountryLabel } from './liveCategory'
 
 /** One entry of the Live TV page's group list. */
 export interface ChannelGroup {
@@ -70,10 +69,18 @@ function homeTitles(names: readonly string[]): Map<string, string> {
   )
 }
 
-/** The names of the groups that are another country's than the provider's own. */
-function foreignGroups(channels: readonly Channel[]): Set<string> {
+/** Tells which channels are filed under another country than the provider's own; each group's name is read once. */
+function foreignCheck(channels: readonly Channel[]): (channel: Channel) => boolean {
   const home = homeCountry(channels)
-  return new Set([...new Set(channels.map((channel) => channel.group))].filter((name) => isForeignGroup(name, home)))
+  const read = new Map<string, boolean>()
+  return (channel) => {
+    const key = `${channel.groupCountry ?? ''}\u0000${channel.group}`
+    const known = read.get(key)
+    if (known !== undefined) return known
+    const isForeign = isForeignGroup(channel.group, home, countryOfGroup(channel))
+    read.set(key, isForeign)
+    return isForeign
+  }
 }
 
 /**
@@ -82,10 +89,10 @@ function foreignGroups(channels: readonly Channel[]): Set<string> {
  */
 export function sportChannelRow(channels: readonly Channel[]): Channel[] {
   const real = channels.filter((channel) => isRealChannel(channel.name))
-  const foreignNames = foreignGroups(real)
+  const isForeign = foreignCheck(real)
   const byName = new Map<string, Channel>()
   for (const channel of real) {
-    if (channel.adult || isNoticeGroup(channel.group) || foreignNames.has(channel.group) || !isSportChannel(channel)) continue
+    if (channel.adult || isNoticeGroup(channel.group) || isForeign(channel) || !isSportChannel(channel)) continue
     const name = shortChannelName(channel.name).toLocaleLowerCase('en')
     if (!byName.has(name)) byName.set(name, channel)
   }
@@ -103,7 +110,7 @@ export function liveGroups({ channels, favouriteIds, recentIds, hideAdult, label
   const adultOnly = adultGroups(real)
   const shown = hideAdult ? real.filter((channel) => !channel.adult) : real
 
-  const foreignNames = foreignGroups(real)
+  const isForeign = foreignCheck(real)
 
   const sport: Channel[] = []
   const homeLists = new Map<string, Channel[]>()
@@ -111,18 +118,18 @@ export function liveGroups({ channels, favouriteIds, recentIds, hideAdult, label
   for (const channel of real) {
     const { group } = channel
     if (isNoticeGroup(group)) continue
-    const isForeign = foreignNames.has(group)
+    const isAbroad = isForeign(channel)
     if (adultOnly.has(group)) {
-      file(isForeign ? foreignLists : homeLists, group, channel)
+      file(isAbroad ? foreignLists : homeLists, group, channel)
       continue
     }
     if (hideAdult && channel.adult) continue
-    if (!isForeign) {
+    if (!isAbroad) {
       if (isSportChannel(channel)) sport.push(channel)
       else file(homeLists, group, channel)
       continue
     }
-    const country = groupCountry(group)
+    const country = countryOfGroup(channel)
     file(foreignLists, country !== null && labels.country(country) !== null ? countryKey(country) : group, channel)
   }
 
@@ -142,7 +149,7 @@ export function liveGroups({ channels, favouriteIds, recentIds, hideAdult, label
       ...[...homeLists].map(([name, list]) => ({ key: name, title: titles.get(name) || labels.unnamed, channels: list, isLocked: isLocked(name) }))
     ],
     foreign: [...foreignLists].map(([key, list]) => {
-      const country = groupCountry(list[0]?.group ?? '')
+      const country = list[0] ? countryOfGroup(list[0]) : null
       const name = country !== null && key === countryKey(country) ? labels.country(country) : key.trim()
       return { key, title: name || labels.unnamed, channels: list, isLocked: isLocked(key) }
     })

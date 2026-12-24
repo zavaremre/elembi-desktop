@@ -1,4 +1,4 @@
-import { groupCountry, normalizeForSearch } from '@shared/titleTwins'
+import { groupCountry, knownCountry, normalizeForSearch } from '@shared/titleTwins'
 
 /*
  * Which of a provider's channel groups are its own country's and which are another's. From elembi-mobile
@@ -45,21 +45,28 @@ export function liveCategory(groupName: string): LiveCategory {
   return FOREIGN.some((word) => words.has(word)) ? 'foreign' : 'general'
 }
 
+/** A channel's group: its name, and the label the main process took off that name (Channel.groupCountry). */
+type LabelledGroup = { group: string; groupCountry?: string }
+
+/** The country a channel's group is labelled with, in its name or beside it, or null. */
+export function countryOfGroup({ group, groupCountry: label = '' }: LabelledGroup): string | null {
+  return groupCountry(group) ?? knownCountry(label)
+}
+
 /**
  * The provider's own country: the one its first labelled group is from, in the provider's order (a panel lists its
  * home channels first), or null when no group carries a label.
  */
-export function homeCountry(groups: readonly { group: string }[]): string | null {
-  for (const { group } of groups) {
-    const country = groupCountry(group)
+export function homeCountry(groups: readonly LabelledGroup[]): string | null {
+  for (const group of groups) {
+    const country = countryOfGroup(group)
     if (country) return country
   }
   return null
 }
 
 /** Whether a group belongs under "Yurt dışı": labelled with another country, or named foreign. */
-export function isForeignGroup(groupName: string, home: string | null): boolean {
-  const country = groupCountry(groupName)
+export function isForeignGroup(groupName: string, home: string | null, country = groupCountry(groupName)): boolean {
   if (country !== null && country !== home) return true
   return liveCategory(groupName) === 'foreign'
 }

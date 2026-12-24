@@ -101,6 +101,40 @@ describe('liveGroups', () => {
   })
 })
 
+describe('groups whose label the main process took off the name', () => {
+  const labelled = (id: number, name: string, group: string, groupCountry?: string): Channel => ({
+    ...channel(id, name, group),
+    ...(groupCountry ? { groupCountry } : {})
+  })
+  const LINE = [
+    { ...labelled(1, 'Deniz Genel', 'Genel'), country: 'DE' },
+    labelled(2, 'Deniz TV', 'Ulusal', 'TR'),
+    labelled(3, 'beIN SPORTS 1', 'Spor', 'TR'),
+    labelled(4, 'Nord Sport', 'Spor', 'DE'),
+    labelled(5, 'beIN SPORTS 1 HD', 'Arabic', 'AR'),
+    labelled(6, 'Dunav Sport', 'Ex-Yu', 'YU')
+  ]
+  const abroad: GroupLabels = { ...labels, country: (code) => (code === 'ar' ? 'Arapça' : labels.country(code)) }
+
+  it("keeps the home country's groups and files the others by country, even two of one name", () => {
+    const { home, foreign } = build({ channels: LINE, labels: abroad })
+    expect(listed(home)).toEqual([
+      ['Spor', [3]],
+      ['Genel', [1]],
+      ['Ulusal', [2]]
+    ])
+    expect(listed(foreign)).toEqual([
+      ['Almanya', [4]],
+      ['Arapça', [5]],
+      ['Ex-Yu', [6]]
+    ])
+  })
+
+  it("leaves another country's channel of the same name out of the sport row", () => {
+    expect(sportChannelRow(LINE).map((item) => item.id)).toEqual([3])
+  })
+})
+
 describe('what the page opens on', () => {
   it('takes the channel watched last, listed in the group it is filed in', () => {
     const groups = build({ favouriteIds: new Set([1]), recentIds: [5, 1] })

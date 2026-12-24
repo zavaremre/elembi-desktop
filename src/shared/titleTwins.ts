@@ -4,8 +4,9 @@ import { LEADING_LANGUAGE_MARK, displayTitle, nameVariants, parseTitle, sameTitl
  * From elembi-mobile packages/core liveCategory.ts (groupCountry) and search.ts (normalizeForSearch), which the
  * desktop has no copy of: only what reading a category's language needs.
  */
+/* "yu" is no country any more, but panels still file the former Yugoslavia's channels under it. */
 const COUNTRIES = new Set(
-  'tr de fr nl it es pt us uk gb ar pl ru ro gr bg al rs hr ba mk at ch be se no dk fi ie ca au in pk ir az ge ua cz sk hu il eg ma dz tn sa ae qa kw br mx kz uz af'.split(
+  'tr de fr nl it es pt us uk gb ar pl ru ro gr bg al rs hr ba mk at ch be se no dk fi ie ca au in pk ir az ge ua cz sk hu il eg ma dz tn sa ae qa kw br mx kz uz af yu'.split(
     ' '
   )
 )
@@ -13,6 +14,12 @@ const COUNTRIES = new Set(
 const WORD_LIKE = new Set(['in', 'it', 'no', 'be', 'at', 'al', 'ma'])
 const LEADING_LABEL = /^\s*(?:[[(]\s*([a-z]{2})\s*[\])]|([a-z]{2})\s*[|:\-/]|([a-z]{2})(?=\s))/i
 const TRAILING_LABEL = /[|:\-/]\s*([a-z]{2})\s*$/i
+
+/** A country code as the groups' labels are compared, or null for a label that names none ("INT", "4K"). */
+export function knownCountry(code: string): string | null {
+  const country = code.toLowerCase()
+  return COUNTRIES.has(country) ? country : null
+}
 
 /** The country a group is labelled with ("DE | KINO" → "de"), or null; a code inside the name is a word. */
 export function groupCountry(groupName: string): string | null {

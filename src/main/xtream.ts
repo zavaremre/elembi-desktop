@@ -165,6 +165,7 @@ async function loadChannels(): Promise<Channel[]> {
       name: cleanChannelName(s.name),
       logo: s.stream_icon || null,
       group: category?.name ?? t('provider.otherGroup'),
+      ...(category?.country ? { groupCountry: category.country } : {}),
       epgId: s.epg_channel_id || null,
       /* "ᵁᴷ Sky Sports" or "[UK] Sky Sports" say their country too; the sports listings tell channels apart by it. */
       country: category?.country ?? countryFromName(s.name) ?? channelCountry(s.name)?.toUpperCase() ?? null,

@@ -85,8 +85,8 @@ export function LiveTvPage(props: LiveTvPageProps): React.JSX.Element {
         recent: t('live.recent'),
         sport: t('nav.sports'),
         unnamed: t('live.channels'),
-        /* A panel's "AR" is the Arabic channels, not Argentina's. */
-        country: (code) => (code === 'ar' ? t('live.arabic') : country(code))
+        /* A panel's "AR" is the Arabic channels, not Argentina's; "YU" would read as Serbia, so those groups keep their names. */
+        country: (code) => (code === 'ar' ? t('live.arabic') : code === 'yu' ? null : country(code))
       }
     })
   }, [channels, favorites.rows, recentChannels, adult.confirmed, locale, t])
