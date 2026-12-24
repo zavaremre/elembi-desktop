@@ -36,7 +36,8 @@ export interface ScheduleEntry {
   country?: string
   /**
    * The game shown again (the sports Worker's markReplays): its title says so, the feed's game of its sides was
-   * played before it, or another listing aired it earlier. Never on a live game.
+   * played before it, or another listing aired it earlier. Never on a live game. With [home] and [away] where the
+   * Worker vouches that it is a game of those two sides: it is then a match as it stands, its title never read.
    */
   replay?: boolean
 }
@@ -82,6 +83,11 @@ export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
       if (isSport(item.sport)) entry.sport = item.sport
     } else if (item.replay === true) {
       entry.replay = true
+      // The Worker names a replay's sides only when it vouches for them; one alone says nothing.
+      if (home && away) {
+        entry.home = home
+        entry.away = away
+      }
       if (isSport(item.sport)) entry.sport = item.sport
     }
     entries.push(entry)
@@ -285,7 +291,13 @@ const SPORT_SAID: Partial<Record<Sport, string>> = {
   baseball: 'Beyzbol'
 }
 
-/** A listed game on the panel channels that carry its channel's name, the sharpest first. */
+/**
+ * A listing that gives both its sides: a listed game, or a replay the Worker vouches for. It is a match as it
+ * stands (officialMatches); any other listing is read from its title, like a guide's.
+ */
+const isSided = (entry: ScheduleEntry): boolean => entry.live === true || (entry.replay === true && Boolean(entry.home && entry.away))
+
+/** A listed game, or a replay listed with both its sides, on the panel channels that carry its channel's name, the sharpest first. */
 type ListedGame<C> = { entry: ScheduleEntry; channels: C[] }
 
 export type OfficialGuide<C extends PanelChannel = PanelChannel> = {
@@ -293,7 +305,7 @@ export type OfficialGuide<C extends PanelChannel = PanelChannel> = {
   channels: C[]
   /** Their programmes by that id, the listed games among them: the feed's fixtures are placed on these. */
   programmes: Map<string, EpgEntry[]>
-  /** The listed games, each once. */
+  /** The listed games and the replays listed with both their sides, each once. */
   games: ListedGame<C>[]
 }
 
@@ -334,7 +346,7 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
       }))
     )
     for (const entry of entries) {
-      if (!entry.live) continue
+      if (!isSided(entry)) continue
       const game = games.get(entry)
       if (game) game.channels.push(own)
       else games.set(entry, { entry, channels: [own] })
@@ -346,8 +358,10 @@ export function officialGuide<C extends PanelChannel>(schedule: readonly Schedul
 
 /**
  * The listings as matches of their own, for the games no fixture feed has or names another way: a listed
- * game exactly as its list gives it, and the channels' other programmes read like a guide's (readGuide).
- * The feed's check (checkGuideMatches) drops those the feed did place and fills in those it knows.
+ * game exactly as its list gives it, a replay listed with both its sides as that game shown again (the title
+ * reader refuses real teams: "Crvena zvezda - Trabzonspor", "SV Werder Bremen - Borussia M'gladbach"), and the
+ * channels' other programmes read like a guide's (readGuide). The feed's check (checkGuideMatches) drops the
+ * games the feed did place and fills in those it knows; a replay listed with its sides it always keeps.
  */
 export function officialMatches<C extends PanelChannel>(official: OfficialGuide<C>, now: number, until: number): GuideMatch[] {
   const listed: GuideMatch[] = []
@@ -357,12 +371,16 @@ export function officialMatches<C extends PanelChannel>(official: OfficialGuide<
     for (const other of channels) slots.add(`${other.epgId}|${entry.start}`)
     /* Over: as the guide's, there is nothing left to watch. */
     if (!channel || entry.start < now - MATCH_WINDOW_BACK_MS || entry.start > until || entry.stop <= now) continue
-    const onAir = entry.start <= now
+    // A replay is on its channel as the listing says, but never the game on air; its match is not `listed`,
+    // which says "the game itself" to markReruns and mergeSameGames.
+    const again = !entry.live
+    const onAir = !again && entry.start <= now
     listed.push({
       known: entry.sport !== undefined,
       kind: programmeKind(entry.title, entry.description),
-      marked: true,
+      marked: !again,
       listed: true,
+      ...(again ? { shownAgain: true, broadcaster: broadcasterOf(channel.name, channel.country) } : {}),
       match: {
         channelId: channel.id,
         channelName: channel.name,
@@ -375,13 +393,13 @@ export function officialMatches<C extends PanelChannel>(official: OfficialGuide<
         stop: entry.stop,
         live: onAir,
         clock: null,
-        tag: onAir ? 'live' : 'scheduled',
+        tag: again ? 'replay' : onAir ? 'live' : 'scheduled',
         alternatives: others.map((other) => ({ channelId: other.id, channelName: other.name })),
-        listed: true
+        ...(again ? { description: entry.description || null } : { listed: true })
       }
     })
   }
-  // The channels' other programmes, the listed games taken out: those are read above.
+  // The channels' other programmes, the listed games and replays taken out: those are read above.
   const rest = (epgId: string): EpgEntry[] =>
     (official.programmes.get(epgId) ?? []).filter((programme) => !slots.has(`${epgId}|${programme.start}`))
   const countries = new Map(official.channels.map((channel) => [channel.id, channel.country]))

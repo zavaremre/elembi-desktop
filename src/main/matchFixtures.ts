@@ -534,7 +534,8 @@ export type GuideMatch = {
   marked: boolean
   /**
    * A list of the games to be played names this channel for it (officialSchedule.ts): it is that game at
-   * that hour, whatever the feed makes of its sides.
+   * that hour, whatever the feed makes of its sides. With shownAgain and the replay tag, a broadcaster's own
+   * listing that gives both sides of the game it shows again: that showing, whatever its sides play at that hour.
    */
   listed?: boolean
   /** Its title itself says the game is shown again ("/ Tekrar"), rather than a channel's habits telling (readGuide). */
@@ -644,6 +645,10 @@ const replayKey = ({ broadcaster, match }: GuideMatch): string | null => {
  * broadcaster's own listing that is marked as a replay: last weekend's game is in no list from yesterday to
  * tomorrow, and it stays a replay, of the sport the feed knows its sides by or of none (never football by
  * default). Another showing of the two sides by the same broadcaster is that replay too, though not marked.
+ *
+ * A replay listed with both its sides (listed and shownAgain, with the replay tag) is always kept, and looked
+ * at before any fixture is taken for it: under the feed's names, saying when it aired, where the feed has the
+ * two sides' game played before it, and as its listing gives it otherwise.
  */
 export function checkGuideMatches(
   guideMatches: readonly GuideMatch[],
@@ -695,6 +700,33 @@ export function checkGuideMatches(
     const aloneSport = ({ fixture }: Team): boolean => (match.sport ? match.sport === fixture.sport : fixture.sport === 'football')
     const pairs = (team: Team): boolean =>
       pairSport(team) && namesPair(home, away, team) && kindFits(team.kind, said, true, !match.sport || match.sport === team.fixture.sport)
+    const replay = (): Match => ({ ...listed, live: false, clock: null, tag: 'replay' })
+    /** The replay as a showing of the feed's game: under its names (the guide's can carry half its title). */
+    const replayOf = (fixture: FeedFixture): Match => ({
+      ...replay(),
+      sport: fixture.sport,
+      home: fixture.home[0] ?? match.home,
+      away: fixture.away[0] ?? match.away,
+      homeLogo: fixture.homeLogo,
+      awayLogo: fixture.awayLogo,
+      // Played before this showing: the Replays view says when it aired.
+      ...(fixture.start < match.start ? { airedAt: fixture.start } : {})
+    })
+    // The broadcaster's own word for the game it shows again, both sides given (officialMatches): no fixture
+    // is looked up for it, so a live game of one of its sides at that hour does not swallow it ("Bayer
+    // Leverkusen - Besiktas" during Beşiktaş's cup game), and nothing below leaves it out. shownAgain is part
+    // of the test: a listed game that only carries a guide's replay tag is not this, and is checked against
+    // the feed like any listed game.
+    if (onList && guideMatch.shownAgain && match.tag === 'replay') {
+      // The game itself is the last one the two sides played before this showing.
+      const [aired] = teams
+        .filter((team) => team.fixture.start < match.start && pairs(team))
+        .map((team) => team.fixture)
+        .sort((a, b) => b.start - a.start)
+      if (aired) kept.push(replayOf(aired))
+      else kept.push(sportNamed ? listed : { ...listed, sport: sportOf(match.home, match.away, said) ?? 'other' })
+      continue
+    }
     const game =
       teams.find((team) => atKickoff(match.start, match.stop, team.fixture.start) && pairs(team)) ??
       teams.find(
@@ -764,21 +796,11 @@ export function checkGuideMatches(
       (team) => team.fixture.start > match.start && team.fixture.start <= match.stop + KICKOFF_SLACK_MS && pairs(team)
     )
     if (leadsIn) continue
-    const replay = (): Match => ({ ...listed, live: false, clock: null, tag: 'replay' })
     // The same two sides at another hour: the game itself, shown again or ahead of its day, under the
-    // feed's names for it (the guide's can carry half its title).
+    // feed's names for it.
     const again = teams.find(pairs)?.fixture
     if (again) {
-      kept.push({
-        ...replay(),
-        sport: again.sport,
-        home: again.home[0] ?? match.home,
-        away: again.away[0] ?? match.away,
-        homeLogo: again.homeLogo,
-        awayLogo: again.awayLogo,
-        // Played before this showing: the Replays view says when it aired.
-        ...(again.start < match.start ? { airedAt: again.start } : {})
-      })
+      kept.push(replayOf(again))
       continue
     }
     if (!match.sport && footballRead && !match.marked) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Channel, Match } from '../shared/types'
 import type { FeedFixture } from './fixtureFeed'
+import { parseFixture } from './fixtures'
 import { checkGuideMatches, matchFixtures, type GuideMatch } from './matchFixtures'
 import { besideOfficial, broadcasterOf, channelCountry, channelKey, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
 import { markReruns, mergeSameGames } from './sportDay'
@@ -438,6 +439,166 @@ describe('a broadcaster’s own replays of games no fixture fits', () => {
     const { broadcaster, ...guide } = listed as GuideMatch
     expect(broadcaster).toBe('kuzey')
     expect(checkGuideMatches([guide], [elsewhere], [], now)).toEqual([])
+  })
+})
+
+describe('a replay listed with both its sides', () => {
+  /*
+   * 2026-12-24: of 301 listings the sports feed gave both sides for, 44 were not on the page. The app read from the
+   * title again what the feed already knew: a title that reads as no match, or a side that plays live at that hour.
+   */
+  const DAY_MS = 24 * 3600_000
+  const plain = { women: false, youth: false, reserve: false }
+  const panel = [channel(1, 'Kuzey Sports 1 HD'), channel(2, 'Kuzey Sports 1 FHD'), channel(3, 'Kuzey Sports 2'), channel(4, 'Poyraz Spor')]
+  const replay = (name: string, home: string, away: string, start: number, more: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
+    channel: name,
+    start,
+    stop: start + 2 * 3600_000,
+    title: `${home} - ${away}`,
+    description: '',
+    replay: true,
+    home,
+    away,
+    ...more
+  })
+  const fixture = (id: string, home: string, away: string, start: number, sport: FeedFixture['sport'] = 'football'): FeedFixture => ({
+    id: `apisports:${sport}:${id}`,
+    sport,
+    home: [home],
+    away: [away],
+    homeLogo: null,
+    awayLogo: null,
+    start,
+    state: 'pre',
+    clock: null,
+    score: null,
+    league: null
+  })
+  const elsewhere = fixture('0', 'Çamlıdere', 'Yeşilköprü', at(20) + DAY_MS)
+  const now = at(9)
+  /** The page's own steps (xtream.ts workOutMatches): the feed's fixtures placed, then the listings checked against them. */
+  const matchesOf = (schedule: ScheduleEntry[], fixtures: FeedFixture[] = [elsewhere], clock = now): Match[] => {
+    const official = officialGuide(schedule, panel)
+    const fromFeed = matchFixtures(fixtures, official.channels, (id) => official.programmes.get(id) ?? [], clock)
+    return [...fromFeed, ...checkGuideMatches(officialMatches(official, clock, clock + 30 * 3600_000), fixtures, fromFeed, clock)]
+  }
+
+  it('keeps the sides the feed gives a replay, both or none', () => {
+    const sided = replay('Kuzey Sports 1', 'Akçaova', 'Taşlıhan', at(12))
+    const [both, one, named] = parseFeedSchedule({ schedule: [sided, { ...sided, away: ' ' }, { ...sided, sport: 'football' }] })
+    expect(both).toEqual(sided)
+    expect(one).toEqual({ ...sided, home: undefined, away: undefined })
+    expect(named).toEqual({ ...sided, sport: 'football' })
+  })
+
+  it('is a match as it stands, on the sharpest channel of that name, though its title reads as none', () => {
+    const listing = replay('Kuzey Sports 1', 'Crvena zvezda', 'Trabzonspor', at(12), {
+      description: 'Konferans Ligi',
+      sport: 'football'
+    })
+    expect(parseFixture(listing.title)).toBeNull()
+    expect(officialMatches(officialGuide([listing], panel), now, at(23))).toEqual([
+      {
+        known: true,
+        kind: plain,
+        marked: false,
+        listed: true,
+        shownAgain: true,
+        broadcaster: 'kuzey',
+        // No `listed` on the match itself: that says the game itself to markReruns and mergeSameGames.
+        match: {
+          channelId: 2,
+          channelName: 'Kuzey Sports 1 FHD',
+          channelLogo: null,
+          league: 'Konferans Ligi',
+          sport: 'football',
+          home: 'Crvena zvezda',
+          away: 'Trabzonspor',
+          start: at(12),
+          stop: at(14),
+          live: false,
+          clock: null,
+          tag: 'replay',
+          alternatives: [{ channelId: 1, channelName: 'Kuzey Sports 1 HD' }],
+          description: 'Konferans Ligi'
+        }
+      }
+    ])
+    expect(matchesOf([listing])).toMatchObject([{ channelId: 2, home: 'Crvena zvezda', away: 'Trabzonspor', tag: 'replay' }])
+    // Without its sides the listing is read from its title, as before: no match.
+    expect(matchesOf([{ ...listing, home: undefined, away: undefined }])).toEqual([])
+  })
+
+  it('names its channel’s category and no sport where the listing says neither', () => {
+    const listing = replay('Poyraz Spor', 'SV Werder Bremen', "Borussia M'gladbach", at(12))
+    const [found] = officialMatches(officialGuide([listing], panel), now, at(23))
+    expect(found).toMatchObject({ known: false, match: { channelId: 4, league: 'Spor', sport: 'other', description: null } })
+  })
+
+  it('is read once, never on air, and left out when over or past the day', () => {
+    const listing = replay('Kuzey Sports 2', 'Akçaova', 'Taşlıhan', at(12))
+    const found = (clock: number, until = clock + 30 * 3600_000): GuideMatch[] =>
+      officialMatches(officialGuide([listing], panel), clock, until)
+    expect(parseFixture(listing.title)).not.toBeNull()
+    expect(found(now)).toHaveLength(1)
+    expect(found(at(13)).map(({ match }) => ({ tag: match.tag, live: match.live }))).toEqual([{ tag: 'replay', live: false }])
+    expect(found(at(14))).toEqual([])
+    expect(found(at(17))).toEqual([])
+    expect(found(now, at(11))).toEqual([])
+  })
+
+  it('stays on the page while one of its sides plays live at that hour', () => {
+    // "Bayer Leverkusen - Besiktas" on another channel during Beşiktaş's cup game was taken for a copy of that game.
+    const schedule = [
+      replay('Kuzey Sports 2', 'Bayer Leverkusen', 'Besiktas', at(17, 30), { sport: 'football' }),
+      { ...replay('Poyraz Spor', 'Beşiktaş', 'Eskişehirspor', at(17), { sport: 'football' }), replay: undefined, live: true }
+    ]
+    const feed = [fixture('1', 'Beşiktaş', 'Eskişehirspor', at(17))]
+    for (const clock of [at(12), at(17, 40)])
+      expect(matchesOf(schedule, feed, clock).map(({ channelId, home, away, tag }) => ({ channelId, home, away, tag }))).toEqual([
+        { channelId: 4, home: 'Beşiktaş', away: 'Eskişehirspor', tag: clock === at(12) ? 'scheduled' : 'live' },
+        { channelId: 3, home: 'Bayer Leverkusen', away: 'Besiktas', tag: 'replay' }
+      ])
+  })
+
+  it('takes the feed’s names and says when the game aired, where the feed has it played before', () => {
+    const listing = replay('Kuzey Sports 2', 'Galatasaray', 'Fenerbahce', at(12))
+    const played = (id: string, start: number): FeedFixture => ({ ...fixture(id, 'Galatasaray', 'Fenerbahçe', start), state: 'post' })
+    const yesterday = played('2', at(17) - DAY_MS)
+    // The last game before the showing, not an older one, nor tonight's.
+    const feed = [played('1', at(17) - 2 * DAY_MS), yesterday, fixture('3', 'Fenerbahçe', 'Galatasaray', at(17))]
+    expect(matchesOf([listing], feed)).toMatchObject([
+      { channelId: 3, home: 'Galatasaray', away: 'Fenerbahçe', sport: 'football', tag: 'replay', live: false, airedAt: yesterday.start }
+    ])
+  })
+
+  it('keeps its own names, and says no day, where the feed has the two sides only later', () => {
+    const tonight = fixture('3', 'Fenerbahçe', 'Galatasaray', at(17))
+    const [match, ...more] = matchesOf([replay('Kuzey Sports 2', 'Galatasaray', 'Fenerbahce', at(12))], [tonight])
+    expect(more).toEqual([])
+    expect(match).toMatchObject({ channelId: 3, home: 'Galatasaray', away: 'Fenerbahce', tag: 'replay', live: false })
+    expect(match).not.toHaveProperty('airedAt')
+  })
+
+  it('takes the sport the feed knows both sides by where the listing names none', () => {
+    const listing = replay('Kuzey Sports 2', 'Akçaova', 'Taşlıhan', at(12))
+    const sportWith = (...fixtures: FeedFixture[]): string | undefined => matchesOf([listing], [elsewhere, ...fixtures])[0]?.sport
+    const tomorrow = at(20) + DAY_MS
+    expect(sportWith()).toBe('other')
+    const volleyball = (id: string, home: string, away: string): FeedFixture => fixture(id, home, away, tomorrow, 'volleyball')
+    expect(sportWith(volleyball('1', 'Akçaova', 'Çınarlı'), volleyball('2', 'Pınarbaşı', 'Taşlıhan'))).toBe('volleyball')
+    expect(matchesOf([{ ...listing, sport: 'basketball' }])[0]?.sport).toBe('basketball')
+  })
+
+  it('vouches for the broadcaster’s unmarked showing of the same two sides, as a replay marked by its title does', () => {
+    const unmarked = { ...replay('Kuzey Sports 1', 'Akçaova', 'Taşlıhan', at(12)), replay: undefined, home: undefined, away: undefined }
+    expect(matchesOf([unmarked])).toEqual([])
+    const both = matchesOf([unmarked, replay('Kuzey Sports 2', 'Taşlıhan', 'Akçaova', at(20))])
+    // The listed one first (officialMatches), then the one read from its title, on the first channel of its name.
+    expect(both.map(({ channelId, tag }) => ({ channelId, tag }))).toEqual([
+      { channelId: 3, tag: 'replay' },
+      { channelId: 1, tag: 'replay' }
+    ])
   })
 })
 
