@@ -451,10 +451,10 @@ describe('a broadcaster’s own replays of games no fixture fits', () => {
     ).toBe('other')
   })
 
-  it('leaves out an unmarked one, unless the broadcaster marks the same two sides at another hour', () => {
-    expect(dayOf([shown('Kuzey Sports 1', sides, at(12))])).toEqual([])
-    expect(dayOf([shown('Kuzey Sports 1', sides, at(12)), shown('Poyraz Spor', sides, at(20), true)]).map((match) => match.channelId)).toEqual([3])
-    expect(dayOf([shown('Kuzey Sports 1', sides, at(12)), shown('Kuzey Sports 1', 'Akçaova - Çınarlı', at(20), true)])).toHaveLength(1)
+  it('keeps an unmarked one as a replay too, with or without another showing that is marked', () => {
+    expect(dayOf([shown('Kuzey Sports 1', sides, at(12))])).toMatchObject([
+      { home: 'Akçaova', away: 'Taşlıhan', tag: 'replay', live: false, sport: 'other' }
+    ])
 
     const both = dayOf([shown('Kuzey Sports 1', sides, at(12)), shown('Kuzey Sports 2', 'Taşlıhan - Akçaova', at(20), true)])
     expect(both.map(({ channelId, tag, live }) => ({ channelId, tag, live }))).toEqual([
@@ -467,11 +467,20 @@ describe('a broadcaster’s own replays of games no fixture fits', () => {
 
   it('vouches for no show: a title without the mark that only looks like a match stays out', () => {
     expect(dayOf([shown('Kuzey Sports 1', 'Vera Lindqvist - From Stage to Track', at(12))])).toEqual([])
+    expect(dayOf([{ ...shown('Kuzey Sports 1', 'İkon - Vera Lindqvist', at(12)), description: 'Spor Programi' }])).toEqual([])
+    expect(dayOf([shown('Kuzey Sports 1', 'Akçaova - Basın Toplantısı', at(12))])).toEqual([])
   })
 
   it('does not count a channel’s habit of marking its live games as the mark', () => {
     const live = { ...shown('Kuzey Sports 1', 'Çınarlı - Pınarbaşı CANLI', at(18)) }
-    expect(dayOf([live, shown('Kuzey Sports 1', sides, at(12))]).map((match) => match.home)).toEqual(['Çınarlı'])
+    const day = dayOf([live, shown('Kuzey Sports 1', sides, at(12))])
+    expect(day.map(({ home, tag }) => ({ home, tag }))).toEqual(
+      expect.arrayContaining([
+        { home: 'Çınarlı', tag: 'scheduled' },
+        { home: 'Akçaova', tag: 'replay' }
+      ])
+    )
+    expect(day).toHaveLength(2)
   })
 
   it('lists a replay two channels show at one hour once', () => {
@@ -636,9 +645,9 @@ describe('a replay listed with both its sides', () => {
     expect(matchesOf([{ ...listing, sport: 'basketball' }])[0]?.sport).toBe('basketball')
   })
 
-  it('vouches for the broadcaster’s unmarked showing of the same two sides, as a replay marked by its title does', () => {
+  it('is a replay beside the broadcaster’s unmarked showing of the same two sides, which is one on its own too', () => {
     const unmarked = { ...replay('Kuzey Sports 1', 'Akçaova', 'Taşlıhan', at(12)), replay: undefined, home: undefined, away: undefined }
-    expect(matchesOf([unmarked])).toEqual([])
+    expect(matchesOf([unmarked]).map(({ channelId, tag }) => ({ channelId, tag }))).toEqual([{ channelId: 1, tag: 'replay' }])
     const both = matchesOf([unmarked, replay('Kuzey Sports 2', 'Taşlıhan', 'Akçaova', at(20))])
     // The listed one first (officialMatches), then the one read from its title, on the first channel of its name.
     expect(both.map(({ channelId, tag }) => ({ channelId, tag }))).toEqual([

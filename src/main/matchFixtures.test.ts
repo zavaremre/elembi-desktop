@@ -441,6 +441,85 @@ describe('checkGuideMatches', () => {
     expect(check([friendly], feed, [], now)).toEqual([listed])
   })
 
+  describe('a broadcast the football list of its day does not have', () => {
+    const DAY_MS = 24 * 3600_000
+    /** A complete list (API-Sports) of made-up clubs, one game on each of [starts]. */
+    const listOf = (...starts: number[]): FeedFixture[] =>
+      starts.map((start, index) => ({ ...fixture([`Çamlıdere ${index}`], [`Yolva ${index}`], start), id: `apisports:football:${index}` }))
+    const day = listOf(at(13), at(17))
+    const tagOf = (entry: GuideEntry, feed: FeedFixture[]): string | undefined => check([entry], feed, [], now)[0]?.tag
+    const old = guideMatch('Yeşilovaspor', 'Kumlukspor', at(18, 45))
+
+    it('is the game shown again, on air or still to come', () => {
+      expect(check([old], day, [], now)).toMatchObject([{ home: 'Yeşilovaspor', live: false, clock: null, tag: 'replay', sport: 'football' }])
+      const later = { ...old, start: at(19, 45), stop: at(22), live: false, tag: 'scheduled' as const }
+      expect(tagOf(later, day)).toBe('replay')
+    })
+
+    it('is so whether its clubs are known by their name or by the feed', () => {
+      const plays = { ...fixture(['Akbelen'], ['Doruk'], at(20) + DAY_MS), id: 'apisports:football:9' }
+      const known = guideMatch('Akbelen', 'Vadi', at(18, 45))
+      expect(tagOf(known, [...day, { ...plays, start: at(20) - 3 * DAY_MS }])).toBe('replay')
+    })
+
+    it('stays live when its title says so', () => {
+      expect(tagOf({ ...old, marked: true }, day)).toBe('live')
+    })
+
+    it('stays as it was on a day whose list was not read', () => {
+      expect(tagOf(old, listOf(at(17) - DAY_MS))).toBe('live')
+      expect(tagOf(old, [fixture(['Çamlıdere'], ['Yolva'], at(17))])).toBe('live')
+      expect(tagOf(old, [])).toBe('live')
+      // A slot minutes before midnight can be a game of the next day (Turkish time).
+      const midnight = { ...old, start: at(20, 40), stop: at(23), live: false, tag: 'scheduled' as const }
+      expect(tagOf(midnight, day)).toBe('scheduled')
+      expect(tagOf(midnight, [...day, ...listOf(at(17) + DAY_MS)])).toBe('replay')
+    })
+
+    it('is never hidden when a game at that hour may be it under another spelling', () => {
+      const alike = { ...fixture(['Yeşilovaspor Kulübü 1923'], ['Atletik Kumluk'], at(19, 20)), id: 'apisports:football:8' }
+      expect(tagOf(old, [...day, alike])).not.toBe('replay')
+      const oneSide = { ...fixture(['Vadi Yeşilovaspor'], ['Doruk'], at(18, 10)), id: 'apisports:volleyball:8', sport: 'volleyball' as const }
+      expect(tagOf(old, [...day, oneSide])).not.toBe('replay')
+    })
+
+    it('stays as it was when neither side is a club the app can tell', () => {
+      expect(tagOf(guideMatch('Norveç', 'İsveç', at(18, 45)), day)).toBe('live')
+      expect(tagOf(guideMatch('Elembi Siyah', 'Elembi Beyaz', at(18, 45)), day)).toBe('live')
+    })
+
+    it('stays as it was in what the list does not cover', () => {
+      for (const league of ['Hazırlık Maçı', 'Club Friendlies', 'Futsal Ligi', 'Plaj Futbolu', 'Amatör Lig', 'Efsaneler Kupası'])
+        expect(tagOf({ ...old, league }, day)).not.toBe('replay')
+      for (const kind of [
+        { women: true, youth: false, reserve: false },
+        { women: false, youth: true, reserve: false },
+        { women: false, youth: false, reserve: true }
+      ])
+        expect(tagOf({ ...old, kind }, day)).not.toBe('replay')
+      expect(tagOf({ ...old, sport: 'volleyball' }, day)).toBe('live')
+    })
+  })
+
+  describe('a broadcast of no named sport the feed does not know', () => {
+    const feed = [fixture(['Çamlıdere'], ['Yolva'], at(17))]
+    const page = (home: string, away: string, more: Partial<GuideEntry> = {}): Match[] =>
+      check([{ ...guideMatch(home, away, at(18, 45), null), ...more }], feed, [], now)
+
+    it('is shown again when one side is a club, and is never dropped', () => {
+      expect(page('Yeşilovaspor', 'Doruk')).toMatchObject([{ home: 'Yeşilovaspor', away: 'Doruk', live: false, tag: 'replay' }])
+      expect(page('68 Akbelen Belediye Spor', 'Doruk FK')).toMatchObject([{ tag: 'replay' }])
+      expect(page('Çamlıdere', 'Doruk')).toMatchObject([{ tag: 'replay' }])
+    })
+
+    it('stays out when it is no match', () => {
+      expect(page('Yeşilovaspor', 'Basın Toplantısı')).toEqual([])
+      expect(page('Yeşilovaspor', 'Vera Lindqvist', { league: 'Spor Programi' })).toEqual([])
+      expect(page('Yeşilovaspor', 'Doruk', { live: false, tag: 'highlights' })).toEqual([])
+      expect(page('Vicky Chakalaka', 'From Stage to Track')).toEqual([])
+    })
+  })
+
   describe('a European cup game the complete football list lacks', () => {
     // 2026-12-20, a Sunday: tabii Spor airs an old Champions League game at 18:20 Istanbul; the day's list
     // (api-sports, complete) has no LASK or Fenerbahçe football game, but games up to 23:00.

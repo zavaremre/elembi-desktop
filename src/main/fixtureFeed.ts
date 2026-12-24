@@ -69,10 +69,12 @@ const TURKEY_OFFSET_MS = 3 * 3600_000
 
 const DAY_MS = 24 * 3600_000
 
+/** The Turkish day a time falls on, as the feed names it: "2026-12-24". */
+export const turkishDay = (at: number): string => new Date(at + TURKEY_OFFSET_MS).toISOString().slice(0, 10)
+
 /** Every sport's fixtures of the Turkish day of the given time. */
 export function sportsFeedUrl(at: number): string {
-  const day = new Date(at + TURKEY_OFFSET_MS).toISOString().slice(0, 10)
-  return `${SPORTS_FEED_URL}/fixtures?date=${day}`
+  return `${SPORTS_FEED_URL}/fixtures?date=${turkishDay(at)}`
 }
 
 /**
