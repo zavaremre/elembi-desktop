@@ -4,7 +4,17 @@ import type { Channel, Match } from '../shared/types'
 import type { FeedFixture } from './fixtureFeed'
 import { parseFixture } from './fixtures'
 import { checkGuideMatches, matchFixtures, type GuideMatch } from './matchFixtures'
-import { besideOfficial, broadcasterOf, channelCountry, channelKey, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import {
+  besideOfficial,
+  broadcasterOf,
+  channelCountry,
+  channelKey,
+  joinSchedules,
+  officialGuide,
+  officialMatches,
+  parseFeedSchedule,
+  type ScheduleEntry
+} from './officialSchedule'
 import { markReruns, mergeSameGames } from './sportDay'
 
 /* Ported from the mobile app's officialSchedule.test.ts, so both apps list the same games the same way. */
@@ -739,6 +749,31 @@ describe('channelKey on channels abroad', () => {
     )
     expect(official.channels.map((item) => item.id)).toEqual([1, 2])
     expect(parseFeedSchedule({ schedule: [entry] })).toEqual([entry])
+  })
+
+  it('joins the days’ listings, each once, and keeps two countries’ listings of one channel name apart', () => {
+    const listing = (country: string | null, title = 'Arsenal - Chelsea'): ScheduleEntry => ({
+      channel: 'Eurosport 1',
+      ...(country ? { country } : {}),
+      start: at(17),
+      stop: at(19),
+      title,
+      description: ''
+    })
+    const [german, dutch, turkish, later] = [listing('de'), listing('nl'), listing(null), listing('de', 'Brest - Troyes')]
+    // The next day's answer holds the German listing again, read later.
+    const again = { ...german, description: 'Premier League' }
+    const joined = [...joinSchedules([[german, dutch, turkish], [again, later]]).values()]
+    expect(joined).toEqual([again, dutch, turkish, later])
+    const panel = [
+      { id: 1, name: 'Eurosport 1', logo: null, group: 'Sports', epgId: null, country: 'DE' },
+      { id: 2, name: 'NL: Eurosport 1 HD', logo: null, group: 'Sports', epgId: null, country: null },
+      { id: 3, name: 'Eurosport 1', logo: null, group: 'Spor', epgId: null, country: 'TR' }
+    ]
+    // Each country's channel then takes its own country's listings.
+    const official = officialGuide(joined, panel)
+    const titles = official.channels.map((named) => (official.programmes.get(named.epgId ?? '') ?? []).map((programme) => programme.title))
+    expect(titles).toEqual([['Arsenal - Chelsea', 'Brest - Troyes'], ['Arsenal - Chelsea'], ['Arsenal - Chelsea']])
   })
 })
 

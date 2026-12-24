@@ -96,6 +96,19 @@ export function parseFeedSchedule(body: unknown): ScheduleEntry[] {
 }
 
 /**
+ * The days' listings as one, each listing once under its key: the feed's days overlap, and a listing read again
+ * takes the place of the one before. A listing is a channel's in its country at an hour under a title. No
+ * country is a Turkish channel, and "Eurosport 1" with one title at one hour in Germany and in the Netherlands
+ * is two listings, each for its own country's channel.
+ */
+export function joinSchedules(days: readonly (readonly ScheduleEntry[])[]): Map<string, ScheduleEntry> {
+  const listings = new Map<string, ScheduleEntry>()
+  for (const day of days)
+    for (const entry of day) listings.set(`${entry.channel}|${entry.country ?? ''}|${entry.start}|${entry.title}`, entry)
+  return listings
+}
+
+/**
  * Words of a channel's name that say how it is sent or where, not which channel it is: panels call the full
  * HD copy "BEIN SPORTS 1 FULL" too.
  */

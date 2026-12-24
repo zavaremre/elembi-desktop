@@ -7,7 +7,15 @@ import { trustedGuides, withChannelCopies } from './channelGuides'
 import { eventChannelMatches, withEventMatches } from './eventChannels'
 import { checkGuideMatches, matchFixtures, readGuideTexts } from './matchFixtures'
 import { markReruns, mergeSameGames, withCompetitions } from './sportDay'
-import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFeedSchedule, type ScheduleEntry } from './officialSchedule'
+import {
+  besideOfficial,
+  channelCountry,
+  joinSchedules,
+  officialGuide,
+  officialMatches,
+  parseFeedSchedule,
+  type ScheduleEntry
+} from './officialSchedule'
 import type { GuideStatus } from '../shared/guideStatus'
 import { isAdultCategory, isAdultChannelName, isAdultFlag } from '../shared/adultContent'
 import { withAdultMarks } from './adultMarks'
@@ -248,7 +256,6 @@ async function feedFixtures(): Promise<FeedDay> {
       sportsFeedUrls(Date.now()).map((url) => getJson<unknown>(url, { ttl: FEED_TTL_MS, timeout: FEED_TIMEOUT_MS }))
     )
     const fixtures = new Map<string, FeedFixture>()
-    const schedule = new Map<string, ScheduleEntry>()
     for (const day of days) {
       const listRead = feedReadAt(day)
       const sportsRead = feedReadAts(day)
@@ -256,8 +263,8 @@ async function feedFixtures(): Promise<FeedDay> {
         const read = fixtureReadAt(fixture, sportsRead, listRead)
         fixtures.set(fixture.id, read === null ? fixture : { ...fixture, readAt: read })
       }
-      for (const entry of parseFeedSchedule(day)) schedule.set(`${entry.channel}|${entry.start}|${entry.title}`, entry)
     }
+    const schedule = joinSchedules(days.map((day) => parseFeedSchedule(day)))
     const feed: FeedDay = { fixtures: [...fixtures.values()], schedule: [...schedule.values()] }
     const key = [
       // A game at hand also by when it was read: the same word read again ("not begun") is news.
