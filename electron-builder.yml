@@ -130,15 +130,25 @@ linux:
     - target: deb
       arch: [x64]
   category: AudioVideo
+  # One file per size. A single 1024 px icon lands in a folder the hicolor theme
+  # does not list, and the desktop shows its generic gear instead.
+  icon: build/icons
   # macOS and Windows carry their own ffmpeg; Linux does not. Bundling shared
   # libraries is the wrong move on a platform built around them, and every
   # distribution is one command from a build matched to its own codecs. The
   # package says so rather than leaving it to be discovered.
+
+  # What ties the running window to this entry, and so to its name and icon in the
+  # dock: Electron gives an X11 window the product name as its class. On Wayland
+  # it is desktopName in package.json, which has to be this entry's file name.
   desktop:
     entry:
-      StartupWMClass: elembi
+      StartupWMClass: Elembi IPTV
 
 deb:
+  # Without these the software centre shows an empty summary and no section.
+  synopsis: Player for your own IPTV subscription
+  packageCategory: video
   depends:
     - ffmpeg
     # electron-builder's own defaults, which naming any dependency replaces.
