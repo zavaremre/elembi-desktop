@@ -107,6 +107,10 @@ keeps the answers in `title-facts.jsonl`: 12,000 titles take about ten minutes t
 first time and 2 MB.
 What TMDB does not know stays under **All**. Adult titles are never looked up.
 
+With a Turkish interface the same sheet tells Turkish films and series from foreign
+ones, by the language TMDB says each was made in. The country filter cannot: it says
+whose catalogue a title is in, not where it was made.
+
 The country filter is derived from the catalogue rather than a table of names:
 the provider's own prefixes only reached 61% of series, and reading the rest from
 their category, their category's name and the catalogue's own make-up takes that
