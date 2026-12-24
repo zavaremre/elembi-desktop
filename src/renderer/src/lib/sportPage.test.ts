@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeT } from '@shared/i18n'
 import type { Match } from '@shared/types'
 import { boardEntries, type BoardEntry } from './sportBoard'
-import { featuredEntry, isAllEvening, isTomorrow, matchShareText, nextEntries, sportCounts, startsIn, startsText, viewEntries } from './sportPage'
+import { featuredEntry, isAllEvening, isTomorrow, matchShareText, nextEntries, sportCounts, startsIn, startsText, todayReplays, viewEntries } from './sportPage'
 
 const HOUR_MS = 3600_000
 /** A time on the 17th, or [day] days after it, in the viewer's own time zone: the page goes by calendar days. */
@@ -96,6 +96,12 @@ describe('the views', () => {
     expect(homes(viewEntries(entries, 'today', NOW))).toEqual(['Live', 'Tonight'])
     expect(homes(viewEntries(entries, 'tomorrow', NOW))).toEqual(['Tomorrow', 'Efes'])
     expect(homes(viewEntries(entries, 'replays', NOW))).toEqual(['Tape', 'Özet'])
+  })
+
+  it('takes for today’s replays the ones on now and those before midnight', () => {
+    const tape = (home: string, start: number): Match => match(home, start, { tag: 'replay' })
+    const tapes = boardEntries([tape('On', at(18, 30)), tape('Late', at(23, 59)), tape('Night', at(0, 0, 1))], NOW)
+    expect(homes(todayReplays(tapes, NOW))).toEqual(['On', 'Late'])
   })
 
   it('counts a game that kicked off before midnight and still runs as today’s', () => {

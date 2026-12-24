@@ -48,7 +48,7 @@ interface SportsPageProps {
 
 /**
  * Sport: the game to watch now with the next ones beside it, then the day's games of the chosen sport (on now, still
- * to come), the sport channels and the replays. Everything comes from the guide the app already has and the feed the
+ * to come, shown again) and the sport channels. Everything comes from the guide the app already has and the feed the
  * main process reads: opening the page or going through it asks the panel for nothing.
  */
 export function SportsPage(props: SportsPageProps): React.JSX.Element {
@@ -185,12 +185,12 @@ export function SportsPage(props: SportsPageProps): React.JSX.Element {
       {board.shown.length === 0 && board.featured ? (
         <p className="px-[var(--pad)] pt-1 pb-[var(--section-gap)] text-16 font-medium text-tx2">{t('sport.noneDay')}</p>
       ) : null}
-      {channelRow}
       {board.replays.length > 0 ? (
         <SportSection title={replaysTitle} onSeeAll={() => handleView('replays')}>
           <MatchLine label={replaysTitle} entries={firstOf(board.replays, columns)} columns={columns} cards={cards} />
         </SportSection>
       ) : null}
+      {channelRow}
     </div>
   )
 

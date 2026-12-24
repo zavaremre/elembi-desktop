@@ -189,6 +189,20 @@ describe('SportsPage', () => {
       expect(chip(/^Tümü, 7 maç/)).toBeTruthy()
     })
 
+    it('puts today’s replays right under the games, above the channels', () => {
+      show([LIVE, ...EVENING, replay('Bant', at(20, 15)), replay('Yarınki bant', at(9, 0, 1))])
+      expect(homesIn('Tekrarlar')).toEqual(['Bant'])
+      const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+      const order = ['Şimdi canlı', 'Bu akşam', 'Tekrarlar', 'Spor kanalları'].map((title) => headings.findIndex((text) => text?.startsWith(title)))
+      expect(order).toEqual([...order].sort((a, b) => a - b))
+      expect(order).not.toContain(-1)
+    })
+
+    it('has no block of replays when the day has none left', () => {
+      show([LIVE, replay('Yarınki bant', at(9, 0, 1))])
+      expect(screen.queryByRole('heading', { name: 'Tekrarlar' })).toBeNull()
+    })
+
     it('counts and shows the chosen sport only, and goes back to all with a second press', () => {
       show([LIVE, ...EVENING])
       expect(chip(/^Futbol, 6 maç, 1 canlı/)).toBeTruthy()

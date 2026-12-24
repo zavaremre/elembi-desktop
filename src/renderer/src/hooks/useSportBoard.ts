@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { boardEntries, type BoardEntry } from '@/lib/sportBoard'
-import { featuredEntry, nextEntries, sportCounts, viewEntries, type SportView } from '@/lib/sportPage'
+import { featuredEntry, nextEntries, sportCounts, todayReplays, viewEntries, type SportView } from '@/lib/sportPage'
 import type { Match, Sport } from '@shared/types'
 
 /** The parts of today that open to all of their games in the page itself. */
@@ -20,7 +20,7 @@ interface SportBoard {
   total: number
   /** The view's games of the chosen sport. */
   shown: BoardEntry[]
-  /** The guide's replays of the chosen sport, for the line of them under today's games. */
+  /** Today's replays of the chosen sport, for the line of them under today's games. */
   replays: BoardEntry[]
   open: OpenSection | null
   show: (view: SportView) => void
@@ -54,7 +54,7 @@ export function useSportBoard(matches: readonly Match[], now: number): SportBoar
     sports,
     total: inView.length,
     shown: ofSport(inView),
-    replays: ofSport(viewEntries(entries, 'replays', now)),
+    replays: ofSport(todayReplays(entries, now)),
     open,
     show: (next) => {
       setView(next)

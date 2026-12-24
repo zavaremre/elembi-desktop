@@ -84,6 +84,12 @@ export function viewEntries(entries: readonly BoardEntry[], view: SportView, now
   return games.filter((entry) => !entry.live && entry.start >= tomorrow && entry.start < after)
 }
 
+/** The replays on now or starting before midnight, for the block under today's games. */
+export function todayReplays(entries: readonly BoardEntry[], now: number): BoardEntry[] {
+  const tomorrow = dayStart(now, 1)
+  return viewEntries(entries, 'replays', now).filter((entry) => entry.start < tomorrow)
+}
+
 /** The sports a view has games of, each with how many, in the chips' order. */
 export function sportCounts(entries: readonly BoardEntry[]): { sport: Sport; count: number; live: number }[] {
   return SPORTS.flatMap((sport) => {
