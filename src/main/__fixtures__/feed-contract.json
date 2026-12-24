@@ -1,0 +1,343 @@
+{
+  "about": "A day of the sports feed, a panel with its channels, and the rows the Sport page must show. Every listing the feed gives both sides for (home, away) is on the page, on its own channel, as the game (live) or as a replay: it is never read again from its title and never left out. Shared by elembi-desktop, packages/core and the Android TV app; change it in all three.",
+  "now": 1798189200000,
+  "until": 1798232400000,
+  "channels": [
+    {
+      "id": 1,
+      "name": "beIN SPORTS 1",
+      "group": "Spor",
+      "country": "TR",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 2,
+      "name": "BEIN SPORTS 1 FULL",
+      "group": "Spor",
+      "country": "TR",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 3,
+      "name": "beIN SPORTS 2",
+      "group": "Spor",
+      "country": "TR",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 4,
+      "name": "A Spor",
+      "group": "Spor",
+      "country": "TR",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 5,
+      "name": "Tivibu Spor",
+      "group": "Spor",
+      "country": "TR",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 6,
+      "name": "Tivibu Spor 1",
+      "group": "Spor",
+      "country": "TR",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 7,
+      "name": "Arena Sport 4",
+      "group": "Sport",
+      "country": "YU",
+      "logo": null,
+      "epgId": null
+    },
+    {
+      "id": 8,
+      "name": "DAZN 1 Bar",
+      "group": "Sport",
+      "country": "DE",
+      "logo": null,
+      "epgId": null
+    }
+  ],
+  "feed": {
+    "readAt": 1798188900000,
+    "readAts": {
+      "football": 1798188900000,
+      "basketball": 1798188900000
+    },
+    "fixtures": [
+      {
+        "id": "apisports:football:1",
+        "sport": "football",
+        "home": [
+          "Beşiktaş"
+        ],
+        "away": [
+          "Eskişehirspor"
+        ],
+        "homeLogo": null,
+        "awayLogo": null,
+        "start": 1798219800000,
+        "state": "pre",
+        "clock": null,
+        "score": null,
+        "league": "Türkiye Kupası",
+        "leagueCountry": "TR",
+        "readAt": 1798188900000
+      },
+      {
+        "id": "apisports:basketball:2",
+        "sport": "basketball",
+        "home": [
+          "Bahcesehir Kol."
+        ],
+        "away": [
+          "Trabzonspor"
+        ],
+        "homeLogo": null,
+        "awayLogo": null,
+        "start": 1798214400000,
+        "state": "pre",
+        "clock": null,
+        "score": null,
+        "league": "Basketbol Süper Ligi",
+        "leagueCountry": "TR",
+        "readAt": 1798188900000
+      },
+      {
+        "id": "apisports:football:3",
+        "sport": "football",
+        "home": [
+          "Galatasaray"
+        ],
+        "away": [
+          "Fenerbahçe"
+        ],
+        "homeLogo": null,
+        "awayLogo": null,
+        "start": 1798131600000,
+        "state": "post",
+        "clock": null,
+        "score": {
+          "home": "2",
+          "away": "1"
+        },
+        "league": "Süper Lig",
+        "leagueCountry": "TR",
+        "readAt": 1798188900000
+      }
+    ],
+    "schedule": [
+      {
+        "channel": "beIN SPORTS 1",
+        "start": 1798198200000,
+        "stop": 1798204500000,
+        "title": "A. Çorum FK - Amedspor",
+        "description": "",
+        "replay": true,
+        "home": "A. Çorum FK",
+        "away": "Amedspor",
+        "sport": "football"
+      },
+      {
+        "channel": "beIN SPORTS 2",
+        "start": 1798202700000,
+        "stop": 1798209000000,
+        "title": "Vanspor FK - E. Erokspor",
+        "description": "",
+        "replay": true,
+        "home": "Vanspor FK",
+        "away": "E. Erokspor",
+        "sport": "football"
+      },
+      {
+        "channel": "beIN SPORTS 2",
+        "start": 1798192800000,
+        "stop": 1798199100000,
+        "title": "Galatasaray - Fenerbahçe",
+        "description": "",
+        "replay": true,
+        "home": "Galatasaray",
+        "away": "Fenerbahçe",
+        "sport": "football"
+      },
+      {
+        "channel": "Arena Sport 4",
+        "start": 1798214400000,
+        "stop": 1798221600000,
+        "title": "Crvena zvezda - Trabzonspor",
+        "description": "UEFA LIGA KONFERENCIJA",
+        "replay": true,
+        "home": "Crvena zvezda",
+        "away": "Trabzonspor",
+        "country": "yu",
+        "sport": "football"
+      },
+      {
+        "channel": "DAZN 1 Bar",
+        "start": 1798225200000,
+        "stop": 1798231800000,
+        "title": "SV Werder Bremen - Borussia M'gladbach",
+        "description": "Bundesliga",
+        "replay": true,
+        "home": "SV Werder Bremen",
+        "away": "Borussia M'gladbach",
+        "country": "de",
+        "sport": "football"
+      },
+      {
+        "channel": "Arena Sport 4",
+        "start": 1798221600000,
+        "stop": 1798228800000,
+        "title": "Bayer Leverkusen - Besiktas",
+        "description": "UEFA LIGA EVROPE",
+        "replay": true,
+        "home": "Bayer Leverkusen",
+        "away": "Besiktas",
+        "country": "yu",
+        "sport": "football"
+      },
+      {
+        "channel": "A SPOR",
+        "start": 1798219800000,
+        "stop": 1798227000000,
+        "title": "Beşiktaş - Eskişehirspor",
+        "description": "Türkiye Kupası",
+        "live": true,
+        "home": "Beşiktaş",
+        "away": "Eskişehirspor",
+        "sport": "football"
+      },
+      {
+        "channel": "Tivibu Spor",
+        "start": 1798192800000,
+        "stop": 1798199100000,
+        "title": "Sturm Graz - WSG Tirol",
+        "description": "",
+        "replay": true,
+        "home": "Sturm Graz",
+        "away": "WSG Tirol"
+      },
+      {
+        "channel": "Tivibu Spor 1",
+        "start": 1798192800000,
+        "stop": 1798199100000,
+        "title": "Altach - Salzburg",
+        "description": "",
+        "replay": true,
+        "home": "Altach",
+        "away": "Salzburg"
+      },
+      {
+        "channel": "Arena Sport 4",
+        "country": "yu",
+        "start": 1798203600000,
+        "stop": 1798206300000,
+        "title": "Košarkaška pravila - Rade Zagorac",
+        "description": "",
+        "replay": true
+      }
+    ]
+  },
+  "rows": [
+    {
+      "channels": [
+        "beIN SPORTS 1",
+        "BEIN SPORTS 1 FULL"
+      ],
+      "start": 1798198200000,
+      "home": "A. Çorum FK",
+      "away": "Amedspor",
+      "tag": "replay",
+      "sport": "football"
+    },
+    {
+      "channels": [
+        "beIN SPORTS 2"
+      ],
+      "start": 1798202700000,
+      "home": "Vanspor FK",
+      "away": "E. Erokspor",
+      "tag": "replay",
+      "sport": "football"
+    },
+    {
+      "channels": [
+        "beIN SPORTS 2"
+      ],
+      "start": 1798192800000,
+      "home": "Galatasaray",
+      "away": "Fenerbahçe",
+      "tag": "replay",
+      "sport": "football",
+      "airedAt": 1798131600000
+    },
+    {
+      "channels": [
+        "Arena Sport 4"
+      ],
+      "start": 1798214400000,
+      "home": "Crvena zvezda",
+      "away": "Trabzonspor",
+      "tag": "replay",
+      "sport": "football"
+    },
+    {
+      "channels": [
+        "DAZN 1 Bar"
+      ],
+      "start": 1798225200000,
+      "home": "SV Werder Bremen",
+      "away": "Borussia M'gladbach",
+      "tag": "replay",
+      "sport": "football"
+    },
+    {
+      "channels": [
+        "Arena Sport 4"
+      ],
+      "start": 1798221600000,
+      "home": "Bayer Leverkusen",
+      "away": "Besiktas",
+      "tag": "replay",
+      "sport": "football"
+    },
+    {
+      "channels": [
+        "A Spor"
+      ],
+      "start": 1798219800000,
+      "home": "Beşiktaş",
+      "away": "Eskişehirspor",
+      "tag": "scheduled",
+      "sport": "football"
+    },
+    {
+      "channels": [
+        "Tivibu Spor"
+      ],
+      "start": 1798192800000,
+      "home": "Sturm Graz",
+      "away": "WSG Tirol",
+      "tag": "replay"
+    },
+    {
+      "channels": [
+        "Tivibu Spor 1"
+      ],
+      "start": 1798192800000,
+      "home": "Altach",
+      "away": "Salzburg",
+      "tag": "replay"
+    }
+  ]
+}
