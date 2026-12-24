@@ -109,6 +109,9 @@ export type Sport =
   | 'combat'
   | 'other'
 
+/** 0: Turkish beIN SPORTS, 1: another Turkish (or untagged) channel, 2: another country's channel. */
+export type BroadcastTier = 0 | 1 | 2
+
 /** Fixture parsed out of an EPG programme title. */
 export interface Match {
   channelId: number
@@ -137,6 +140,8 @@ export interface Match {
   description?: string | null
   /** Other channels whose guide shows the same match, the sharpest first. */
   alternatives?: { channelId: number; channelName: string }[]
+  /** Whose channel it plays on (main/broadcastOrder.ts); the replays are listed by it. */
+  broadcast?: BroadcastTier
   /** A list of the games to be played names its channel for it (main/officialSchedule.ts): the game itself. */
   listed?: boolean
   /** For a replay: when the game itself kicked off, where the feed or an earlier showing tells (the Replays view). */

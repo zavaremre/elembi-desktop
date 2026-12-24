@@ -1,4 +1,4 @@
-import { preferBroadcasts } from './broadcastOrder'
+import { preferBroadcasts, withReplayTiers } from './broadcastOrder'
 import { config, patchConfig, savedAccount } from './config'
 import { audioVariant, cleanChannelName, cleanGroupName, cleanTitle, countryFromGroup, countryFromName, fillCountries } from './fixtures'
 import { feedReadAt, feedReadAts, fixtureReadAt, parseFeedFixtures, settleStaleFixtures, sportsFeedUrls, type FeedFixture } from './fixtureFeed'
@@ -319,20 +319,23 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
   // beIN SPORTS first, then the other Turkish channels, then another country's (broadcastOrder.ts).
   // Each game once, on all its channels, under its competition and never a channel's category (sportDay.ts).
   if (!fixtures.length)
-    return preferBroadcasts(
-      mergeSameGames(
-        withCompetitions(
-          markReruns(
-            withChannelCopies(
-              withEventMatches(
-                found.map((entry) => entry.match),
-                events
-              ),
-              channels
-            )
-          ),
-          channels
-        )
+    return withReplayTiers(
+      preferBroadcasts(
+        mergeSameGames(
+          withCompetitions(
+            markReruns(
+              withChannelCopies(
+                withEventMatches(
+                  found.map((entry) => entry.match),
+                  events
+                ),
+                channels
+              )
+            ),
+            channels
+          )
+        ),
+        channels
       ),
       channels
     ).sort((a, b) => a.start - b.start)
@@ -344,13 +347,16 @@ async function workOutMatches(provided: Channel[], programmes: Map<string, EpgEn
   while (!readGuideTexts(fixtures, placing, programmesOf, MATCH_SLICE_MS)) await nextTurn()
   await nextTurn()
   const placed = matchFixtures(fixtures, placing, programmesOf, now).filter((match) => match.stop > now && match.start >= from && match.start <= to)
-  return preferBroadcasts(
-    mergeSameGames(
-      withCompetitions(
-        markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)),
-        channels,
-        fixtures
-      )
+  return withReplayTiers(
+    preferBroadcasts(
+      mergeSameGames(
+        withCompetitions(
+          markReruns(withChannelCopies(withEventMatches([...placed, ...checkGuideMatches(found, fixtures, placed, now)], events), channels)),
+          channels,
+          fixtures
+        )
+      ),
+      channels
     ),
     channels
   )

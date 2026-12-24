@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Match } from '../shared/types'
-import { broadcastTier, preferBroadcasts } from './broadcastOrder'
+import { broadcastTier, preferBroadcasts, withReplayTiers } from './broadcastOrder'
 import { fillCountries } from './fixtures'
 
 const channel = (id: number, name: string, country: string | null = null) => ({ id, name, logo: `logo-${id}`, country })
@@ -124,5 +124,19 @@ describe('preferBroadcasts', () => {
       catalogue
     )
     expect([out.channelId, ...(out.alternatives ?? []).map((other) => other.channelId)]).toEqual([2, 4, 1, 3])
+  })
+})
+
+describe('withReplayTiers', () => {
+  const channels = [channel(1, 'beIN SPORTS 1'), channel(2, 'beIN SPORTS 1', 'AR'), channel(3, 'S Sport')]
+
+  it('says whose channel a replay is on, by the country the provider files it under', () => {
+    const replays = [match(1, 'beIN SPORTS 1', []), match(2, 'beIN SPORTS 1', []), match(3, 'S Sport', [])].map((item): Match => ({ ...item, live: false, tag: 'replay' }))
+    expect(withReplayTiers(replays, channels).map((item) => item.broadcast)).toEqual([0, 2, 1])
+  })
+
+  it('leaves the games themselves as they are', () => {
+    const live = match(1, 'beIN SPORTS 1', [])
+    expect(withReplayTiers([live], channels)[0]).toBe(live)
   })
 })

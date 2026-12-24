@@ -1,4 +1,4 @@
-import type { Match, Sport } from '@shared/types'
+import type { BroadcastTier, Match, Sport } from '@shared/types'
 
 /*
  * The Sport page's list: every game of the day on the provider's channels (decisions 2026-12-17: games the
@@ -118,6 +118,11 @@ export type BoardSection = {
 /** A heading, or one line of cards: as many as the list has columns, the section's last line what is left. */
 export type BoardItem = { kind: 'header'; key: string; section: BoardSection } | { kind: 'row'; key: string; entries: BoardEntry[] }
 
+const OTHER_TURKISH: BroadcastTier = 1
+
+/** Whose channel a replay is on, 0 for beIN SPORTS; games themselves are not told apart by it. */
+const replayTier = (match: Match): number => (isRecorded(match) ? (match.broadcast ?? OTHER_TURKISH) : 0)
+
 /** The clock hour a time falls in, in the viewer's time zone. */
 const hourOf = (time: number): number => {
   const date = new Date(time)
@@ -130,7 +135,9 @@ const hourOf = (time: number): number => {
  * replays' view the replays already on air), then the rest by kick-off hour. An hour with fewer games than a line has
  * cards runs on with the next hours under one heading ("13:00 – 15:45") until a line is full, so no heading stands
  * over a line of one card and three gaps; each card shows its own kick-off. Within a section by hour, then
- * Turkey → Europe's cups → big leagues → the rest (competitionRank), then kick-off, competition and home side.
+ * Turkey → Europe's cups → big leagues → the rest (competitionRank), then kick-off, competition and home side;
+ * replays of one rank go by whose channel shows them before that, as beIN SPORTS lists its own without a competition
+ * and they stood behind every other country's.
  */
 export function boardSections(entries: readonly BoardEntry[], now: number, collator: Intl.Collator, columns: number): BoardSection[] {
   const across = Math.max(1, Math.floor(columns))
@@ -138,6 +145,7 @@ export function boardSections(entries: readonly BoardEntry[], now: number, colla
   const order = (a: BoardEntry, b: BoardEntry): number =>
     hourOf(a.start) - hourOf(b.start) ||
     (rank.get(a) ?? 3) - (rank.get(b) ?? 3) ||
+    replayTier(a.match) - replayTier(b.match) ||
     a.start - b.start ||
     collator.compare(a.league, b.league) ||
     collator.compare(a.match.home, b.match.home)

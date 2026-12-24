@@ -113,6 +113,25 @@ describe('the sections of the list', () => {
     expect(homes(boardSections(entries, local(12), collator, 4)[0])).toEqual(['Alanya', 'Fenerbahçe', 'Roma', 'Arsenal', 'Persib'])
   })
 
+  it('puts beIN SPORTS first among replays of one rank, on air or to come, but never a game itself', () => {
+    const tape = (home: string, start: number, broadcast: 0 | 1 | 2, more: Partial<Match> = {}): Match =>
+      match(home, start, { tag: 'replay', league: '', sport: 'other', broadcast, ...more })
+    const replays = [
+      tape('Abroad', local(11), 2),
+      tape('Bein', local(11, 30), 0),
+      tape('Later abroad', local(18), 2),
+      tape('Later home', local(18, 10), 1),
+      tape('Later bein', local(18, 30), 0),
+      tape('Later cup', local(18, 45), 2, { league: 'UEFA Europa League', sport: 'football' })
+    ]
+    const [onAir, later] = boardSections(boardEntries(replays, local(12)), local(12), collator, 2)
+    expect(homes(onAir)).toEqual(['Bein', 'Abroad'])
+    expect(homes(later)).toEqual(['Later cup', 'Later bein', 'Later home', 'Later abroad'])
+
+    const games = [match('First', local(18), { broadcast: 2 }), match('Second', local(18, 30), { broadcast: 0 })]
+    expect(homes(boardSections(boardEntries(games, local(12)), local(12), collator, 2)[0])).toEqual(['First', 'Second'])
+  })
+
   it('gives the sections’ games as one list, for a page that shows only the first of them', () => {
     const entries = boardEntries(
       [match('Persib', local(19), { league: 'Liga 1', leagueCountry: 'id' }), match('Late', local(22)), match('Alanya', local(19, 30)), match('Live', local(11))],

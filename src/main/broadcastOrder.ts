@@ -1,4 +1,4 @@
-import type { Channel, Match } from '../shared/types'
+import type { BroadcastTier, Channel, Match } from '../shared/types'
 import { channelKey } from './officialSchedule'
 
 /*
@@ -9,9 +9,6 @@ import { channelKey } from './officialSchedule'
  */
 
 type BroadcastChannel = Pick<Channel, 'id' | 'name' | 'logo' | 'country'>
-
-/** 0: Turkish beIN SPORTS, 1: another Turkish (or untagged) channel, 2: another country's channel. */
-export type BroadcastTier = 0 | 1 | 2
 
 /**
  * A channel's tier by its name and country: "TR: beIN SPORTS 1 ᴴᴰ", "BEIN SPORTS MAX 2" and "beIN 3 FHD" are
@@ -24,13 +21,27 @@ export function broadcastTier(name: string, country: string | null): BroadcastTi
   return key.startsWith('bein') ? 0 : 1
 }
 
-/** Each match with its channels in broadcast order: the first becomes the one played, the rest alternatives. */
-export function preferBroadcasts(matches: readonly Match[], channels: readonly BroadcastChannel[]): Match[] {
+/** Tells a channel's tier by its id, or by the name a match gives it when the provider no longer lists it. */
+function tierFinder(channels: readonly BroadcastChannel[]): (id: number, name: string) => BroadcastTier {
   const byId = new Map(channels.map((channel) => [channel.id, channel]))
-  const tierOf = (id: number, name: string): BroadcastTier => {
+  return (id, name) => {
     const channel = byId.get(id)
     return broadcastTier(channel?.name ?? name, channel?.country ?? null)
   }
+}
+
+/** Each replay with the tier of the channel it plays on, by which the Sport page lists them (sportBoard.ts). */
+export function withReplayTiers(matches: readonly Match[], channels: readonly BroadcastChannel[]): Match[] {
+  const tierOf = tierFinder(channels)
+  return matches.map((match) =>
+    match.tag === 'replay' || match.tag === 'highlights' ? { ...match, broadcast: tierOf(match.channelId, match.channelName) } : match
+  )
+}
+
+/** Each match with its channels in broadcast order: the first becomes the one played, the rest alternatives. */
+export function preferBroadcasts(matches: readonly Match[], channels: readonly BroadcastChannel[]): Match[] {
+  const byId = new Map(channels.map((channel) => [channel.id, channel]))
+  const tierOf = tierFinder(channels)
   return matches.map((match) => {
     const all = [{ channelId: match.channelId, channelName: match.channelName }, ...(match.alternatives ?? [])]
     if (all.length < 2) return match
