@@ -9,7 +9,7 @@ let account = 'http://one.example:8080|demo'
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 vi.mock('./config', () => ({ savedAccount: () => account }))
 
-const { catalog, clearCatalog, expireCatalog, forgetCatalogFailures, CATALOG_RETRY_AFTER_MS } = await import('./catalog')
+const { catalog, catalogTakenAt, clearCatalog, expireCatalog, forgetCatalogFailures, CATALOG_RETRY_AFTER_MS } = await import('./catalog')
 
 const HOUR = 3600_000
 
@@ -37,6 +37,46 @@ describe('the saved catalogue', () => {
         throw new Error('unreachable')
       })
     ).rejects.toThrow('unreachable')
+  })
+})
+
+describe('when the lists on screen were downloaded', () => {
+  beforeEach(() => {
+    account = 'http://one.example:8080|demo'
+    clearCatalog()
+    vi.useFakeTimers({ now: 10 * HOUR })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('says nothing before a list was read', () => {
+    expect(catalogTakenAt()).toBeNull()
+  })
+
+  it('is the oldest of them, and moves on with a refresh', async () => {
+    await catalog('channels', HOUR, async () => ['channel'])
+    vi.setSystemTime(12 * HOUR)
+    await catalog('vod', HOUR, async () => ['film'])
+    expect(catalogTakenAt()).toBe(10 * HOUR)
+
+    expireCatalog()
+    await catalog('channels', HOUR, async () => ['channel'])
+    await catalog('vod', HOUR, async () => ['film'])
+    expect(catalogTakenAt()).toBe(12 * HOUR)
+  })
+
+  it('keeps the age of a saved copy shown because the panel did not answer', async () => {
+    await catalog('channels', HOUR, async () => ['channel'])
+    vi.setSystemTime(30 * HOUR)
+    await catalog('channels', HOUR, async () => {
+      throw new Error('unreachable')
+    })
+    expect(catalogTakenAt()).toBe(10 * HOUR)
+  })
+
+  it("does not pass another subscription's age for this one's", async () => {
+    await catalog('channels', HOUR, async () => ['channel'])
+    account = 'http://two.example:8080|other'
+    expect(catalogTakenAt()).toBeNull()
   })
 })
 

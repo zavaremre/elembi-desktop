@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { Section } from '@/components/AppHeader'
+import type { SettingsPageId } from '@/components/settings/SettingsPage'
 import type { CollectionId } from './useCollectionLists'
 import type { DetailRef } from './useTmdbDetail'
 import type { DiscoverFilters, VodItem } from '@shared/types'
@@ -17,6 +18,8 @@ export interface View {
   filters: DiscoverFilters
   /** Someone's own page, opened from a cast list or a search. */
   person: { id: number; name: string } | null
+  /** The page open inside Settings; null for Settings itself. */
+  settingsPage: SettingsPageId | null
 }
 
 /** One showing of a page: which one it is, and how far down it should stand. */

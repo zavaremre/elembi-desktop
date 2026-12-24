@@ -25,7 +25,8 @@ const HOME: View = {
     sort: 'popularity.desc',
     page: 1
   },
-  person: null
+  person: null,
+  settingsPage: null
 }
 
 const SERIES = { kind: 'series', id: 7, name: 'Dizi' } as VodItem
@@ -68,6 +69,21 @@ describe('useViewStack', () => {
     act(() => stack.current.back())
     expect(stack.current.view).toEqual(HOME)
     expect(stack.current.visit.scroll).toBe(600)
+  })
+
+  it('leads back from a page inside Settings to Settings, then to where it was opened from', () => {
+    const stack = stackOf()
+    act(() => stack.current.go({ section: 'settings' }, 900))
+    act(() => stack.current.go({ settingsPage: 'about' }, 240))
+    act(() => stack.current.go({ settingsPage: 'licenses' }))
+    act(() => stack.current.back())
+    expect(stack.current.view.settingsPage).toBe('about')
+    act(() => stack.current.back())
+    expect(stack.current.view).toEqual({ ...HOME, section: 'settings' })
+    expect(stack.current.visit.scroll).toBe(240)
+    act(() => stack.current.back())
+    expect(stack.current.view).toEqual(HOME)
+    expect(stack.current.visit.scroll).toBe(900)
   })
 
   it('stays put when there is nothing to go back to', () => {

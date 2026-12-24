@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -15,7 +15,10 @@ let host = ''
 let saved = { XTREAM_HOST: '', XTREAM_USER: 'demo', XTREAM_PASS: 'old' }
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 vi.mock('./i18n', () => ({ t: (key: string, vars?: { n?: number }) => (vars?.n ? `${key}:${vars.n}` : key) }))
-vi.mock('./instanceLock', () => ({ holdAccount: async () => true }))
+vi.mock('./instanceLock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./instanceLock')>()),
+  holdAccount: async () => true
+}))
 vi.mock('./config', () => ({
   config: () => ({ XTREAM_MAX_PER_MINUTE: '60', ...saved }),
   savedAccount: () => `${saved.XTREAM_HOST}|${saved.XTREAM_USER}`,
@@ -123,6 +126,35 @@ describe('a panel that resets a changed password', () => {
     expect(renewed.ok).toBe(true)
     expect(sent[0]).toBe('player_api.php')
     expect(lineHealth()).toEqual({ state: 'ok' })
+  })
+
+  it('does not knock again on a panel still holding the line when its subscription is deleted and entered anew', async () => {
+    const { xtream } = await import('./xtream')
+    const { forgetLine, lineHealth, mayAskSavedPanel } = await import('./line')
+    await xtream.status()
+    expect(lineHealth()).toMatchObject({ state: 'unreachable', hint: 'credentials' })
+    sent = []
+    forgetLine(host, 'demo')
+    saved = { XTREAM_HOST: '', XTREAM_USER: '', XTREAM_PASS: '' }
+    /* What is left on disk says nothing of the subscription but the pause. */
+    const record = readFileSync(join(userData, 'line-health.json'), 'utf8')
+    expect(record).not.toContain('127.0.0.1')
+    expect(record).not.toContain('demo')
+    expect(lineHealth()).toEqual({ state: 'ok' })
+    expect(mayAskSavedPanel()).toBe(false)
+
+    expect(await xtream.connect({ host, user: 'demo', pass: 'old' })).toMatchObject({ ok: false, message: 'line.hint.held:2' })
+    expect(sent).toEqual([])
+    /* Another subscription owes that panel nothing and is checked at once. */
+    await xtream.connect({ host, user: 'someone', pass: 'x' })
+    expect(sent[0]).toBe('player_api.php')
+  })
+
+  it('leaves no record of a line that was fine', async () => {
+    const { forgetLine } = await import('./line')
+    writeFileSync(join(userData, 'line-health.json'), JSON.stringify({ account: `${host}|demo`, health: { state: 'ok' } }))
+    forgetLine(host, 'demo')
+    expect(existsSync(join(userData, 'line-health.json'))).toBe(false)
   })
 
   it('says nothing about the details for a panel that refuses them with auth 0', async () => {

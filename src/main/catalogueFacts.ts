@@ -38,6 +38,8 @@ export interface CatalogueFacts {
   snapshot: () => Promise<CatalogueFactsUpdate>
   /** Begins asking for the films' budgets: one request a film, so only once somebody orders by them. */
   wantBudgets: () => void
+  /** Lets go of both lists, which ends the lookups after the ones already asked. */
+  stop: () => void
 }
 
 /**
@@ -217,6 +219,15 @@ export function createCatalogueFacts({
     wantBudgets: () => {
       areBudgetsWanted = true
       budgets.start()
+    },
+    stop: () => {
+      /* A list still being read finds itself replaced and is dropped. */
+      for (const kind of ['vod', 'series'] as const) {
+        offered[kind] = []
+        lists[kind] = []
+      }
+      entries = []
+      idsByKey = new Map()
     }
   }
 }

@@ -11,13 +11,12 @@ export interface RemindersPaneProps {
   onRemove: (reminder: AnyReminder) => void
 }
 
-/** Settings' list of the reminders: films, series, matches and programmes in the order they go off. */
+/** The body of Settings' reminders page: films, series, matches and programmes in the order they go off. */
 export function RemindersPane({ reminders, openerOf, onRemove }: RemindersPaneProps): React.JSX.Element {
   const t = useT()
   return (
     <>
-      <h3 className="text-18 font-bold tracking-[-0.02em]">{t('set.nav.reminders')}</h3>
-      <p className="mt-[calc(var(--u)*8)] max-w-[calc(var(--u)*900)] text-14 leading-[1.8] font-medium text-white/55">
+      <p className="text-14 leading-[1.6] font-medium text-tx3">
         {t(reminders.length ? 'reminder.list.lead' : 'reminder.list.none')}
       </p>
       {reminders.length ? (

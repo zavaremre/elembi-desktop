@@ -173,6 +173,11 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   }
 }
 
+/** Whether the answer above came from a check that ran: null from checkForUpdate also stands for one that failed. */
+export function isUpdateAnswerFresh(): boolean {
+  return cached !== null && Date.now() - cached.at < RECHECK_MS
+}
+
 /** Restarts into the downloaded release; does nothing until one is ready. */
 export function installUpdate(): boolean {
   if (current?.state !== 'ready') return false

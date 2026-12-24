@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -314,5 +314,24 @@ describe('the watch history', () => {
     store.saveProgress(row('vod:half', 40))
     expect(store.progress()[0]).not.toHaveProperty('markedByHand')
     expect(store.history().titles[0]).not.toHaveProperty('markedByHand')
+  })
+})
+
+describe('everything forgotten', () => {
+  it('empties the file and drops the place the closing player saves after it', () => {
+    account = 'http://one.example:8080|demo'
+    isHistoryKept = true
+    const row = { key: 'vod:77', kind: 'vod' as const, id: 77, url: 'http://one.example/demo/secret/77.mkv', title: 'x', position: 5, duration: 100 }
+    store.saveProgress(row)
+    store.saveRecentChannel(77)
+    account = '|'
+    store.forgetEverything()
+    expect(store.saveProgress({ ...row, position: 6 })).toEqual([])
+    expect(store.saveRecentChannel(77)).toEqual([])
+    const saved = readFileSync(join(userData, 'state.json'), 'utf8')
+    expect(JSON.parse(saved)).toEqual({ progress: [], favorites: [], subtitleSync: {} })
+    account = 'http://one.example:8080|demo'
+    expect(store.progress()).toEqual([])
+    expect(store.recentChannels()).toEqual([])
   })
 })

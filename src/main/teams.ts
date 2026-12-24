@@ -42,6 +42,12 @@ function persist(): void {
   }
 }
 
+/** Deletes the crests: the names they were searched under came from the subscription's guide. */
+export function forgetBadges(): void {
+  cache = {}
+  for (const path of [file(), oldFile()]) rmSync(path, { force: true })
+}
+
 /** Crests by team name: null for a team known to have none, and a name left out when it is not known yet. */
 export type TeamBadges = Record<string, string | null>
 

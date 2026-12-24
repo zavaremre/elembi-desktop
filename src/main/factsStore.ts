@@ -1,4 +1,4 @@
-import { appendFile, readFile, rename, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rename, rm, writeFile } from 'node:fs/promises'
 
 /** What TMDB said about one name of the catalogue. Everything but the posters is the same in every language. */
 export interface FactsRow {
@@ -27,6 +27,8 @@ export interface FactsStore {
   onPut: (listener: (key: string) => void) => void
   /** Settles once everything kept so far is on disk. */
   flush: () => Promise<void>
+  /** Deletes every row and the file, for good: a lookup still under way that is put afterwards is not kept. */
+  destroy: () => Promise<void>
 }
 
 /** Rows are written together this often: a crash loses a second of lookups, which are then asked again. */
@@ -67,6 +69,8 @@ export function createFactsStore(file: string): FactsStore {
   let timer: ReturnType<typeof setTimeout> | null = null
   /* One write at a time, in order. */
   let writing: Promise<void> = Promise.resolve()
+  const temporary = `${file}.tmp`
+  let isDestroyed = false
 
   const write = (task: () => Promise<void>): Promise<void> => {
     writing = writing.then(task).catch((error: unknown) => {
@@ -86,7 +90,6 @@ export function createFactsStore(file: string): FactsStore {
 
   const rewrite = (): Promise<void> =>
     write(async () => {
-      const temporary = `${file}.tmp`
       await writeFile(temporary, [...rows].map(([key, row]) => toLine(key, row)).join(''))
       await rename(temporary, file)
     })
@@ -109,10 +112,23 @@ export function createFactsStore(file: string): FactsStore {
     if (!text.endsWith('\n') || count > rows.size * WASTE) await rewrite()
   }
 
+  const destroy = async (): Promise<void> => {
+    isDestroyed = true
+    if (timer) clearTimeout(timer)
+    timer = null
+    unwritten = ''
+    /* A read still under way would put its rows back, and a write its lines. */
+    await loading
+    await writing
+    rows.clear()
+    await Promise.all([file, temporary].map((path) => rm(path, { force: true })))
+  }
+
   return {
     load: () => (loading ??= read()),
     get: (key) => rows.get(key),
     put: (key, row) => {
+      if (isDestroyed) return
       rows.set(key, row)
       unwritten += toLine(key, row)
       timer ??= setTimeout(() => void flush(), WRITE_DELAY_MS)
@@ -121,6 +137,7 @@ export function createFactsStore(file: string): FactsStore {
     onPut: (listener) => {
       listeners.push(listener)
     },
-    flush
+    flush,
+    destroy
   }
 }

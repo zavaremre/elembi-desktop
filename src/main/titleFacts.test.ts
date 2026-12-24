@@ -39,7 +39,8 @@ const store = (): FactsStore => ({
   get: (key) => rows.get(key),
   put: (key, row) => void rows.set(key, row),
   onPut: () => undefined,
-  flush: async () => undefined
+  flush: async () => undefined,
+  destroy: async () => rows.clear()
 })
 
 /**

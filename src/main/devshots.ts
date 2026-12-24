@@ -52,24 +52,16 @@ const SCROLL = `(function (y) {
 /**
  * Blanks anything that identifies the subscription before a shot is taken.
  *
- * The settings page prints the panel's address and the username, and that shot
- * went into a public repository once. Masking here rather than remembering not
- * to capture the page: the next person to add a step should not have to know.
+ * The setup screen has the panel's address and the username filled in behind its
+ * second tab. Settings printed them too until its one-page design, and that shot
+ * went into a public repository once. Masking here rather than remembering not to
+ * capture the page: the next person to add a step should not have to know.
  */
-const MASK = `(function (labels) {
-  const SECRET = /^https?:\\/\\//
-  let hidden = 0
-  for (const el of document.querySelectorAll('div, span, td, dd')) {
-    const text = (el.textContent || '').trim()
-    if (el.children.length > 0 || !text) continue
-    const label = (el.previousElementSibling?.textContent || '').trim().toLowerCase()
-    if (SECRET.test(text) || labels.includes(label)) {
-      el.textContent = '••••••••••••'
-      hidden++
-    }
-  }
-  return 'maskelendi:' + hidden
-})`
+const MASK = `(function () {
+  const fields = [...document.querySelectorAll('input')].filter((field) => field.value)
+  for (const field of fields) field.value = '••••••••••••'
+  return 'maskelendi:' + fields.length
+})()`
 
 const HERO = `(async function (wanted) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -139,20 +131,17 @@ const STEPS: Step[] = [
   { name: '09-detail', path: [['common.openDetail']], settle: 7000 },
   { name: '10-detail-cast', path: [['common.openDetail']], scroll: 1100, settle: 7000 },
   { name: '11-favorites', path: [['nav.favorites']], settle: 2600 },
-  { name: '12-settings', path: [['shell.settings']], settle: 1800, mask: true },
-  /* The help, privacy and terms pages live on the site now; what is left in
-     the app is the About pane that links to them. */
-  { name: '13-about', path: [['shell.settings'], ['set.nav.about']], settle: 1600, mask: true },
-  { name: '16-setup', path: [['shell.settings'], ['set.editProvider']], settle: 1800 }
+  { name: '12-settings', path: [['shell.settings']], settle: 1800 },
+  /* The help, privacy and terms pages live on the site; the app has the page
+     that links to them. */
+  { name: '13-about', path: [['shell.settings'], ['set.about.title']], settle: 1600 },
+  { name: '16-setup', path: [['shell.settings'], ['set.provider.change']], settle: 1800, mask: true }
 ]
 
 export async function captureShots(win: BrowserWindow): Promise<void> {
   mkdirSync(OUT, { recursive: true })
   /* Labels come from the dictionary, so the run follows the app's language. */
   const t = makeT(uiLang())
-  const masked = [t('set.host'), t('set.user'), t('info.about.dataDir')].map((label) =>
-    label.toLowerCase()
-  )
   process.stdout.write(`  dil: ${uiLang()}\n`)
 
   /* The provider toast clears after 4.5s and artwork lands later; wait it out. */
@@ -182,7 +171,7 @@ export async function captureShots(win: BrowserWindow): Promise<void> {
 
     if (step.mask) {
       const said = await win.webContents
-        .executeJavaScript(`${MASK}(${JSON.stringify(masked)})`)
+        .executeJavaScript(MASK)
         .catch(() => 'hata')
       process.stdout.write(`  ${step.name}: ${said}\n`)
     }

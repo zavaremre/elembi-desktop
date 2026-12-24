@@ -8,12 +8,14 @@ interface ConfirmModalProps {
   body: string
   /** The word on the button that goes ahead: what it does, not "OK". */
   confirmLabel: string
+  /** The button in the warning colour, for what deletes everything. */
+  isDestructive?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
 /** The question before something that cannot be undone. Focus starts on "Vazgeç", and Esc answers it. */
-export function ConfirmModal({ title, body, confirmLabel, onConfirm, onCancel }: ConfirmModalProps): React.JSX.Element {
+export function ConfirmModal({ title, body, confirmLabel, isDestructive = false, onConfirm, onCancel }: ConfirmModalProps): React.JSX.Element {
   const t = useT()
   const id = useId()
   const dialog = useRef<HTMLDivElement>(null)
@@ -41,7 +43,7 @@ export function ConfirmModal({ title, body, confirmLabel, onConfirm, onCancel }:
           <button ref={cancel} type="button" className="btn-glass" onClick={onCancel}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn-primary" onClick={onConfirm}>
+          <button type="button" className={`btn-primary ${isDestructive ? 'is-destructive' : ''}`} onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

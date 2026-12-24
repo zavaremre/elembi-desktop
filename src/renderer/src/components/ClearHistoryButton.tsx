@@ -4,12 +4,14 @@ import { ConfirmModal } from './ConfirmModal'
 
 interface ClearHistoryButtonProps {
   className: string
+  /** The short word where the row beside it already names the history; "Geçmişi temizle" without it. */
+  label?: string
   /** Called once the viewer has said yes. */
   onClear: () => void
 }
 
 /** "Geçmişi temizle", which asks before it does; the one in Settings and the one over the history's own page. */
-export function ClearHistoryButton({ className, onClear }: ClearHistoryButtonProps): React.JSX.Element {
+export function ClearHistoryButton({ className, label, onClear }: ClearHistoryButtonProps): React.JSX.Element {
   const t = useT()
   const [isAsking, setIsAsking] = useState(false)
 
@@ -21,7 +23,7 @@ export function ClearHistoryButton({ className, onClear }: ClearHistoryButtonPro
   return (
     <>
       <button type="button" className={className} onClick={() => setIsAsking(true)}>
-        {t('history.clear')}
+        {label ?? t('history.clear')}
       </button>
       {isAsking ? (
         <ConfirmModal

@@ -1,8 +1,10 @@
 import { app } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { accountKey, NO_ACCOUNT } from './accountKey'
 import { savedAccount } from './config'
 import { t } from './i18n'
+import { lockKey } from './instanceLock'
 import {
   CREDENTIALS_HINT_AFTER_CUTS,
   current,
@@ -33,9 +35,17 @@ interface Saved {
   cause?: { kind: FailureKind; reason: string; at: string; detail?: string }
 }
 
-const file = (): string => join(app.getPath('userData'), 'line-health.json')
+/**
+ * What stays of a held line once its subscription is deleted ("Verilerini sil"): the panel is still holding this
+ * address, so entering the same subscription again a minute later must not knock on it. The address and the user are
+ * not kept, only the hash the instance lock knows them by.
+ */
+interface ForgottenHold {
+  forgotten: string
+  health: LineHealth
+}
 
-const accountKey = (host: string, user: string): string => `${host}|${user}`
+const file = (): string => join(app.getPath('userData'), 'line-health.json')
 
 let health: LineHealth | null = null
 /* The account `health` was learnt for; a subscription saved any other way starts from its own record. */
@@ -49,17 +59,19 @@ let lastDropAt: number | null = null
  */
 let loginCuts = 0
 
-function load(): LineHealth {
+/** The record on disk when it is the one asked for; the line reads as ok without one. */
+function readRecord(isWanted: (record: Partial<Saved & ForgottenHold>) => boolean): LineHealth {
   try {
     if (!existsSync(file())) return LINE_OK
-    const saved = JSON.parse(readFileSync(file(), 'utf8')) as Partial<Saved>
-    if (saved.account !== savedAccount()) return LINE_OK
-    return restoredHealth(saved.health, Date.now())
+    const record = JSON.parse(readFileSync(file(), 'utf8')) as Partial<Saved & ForgottenHold>
+    return isWanted(record) ? restoredHealth(record.health, Date.now()) : LINE_OK
   } catch {
     /* An unreadable record is no record: the next request finds out afresh. */
     return LINE_OK
   }
 }
+
+const load = (): LineHealth => readRecord((record) => record.account === savedAccount())
 
 function save(next: LineHealth, cause?: Saved['cause']): void {
   try {
@@ -103,6 +115,8 @@ export function noteLoginCut(): void {
  * the panel answers or new details are saved.
  */
 export function noteFailure(kind: FailureKind, reason = '', detail = ''): void {
+  /* A request that was on its way when the subscription was deleted: there is no line left to say anything about. */
+  if (savedAccount() === NO_ACCOUNT) return
   const now = Date.now()
   const held = healthAfter(kind, now, lastDropAt)
   if (isDrop(kind)) lastDropAt = now
@@ -125,8 +139,9 @@ export function onLineHealth(listener: (health: LineHealth) => void): () => void
   return () => listeners.delete(listener)
 }
 
+/** False without a saved subscription too: what was still waiting at the gate when it was deleted is not sent. */
 export function mayAskSavedPanel(): boolean {
-  return mayAskPanel(lineHealth(), Date.now())
+  return savedAccount() !== NO_ACCOUNT && mayAskPanel(lineHealth(), Date.now())
 }
 
 /** True for the subscription already saved, so a password re-entry keeps its catalogue and record. */
@@ -134,10 +149,30 @@ export function isSavedAccount(host: string, user: string): boolean {
   return accountKey(host, user) === savedAccount()
 }
 
+/** The line of a subscription about to be checked: the saved one's, or what a deleted one left behind. */
+export function lineHealthOf(host: string, user: string): LineHealth {
+  if (isSavedAccount(host, user)) return lineHealth()
+  const key = lockKey(host, user)
+  return readRecord((record) => record.forgotten === key)
+}
+
+/** Deletes the saved subscription's record, but for a pause the panel is still owed. Called while it is still saved. */
+export function forgetLine(host: string, user: string): void {
+  const last = lineHealth()
+  health = null
+  healthAccount = ''
+  loginCuts = 0
+  if (last.state !== 'blocked' && last.state !== 'unreachable') {
+    rmSync(file(), { force: true })
+    return
+  }
+  writeFileSync(file(), JSON.stringify({ forgotten: lockKey(host, user), health: last } satisfies ForgottenHold))
+}
+
 /** The error a held-back request fails with, naming why nothing was sent. */
-export function heldBackError(): Error {
+export function heldBackError(state: LineHealth = lineHealth()): Error {
   const now = Date.now()
-  const state = lineHealth()
+  if (savedAccount() === NO_ACCOUNT && state.state === 'ok') return new Error(t('status.noCredentials'))
   if (state.state === 'badCredentials') return new Error(t('line.badCredentials'))
   /* Never "blocked" or "unreachable" while the cut logins point at the details: that is what sent the viewer astray. */
   if (state.hint === 'credentials') return new Error(t('line.hint.held', { n: minutesLeft(state, now) }))

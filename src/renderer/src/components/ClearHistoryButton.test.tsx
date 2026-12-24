@@ -41,4 +41,16 @@ describe('ClearHistoryButton', () => {
     expect(onClear).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
+
+  it('takes a shorter word where the row beside it names the history, and still asks', () => {
+    const onClear = vi.fn()
+    render(
+      <LanguageProvider lang="tr">
+        <ClearHistoryButton className="" label="Temizle" onClear={onClear} />
+      </LanguageProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Temizle' }))
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+    expect(onClear).not.toHaveBeenCalled()
+  })
 })

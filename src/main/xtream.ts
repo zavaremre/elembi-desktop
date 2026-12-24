@@ -11,14 +11,14 @@ import { besideOfficial, channelCountry, officialGuide, officialMatches, parseFe
 import type { GuideStatus } from '../shared/guideStatus'
 import { isAdultCategory, isAdultChannelName, isAdultFlag } from '../shared/adultContent'
 import { withAdultMarks } from './adultMarks'
-import { catalog, catalogIsStale, catalogSavedAt, expireCatalog, forgetCatalogFailures } from './catalog'
+import { catalog, catalogIsStale, catalogSavedAt, catalogTakenAt, expireCatalog, forgetCatalogFailures } from './catalog'
 import { clearCache, getJson } from './http'
 import { guide, guideStatus, refreshGuide, resetGuide, settledGuideStatus } from './xmltv'
 import { holdAccount } from './instanceLock'
 import { cachedSeriesInfo, forgetSeriesInfo, saveSeriesInfo } from './seriesInfoCache'
 import type { Channel, EpgEntry, FixtureTag, LineHealth, Match, NowNext, ProviderStatus, VodItem } from '../shared/types'
 import { t } from './i18n'
-import { heldBackError, isSavedAccount, lineHealth, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
+import { heldBackError, isSavedAccount, lineHealth, lineHealthOf, mayAskSavedPanel, noteFailure, setLineHealth } from './line'
 import { isLoginCut, LINE_CHECK_EVERY_MS, LINE_OK, ProviderError } from './lineHealth'
 import { forgetLineAccount, noteAccountAnswer } from './lineAccount'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
@@ -468,12 +468,14 @@ export const xtream = {
     /*
      * A block holds the address, whichever password is tried; a login now would only extend it. One exception: the
      * notice said the details may have changed (the login was cut twice in a row) and the viewer typed a different
-     * password. That one check is theirs and is the way out the notice offers; the same password stays held.
+     * password. That one check is theirs and is the way out the notice offers; the same password stays held. A
+     * subscription deleted while it was held (forget.ts) is held all the same: the panel does not know it was deleted,
+     * and with its password gone nothing says whether this one is new.
      */
-    const line = lineHealth()
+    const line = lineHealthOf(account.host, account.user)
     const held = line.state === 'blocked' || line.state === 'unreachable'
-    const newPassword = line.hint === 'credentials' && account.pass !== config().XTREAM_PASS
-    if (sameAccount && held && !newPassword) return { ok: false, message: heldBackError().message }
+    const newPassword = sameAccount && line.hint === 'credentials' && account.pass !== config().XTREAM_PASS
+    if (held && !newPassword) return { ok: false, message: heldBackError(line).message }
 
     let accepted: boolean
     /* Whatever was cached belongs to the subscription being replaced. Cleared
@@ -567,7 +569,8 @@ export const xtream = {
           activeConnections: user.active_cons
         },
         counts: { live: live.length, vod: vod.length, series: series.length },
-        offline: catalogIsStale()
+        offline: catalogIsStale(),
+        listedAt: catalogTakenAt()
       }
     } catch (e) {
       const reason = e instanceof Error ? e.message : t('status.unreachable')
@@ -578,7 +581,7 @@ export const xtream = {
        */
       if (saved) {
         const day = new Date(saved).toLocaleDateString(t('locale'), { day: 'numeric', month: 'short' })
-        return { ok: false, offline: true, message: t('status.offlineCatalog', { date: day }) }
+        return { ok: false, offline: true, listedAt: saved, message: t('status.offlineCatalog', { date: day }) }
       }
       return { ok: false, message: reason }
     }

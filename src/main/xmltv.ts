@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config, savedAccount } from './config'
 import { decodeXmlText, parseXmltvTime } from './fixtures'
@@ -160,6 +160,12 @@ function startDownload(before?: () => Promise<void>): Promise<Guide> {
 export function resetGuide(): void {
   memory = null
   failure = null
+}
+
+/** Deletes the kept guide; a download still under way is another subscription's by the time it ends, and not kept. */
+export function deleteGuide(): void {
+  resetGuide()
+  rmSync(diskPath(), { force: true })
 }
 
 /** When the kept guide's last programme ends; its lists are in time order. */

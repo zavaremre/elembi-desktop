@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -101,5 +101,18 @@ describe('createFactsStore', () => {
     store.put('vod|a|', row(1))
     expect(listener).toHaveBeenCalledWith('vod|a|')
     await store.flush()
+  })
+
+  it('is gone for good once destroyed: no file, no rows, and a lookup that ends later is not kept', async () => {
+    const store = await reopened()
+    store.put('vod|a|', row(1))
+    await store.flush()
+    store.put('vod|b|', row(2))
+    await store.destroy()
+    store.put('vod|c|', row(3))
+    await store.flush()
+    expect(store.get('vod|a|')).toBeUndefined()
+    expect(store.get('vod|c|')).toBeUndefined()
+    expect(existsSync(file)).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 /**
@@ -60,6 +60,20 @@ export function migrateUserData(): void {
   /* Copied rather than moved: if anything here is wrong the old folder is
      still whole, and it costs a few megabytes to keep that option. */
   process.stdout.write(`  taşındı: ${moved} öğe, ${legacy} → ${dir}\n`)
+}
+
+/**
+ * "Verilerini sil" for the old folders: migrateUserData copied out of them and left them whole, so the subscription,
+ * from before the password was sealed, and the history would still be on this computer. Only this app's own files go,
+ * and only where the installed app looks for them.
+ */
+export function deleteLegacyData(): void {
+  if (!app.isPackaged) return
+  const dir = app.getPath('userData')
+  for (const path of LEGACY_NAMES.map((name) => join(dirname(dir), name))) {
+    if (path === dir) continue
+    for (const name of [...OWN_FILES, ...OWN_DIRS]) rmSync(join(path, name), { recursive: true, force: true })
+  }
 }
 
 /**

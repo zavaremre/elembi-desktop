@@ -43,6 +43,11 @@ const expired = new Set<CatalogName>()
  */
 const loading = new Map<CatalogName, { account: string; data: Promise<unknown> }>()
 const failures = new Map<CatalogName, { account: string; at: number; error: unknown }>()
+/*
+ * When each list on screen was downloaded, noted as it is read or fetched. The saved files run to megabytes, so
+ * telling their age must not mean reading them again.
+ */
+const taken = new Map<CatalogName, { account: string; at: number }>()
 /** As long as the line's own short pause (lineHealth.ts UNREACHABLE_PAUSE_MS). */
 export const CATALOG_RETRY_AFTER_MS = 2 * 60_000
 
@@ -80,6 +85,7 @@ function adopt<T>(name: CatalogName, row: Row<T>): Row<T> {
 /** Fresh copy wins; a refresh that throws falls back to the stale copy. */
 export async function catalog<T>(name: CatalogName, ttlMs: number, load: () => Promise<T>): Promise<T> {
   const row = read<T>(name)
+  if (row) taken.set(name, { account: savedAccount(), at: row.at })
   const fresh = row && Date.now() - row.at < ttlMs && !expired.has(name)
   if (fresh) return row.data
 
@@ -100,8 +106,10 @@ export async function catalog<T>(name: CatalogName, ttlMs: number, load: () => P
       const fetched = await load()
       /* Kept only while it is still the saved subscription's catalogue. */
       if (account !== savedAccount()) return fetched
+      const at = Date.now()
+      taken.set(name, { account, at })
       try {
-        writeFileSync(file(name), JSON.stringify({ at: Date.now(), data: fetched, account } satisfies Row<T>))
+        writeFileSync(file(name), JSON.stringify({ at, data: fetched, account } satisfies Row<T>))
       } catch {
         /* A cache that cannot be written is still a successful fetch. */
       }
@@ -137,6 +145,13 @@ export function catalogSavedAt(): number | null {
   return times.length ? Math.min(...times) : null
 }
 
+/** The same age for the lists already handed out, told without reading a file: null before the first one. */
+export function catalogTakenAt(): number | null {
+  const account = savedAccount()
+  const times = [...taken.values()].filter((entry) => entry.account === account).map((entry) => entry.at)
+  return times.length ? Math.min(...times) : null
+}
+
 /**
  * Forces the next read to go to the panel while leaving the saved copy in place
  * as a fallback. This is what a refresh wants; deleting is not.
@@ -151,11 +166,15 @@ export function clearCatalog(): void {
   servedStale = false
   expired.clear()
   failures.clear()
+  taken.clear()
+  /* One that could not be deleted does not keep the others, and is not passed over either. */
+  let failure: unknown = null
   for (const name of NAMES) {
     try {
       rmSync(file(name), { force: true })
-    } catch {
-      /* Nothing to drop. */
+    } catch (error) {
+      failure ??= error
     }
   }
+  if (failure) throw failure
 }

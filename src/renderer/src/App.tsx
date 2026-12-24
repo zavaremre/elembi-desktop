@@ -21,7 +21,7 @@ import { ReminderToast } from './components/ReminderToast'
 import { TitleReminderDialog } from './components/TitleReminderDialog'
 import { TitleReminderToast } from './components/TitleReminderToast'
 import { SearchPalette } from './components/SearchPalette'
-import { SettingsPanel, type SettingsPane } from './components/SettingsPanel'
+import { SettingsPage } from './components/settings/SettingsPage'
 import { AdultConsentModal } from './components/AdultConsentModal'
 import { LineFullModal } from './components/LineFullModal'
 import { AdultGateContext, type AdultGate } from './hooks/useAdultGate'
@@ -134,9 +134,10 @@ export function App(): React.JSX.Element {
     detailRef: null,
     providerSeries: null, providerMovie: null, providerScope: null,
     filters: DEFAULT_FILTERS,
-    person: null
+    person: null,
+    settingsPage: null
   })
-  const { section, collection, detailRef, providerSeries, providerMovie, providerScope, filters, person } = stack.view
+  const { section, collection, detailRef, providerSeries, providerMovie, providerScope, filters, person, settingsPage } = stack.view
   const { replace: stackReplace } = stack
   usePageScroll(pageRef, stack.visit)
   /* Titles the provider does not carry are hidden by default. */
@@ -166,7 +167,6 @@ export function App(): React.JSX.Element {
   const [liveGroup, setLiveGroup] = useState<string | null>(null)
   /** The channel it opens on, sent there for its guide. */
   const [liveChannel, setLiveChannel] = useState<number | null>(null)
-  const [settingsPane, setSettingsPane] = useState<SettingsPane>('provider')
   /* A film's or a series' page carries its own way back, on its picture. */
   const onTitlePage = Boolean(detailRef || ((providerSeries || providerMovie) && !adultPage))
 
@@ -232,7 +232,10 @@ export function App(): React.JSX.Element {
    * tab or words afresh each time they open, so the old place would be somewhere else in another list.
    */
   const comesBackAsLeft =
-    Boolean(detailRef || providerSeries || providerMovie || person || collection) || section === 'home' || section === 'favorites'
+    Boolean(detailRef || providerSeries || providerMovie || person || collection) ||
+    section === 'home' ||
+    section === 'favorites' ||
+    section === 'settings'
 
   const go = (patch: Parameters<typeof stack.go>[0]): void =>
     stack.go(patch, comesBackAsLeft ? (pageRef.current?.scrollTop ?? 0) : 0)
@@ -274,6 +277,9 @@ export function App(): React.JSX.Element {
   const pageCatalogue = catalogueLists ? catalogueState(catalogueLists) : null
   const pageCause = problemCause({ line, online, catalogueError: pageCatalogue?.error ?? null, now: Date.now() })
   const problem = problemMode(pageCause, pageCatalogue)
+  /* A title opened over Settings (from a reminder) leaves the section as it was. */
+  const isSettingsOpen = section === 'settings' && !detailRef && !providerSeries && !providerMovie && !person
+  const isSettingsHome = isSettingsOpen && settingsPage === null
   /*
    * The empty page that said "no internet" loads what it lacks once the network is back (the page's own reload, from
    * the saved copies first), at most once in ten minutes and never while the line is held.
@@ -445,8 +451,7 @@ export function App(): React.JSX.Element {
   const goSection = (next: Section): void => {
     setLiveGroup(null)
     setLiveChannel(null)
-    if (next === 'settings') setSettingsPane('provider')
-    /* Tapping Settings again closes it rather than doing nothing. */
+    /* Tapping Settings again closes it, or the page open inside it, rather than doing nothing. */
     if (next === 'settings' && section === 'settings' && stack.canGoBack) {
       back()
       return
@@ -454,7 +459,17 @@ export function App(): React.JSX.Element {
     /* Discover from the header starts at everything: the filters a "see all" row opened it with (series only,
        one genre) were that row's, not the page's. Back still returns to them. */
     const fresh = next === 'search' ? { filters: DEFAULT_FILTERS } : {}
-    go({ section: next, person: null, collection: null, detailRef: null, providerSeries: null, providerMovie: null, providerScope: null, ...fresh })
+    go({
+      section: next,
+      person: null,
+      collection: null,
+      detailRef: null,
+      providerSeries: null,
+      providerMovie: null,
+      providerScope: null,
+      settingsPage: null,
+      ...fresh
+    })
   }
 
   /** Live TV with its sport channels open, from the Sport page's row of them. */
@@ -782,10 +797,24 @@ export function App(): React.JSX.Element {
             onPlayChannel={playChannel}
             isAvailable={favoriteAvailable}
           />
-        ) : section === 'settings' && !providerSeries && !providerMovie && !person ? (
-          <SettingsPanel
-            pane={settingsPane}
-            onPane={setSettingsPane}
+        ) : isSettingsOpen ? (
+          <SettingsPage
+            page={settingsPage}
+            onPage={(next) => go({ settingsPage: next })}
+            onBack={back}
+            config={appConfig.data}
+            connection={{
+              status: data.status.data,
+              isConnecting: data.status.loading,
+              line,
+              isOnline: online,
+              isRefreshing: data.status.loading || catalogueLoading,
+              onRefresh: refresh,
+              onRetry: retryLine,
+              onUpdateDetails: updateDetails,
+              onEditProvider: () => setSetupOpen(true),
+              onNewGuide: data.reloadGuide
+            }}
             onLanguage={(next) => {
               /*
                * TMDB follows the interface. Measured cost: of 180 popular
@@ -809,15 +838,16 @@ export function App(): React.JSX.Element {
             onUpdateCheck={(on) => {
               /* Written through, then re-read, so the toast stops asking the
                  moment it is switched off rather than at the next launch. */
-              void window.elembi.app
+              window.elembi.app
                 .setConfig({ UPDATE_CHECK: on ? '1' : '0' })
-                .then(() => window.location.reload())
+                .then(() => setSetupNonce((n) => n + 1))
+                .catch((error: unknown) => console.warn('[settings] update check not kept:', error))
             }}
             watchHistory={watchHistory}
             reminders={{ reminders: storedReminders.waiting, openerOf: reminderOpener, onRemove: titleReminders.remove }}
-            onRefresh={refresh}
-            onEditProvider={() => setSetupOpen(true)}
-            onNewGuide={data.reloadGuide}
+            closePlayer={playback.close}
+            /* A fresh start, as after a language change: every page still holds what the old subscription said. */
+            onForgotten={() => window.location.reload()}
           />
         ) : adultPage ? (
           <main className="shell min-h-[60vh]" aria-hidden="true" />
@@ -997,8 +1027,9 @@ export function App(): React.JSX.Element {
       </div>
       <PageScrollbar page={pageRef} />
 
-      {/* Wherever the viewer is, unless the page's own big notice already says it (or is about to). */}
-      {problem === 'notice' && !playback.target ? (
+      {/* Wherever the viewer is, unless the page already says it: its own big notice (or it is about to), or Settings'
+          first card, which has the same way out. */}
+      {problem === 'notice' && !playback.target && !isSettingsHome ? (
         <LineNotice
           health={line}
           offline={!online}

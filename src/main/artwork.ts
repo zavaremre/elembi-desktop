@@ -3,9 +3,10 @@ import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tellsOrigins } from '../shared/origin'
 import type { ArtworkRequest, CatalogueFactsUpdate, TitleFacts, VodItem } from '../shared/types'
+import { NO_ACCOUNT } from './accountKey'
 import { createCatalogueFacts, type CatalogueFacts } from './catalogueFacts'
-import { config } from './config'
-import { createFactsStore } from './factsStore'
+import { config, savedAccount } from './config'
+import { createFactsStore, type FactsStore } from './factsStore'
 import { isNoSuchThing } from './httperror'
 import { createTitleFacts, type TitleFactsService } from './titleFacts'
 import { filmBudget } from './titleLookup'
@@ -15,6 +16,7 @@ import { tmdbPool } from './tmdbPool'
 const isEnabled = (): boolean => Boolean(config().TMDB_TOKEN || config().TMDB_KEY)
 
 interface Artwork {
+  store: FactsStore
   titles: TitleFactsService
   catalogue: CatalogueFacts
 }
@@ -22,13 +24,15 @@ interface Artwork {
 let artwork: Artwork | null = null
 const listeners: ((update: CatalogueFactsUpdate) => void)[] = []
 
+const factsFile = (): string => join(app.getPath('userData'), 'title-facts.jsonl')
+/** The file of 0.14.0 and older, one entry for a provider's number and rewritten whole at each lookup. */
+const oldFile = (): string => join(app.getPath('userData'), 'artwork.json')
+
 /** Made at the first use, when the profile folder is settled (migrate.ts, --user-data-dir). */
 function open(): Artwork {
   if (artwork) return artwork
-  const folder = app.getPath('userData')
-  /* The file of 0.14.0 and older, one entry for a provider's number and rewritten whole at each lookup. */
-  void rm(join(folder, 'artwork.json'), { force: true }).catch(() => undefined)
-  const store = createFactsStore(join(folder, 'title-facts.jsonl'))
+  void rm(oldFile(), { force: true }).catch(() => undefined)
+  const store = createFactsStore(factsFile())
   const titles = createTitleFacts({
     store,
     asker: tmdbPool.asker,
@@ -54,7 +58,7 @@ function open(): Artwork {
       for (const listener of listeners) listener(update)
     }
   })
-  artwork = { titles, catalogue }
+  artwork = { store, titles, catalogue }
   return artwork
 }
 
@@ -70,7 +74,8 @@ export const titleFacts = (requests: ArtworkRequest[]): Promise<Record<string, T
 
 /** Hands the filler a list the page was just given; the list itself goes on unchanged. */
 export function offerCatalogue(kind: VodItem['kind'], items: VodItem[]): VodItem[] {
-  open().catalogue.offer(kind, items)
+  /* A list that was still on its way when its subscription was deleted: its titles are not to be written down again. */
+  if (savedAccount() !== NO_ACCOUNT) open().catalogue.offer(kind, items)
   return items
 }
 
@@ -80,4 +85,12 @@ export const wantBudgets = (): void => open().catalogue.wantBudgets()
 
 export function onCatalogueFacts(listener: (update: CatalogueFactsUpdate) => void): void {
   listeners.push(listener)
+}
+
+/** Deletes what was looked up: the titles it is kept under are the subscription's. The next use starts a new file. */
+export async function forgetArtwork(): Promise<void> {
+  artwork?.catalogue.stop()
+  await artwork?.store.destroy()
+  artwork = null
+  await Promise.all([factsFile(), oldFile()].map((path) => rm(path, { force: true })))
 }

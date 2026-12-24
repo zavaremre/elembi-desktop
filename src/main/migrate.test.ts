@@ -7,7 +7,7 @@ const appData = mkdtempSync(join(tmpdir(), 'elembi-migrate-'))
 const electron = vi.hoisted(() => ({ app: { isPackaged: false, getPath: (): string => '' } }))
 vi.mock('electron', () => electron)
 
-const { devProfilePath, migrateUserData } = await import('./migrate')
+const { deleteLegacyData, devProfilePath, migrateUserData } = await import('./migrate')
 
 describe('migrateUserData', () => {
   it('never copies an old profile into a development build', () => {
@@ -27,6 +27,31 @@ describe('migrateUserData', () => {
     electron.app.isPackaged = true
     migrateUserData()
     expect(existsSync(join(installed, 'config.json'))).toBe(true)
+  })
+})
+
+describe('deleteLegacyData', () => {
+  const legacy = join(appData, 'akis')
+
+  it("leaves the installed app's old folder alone in a development build", () => {
+    mkdirSync(legacy, { recursive: true })
+    writeFileSync(join(legacy, 'config.json'), '{}')
+    electron.app.getPath = () => join(appData, 'Elembi IPTV (dev)')
+    electron.app.isPackaged = false
+    deleteLegacyData()
+    expect(existsSync(join(legacy, 'config.json'))).toBe(true)
+  })
+
+  it('deletes what was carried over, this app’s own files only', () => {
+    writeFileSync(join(legacy, 'state.json'), '{}')
+    writeFileSync(join(legacy, 'notes.txt'), 'not ours')
+    electron.app.getPath = () => join(appData, 'Elembi IPTV')
+    electron.app.isPackaged = true
+    deleteLegacyData()
+    expect(existsSync(join(legacy, 'config.json'))).toBe(false)
+    expect(existsSync(join(legacy, 'state.json'))).toBe(false)
+    expect(existsSync(join(legacy, 'notes.txt'))).toBe(true)
+    expect(existsSync(join(appData, 'Elembi IPTV', 'config.json'))).toBe(true)
   })
 })
 

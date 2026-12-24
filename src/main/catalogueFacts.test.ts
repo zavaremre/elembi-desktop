@@ -44,7 +44,8 @@ function start(): ReturnType<typeof createCatalogueFacts> {
       for (const listener of listeners) listener(key)
     },
     onPut: (listener) => void listeners.push(listener),
-    flush: async () => undefined
+    flush: async () => undefined,
+    destroy: async () => rows.clear()
   }
   return createCatalogueFacts({
     store,
@@ -158,6 +159,18 @@ describe('createCatalogueFacts', () => {
     third.offer('vod', list)
     await pass(6000)
     expect(looked).toEqual(['Unknown one'])
+  })
+
+  it('asks for nothing more once stopped, and lists nothing', async () => {
+    const facts = start()
+    facts.offer('vod', films(100))
+    await pass(100)
+    facts.stop()
+    const asked = looked.length
+    expect(asked).toBeLessThan(100)
+    await pass(MINUTE)
+    expect(looked.length).toBeLessThanOrEqual(asked + 6)
+    expect(Object.keys((await facts.snapshot()).facts)).toEqual([])
   })
 
   it('tells what is known, what is unknown and what is still to come apart', async () => {

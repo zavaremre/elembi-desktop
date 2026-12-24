@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, screen, session, shell } from 'electron'
 import { join } from 'node:path'
 import { config, keepsWatchHistory, patchConfig } from './config'
+import { forgetEverything } from './forget'
 import { clearCache } from './http'
 import { store } from './store'
 import { isWatchedMark } from '../shared/watched'
@@ -19,7 +20,7 @@ import { isAnyReminder } from '../shared/reminders'
 import { isSearchHistoryEntry } from '../shared/searchHistory'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 import { heldBackError, lineHealth, mayAskSavedPanel, onLineHealth } from './line'
-import { lineAccount, lineUsage, noteOwnStream } from './lineAccount'
+import { lineUsage, noteOwnStream } from './lineAccount'
 import { controlCast, findDevices, onCastStatus, readCastRequest, seekCast, startCast, stopCast } from './cast/session'
 import { stopCastStream } from './cast/stream'
 import { liveUrl, seriesUrl, vodUrl, xtream } from './xtream'
@@ -34,7 +35,7 @@ import type {
   SubtitleTrackInfo
 } from '../shared/types'
 import { t, uiLang } from './i18n'
-import { checkForUpdate, installUpdate } from './update'
+import { checkForUpdate, installUpdate, isUpdateAnswerFresh } from './update'
 
 const isDev = !app.isPackaged
 
@@ -252,7 +253,6 @@ function registerIpc(): void {
   on('iptv:checkLine', () => xtream.checkLine(true))
   /* The line's usage from the account answer already kept; these never ask the panel. */
   on('iptv:lineUsage', (moment: unknown) => lineUsage(moment === 'afterFailure' ? 'afterFailure' : 'beforePlay'))
-  on('iptv:lineAccount', () => lineAccount())
   on('iptv:ownStream', (open: unknown) => {
     noteOwnStream(open === true)
     return true
@@ -425,6 +425,7 @@ function registerIpc(): void {
     return true
   })
   on('app:update', () => checkForUpdate())
+  on('app:updateChecked', () => isUpdateAnswerFresh())
   on('app:installUpdate', () => installUpdate())
   /* Resolves to an error message, empty on success, as shell.openPath does. */
   on('app:openDataDir', () => shell.openPath(app.getPath('userData')))
@@ -433,6 +434,7 @@ function registerIpc(): void {
     clipboard.writeText(text)
     return true
   })
+  on('app:forgetEverything', () => forgetEverything())
   on('app:refresh', () => {
     clearCache()
     xtream.resetGuideCache()

@@ -1,6 +1,6 @@
 import { createServer, type Socket } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
-import { acquireAccountLock, lockKey, lockPort } from './instanceLock'
+import { acquireAccountLock, holdAccount, lockKey, lockPort, releaseAccount } from './instanceLock'
 
 describe('account lock', () => {
   it('keys the account on host and user, not on how the address was typed', () => {
@@ -36,6 +36,16 @@ describe('account lock', () => {
     expect(b.held).toBe(false)
     if (!a.held) await a.lock.release()
     if (!b.held) await b.lock.release()
+  })
+
+  it('is let go when the subscription is deleted, so another copy may use it', async () => {
+    const key = lockKey('http://lock-test-e.example', 'demo')
+    expect(await holdAccount('http://lock-test-e.example', 'demo')).toBe(true)
+    expect((await acquireAccountLock(key, () => {})).held).toBe(true)
+    await releaseAccount()
+    const next = await acquireAccountLock(key, () => {})
+    expect(next.held).toBe(false)
+    if (!next.held) await next.lock.release()
   })
 
   it('does not refuse to start when something else sits on the port', async () => {

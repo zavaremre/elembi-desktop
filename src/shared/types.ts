@@ -371,6 +371,8 @@ export interface ProviderStatus {
     activeConnections: string
   }
   counts?: { live: number; vod: number; series: number }
+  /** When the lists on screen were downloaded, the oldest of them; null or absent when there are none. */
+  listedAt?: number | null
   /** A check the panel cut before answering: the details may be wrong (the setup screen says so). */
   hint?: LineHint
 }

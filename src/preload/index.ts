@@ -45,7 +45,7 @@ import type {
   WatchProvider
 } from '../shared/types'
 import type { GuideStatus } from '../shared/guideStatus'
-import type { LineAccount, LineUsage, LineUsageMoment } from '../shared/lineUsage'
+import type { LineUsage, LineUsageMoment } from '../shared/lineUsage'
 import type { XtreamCredentials } from '../shared/xtreamUrl'
 
 type Res<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -89,8 +89,6 @@ const api = {
     checkLine: () => call<LineHealth>('iptv:checkLine'),
     /** Whether other devices hold the line's connections, from the account answer already kept: never a request. */
     lineUsage: (moment: LineUsageMoment) => call<LineUsage>('iptv:lineUsage', moment),
-    /** The kept account answer for Settings (null before the panel answered): never a request. */
-    lineAccount: () => call<LineAccount | null>('iptv:lineAccount'),
     /** Our own stream started showing pictures (true) or closed (false), so the panel's count is read fairly. */
     ownStream: (open: boolean) => call<boolean>('iptv:ownStream', open),
     /** The line's state as it changes; returns the unsubscribe. */
@@ -208,8 +206,12 @@ const api = {
     /** Whether a watch history is kept; sends the panel nothing. */
     setWatchHistory: (kept: boolean) => call<boolean>('app:setWatchHistory', kept),
     refresh: () => call<boolean>('app:refresh'),
+    /** Deletes the subscription and all that was kept for it; false when a file could not be. Sends the panel nothing. */
+    forgetEverything: () => call<boolean>('app:forgetEverything'),
     /** null when there is nothing newer, or the check is off, or it failed. */
     update: () => call<UpdateInfo | null>('app:update'),
+    /** Whether the last check was answered, so "up to date" is only said after one that ran. */
+    updateChecked: () => call<boolean>('app:updateChecked'),
     installUpdate: () => call<boolean>('app:installUpdate'),
     /** Shows the settings and cache folder in the system's file manager. */
     openDataDir: () => call<string>('app:openDataDir'),

@@ -126,3 +126,10 @@ export async function holdAccount(host: string, user: string): Promise<boolean> 
   await previous?.lock.release()
   return true
 }
+
+/** Lets go of the account: a copy without a subscription must not keep another one from using it. */
+export async function releaseAccount(): Promise<void> {
+  const previous = current
+  current = null
+  await previous?.lock.release()
+}

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +24,7 @@ vi.mock('./panelFetch', () => ({
   readPanelBody: (_url: URL, read: () => Promise<string>) => read()
 }))
 
-const { guide, guideStatus, refreshGuide, resetGuide, settledGuideStatus } = await import('./xmltv')
+const { deleteGuide, guide, guideStatus, refreshGuide, resetGuide, settledGuideStatus } = await import('./xmltv')
 const { GUIDE_GAP_MS } = await import('../shared/guideStatus')
 
 const HOUR = 3600_000
@@ -117,5 +117,22 @@ describe("Settings' guide", () => {
     await refreshGuide(() => Date.now() + HOUR)
     expect((await refreshGuide(() => null)).askableAt).toBeNull()
     expect(fetched).not.toHaveBeenCalled()
+  })
+})
+
+describe('a deleted subscription', () => {
+  it('leaves no guide on disk, not even one that was still on its way', async () => {
+    account = 'http://one.example:8080|demo'
+    resetGuide()
+    rmSync(path, { force: true })
+    answer = '<?xml version="1.0"?><tv><channel id="one.tr"><display-name>One</display-name></channel></tv>'
+    const coming = guide()
+    account = '|'
+    deleteGuide()
+    await coming.catch(() => undefined)
+    expect(existsSync(path)).toBe(false)
+    answer = null
+    account = 'http://one.example:8080|demo'
+    resetGuide()
   })
 })

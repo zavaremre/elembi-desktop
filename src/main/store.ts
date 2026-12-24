@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { NO_ACCOUNT } from './accountKey'
 import { keepsWatchHistory, savedAccount } from './config'
 import { isFinished } from '../shared/watched'
 import { changedReminders, isAnyReminder, remindersToCome } from '../shared/reminders'
@@ -77,13 +78,19 @@ const isRecentChannel = (row: unknown): row is RecentChannel =>
   typeof (row as RecentChannel).at === 'number'
 
 const file = (): string => join(app.getPath('userData'), 'state.json')
+const emptyState = (): Shape => ({ progress: [], favorites: [], subtitleSync: {} })
 let state: Shape | null = null
+
+/**
+ * What is played is written down while a history is kept and there is a subscription to play it from. The player saves
+ * its place once more as it closes, which "Verilerini sil" makes it do: that row, whose address carries the password,
+ * would otherwise land in the file just emptied.
+ */
+const isWatchingKept = (): boolean => keepsWatchHistory() && savedAccount() !== NO_ACCOUNT
 
 function read(): Shape {
   if (state) return state
-  state = existsSync(file())
-    ? (JSON.parse(readFileSync(file(), 'utf8')) as Shape)
-    : { progress: [], favorites: [], subtitleSync: {} }
+  state = existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as Shape) : emptyState()
   state.progress ??= []
   state.favorites ??= []
   state.subtitleSync ??= {}
@@ -153,8 +160,13 @@ export const store = {
     if (s.recentChannels?.account === savedAccount()) delete s.recentChannels
     write()
   },
+  /** "Verilerini sil": favourites, history, reminders, searches and subtitle offsets, of every subscription. */
+  forgetEverything(): void {
+    state = emptyState()
+    write()
+  },
   saveProgress(p: Omit<Progress, 'updated'>): Progress[] {
-    if (!keepsWatchHistory()) return []
+    if (!isWatchingKept()) return []
     const s = read()
     const i = s.progress.findIndex((x) => x.key === p.key)
     const row: ProgressRow = { ...p, updated: Date.now(), markedByHand: false }
@@ -217,7 +229,7 @@ export const store = {
     return keepsWatchHistory() ? savedChannels().slice(0, RECENT_CHANNEL_LIMIT) : []
   },
   saveRecentChannel(id: number): RecentChannel[] {
-    if (!keepsWatchHistory()) return []
+    if (!isWatchingKept()) return []
     const s = read()
     const rows = [{ id, at: Date.now() }, ...savedChannels().filter((row) => row.id !== id)]
     s.recentChannels = { account: savedAccount(), rows: rows.slice(0, CHANNEL_HISTORY_LIMIT) }

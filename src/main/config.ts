@@ -1,6 +1,7 @@
 import { app, safeStorage } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { accountKey } from './accountKey'
 
 export interface Config {
   TMDB_TOKEN: string
@@ -190,7 +191,7 @@ export function config(): Config {
  */
 export function savedAccount(): string {
   const { XTREAM_HOST, XTREAM_USER } = config()
-  return `${XTREAM_HOST}|${XTREAM_USER}`
+  return accountKey(XTREAM_HOST, XTREAM_USER)
 }
 
 /** Whether the viewer lets the app keep a watch history; on until they switch it off. */

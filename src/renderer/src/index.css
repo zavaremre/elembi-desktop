@@ -18,6 +18,9 @@
   --color-score: #3ecf7f;
   --color-gold: #ffc43d;
   --color-rec: #ff6a45;
+  /* A line that does not work and a button that deletes everything, with the ink that reads on it. */
+  --color-warn: #ff8a6b;
+  --color-on-warn: #1c0a04;
   /* The caption grey of a typographic poster (TitleArt), above 8:1 on every one of its tones. */
   --color-on-art: #d4d4d9;
   /* The figure on a person's card without a photo, and the ground behind it (the phones' tokens). */
@@ -363,6 +366,11 @@
     color: var(--color-ink);
     box-shadow: 0 0 0 calc(var(--u) * 4) rgb(255 255 255 / 0.3);
     transform: scale(1.04);
+  }
+  .btn-primary.is-destructive,
+  .btn-primary.is-destructive:hover {
+    background: var(--color-warn);
+    color: var(--color-on-warn);
   }
   .btn-primary:disabled {
     opacity: 0.5;
@@ -2951,5 +2959,78 @@
   }
   .reminder-row:has(button.reminder-row-main:hover) {
     background: var(--color-surf2);
+  }
+
+  /*
+   * ═══ SETTINGS ═══
+   * The board "Ayarlar 1 · Tek sayfa" (Emre, 2026-12-24): one column of cards, a card's rows parted by a hairline that
+   * starts under the text. Text and rows keep one size in every window, so the sizes are px and not --u.
+   */
+  .settings-card {
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--color-surf);
+  }
+  .settings-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    min-height: 64px;
+    padding: 11px 20px;
+    text-align: left;
+  }
+  .settings-row + .settings-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 20px;
+    left: 20px;
+    height: 1px;
+    background: var(--color-line);
+  }
+  a.settings-row,
+  button.settings-row {
+    transition: background-color 0.15s ease;
+  }
+  a.settings-row:hover,
+  button.settings-row:hover {
+    background: rgb(255 255 255 / 0.03);
+  }
+  /* The card cuts what stands outside it, so the ring of a row is drawn inside. */
+  a.settings-row:focus-visible,
+  button.settings-row:focus-visible {
+    border-radius: 20px;
+    outline-offset: -3px;
+  }
+  .settings-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 17px;
+    border-radius: 999px;
+    background: var(--color-glass);
+    color: var(--color-tx);
+    font-size: var(--text-14);
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .settings-button:not(:disabled):hover {
+    background: #fff;
+    color: var(--color-ink);
+  }
+  .settings-button.is-destructive:not(:disabled):hover {
+    background: var(--color-warn);
+    color: var(--color-on-warn);
+  }
+  .settings-button:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 }

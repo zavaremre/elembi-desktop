@@ -1,6 +1,7 @@
 import { app } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { NO_ACCOUNT } from './accountKey'
 import { savedAccount } from './config'
 
 /*
@@ -50,6 +51,8 @@ export function cachedSeriesInfo<T>(seriesId: number, now = Date.now()): T | nul
 }
 
 export function saveSeriesInfo<T>(seriesId: number, data: T, now = Date.now()): void {
+  /* An answer that was on its way when the subscription was deleted. */
+  if (savedAccount() === NO_ACCOUNT) return
   const all = rows()
   all[seriesId] = { at: now, data }
   const ids = Object.keys(all)
@@ -65,4 +68,10 @@ export function forgetSeriesInfo(): void {
   const all = rows()
   for (const id of Object.keys(all)) delete all[id]
   persist()
+}
+
+/** Deletes the file as well: it names the subscription the rows came from. */
+export function deleteSeriesInfo(): void {
+  cache = null
+  rmSync(file(), { force: true })
 }
